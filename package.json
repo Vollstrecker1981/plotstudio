@@ -62,5 +62,9 @@
     "vitest": "^5.1.2"
   },
   "author": "Klinge contributors",
-  "homepage": "https://github.com"
+  "homepage": "https://github.com/Vollstrecker1981/klinge",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Vollstrecker1981/klinge.git"
+  }
 }
