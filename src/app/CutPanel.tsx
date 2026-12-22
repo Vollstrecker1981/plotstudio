@@ -13,6 +13,12 @@ import { Num, Slider, Toggle } from './controls';
 const GROUPS: Record<Material['group'], () => string> = { custom: () => t('Eigene', 'Custom'), vinyl: () => t('Klebefolien', 'Adhesive vinyl'), htv: () => t('Textilfolien', 'Heat transfer'), paper: () => t('Papier und Karton', 'Paper and card'), special: () => t('Sonstiges', 'Other'), pen: () => t('Zeichnen', 'Drawing') };
 export const duration = (s: number) => (s < 60 ? t(`${Math.max(5, Math.round(s / 5) * 5)} s`, `${Math.max(5, Math.round(s / 5) * 5)} s`) : `${Math.round(s / 60)} min`);
 
+/** Where the cut lies, so that a scrap of foil can be put in the right spot. Rounded outwards. */
+const position = (b: NonNullable<Plan['bounds']>) => {
+  const cm = (v: number) => (v / 10).toFixed(1).replace('.', t(',', '.')), lo = (v: number) => cm(Math.floor(v)), hi = (v: number) => cm(Math.ceil(v));
+  return t(`Der Schnitt liegt ${lo(b.x)} bis ${hi(b.x + b.w)} cm von links und ${lo(b.y)} bis ${hi(b.y + b.h)} cm von oben. Dort muss Folie liegen.`, `The cut spans ${lo(b.x)} to ${hi(b.x + b.w)} cm from the left and ${lo(b.y)} to ${hi(b.y + b.h)} cm from the top. Cover that area with material.`);
+};
+
 export function CutPanel({ plan, issues }: { plan: Plan; issues: Issue[] }) {
   const s = app.use(), { job } = s.doc!, custom = s.config?.custom ?? [], mat = findMaterial(job.materialId, custom);
   const cur: CutSettings = { ...mat.settings, ...job.overrides }, changed = !!job.overrides && Object.keys(job.overrides).length > 0;
@@ -39,6 +45,7 @@ export function CutPanel({ plan, issues }: { plan: Plan; issues: Issue[] }) {
           {mat.tip && <p className="note tip">{say(mat.tip)}</p>}
           <SheetSize />
           <div className="chips" role="group" aria-label={t('Schneidematte', 'Cutting mat')}>{([['12x12', t('Matte 12×12', '12×12 mat')], ['12x24', t('Matte 12×24', '12×24 mat')], ['none', t('Ohne Matte', 'No mat')]] as const).map(([k, n]) => <button type="button" key={k} className={job.mat === k ? 'on' : ''} onClick={() => setJob({ mat: k })}>{n}</button>)}</div>
+          {plan.bounds && <p className="note where">{position(plan.bounds)}</p>}
         </section>
         {parts.length > 1 && <section>
           <header><h3>{t('In diesem Durchgang', 'In this run')}</h3></header>

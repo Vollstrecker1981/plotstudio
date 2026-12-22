@@ -6,7 +6,7 @@
 
 ![Gestalten](docs/img/gestalten.jpg)
 
-> **Stand: Version 0.1.** Alles ist mit automatischen Tests und einer virtuellen Cameo 4 geprüft, aber **noch nicht an einer echten Maschine**. Mach beim ersten Mal einen Testschnitt auf einem Reststück und bleib daneben stehen. Rückmeldungen sind sehr willkommen.
+> **Stand: Version 0.1.** Schneiden per USB und die Bedienung per KI haben an einer echten Cameo 4 funktioniert. Passermarken, Pause, Abbrechen und der Wechsel zwischen Stift und Messer sind bisher nur mit der virtuellen Cameo geprüft. Mach bei jedem neuen Material einen Testschnitt auf einem Reststück und bleib daneben stehen. Rückmeldungen sind sehr willkommen.
 
 ## Was Klinge kann
 

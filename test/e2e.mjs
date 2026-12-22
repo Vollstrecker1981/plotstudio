@@ -74,6 +74,8 @@ try {
   await page.getByRole('switch', { name: /Entgitterrahmen/ }).click();
   await page.waitForTimeout(300);
   await page.getByLabel('Vorschau', { exact: true }).fill('550');
+  await page.getByText(/Der Schnitt liegt [\d,]+ bis [\d,]+ cm von links/).waitFor();
+  assert.ok((await page.locator('.rim text').count()) > 80, 'the mat rim is numbered');
   await shot('4-schneiden');
   const go = btn('Jetzt schneiden');
   await page.waitForFunction(() => !document.querySelector('.go')?.disabled);

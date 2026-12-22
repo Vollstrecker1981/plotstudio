@@ -38,7 +38,23 @@ const Obj = memo(function Obj({ o, layer, k, dim }: { o: DesignObject; layer: La
   );
 });
 
-const Mat = memo(function Mat({ doc }: { doc: Doc }) {
+/** Numbers on the rim like on a real mat: centimetres on top and left, inches at the bottom and right. */
+const Rim = memo(function Rim({ w, h, dense }: { w: number; h: number; dense: boolean }) {
+  const row = (len: number, unit: number, step: number) => Array.from({ length: Math.floor(len / unit / step + 0.01) + 1 }, (_, i) => i * step);
+  const f = dense ? 4 : 7, cm = dense ? 1 : 5, inch = dense ? 1 : 3, up = f * 0.36;
+  const cls = (v: number) => (dense && v % 5 ? undefined : 'main');
+  return (
+    <g className="rim" fontSize={f}>
+      {row(w, 10, cm).map((v) => <text key={`t${v}`} className={cls(v)} x={v * 10} y={-2} textAnchor="middle">{v}</text>)}
+      {row(h, 10, cm).map((v) => <text key={`l${v}`} className={cls(v)} x={-2} y={v * 10 + up} textAnchor="end">{v}</text>)}
+      {row(w, 25.4, inch).map((v) => <text key={`b${v}`} x={v * 25.4} y={h + 2 + f * 0.75} textAnchor="middle">{v}</text>)}
+      {row(h, 25.4, inch).map((v) => <text key={`r${v}`} x={w + 2} y={v * 25.4 + up}>{v}</text>)}
+      {dense && <><text className="main" x={-10.5} y={-6.5} fontSize={4}>cm</text><text x={w + 10.5} y={h + 9.5} fontSize={4} textAnchor="end">{t('Zoll', 'inch')}</text></>}
+    </g>
+  );
+});
+
+const Mat = memo(function Mat({ doc, dense, cut }: { doc: Doc; dense: boolean; cut: Plan['bounds'] }) {
   const { mat, media, regmarks, regInset: i } = doc.job, m = MATS[mat], H = mat === 'none' ? media.h : m.h, a = REG.arm, W = media.w, h = media.h;
   return (
     <g pointerEvents="none">
@@ -47,11 +63,14 @@ const Mat = memo(function Mat({ doc }: { doc: Doc }) {
         <pattern id="g10" width="10" height="10" patternUnits="userSpaceOnUse"><path d="M10 0H0V10" className="mat-line" /></pattern>
         <pattern id="g50" width="50" height="50" patternUnits="userSpaceOnUse"><rect width="50" height="50" fill="url(#g10)" /><path d="M50 0H0V50" className="mat-line strong" /></pattern>
         <pattern id="s10" width="10" height="10" patternUnits="userSpaceOnUse"><path d="M10 0H0V10" className="sheet-line" /></pattern>
+        <pattern id="s50" width="50" height="50" patternUnits="userSpaceOnUse"><rect width="50" height="50" fill="url(#s10)" /><path d="M50 0H0V50" className="sheet-line strong" /></pattern>
       </defs>
       {mat !== 'none' && <rect width={m.w} height={H} fill="url(#g50)" />}
-      {mat !== 'none' && <path d={`M${m.w / 2 - 6} -4L${m.w / 2} -9.5L${m.w / 2 + 6} -4Z`} className="mat-arrow" />}
+      {mat !== 'none' && dense && <path d={`M${m.w / 2 - 4} -7.6L${m.w / 2} -11L${m.w / 2 + 4} -7.6Z`} className="mat-arrow" />}
+      {mat !== 'none' && <Rim w={m.w} h={H} dense={dense} />}
       <rect width={W} height={h} className="sheet" />
-      <rect width={W} height={h} fill="url(#s10)" />
+      <rect width={W} height={h} fill="url(#s50)" />
+      {cut && <path className="extent" d={`M${cut.x} -.6h${cut.w}M-.6 ${cut.y}v${cut.h}`} />}
       {regmarks && <g className="regs"><rect x={i} y={i} width={REG.square} height={REG.square} /><path fill="none" stroke="#000" strokeWidth={REG.line} d={`M${W - i - a} ${i}H${W - i}V${i + a}M${i} ${h - i - a}V${h - i}H${i + a}`} />
         <path className="reg-zone" d={`M${i} ${i}h${a}v${a}h${-a}ZM${W - i} ${i}h${-a}v${a}h${a}ZM${i} ${h - i}h${a}v${-a}h${-a}Z`} /></g>}
     </g>
@@ -331,7 +350,7 @@ export function Canvas({ plan }: { plan: Plan | null }) {
     <svg ref={ref} className={`canvas tool-${space || !design ? 'pan' : tool === 'select' || tool === 'nodes' ? 'select' : 'draw'}`} role="application" aria-label={t('Arbeitsfläche', 'Canvas')}
       onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={() => setDrag(null)}>
       <g transform={`scale(${view.k}) translate(${-view.x} ${-view.y})`}>
-        <Mat doc={doc} />
+        <Mat doc={doc} dense={view.k >= 2} cut={design ? null : plan?.bounds ?? null} />
         {design ? sorted.map(({ l, objs }) => objs.map((o) => <g key={o.id} transform={live && selSet.has(o.id) ? `matrix(${live.join(' ')})` : undefined}><Obj o={o} layer={l} k={view.k} dim={!!nodeObj && nodeObj.id !== o.id} /></g>))
           : <>{sorted.filter(({ l }) => l.action === 'print').map(({ l, objs }) => objs.map((o) => <Obj key={o.id} o={o} layer={l} k={view.k} dim />))}{plan && <Toolpath plan={plan} sim={cutting ?? u.sim} k={view.k} />}</>}
         {drag?.kind === 'shape' && drag.shape && <path d={contoursToPath(shapeContours(drag.shape))} transform={`matrix(${drag.m.join(' ')})`} className="preview" vectorEffect="non-scaling-stroke" />}

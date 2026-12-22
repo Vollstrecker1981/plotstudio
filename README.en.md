@@ -2,7 +2,7 @@
 
 **A cutting studio for Silhouette plotters on Linux.** Design, check, cut, with an optional AI assistant working in the same document. The interface is available in German and English.
 
-> **Version 0.1.** Covered by automated tests and a virtual Cameo 4, but **not yet verified on real hardware**. Start with a test cut on scrap material and stay with the machine.
+> **Version 0.1.** Cutting over USB and control by an AI assistant have worked on a real Cameo 4. Registration marks, pause, cancel and switching between pen and blade are only tested on the virtual Cameo so far. Start with a test cut on scrap material and stay with the machine.
 
 - Text with every installed font (script letters are welded automatically), shapes, pen tool, node editing, booleans, offsets, true shape nesting
 - SVG, DXF, PNG and JPG import, tracing by shape, outer edge or vinyl colour
