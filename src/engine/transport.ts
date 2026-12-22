@@ -1,0 +1,132 @@
+import { constants, existsSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
+import { open, type FileHandle } from 'node:fs/promises';
+import { dirname, join } from 'node:path';
+import { setTimeout as sleep } from 'node:timers/promises';
+
+export interface Transport {
+  kind: 'usb' | 'lp' | 'simulator';
+  model: string;
+  write(data: string): Promise<void>;
+  /** Resolves with null after the timeout */
+  read(timeoutMs: number): Promise<string | null>;
+  close(): Promise<void>;
+}
+export class PermissionError extends Error {}
+
+/** Models that speak the Cameo 4 dialect. Only the Cameo 4 is a first class target so far. */
+const MODELS: Record<number, string> = { 0x1137: 'Cameo 4', 0x1138: 'Cameo 4 Plus', 0x1139: 'Cameo 4 Pro', 0x1140: 'Cameo 5', 0x1141: 'Cameo 5 Plus', 0x113a: 'Portrait 3', 0x113f: 'Portrait 4' };
+const VENDOR = 0x0b4d;
+
+export async function findDevice(): Promise<Transport | null> {
+  const { usb } = await import('usb');
+  const dev = (await usb.getDevices()).find((d) => d.vendorId === VENDOR && MODELS[d.productId]);
+  if (!dev) return null;
+  const model = `Silhouette ${MODELS[dev.productId]}`;
+  try {
+    await dev.open();
+    // The kernel treats the plotter as a printer and holds the interface until asked to let go.
+    let detached = false;
+    try { await dev.detachKernelDriver(0); detached = true; } catch { /* no driver bound */ }
+    if (!dev.configuration) await dev.selectConfiguration(1);
+    await dev.claimInterface(0);
+    const ends = dev.configuration?.interfaces[0]?.alternate.endpoints ?? [];
+    const epOut = ends.find((e: USBEndpoint) => e.direction === 'out')?.endpointNumber ?? 1, epIn = ends.find((e: USBEndpoint) => e.direction === 'in')?.endpointNumber ?? 2;
+    return {
+      kind: 'usb', model,
+      async write(data) {
+        const b = Buffer.from(data, 'latin1');
+        for (let o = 0; o < b.length;) {
+          const n = await dev.nativeTransferOut(epOut, 30000, b.subarray(o));
+          if (!n) throw new Error('USB: keine Antwort der Maschine / device does not respond');
+          o += n;
+        }
+      },
+      async read(ms) {
+        try {
+          const r = await dev.nativeTransferIn(epIn, ms, 64);
+          return r?.length ? Buffer.from(r).toString('latin1') : null;
+        } catch (e) {
+          if (/time|cancel/i.test(String(e))) return null;
+          throw e;
+        }
+      },
+      async close() {
+        await dev.releaseInterface(0).catch(() => {});
+        if (detached) await dev.attachKernelDriver(0).catch(() => {});
+        await dev.close().catch(() => {});
+      },
+    };
+  } catch (e) {
+    const lp = await openLp(model).catch(() => null);
+    if (lp) return lp;
+    if (/permission|access|EACCES|denied/i.test(String(e))) throw new PermissionError(model);
+    throw e;
+  }
+}
+
+/** Fallback through the usblp driver for systems where only the "lp" group may talk to the plotter. */
+async function openLp(model: string): Promise<Transport | null> {
+  const sys = '/sys/class/usbmisc';
+  if (!existsSync(sys)) return null;
+  for (const n of readdirSync(sys).filter((x) => x.startsWith('lp'))) {
+    const usbDir = dirname(realpathSync(join(sys, n, 'device')));
+    if (parseInt(readFileSync(join(usbDir, 'idVendor'), 'utf8'), 16) !== VENDOR) continue;
+    const f: FileHandle = await open(`/dev/usb/${n}`, constants.O_RDWR | constants.O_NONBLOCK);
+    const again = (e: unknown) => (e as NodeJS.ErrnoException).code === 'EAGAIN';
+    return {
+      kind: 'lp', model,
+      async write(data) {
+        const b = Buffer.from(data, 'latin1');
+        for (let o = 0; o < b.length;) try { o += (await f.write(b, o)).bytesWritten; } catch (e) { if (!again(e)) throw e; await sleep(20); }
+      },
+      async read(ms) {
+        const end = Date.now() + ms, b = Buffer.alloc(64);
+        while (Date.now() < end) {
+          try { const { bytesRead } = await f.read(b, 0, 64); if (bytesRead) return b.toString('latin1', 0, bytesRead); } catch (e) { if (!again(e)) throw e; }
+          await sleep(15);
+        }
+        return null;
+      },
+      close: () => f.close(),
+    };
+  }
+  return null;
+}
+
+/** A pretend Cameo 4: lets people explore the app without hardware and drives the test suite. */
+export class Simulator implements Transport {
+  kind = 'simulator' as const;
+  model = 'Virtuelle Cameo 4';
+  log = '';
+  loaded = true;
+  regmarksVisible = true;
+  /** AutoBlade in holder 1, holder 2 empty */
+  tools = '2,0';
+  private replies: string[] = [];
+  private busyUntil = 0;
+  private pos = [0, 0];
+  private speed = 5;
+  constructor(private timeScale = 1) {}
+
+  async write(data: string) {
+    this.log += data;
+    for (const m of data.match(/\x1b[\s\S]|[^\x03\x1b]+\x03/g) ?? []) {
+      if (m === '\x1b\x04') this.busyUntil = 0;
+      else if (m === '\x1b\x05') this.replies.push(`${!this.loaded ? 2 : Date.now() < this.busyUntil ? 1 : 0}\x03`);
+      else if (m === '\x1b\x15') this.replies.push(`${this.tools}\x03`);
+      else if (m === 'FG\x03') this.replies.push('CAMEO 4 V1.00 (Sim)\x03');
+      else if (m.startsWith('TB123')) this.replies.push(this.regmarksVisible ? '    0\x03' : '    1\x03');
+      else if (m[0] === '!') this.speed = parseInt(m.slice(1), 10);
+      else if (/^[MD]\d/.test(m)) {
+        const [a, b] = m.slice(1, -1).split(',').map(Number), mm = Math.hypot(a - this.pos[0], b - this.pos[1]) / 20;
+        this.pos = [a, b];
+        this.busyUntil = Math.max(this.busyUntil, Date.now()) + (mm / (m[0] === 'M' ? 300 : this.speed * 6)) * 1000 * this.timeScale;
+      }
+    }
+  }
+  async read(ms: number) {
+    if (!this.replies.length) await sleep(Math.min(ms, 20));
+    return this.replies.shift() ?? null;
+  }
+  async close() {}
+}

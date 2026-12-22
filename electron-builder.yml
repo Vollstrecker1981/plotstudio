@@ -1,0 +1,20 @@
+appId: io.github.klinge
+productName: Klinge
+directories: { output: release }
+files: [dist/**, assets/**, packaging/icon.png, package.json, '!**/*.map']
+# Fonts and the USB driver have to stay real files on disk.
+asar: false
+npmRebuild: false
+extraResources: [{ from: packaging/70-klinge.rules, to: 70-klinge.rules }]
+linux:
+  target: [AppImage, deb]
+  category: Graphics
+  icon: packaging/icon.png
+  synopsis: Cutting studio for Silhouette plotters
+  maintainer: Klinge contributors
+  artifactName: Klinge-${version}-${arch}.${ext}
+  fileAssociations: [{ ext: klinge, name: Klinge project, mimeType: application/x-klinge }]
+deb:
+  afterInstall: packaging/after-install.sh
+  afterRemove: packaging/after-remove.sh
+publish: null # no auto-update; the release workflow uploads the files

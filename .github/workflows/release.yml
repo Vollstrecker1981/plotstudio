@@ -1,0 +1,17 @@
+# Push a tag such as v0.1.0 to build the AppImage and the .deb and attach them to a release.
+name: Release
+on: { push: { tags: ['v*'] } }
+permissions: { contents: write }
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm test
+      - run: npm pkg set homepage="https://github.com/$GITHUB_REPOSITORY"
+      - run: npm run dist
+      - run: gh release create "$GITHUB_REF_NAME" release/*.AppImage release/*.deb --generate-notes
+        env: { GH_TOKEN: '${{ github.token }}' }

@@ -1,0 +1,143 @@
+import { useEffect, useState } from 'react';
+import { CircleAlert, CircleCheck, Info, Pause, Play, Printer, Scissors, Square, TriangleAlert, X } from 'lucide-react';
+import type { CutSettings } from '../core/types';
+import { findMaterial, MATERIALS, type Material } from '../core/materials';
+import type { Plan } from '../core/plan';
+import type { Issue } from '../core/preflight';
+import { newId } from '../core/commands';
+import { act, app, dispatch, pickLang, say, t } from './api';
+import { select, ui } from './ui';
+import { ACTIONS, SheetSize } from './DesignPanel';
+import { Num, Slider, Toggle } from './controls';
+
+const GROUPS: Record<Material['group'], () => string> = { custom: () => t('Eigene', 'Custom'), vinyl: () => t('Klebefolien', 'Adhesive vinyl'), htv: () => t('Textilfolien', 'Heat transfer'), paper: () => t('Papier und Karton', 'Paper and card'), special: () => t('Sonstiges', 'Other'), pen: () => t('Zeichnen', 'Drawing') };
+export const duration = (s: number) => (s < 60 ? t(`${Math.max(5, Math.round(s / 5) * 5)} s`, `${Math.max(5, Math.round(s / 5) * 5)} s`) : `${Math.round(s / 60)} min`);
+
+export function CutPanel({ plan, issues }: { plan: Plan; issues: Issue[] }) {
+  const s = app.use(), { job } = s.doc!, custom = s.config?.custom ?? [], mat = findMaterial(job.materialId, custom);
+  const cur: CutSettings = { ...mat.settings, ...job.overrides }, changed = !!job.overrides && Object.keys(job.overrides).length > 0;
+  const parts = s.doc!.layers.filter((l) => l.action !== 'print' && s.doc!.objects.some((o) => o.layerId === l.id));
+  const setJob = (patch: Partial<typeof job>) => void dispatch({ type: 'job', patch });
+  const over = (p: Partial<CutSettings>) => setJob({ overrides: { ...job.overrides, ...p } });
+  const pickMaterial = (id: string) => { const m = findMaterial(id, custom); setJob({ materialId: id, overrides: undefined, mirror: !!m.mirrored, ...(m.needsMat && job.mat === 'none' ? { mat: '12x12' as const } : {}) }); };
+  const all = [...custom, ...MATERIALS], busy = !['idle', 'done', 'cancelled', 'error'].includes(s.job.phase);
+  const blocked = issues.some((i) => i.level === 'error');
+  const saveOwn = () => {
+    const name = prompt(t('Name des Materials', 'Material name'), `${say(mat.name)} 2`);
+    if (!name) return;
+    const m: Material = { ...mat, id: newId('m'), name: { de: name, en: name }, group: 'custom', settings: cur };
+    void act('material.save', m).then(() => dispatch({ type: 'job', patch: { materialId: m.id, overrides: undefined } }));
+  };
+  return (
+    <aside className="panel cut" aria-label={t('Schneiden', 'Cut')}>
+      <fieldset disabled={busy}>
+        <section>
+          <header><h3>{t('Material', 'Material')}</h3>{mat.group === 'custom' && <button type="button" className="link" onClick={() => { pickMaterial(MATERIALS[0].id); void act('material.delete', { id: mat.id }); }}>{t('Entfernen', 'Remove')}</button>}</header>
+          <select className="big" aria-label={t('Material', 'Material')} value={mat.id} onChange={(e) => pickMaterial(e.target.value)}>
+            {(Object.keys(GROUPS) as Material['group'][]).map((g) => { const l = all.filter((m) => m.group === g); return l.length ? <optgroup key={g} label={GROUPS[g]()}>{l.map((m) => <option key={m.id} value={m.id}>{say(m.name)}</option>)}</optgroup> : null; })}
+          </select>
+          {mat.tip && <p className="note tip">{say(mat.tip)}</p>}
+          <SheetSize />
+          <div className="chips" role="group" aria-label={t('Schneidematte', 'Cutting mat')}>{([['12x12', t('Matte 12×12', '12×12 mat')], ['12x24', t('Matte 12×24', '12×24 mat')], ['none', t('Ohne Matte', 'No mat')]] as const).map(([k, n]) => <button type="button" key={k} className={job.mat === k ? 'on' : ''} onClick={() => setJob({ mat: k })}>{n}</button>)}</div>
+        </section>
+        {parts.length > 1 && <section>
+          <header><h3>{t('In diesem Durchgang', 'In this run')}</h3></header>
+          <p className="note">{t('Schneide jede Folienfarbe einzeln und wechsle dazwischen das Material.', 'Cut each vinyl colour on its own and swap the material in between.')}</p>
+          <div className="job-layers">{parts.map((l) => <label key={l.id} className="check"><input type="checkbox" checked={l.visible} onChange={(e) => void dispatch({ type: 'layer.update', id: l.id, patch: { visible: e.target.checked } })} /><i style={{ background: l.color }} />{l.name}<small>{ACTIONS[l.action]()}</small></label>)}</div>
+        </section>}
+        <section>
+          <header><h3>{t('Messer', 'Blade')}</h3>{changed && <button type="button" className="link" onClick={() => setJob({ overrides: undefined })}>{t('Zurücksetzen', 'Reset')}</button>}</header>
+          <div className="sliders">
+            <Slider label={t('Kraft', 'Force')} min={1} max={33} value={cur.force} onChange={(force) => over({ force })} hint={t('Wie fest das Messer drückt', 'How hard the blade presses')} />
+            <Slider label={t('Tempo', 'Speed')} min={1} max={30} value={cur.speed} onChange={(speed) => over({ speed })} hint={t('Feine Motive langsamer schneiden', 'Cut fine details more slowly')} />
+            {cur.depth !== null && <Slider label={t('Messertiefe', 'Blade depth')} min={0} max={10} value={cur.depth} onChange={(depth) => over({ depth })} hint={t('Das AutoBlade stellt sich selbst ein', 'The AutoBlade adjusts itself')} />}
+            <Slider label={t('Durchgänge', 'Passes')} min={1} max={5} value={cur.passes} onChange={(passes) => over({ passes })} />
+          </div>
+          {changed && <button type="button" className="link" onClick={saveOwn}>{t('Als eigenes Material speichern', 'Save as custom material')}</button>}
+        </section>
+        <section>
+          <Toggle label={t('Gespiegelt schneiden', 'Cut mirrored')} hint={t('Nötig bei Flex- und Flockfolie', 'Needed for heat transfer film')} checked={job.mirror} onChange={(mirror) => setJob({ mirror })} />
+          <Toggle label={t('Entgitterrahmen', 'Weeding box')} hint={t('Rahmen um das Motiv, erleichtert das Abziehen', 'A frame that makes peeling easier')} checked={job.weedBox} onChange={(weedBox) => setJob({ weedBox })} />
+          {job.weedBox && <div className="row2 sub"><Num label={t('Rand', 'Margin')} value={job.weedMargin} min={0} max={100} onChange={(weedMargin) => setJob({ weedMargin })} /><Num label={t('Hilfsschnitte alle', 'Helper cuts every')} value={job.weedLines} min={0} max={500} step={5} onChange={(weedLines) => setJob({ weedLines })} /></div>}
+          <Toggle label={t('Passermarken', 'Registration marks')} hint={t('Erst drucken, dann entlang des Drucks schneiden', 'Print first, then cut along the print')} checked={job.regmarks} onChange={(regmarks) => setJob({ regmarks })} />
+          {job.regmarks && <div className="sub"><button type="button" onClick={() => open('/print')}><Printer />{t('Druckbogen drucken', 'Print the sheet')}</button><p className="note">{t('Drucke mit 100 % Größe, ohne „An Seite anpassen“.', 'Print at 100% scale without “fit to page”.')}</p></div>}
+        </section>
+        <section>
+          <header><h3>{t('Prüfung', 'Check')}</h3></header>
+          <ul className="issues">
+            {issues.map((i) => <li key={i.id} className={i.level}>
+              {i.level === 'error' ? <CircleAlert /> : i.level === 'warning' ? <TriangleAlert /> : <Info />}
+              <div><p>{say(i.text)}</p>
+                {i.fix && <button type="button" onClick={() => void dispatch(...i.fix!.commands)}>{say(i.fix.label)}</button>}
+                {i.objects?.length ? <button type="button" className="link" onClick={() => { ui.set({ mode: 'design', tool: 'select' }); select(i.objects!); }}>{t('Zeigen', 'Show')}</button> : null}
+              </div></li>)}
+            {!issues.some((i) => i.level !== 'info') && <li className="good"><CircleCheck /><div><p>{t('Alles in Ordnung.', 'Everything looks good.')}</p></div></li>}
+          </ul>
+        </section>
+        <TestCut busy={busy} cur={cur} over={over} />
+      </fieldset>
+      <CutBar plan={plan} blocked={blocked} />
+    </aside>
+  );
+}
+
+function TestCut({ busy, cur, over }: { busy: boolean; cur: CutSettings; over: (p: Partial<CutSettings>) => void }) {
+  const { testCells, job } = app.use();
+  const cells = testCells.length > 1 && job.phase === 'done' ? testCells : [], cols = Math.max(0, ...cells.map((c) => c.col)) + 1;
+  return (
+    <section>
+      <header><h3>{t('Testschnitt', 'Test cut')}</h3></header>
+      {cells.length ? <>
+        <p className="note">{t('Welches Kästchen lässt sich sauber abziehen, ohne dass der Träger angeschnitten ist? Tippe es an.', 'Which square peels cleanly without cutting the backing? Tap it.')}</p>
+        <div className="matrix" style={{ gridTemplateColumns: `repeat(${cols}, 1fr)` }}>{cells.map((c) => <button type="button" key={`${c.row}-${c.col}`} className={c.force === cur.force && c.speed === cur.speed ? 'on' : ''} onClick={() => over({ force: c.force, speed: c.speed })}><svg viewBox="0 0 10 10" aria-hidden><path d="M.5 .5h9v9h-9ZM5 2.5 7.5 7.5H2.5Z" /></svg>{t('Kraft', 'Force')} {c.force}<small>{t('Tempo', 'Speed')} {c.speed}</small></button>)}</div>
+      </> : <p className="note">{t('Schneidet oben links auf dem Material. Lohnt sich bei jeder neuen Rolle.', 'Cuts in the top left corner. Worth it for every new roll.')}</p>}
+      <div className="acts"><button type="button" disabled={busy} onClick={() => void act('cut', { kind: 'test' })}>{t('Ein Kästchen', 'Single square')}</button><button type="button" disabled={busy} onClick={() => void act('cut', { kind: 'matrix' })}>{t('Einstellungen vergleichen', 'Compare settings')}</button></div>
+    </section>
+  );
+}
+
+function CutBar({ plan, blocked }: { plan: Plan; blocked: boolean }) {
+  const { machine: m, job, pausing, config } = app.use(), { sim, playing } = ui.use();
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => { if (job.phase !== 'running') return; const i = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(i); }, [job.phase]);
+  // Play the simulation at about ten times real speed
+  useEffect(() => {
+    if (!playing) return;
+    let last = performance.now(), raf = 0;
+    const len = Math.max(3, Math.min(25, plan.stats.seconds / 10));
+    const tick = (n: number) => { const v = (ui.get().sim ?? 0) + (n - last) / 1000 / len; last = n; if (v >= 1) { ui.set({ sim: null, playing: false }); return; } ui.set({ sim: v }); raf = requestAnimationFrame(tick); };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [playing, plan]);
+
+  if (job.phase !== 'idle') {
+    const pct = Math.round(job.progress * 100), finished = ['done', 'cancelled', 'error'].includes(job.phase);
+    const el = job.startedAt ? (now - job.startedAt) / 1000 : 0, left = job.progress > 0.08 ? (el / job.progress) * (1 - job.progress) : null;
+    const title = { registering: t('Suche Passermarken', 'Looking for registration marks'), running: pausing ? t('Hält nach dieser Form an', 'Pausing after this shape') : t('Schneidet', 'Cutting'), paused: t('Angehalten', 'Paused'), toolchange: job.needs === 'blade' ? t('Bitte Messer einsetzen', 'Please insert the blade') : t('Bitte Stift einsetzen', 'Please insert the pen'), done: t('Fertig geschnitten', 'Finished cutting'), cancelled: t('Abgebrochen', 'Cancelled'), error: t('Es gab ein Problem', 'Something went wrong') }[job.phase];
+    return (
+      <div className={`cutbar ${job.phase}`} role="status">
+        <div className="job-head"><b>{title}</b>{!finished && job.phase !== 'registering' && <span>{pct} %{left !== null && job.phase === 'running' ? ` · ${t('noch', 'about')} ${duration(left)}` : ''}</span>}</div>
+        {!finished && <progress max={1} value={job.phase === 'registering' ? undefined : job.progress} />}
+        {job.error && <p className="note">{pickLang(job.error)}</p>}
+        {job.phase === 'done' && <p className="note">{t('Prüfe den Schnitt, bevor du das Material auswirfst.', 'Check the cut before you unload the material.')}</p>}
+        <div className="acts">
+          {job.phase === 'running' && <button type="button" onClick={() => void act('pause')} disabled={pausing}><Pause />{t('Anhalten', 'Pause')}</button>}
+          {(job.phase === 'paused' || job.phase === 'toolchange') && <button type="button" className="primary" onClick={() => void act('resume')}><Play />{t('Weiter', 'Continue')}</button>}
+          {finished ? <button type="button" onClick={() => void act('dismiss')}><X />{t('Schließen', 'Close')}</button> : <button type="button" className="danger" onClick={() => void act('cancel')}><Square />{t('Abbrechen', 'Cancel')}</button>}
+        </div>
+      </div>
+    );
+  }
+  const why = m.status === 'offline' ? t('Schalte die Cameo ein und verbinde sie per USB.', 'Turn on the Cameo and connect it by USB.') : m.status === 'no-permission' ? t('Linux verweigert den Zugriff auf die Cameo. Anleitung in den Einstellungen.', 'Linux denies access to the Cameo. See settings for help.') : m.status === 'unloaded' ? t('Lege das Material ein und drücke an der Cameo auf Laden.', 'Insert the material and press load on the Cameo.') : m.status === 'moving' ? t('Die Cameo bewegt sich noch.', 'The Cameo is still moving.') : null;
+  return (
+    <div className="cutbar">
+      <div className="simrow">
+        <button type="button" className="icon-btn" aria-label={playing ? t('Vorschau anhalten', 'Pause preview') : t('Schnitt vorab ansehen', 'Preview the cut')} title={t('Schnitt vorab ansehen', 'Preview the cut')} disabled={!plan.steps.length} onClick={() => ui.set({ playing: !playing, sim: sim ?? 0 })}>{playing ? <Pause /> : <Play />}</button>
+        <input type="range" aria-label={t('Vorschau', 'Preview')} min={0} max={1000} value={(sim ?? 1) * 1000} onChange={(e) => { const v = Number(e.target.value) / 1000; ui.set({ sim: v >= 1 ? null : v, playing: false }); }} />
+      </div>
+      <p className="estimate">{t('etwa', 'about')} <b>{duration(plan.stats.seconds)}</b> · {(plan.stats.cutLength / 1000).toFixed(1).replace('.', t(',', '.'))} m · {plan.stats.shapes} {t('Linien', 'lines')}</p>
+      {why && <p className="note">{why}{(m.status === 'offline' || m.status === 'no-permission') && !config?.simulator && <> <button type="button" className="link" onClick={() => ui.set({ dialog: 'settings' })}>{t('Hilfe', 'Help')}</button></>}</p>}
+      <button type="button" className="go" disabled={blocked || !!why} onClick={() => { ui.set({ sim: null, playing: false }); void act('cut', { kind: 'cut' }); }}><Scissors />{t('Jetzt schneiden', 'Cut now')}</button>
+    </div>
+  );
+}

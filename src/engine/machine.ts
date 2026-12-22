@@ -1,0 +1,183 @@
+import { EventEmitter } from 'node:events';
+import { setTimeout as sleep } from 'node:timers/promises';
+import type { Plan } from '../core/plan';
+import type { Pt } from '../core/types';
+import { encode, homeCommands, INIT, packets, pathCommands, REG_FOUND, regmarkCommands, setupCommands, STATUS, toolCommands, TOOLS, VERSION } from '../core/gpgl';
+import { findDevice, PermissionError, Simulator, type Transport } from './transport';
+
+export type MachineStatus = 'offline' | 'no-permission' | 'ready' | 'moving' | 'unloaded' | 'paused' | 'cancelled';
+export type JobPhase = 'idle' | 'registering' | 'running' | 'paused' | 'toolchange' | 'done' | 'cancelled' | 'error';
+export interface MachineState { status: MachineStatus; model: string; kind: Transport['kind'] | null; version: string; tool: string | null; problem?: string }
+export interface JobState { phase: JobPhase; progress: number; label: string; step: number; steps: number; error?: string; startedAt?: number; needs?: 'pen' | 'blade' }
+
+const TOOL_NAMES: Record<string, string> = { 0: 'empty', 1: 'ratchet', 2: 'autoblade', 3: 'deepcut', 4: 'kraft', 5: 'rotary', 7: 'pen', 255: 'error' };
+const STATES: Record<string, MachineStatus> = { 0: 'ready', 1: 'moving', 2: 'unloaded', 3: 'paused', 4: 'cancelled' };
+class Cancelled extends Error {}
+
+export class Machine extends EventEmitter {
+  state: MachineState = { status: 'offline', model: '', kind: null, version: '', tool: null };
+  job: JobState = { phase: 'idle', progress: 0, label: '', step: 0, steps: 0 };
+  private link: Transport | null = null;
+  private timer?: NodeJS.Timeout;
+  private polling = false;
+  private wantCancel = false;
+  private wantPause = false;
+  private resumeStep: (() => void) | null = null;
+
+  constructor(private connect: () => Promise<Transport | null> = findDevice, private pollMs = 1500) { super(); }
+
+  start() { this.timer ??= setInterval(() => void this.poll(), this.pollMs); void this.poll(); }
+  async stop() { clearInterval(this.timer); this.timer = undefined; if (this.busy) await this.cancel(); await this.drop(); }
+  get busy() { return ['registering', 'running', 'paused', 'toolchange'].includes(this.job.phase); }
+
+  /** Switches between real hardware and the simulator. */
+  async setSource(connect: () => Promise<Transport | null>) {
+    if (this.busy) throw new Error('Während des Schneidens nicht möglich / not possible while cutting');
+    this.connect = connect;
+    await this.drop();
+    this.setState({ status: 'offline', model: '', kind: null, version: '', tool: null });
+    await this.poll();
+  }
+
+  private setState(p: Partial<MachineState>) {
+    const next = { ...this.state, ...p };
+    if (JSON.stringify(next) !== JSON.stringify(this.state)) { this.state = next; this.emit('change'); }
+  }
+  private setJob(p: Partial<JobState>) { this.job = { ...this.job, ...p }; this.emit('change'); }
+  private async drop() { const l = this.link; this.link = null; await l?.close().catch(() => {}); }
+
+  async poll() {
+    if (this.polling || this.busy) return;
+    this.polling = true;
+    try {
+      if (!this.link) {
+        this.link = await this.connect();
+        if (!this.link) return this.setState({ status: 'offline', model: '', kind: null, problem: undefined });
+        const { model, kind } = this.link;
+        await this.link.write(INIT);
+        this.setState({ model, kind, problem: undefined, version: (await this.ask(VERSION, 3000)) ?? '' });
+      }
+      await this.readTool();
+      this.setState({ status: await this.status() });
+    } catch (e) {
+      await this.drop();
+      this.setState(e instanceof PermissionError ? { status: 'no-permission', model: e.message, kind: null, tool: null } : { status: 'offline', kind: null, tool: null, problem: String((e as Error).message ?? e) });
+    } finally { this.polling = false; }
+  }
+  /** Replies may arrive glued together; only the last complete one counts. */
+  private async ask(q: string, ms = 2000): Promise<string | null> {
+    if (!this.link) throw new Error('Keine Verbindung zur Maschine / not connected');
+    await this.link.write(q);
+    const r = await this.link.read(ms);
+    return r ? r.split('\x03').filter((x) => x !== '').pop() ?? null : null;
+  }
+  private async status(): Promise<MachineStatus> {
+    for (let i = 0; i < 3; i++) { const r = await this.ask(STATUS); if (r !== null && STATES[r.trim()]) return STATES[r.trim()]; }
+    throw new Error('Maschine antwortet nicht / machine does not respond');
+  }
+  private async readTool() {
+    const r = await this.ask(TOOLS, 1000), first = r?.split(',')[0].trim();
+    this.setState({ tool: first !== undefined ? TOOL_NAMES[first] ?? null : null });
+  }
+
+  async run(plan: Plan): Promise<void> {
+    if (this.busy) throw new Error('Es läuft bereits ein Auftrag / a job is already running');
+    if (!this.link) throw new Error('Keine Maschine verbunden / no machine connected');
+    if (!plan.steps.length) throw new Error('Nichts zu schneiden / nothing to cut');
+    this.wantCancel = this.wantPause = false;
+    this.setJob({ phase: plan.regmarks ? 'registering' : 'running', progress: 0, label: '', step: 0, steps: plan.steps.length, error: undefined, needs: undefined, startedAt: Date.now() });
+    while (this.polling) await sleep(10);
+    const link = this.link;
+    try {
+      if (!link) throw new Error('Keine Verbindung zur Maschine / not connected');
+      await link.write(INIT);
+      await this.ready(true);
+      await this.readTool();
+      await link.write(encode(setupCommands(plan.mat)));
+      let origin: Pt = [0, 0];
+      if (plan.regmarks) {
+        await link.write(encode(regmarkCommands(plan.regmarks)));
+        // Status queries would mix with the search result, so this waits for the reply alone.
+        let reply: string | null = null;
+        for (const end = Date.now() + 40000; !reply && Date.now() < end;) { this.check(); reply = await link.read(1000); }
+        if (reply !== REG_FOUND) throw new Error('Passermarken nicht gefunden. Prüfe Druckgröße (100 %), Position auf der Matte und Licht. / Registration marks not found. Check print scale (100%), position on the mat and lighting.');
+        origin = [plan.regmarks.inset, plan.regmarks.inset];
+        this.setJob({ phase: 'running' });
+      }
+      const total = plan.steps.reduce((s, x) => s + x.paths.length, 0) || 1;
+      let sent = 0;
+      for (const [i, step] of plan.steps.entries()) {
+        if (i && plan.steps[i - 1].kind !== step.kind) {
+          await this.ready();
+          await link.write(encode(['M0,0']));
+          await this.hold({ phase: 'toolchange', needs: step.kind });
+          await this.readTool();
+          this.setJob({ phase: 'running', needs: undefined });
+        }
+        this.setJob({ step: i + 1, label: step.name });
+        const auto = this.state.tool === null || this.state.tool === 'autoblade' || this.state.tool === 'empty';
+        const cmds = [...toolCommands(step.settings, step.kind, auto), ...pathCommands(step.paths, origin)];
+        const send = async (p: string) => {
+          await link.write(p);
+          sent += (p.match(/M/g) ?? []).length;
+          await this.ready();
+          this.setJob({ progress: Math.min(1, sent / total) });
+        };
+        for (let p of packets(cmds)) {
+          this.check();
+          // The tool is only up before a move or a tool selection, so a pause splits the packet there.
+          const at = this.wantPause ? /(?<=^|\x03)[MJ]/.exec(p)?.index : undefined;
+          if (at !== undefined) {
+            if (at) await send(p.slice(0, at));
+            p = p.slice(at);
+            await this.ready();
+            await this.hold({ phase: 'paused' });
+            this.wantPause = false;
+            this.setJob({ phase: 'running' });
+          }
+          await send(p);
+        }
+      }
+      await link.write(encode(homeCommands()));
+      await this.ready();
+      this.setJob({ phase: 'done', progress: 1 });
+    } catch (e) {
+      const cancelled = e instanceof Cancelled;
+      // Flush the plotter's buffer and lift the tool before anything else.
+      await link?.write(INIT + encode(homeCommands())).catch(() => {});
+      this.setJob({ phase: cancelled ? 'cancelled' : 'error', error: cancelled ? undefined : (e as Error).message, needs: undefined });
+      if (!cancelled) { await this.drop(); throw e; }
+    }
+  }
+  /** Waits for resume() or cancel(). Listening starts before the phase is announced, so neither can get lost. */
+  private async hold(job: Partial<JobState>) {
+    this.check();
+    const resumed = new Promise<void>((r) => { this.resumeStep = r; });
+    this.setJob(job);
+    await resumed;
+    this.check();
+  }
+  private check() { if (this.wantCancel) throw new Cancelled(); }
+  /** `fresh`: a cancel state left over from the previous job must not abort the new one. */
+  private async ready(fresh = false) {
+    for (;;) {
+      this.check();
+      const s = await this.status();
+      this.setState({ status: s });
+      if (s === 'ready' || (fresh && s === 'cancelled')) return;
+      if (s === 'cancelled') throw new Cancelled();
+      await sleep(40);
+    }
+  }
+  pause() { if (this.job.phase === 'running') { this.wantPause = true; this.emit('change'); } }
+  get pausing() { return this.wantPause; }
+  resume() { this.wantPause = false; const r = this.resumeStep; this.resumeStep = null; r?.(); }
+  async cancel() {
+    if (!this.busy) return;
+    this.wantCancel = true;
+    this.resume();
+    for (let i = 0; i < 100 && this.busy; i++) await sleep(50);
+  }
+  dismiss() { if (!this.busy) this.setJob({ phase: 'idle', progress: 0, error: undefined }); }
+}
+export const simulatorSource = (scale = 1) => { const s = new Simulator(scale); return async () => s; };

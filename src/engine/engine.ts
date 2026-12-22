@@ -1,0 +1,235 @@
+import { EventEmitter } from 'node:events';
+import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import jpeg from 'jpeg-js';
+import { PNG } from 'pngjs';
+import type { Doc } from '../core/types';
+import { applyCommand, emptyDoc, newId, CommandError, type Command, type NewObject } from '../core/commands';
+import { boxOfContours, mul, translate, unionBox } from '../core/geometry';
+import { buildPlan, buildTestPlan, type TestCell } from '../core/plan';
+import { planToGpgl } from '../core/gpgl';
+import { preflight } from '../core/preflight';
+import type { Material } from '../core/materials';
+import { importSvg, type ImportResult } from '../core/svg-import';
+import { importDxf } from '../core/dxf-import';
+import { trace, type TraceOptions } from '../core/trace';
+import { FontLibrary } from './fonts';
+import { Machine, simulatorSource } from './machine';
+import { findDevice } from './transport';
+import { CONFIG_DIR, DATA_DIR } from './paths';
+
+export interface Config {
+  custom: Material[];
+  simulator: boolean;
+  /** What an AI client may do with the real blade */
+  aiCut: 'ask' | 'allow' | 'never';
+  lang: 'de' | 'en' | null;
+  theme: 'light' | 'dark' | null;
+}
+export interface CutRequest { id: string; kind: 'cut' | 'test' | 'matrix'; by: string }
+export interface ImportOptions { layerMode?: 'single' | 'colors'; trace?: Omit<TraceOptions, 'width'>; asImage?: boolean; width?: number }
+
+const DEFAULTS: Config = { custom: [], simulator: false, aiCut: 'ask', lang: null, theme: null };
+const readJson = <T,>(f: string): T | null => { try { return JSON.parse(readFileSync(f, 'utf8')) as T; } catch { return null; } };
+function writeJson(dir: string, name: string, data: unknown) {
+  mkdirSync(dir, { recursive: true, mode: 0o700 });
+  // Write then rename, so a crash can never leave half a file behind.
+  writeFileSync(join(dir, `${name}.tmp`), JSON.stringify(data));
+  renameSync(join(dir, `${name}.tmp`), join(dir, name));
+}
+
+/** The one owner of the document. Windows and AI clients are equal guests that send commands. */
+export class Engine extends EventEmitter {
+  doc: Doc;
+  revision = 0;
+  dirty = false;
+  config: Config;
+  request: CutRequest | null = null;
+  testCells: TestCell[] = [];
+  /** What the current or last job was, so that the window can follow a real cut on the canvas */
+  running: CutRequest['kind'] = 'cut';
+  /** Number of open windows that could show a confirmation */
+  viewers = 0;
+  readonly fonts = new FontLibrary();
+  readonly machine: Machine;
+  private past: Doc[] = [];
+  private future: Doc[] = [];
+  private saveTimer?: NodeJS.Timeout;
+  private answer: ((ok: boolean) => void) | null = null;
+
+  constructor(opts: { machine?: Machine; restore?: boolean } = {}) {
+    super();
+    this.config = { ...DEFAULTS, ...readJson<Partial<Config>>(join(CONFIG_DIR, 'config.json')) };
+    const saved = opts.restore === false ? null : readJson<Doc>(join(DATA_DIR, 'autosave.json'));
+    this.doc = saved && isDoc(saved) ? saved : emptyDoc();
+    this.machine = opts.machine ?? new Machine(this.config.simulator ? simulatorSource() : findDevice);
+    this.machine.on('change', () => this.emit('machine'));
+  }
+
+  private commit(doc: Doc) {
+    this.past.push(this.doc);
+    if (this.past.length > 200) this.past.shift();
+    this.future = [];
+    this.set(doc);
+  }
+  private set(doc: Doc, dirty = true) {
+    this.doc = doc; this.dirty = dirty; this.revision++;
+    clearTimeout(this.saveTimer);
+    this.saveTimer = setTimeout(() => this.flush(), 800);
+    this.saveTimer.unref();
+    this.emit('doc');
+  }
+  flush() { clearTimeout(this.saveTimer); try { writeJson(DATA_DIR, 'autosave.json', this.doc); } catch (e) { console.error('autosave:', (e as Error).message); } }
+
+  /** Several commands count as a single undo step and are applied all or nothing. */
+  dispatch(cmds: Command | Command[]): { created: string[]; notes: string[] } {
+    let doc = this.doc;
+    const created: string[] = [], notes: string[] = [];
+    for (const c of Array.isArray(cmds) ? cmds : [cmds]) {
+      const r = applyCommand(doc, c, { layoutText: this.fonts.layout });
+      doc = r.doc; created.push(...r.created);
+      if (r.note) notes.push(r.note);
+    }
+    this.commit(doc);
+    return { created, notes };
+  }
+  undo() { const d = this.past.pop(); if (d) { this.future.push(this.doc); this.set(d); } return !!d; }
+  redo() { const d = this.future.pop(); if (d) { this.past.push(this.doc); this.set(d); } return !!d; }
+  get history() { return { undo: this.past.length > 0, redo: this.future.length > 0 }; }
+
+  newDoc(name?: string) { this.commit({ ...emptyDoc(name), job: { ...this.doc.job, overrides: undefined } }); this.dirty = false; }
+  openDoc(data: unknown) {
+    if (!isDoc(data)) throw new CommandError('Das ist keine Klinge-Datei / not a Klinge project');
+    this.commit(data); this.dirty = false;
+  }
+  markSaved() { this.dirty = false; this.emit('doc'); }
+
+  setConfig(p: Partial<Config>) {
+    const sim = this.config.simulator;
+    if (p.simulator !== undefined && p.simulator !== sim && this.machine.busy) throw new Error('Während des Schneidens nicht möglich / not possible while cutting');
+    this.config = { ...this.config, ...p };
+    writeJson(CONFIG_DIR, 'config.json', this.config);
+    this.emit('machine');
+    if (this.config.simulator !== sim) void this.machine.setSource(this.config.simulator ? simulatorSource() : findDevice);
+  }
+
+  /** SVG, DXF and pixel images. Everything lands on the sheet, scaled down only if it would not fit. */
+  importFile(name: string, data: Buffer, o: ImportOptions = {}): { created: string[]; warnings: string[] } {
+    const ext = name.toLowerCase().split('.').pop() ?? '', title = name.replace(/^.*[\\/]/, '').replace(/\.\w+$/, '');
+    const { media, regmarks, regInset } = this.doc.job, pad = regmarks ? regInset + 2 : 5;
+    let res: ImportResult, objects: NewObject[] = [], single = false;
+    if (ext === 'svg') res = importSvg(data.toString('utf8'));
+    else if (ext === 'dxf') res = importDxf(data.toString('utf8'));
+    else if (['png', 'jpg', 'jpeg'].includes(ext)) {
+      const img = ext === 'png' ? PNG.sync.read(data) : jpeg.decode(data, { useTArray: true, maxMemoryUsageInMB: 1024 });
+      const width = o.width ?? Math.min(100, media.w - 2 * pad);
+      if (o.asImage) {
+        const layer = this.doc.layers.find((l) => l.action === 'print');
+        const h = (width * img.height) / img.width, id = layer?.id;
+        const cmds: Command[] = id ? [] : [{ type: 'layer.add', layer: { name: 'Druck', color: '#5b6470', action: 'print' } }];
+        const image: NewObject = { type: 'image', name: title, layerId: id, matrix: [1, 0, 0, 1, (media.w - width) / 2, Math.max(pad, (media.h - h) / 2)], image: { href: `data:image/${ext === 'png' ? 'png' : 'jpeg'};base64,${data.toString('base64')}`, w: width, h } };
+        if (cmds.length) return { created: this.addOnNewLayers(cmds, [{ ...image, layerId: '0' }]), warnings: [] };
+        return { created: this.dispatch({ type: 'add', objects: [image] }).created, warnings: [] };
+      }
+      const items = trace(img, { mode: 'silhouette', ...o.trace, width });
+      res = { items: items.map((i) => ({ ...i, name: title })), width, height: (width * img.height) / img.width, warnings: [] };
+      single = o.trace?.mode !== 'colors';
+    } else throw new CommandError(`Dateityp .${ext} wird nicht unterstützt (SVG, DXF, PNG, JPG) / unsupported file type`);
+    if (!res.items.length) throw new CommandError('Keine Konturen gefunden / no outlines found');
+
+    const box = unionBox(res.items.map((i) => boxOfContours(i.contours)))!;
+    const mw = media.w - 2 * pad, mh = media.h - 2 * pad, warnings = [...res.warnings];
+    let k = Math.min(1, mw / box.w, mh / box.h);
+    if (!Number.isFinite(k)) k = 1;
+    if (k < 1) warnings.push('scaled');
+    const inPlace = k === 1 && box.x >= 0 && box.y >= 0 && box.x + box.w <= media.w && box.y + box.h <= media.h && (ext === 'svg');
+    const m = inPlace ? translate(0, 0) : mul(translate(pad + (mw - box.w * k) / 2, pad + (mh - box.h * k) / 2), [k, 0, 0, k, -box.x * k, -box.y * k]);
+    const colors = [...new Set(res.items.map((i) => i.color))];
+    const split = !single && (o.layerMode ?? 'colors') === 'colors' && colors.length > 1 && colors.length <= 12;
+    const groupId = res.items.length > 1 && !split ? newId('g') : undefined;
+    objects = res.items.map((i) => ({ type: 'path', name: i.name || title, matrix: m, contours: i.contours, groupId, layerId: split ? String(colors.indexOf(i.color)) : undefined }));
+    if (!split) return { created: this.dispatch({ type: 'add', objects }).created, warnings };
+    return { created: this.addOnNewLayers(colors.map((c) => ({ type: 'layer.add', layer: { name: colorName(c), color: c === '#ffffff' ? '#9aa3ad' : c } })), objects), warnings };
+  }
+  /** Objects reference the new layers by position because their ids do not exist yet. */
+  private addOnNewLayers(cmds: Command[], objects: NewObject[]): string[] {
+    const ctx = { layoutText: this.fonts.layout }, ids: string[] = [];
+    let doc = this.doc;
+    for (const c of cmds) { const r = applyCommand(doc, c, ctx); doc = r.doc; ids.push(...r.created); }
+    const r = applyCommand(doc, { type: 'add', objects: objects.map((o) => ({ ...o, layerId: ids[Number(o.layerId)] })) }, ctx);
+    this.commit(r.doc);
+    return r.created;
+  }
+
+  check() { return preflight(this.doc, this.config.custom); }
+  plan() { return buildPlan(this.doc, this.config.custom); }
+  gpgl() { return planToGpgl(this.plan()); }
+
+  /** Starts in the background; progress arrives through the machine state. */
+  cut(kind: CutRequest['kind'] = 'cut') {
+    if (kind === 'cut') {
+      const stop = this.check().find((i) => i.level === 'error');
+      if (stop) throw new CommandError(`${stop.text.de} / ${stop.text.en}`);
+      this.launch(this.plan(), kind);
+      return;
+    }
+    const { w, h } = this.doc.job.media, t = buildTestPlan(this.doc, this.config.custom, kind === 'matrix', [5, 5]);
+    const b = t.plan.bounds!;
+    if (b.x + b.w > w || b.y + b.h > h) throw new CommandError('Das Material ist zu klein für den Test / the material is too small for the test');
+    this.testCells = t.cells;
+    this.launch(t.plan, kind);
+  }
+  private launch(plan: ReturnType<Engine['plan']>, kind: CutRequest['kind']) {
+    const { state } = this.machine;
+    if (this.machine.busy) throw new Error('Es läuft bereits ein Auftrag / a job is already running');
+    if (state.kind === null) throw new Error('Keine Maschine verbunden / no machine connected');
+    if (state.status === 'unloaded') throw new Error('Bitte erst Material einlegen / load material first');
+    this.running = kind;
+    this.machine.run(plan).catch((e: Error) => console.error('cut:', e.message));
+  }
+
+  /** An AI client never moves the blade without a person saying yes, unless that person changed the setting. */
+  async requestCut(kind: CutRequest['kind'], by: string, timeoutMs = 120000): Promise<'started' | 'denied' | 'timeout'> {
+    if (this.config.aiCut === 'never') throw new Error('Schneiden per KI ist in den Einstellungen gesperrt / cutting by AI is disabled in the settings');
+    if (kind === 'cut') { const stop = this.check().find((i) => i.level === 'error'); if (stop) throw new CommandError(`${stop.text.de} / ${stop.text.en}`); }
+    if (this.config.aiCut === 'ask') {
+      if (!this.viewers) throw new Error('Kein Klinge-Fenster offen, das den Schnitt bestätigen könnte / no Klinge window is open to confirm the cut');
+      if (this.request) throw new Error('Es wartet bereits eine Anfrage / another request is pending');
+      const revision = this.revision;
+      this.request = { id: newId('r'), kind, by };
+      this.emit('machine');
+      const r = await new Promise<boolean | null>((res) => {
+        const t = setTimeout(() => res(null), timeoutMs);
+        this.answer = (ok) => { clearTimeout(t); res(ok); };
+      });
+      this.request = null; this.answer = null;
+      this.emit('machine');
+      if (r === null) return 'timeout';
+      if (!r) return 'denied';
+      // The person approved what was on screen, not whatever was changed since.
+      if (revision !== this.revision) throw new Error('Der Entwurf wurde nach der Anfrage geändert / the design changed after the request');
+    }
+    this.cut(kind);
+    return 'started';
+  }
+  answerRequest(id: string, ok: boolean) { if (this.request?.id === id) this.answer?.(ok); }
+
+  async close() { this.flush(); this.answer?.(false); await this.machine.stop(); }
+}
+
+export function isDoc(d: unknown): d is Doc {
+  const x = d as Doc;
+  return !!x && x.version === 1 && Array.isArray(x.layers) && x.layers.length > 0 && Array.isArray(x.objects) && !!x.job?.media
+    && x.objects.every((o) => Array.isArray(o.matrix) && o.matrix.length === 6 && o.matrix.every(Number.isFinite) && Array.isArray(o.contours)
+      // Pictures must travel inside the file; links could make the app fetch or read something else.
+      && (o.type !== 'image' || /^data:image\/(png|jpeg);base64,/.test(o.image?.href)));
+}
+
+/** Readable layer names for imported colours; people can rename them. */
+function colorName(hex: string): string {
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255), hi = Math.max(r, g, b), lo = Math.min(r, g, b), d = hi - lo;
+  if (d < 0.12) return hi < 0.25 ? 'Schwarz' : hi > 0.9 ? 'Weiß' : 'Grau';
+  const h = 60 * (hi === r ? ((g - b) / d + 6) % 6 : hi === g ? (b - r) / d + 2 : (r - g) / d + 4);
+  if (h >= 15 && h < 45 && hi < 0.65) return 'Braun';
+  return ([[15, 'Rot'], [45, 'Orange'], [70, 'Gelb'], [165, 'Grün'], [195, 'Türkis'], [255, 'Blau'], [290, 'Violett'], [340, 'Pink'], [361, 'Rot']] as const).find(([m]) => h < m)![1];
+}

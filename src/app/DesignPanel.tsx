@@ -1,0 +1,178 @@
+import { useEffect, useRef, useState } from 'react';
+import {
+  AlignCenterHorizontal, AlignCenterVertical, AlignEndHorizontal, AlignEndVertical, AlignStartHorizontal, AlignStartVertical, AlignHorizontalSpaceAround, AlignVerticalSpaceAround,
+  Combine, Copy, Eye, EyeOff, FlipHorizontal2, FlipVertical2, Grid3x3, Group, Lock, LockOpen, PackageOpen, Plus, Split, SquaresExclude, SquaresIntersect, SquaresSubtract, SquareDashedBottom, Trash2, Ungroup, Blocks, Focus, TextAlignStart, TextAlignCenter, TextAlignEnd,
+} from 'lucide-react';
+import type { DesignObject, Layer, LayerAction, ShapeParams, TextParams } from '../core/types';
+import { matrixAngle, mul, rotateAbout, scaleAbout, translate } from '../core/geometry';
+import { selectionBox, units, type Edge } from '../core/commands';
+import { app, dispatch, t } from './api';
+import { run, select, ui } from './ui';
+import { IconBtn, Num, Slider, Toggle } from './controls';
+
+export const ACTIONS: Record<LayerAction, () => string> = { cut: () => t('Schneiden', 'Cut'), perforate: () => t('Perforieren', 'Perforate'), pen: () => t('Zeichnen', 'Draw'), print: () => t('Nur drucken', 'Print only') };
+
+export function DesignPanel() {
+  const doc = app.use().doc!, { sel } = ui.use();
+  const objs = doc.objects.filter((o) => sel.includes(o.id));
+  return (
+    <aside className="panel" aria-label={t('Eigenschaften', 'Properties')}>
+      <Layers />
+      {objs.length ? <Selection objs={objs} /> : <Sheet />}
+    </aside>
+  );
+}
+
+function Layers() {
+  const { layers, objects } = app.use().doc!, u = ui.use();
+  const current = layers.find((l) => l.id === u.layer) ?? layers[0];
+  const pick = (l: Layer) => { ui.set({ layer: l.id }); if (u.sel.length) void dispatch({ type: 'update', ids: u.sel, patch: { layerId: l.id } }); };
+  return (
+    <section>
+      <header><h3>{t('Ebenen', 'Layers')}</h3><IconBtn label={t('Neue Ebene', 'New layer')} onClick={async () => { const [id] = await dispatch({ type: 'layer.add', layer: { name: t(`Ebene ${layers.length + 1}`, `Layer ${layers.length + 1}`) } }); if (id) ui.set({ layer: id }); }}><Plus /></IconBtn></header>
+      <ul className="layers">
+        {layers.map((l) => {
+          const n = objects.filter((o) => o.layerId === l.id).length;
+          return (
+            <li key={l.id} className={`${l === current ? 'on' : ''}${l.visible ? '' : ' off'}`}>
+              <input type="color" value={l.color} aria-label={t('Farbe', 'Colour')} onChange={(e) => void dispatch({ type: 'layer.update', id: l.id, patch: { color: e.target.value } })} />
+              <button type="button" className="layer-name" title={u.sel.length ? t('Auswahl auf diese Ebene legen', 'Move selection to this layer') : undefined} onClick={() => pick(l)} onDoubleClick={() => { const name = prompt(t('Name der Ebene', 'Layer name'), l.name); if (name) void dispatch({ type: 'layer.update', id: l.id, patch: { name } }); }}>{l.name}<small>{n}</small></button>
+              <select aria-label={t('Aktion der Ebene', 'Layer action')} value={l.action} onChange={(e) => void dispatch({ type: 'layer.update', id: l.id, patch: { action: e.target.value as LayerAction } })}>{Object.entries(ACTIONS).map(([k, f]) => <option key={k} value={k}>{f()}</option>)}</select>
+              <IconBtn label={l.locked ? t('Entsperren', 'Unlock') : t('Sperren', 'Lock')} onClick={() => void dispatch({ type: 'layer.update', id: l.id, patch: { locked: !l.locked } })}>{l.locked ? <Lock /> : <LockOpen className="faint" />}</IconBtn>
+              <IconBtn label={l.visible ? t('Ausblenden', 'Hide') : t('Einblenden', 'Show')} onClick={() => void dispatch({ type: 'layer.update', id: l.id, patch: { visible: !l.visible } })}>{l.visible ? <Eye /> : <EyeOff />}</IconBtn>
+            </li>
+          );
+        })}
+      </ul>
+      {layers.length > 1 && !objects.some((o) => o.layerId === current.id) && <button type="button" className="link" onClick={() => void dispatch({ type: 'layer.delete', id: current.id })}>{t(`Leere Ebene „${current.name}“ löschen`, `Delete empty layer “${current.name}”`)}</button>}
+    </section>
+  );
+}
+
+function Sheet() {
+  const { job } = app.use().doc!;
+  return (
+    <section>
+      <header><h3>{t('Material', 'Material')}</h3></header>
+      <SheetSize />
+      <p className="note">{t('Wähle ein Objekt, um es zu bearbeiten. Mit gedrückter Leertaste verschiebst du die Ansicht, mit dem Mausrad zoomst du.', 'Select an object to edit it. Hold space to pan, use the wheel to zoom.')}</p>
+      {job.regmarks && <p className="note">{t('Halte die drei Ecken mit den Passermarken frei.', 'Keep the three corners with the registration marks clear.')}</p>}
+    </section>
+  );
+}
+export function SheetSize() {
+  const { job } = app.use().doc!, set = (w: number, h: number) => void dispatch({ type: 'job', patch: { media: { w, h } } });
+  const presets: [string, number, number][] = [['A4', 210, 297], ['A4 ↔', 297, 210], ['12 × 12″', 304.8, 304.8], ['12 × 24″', 304.8, 609.6]];
+  return <>
+    <div className="row2"><Num label={t('Breite', 'Width')} value={job.media.w} min={10} max={600} onChange={(v) => set(v, job.media.h)} /><Num label={t('Länge', 'Length')} value={job.media.h} min={10} max={3000} onChange={(v) => set(job.media.w, v)} /></div>
+    <div className="chips">{presets.map(([n, w, h]) => <button type="button" key={n} className={job.media.w === w && job.media.h === h ? 'on' : ''} onClick={() => set(w, h)}>{n}</button>)}</div>
+  </>;
+}
+
+function Selection({ objs }: { objs: DesignObject[] }) {
+  const doc = app.use().doc!, ids = objs.map((o) => o.id), b = selectionBox(doc, ids), one = objs.length === 1 ? objs[0] : null, groups = units(objs).length;
+  const [ratio, setRatio] = useState(true);
+  const [gap, setGap] = useState(2), [cols, setCols] = useState(3), [rows, setRows] = useState(3), [off, setOff] = useState(3);
+  const tr = (matrix: Parameters<typeof mul>[0]) => void dispatch({ type: 'transform', ids, matrix });
+  const align = (edge: Edge) => void dispatch({ type: 'align', ids, edge, to: groups > 1 ? 'selection' : 'media' });
+  const { media } = doc.job;
+  return <>
+    {one?.type === 'text' && <TextProps key={one.id} id={one.id} p={one.text} />}
+    {one?.type === 'shape' && <ShapeProps id={one.id} s={one.shape} />}
+    {b && <section>
+      <header><h3>{t('Größe und Lage', 'Size and position')}</h3></header>
+      <div className="row2">
+        <Num label={t('Breite', 'Width')} value={b.w} min={0.1} max={5000} onChange={(v) => { const k = v / b.w; tr(scaleAbout(k, ratio || b.h < 1e-6 ? k : 1, b.x, b.y)); }} disabled={b.w < 1e-6} />
+        <Num label={t('Höhe', 'Height')} value={b.h} min={0.1} max={5000} onChange={(v) => { const k = v / b.h; tr(scaleAbout(ratio || b.w < 1e-6 ? k : 1, k, b.x, b.y)); }} disabled={b.h < 1e-6} />
+        <Num label={t('Links', 'Left')} value={b.x} onChange={(v) => tr(translate(v - b.x, 0))} />
+        <Num label={t('Oben', 'Top')} value={b.y} onChange={(v) => tr(translate(0, v - b.y))} />
+        <Num label={t('Drehung', 'Rotation')} unit="°" value={one ? matrixAngle(one.matrix) : 0} step={1} onChange={(v) => tr(rotateAbout(v - (one ? matrixAngle(one.matrix) : 0), b.x + b.w / 2, b.y + b.h / 2))} />
+        <div className="btn-row end">
+          <IconBtn label={t('Horizontal spiegeln', 'Flip horizontally')} onClick={() => tr(scaleAbout(-1, 1, b.x + b.w / 2, 0))}><FlipHorizontal2 /></IconBtn>
+          <IconBtn label={t('Vertikal spiegeln', 'Flip vertically')} onClick={() => tr(scaleAbout(1, -1, 0, b.y + b.h / 2))}><FlipVertical2 /></IconBtn>
+          <IconBtn label={t('Mittig aufs Material', 'Centre on material')} onClick={() => void dispatch({ type: 'align', ids, edge: 'center', to: 'media' })}><Focus /></IconBtn>
+        </div>
+      </div>
+      <label className="check"><input type="checkbox" checked={ratio} onChange={(e) => setRatio(e.target.checked)} />{t('Seitenverhältnis beibehalten', 'Keep proportions')}</label>
+      <div className="btn-row" role="group" aria-label={t('Ausrichten', 'Align')}>
+        <IconBtn label={t('Links ausrichten', 'Align left')} onClick={() => align('left')}><AlignStartVertical /></IconBtn>
+        <IconBtn label={t('Mittig ausrichten', 'Align centre')} onClick={() => align('hcenter')}><AlignCenterVertical /></IconBtn>
+        <IconBtn label={t('Rechts ausrichten', 'Align right')} onClick={() => align('right')}><AlignEndVertical /></IconBtn>
+        <IconBtn label={t('Oben ausrichten', 'Align top')} onClick={() => align('top')}><AlignStartHorizontal /></IconBtn>
+        <IconBtn label={t('Vertikal mittig ausrichten', 'Align middle')} onClick={() => align('vcenter')}><AlignCenterHorizontal /></IconBtn>
+        <IconBtn label={t('Unten ausrichten', 'Align bottom')} onClick={() => align('bottom')}><AlignEndHorizontal /></IconBtn>
+        <IconBtn label={t('Waagerecht verteilen', 'Distribute horizontally')} disabled={groups < 3} onClick={() => void dispatch({ type: 'distribute', ids, axis: 'x' })}><AlignHorizontalSpaceAround /></IconBtn>
+        <IconBtn label={t('Senkrecht verteilen', 'Distribute vertically')} disabled={groups < 3} onClick={() => void dispatch({ type: 'distribute', ids, axis: 'y' })}><AlignVerticalSpaceAround /></IconBtn>
+      </div>
+    </section>}
+    {(!one || one.type !== 'image') && <section>
+      <header><h3>{t('Form', 'Outline')}</h3></header>
+      <div className="acts">
+        <button type="button" disabled={objs.length < 2} onClick={() => void run({ type: 'boolean', op: 'union', ids })}><Combine />{t('Verschmelzen', 'Weld')}</button>
+        <button type="button" disabled={objs.length < 2} onClick={() => void run({ type: 'boolean', op: 'subtract', ids })}><SquaresSubtract />{t('Abziehen', 'Subtract')}</button>
+        <button type="button" disabled={objs.length < 2} onClick={() => void run({ type: 'boolean', op: 'intersect', ids })}><SquaresIntersect />{t('Schnittmenge', 'Intersect')}</button>
+        <button type="button" disabled={objs.length < 2} onClick={() => void run({ type: 'boolean', op: 'xor', ids })}><SquaresExclude />{t('Ausschließen', 'Exclude')}</button>
+        <button type="button" disabled={objs.every((o) => o.contours.length < 2)} onClick={() => void run({ type: 'split', ids })}><Split />{t('Zerlegen', 'Break apart')}</button>
+        {one?.groupId || (objs.length > 1 && groups === 1) ? <button type="button" onClick={() => void dispatch({ type: 'ungroup', ids })}><Ungroup />{t('Gruppe lösen', 'Ungroup')}</button>
+          : <button type="button" disabled={objs.length < 2} onClick={() => void dispatch({ type: 'group', ids })}><Group />{t('Gruppieren', 'Group')}</button>}
+      </div>
+      <div className="inline"><Num label={t('Kontur mit Abstand', 'Offset outline')} value={off} min={-50} max={50} step={0.5} onChange={setOff} /><button type="button" onClick={() => void run({ type: 'offset', ids, distance: off, outerOnly: off > 0 })}><SquareDashedBottom />{t('Erstellen', 'Create')}</button></div>
+    </section>}
+    <section>
+      <header><h3>{t('Vervielfältigen', 'Copies')}</h3></header>
+      <div className="row3"><Num label={t('Spalten', 'Columns')} unit="" digits={0} min={1} max={200} value={cols} onChange={setCols} /><Num label={t('Reihen', 'Rows')} unit="" digits={0} min={1} max={200} value={rows} onChange={setRows} /><Num label={t('Abstand', 'Gap')} min={0} value={gap} onChange={setGap} /></div>
+      <div className="acts">
+        <button type="button" disabled={cols * rows < 2} onClick={async () => { const c = await dispatch({ type: 'grid', ids, cols, rows, gap }); select([...ids, ...c]); }}><Grid3x3 />{t('Raster', 'Grid')}</button>
+        <button type="button" disabled={!b} onClick={async () => { const pad = 5, c = Math.max(1, Math.floor((media.w - 2 * pad + gap) / (b!.w + gap))), r = Math.max(1, Math.floor((media.h - 2 * pad + gap) / (b!.h + gap))); const add = await dispatch({ type: 'transform', ids, matrix: translate(pad - b!.x, pad - b!.y) }, { type: 'grid', ids, cols: c, rows: r, gap }); select([...ids, ...add]); }}><Blocks />{t('Material füllen', 'Fill sheet')}</button>
+        <button type="button" onClick={() => void dispatch({ type: 'nest', ids: objs.length > 1 && groups > 1 ? ids : doc.objects.filter((o) => o.type !== 'image').map((o) => o.id), gap, rotate: true })} title={t('Platziert die Teile eng nebeneinander, damit wenig Verschnitt entsteht', 'Packs the parts tightly to save material')}><PackageOpen />{t('Platz sparen', 'Nest')}</button>
+        <button type="button" onClick={() => void run({ type: 'duplicate', ids, dx: 5, dy: 5 })}><Copy />{t('Duplizieren', 'Duplicate')}</button>
+      </div>
+    </section>
+    <section><button type="button" className="danger" onClick={() => { select([]); void dispatch({ type: 'delete', ids }); }}><Trash2 />{t('Löschen', 'Delete')}</button></section>
+  </>;
+}
+
+function TextProps({ id, p }: { id: string; p: TextParams }) {
+  const { fonts } = app.use(), { focusText } = ui.use(), ref = useRef<HTMLTextAreaElement>(null);
+  const [text, setText] = useState(p.text), [query, setQuery] = useState<string | null>(null);
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => { if (document.activeElement !== ref.current) setText(p.text); }, [p.text]);
+  // The counter is a one-shot request and is reset here, so selecting a text later does not steal the focus.
+  useEffect(() => { if (focusText) { ref.current?.focus(); ref.current?.select(); ui.set({ focusText: 0 }); } }, [focusText]);
+  const set = (patch: Partial<TextParams>) => void dispatch({ type: 'text', id, patch });
+  const type = (v: string) => { setText(v); clearTimeout(timer.current); timer.current = setTimeout(() => { if (v.trim()) set({ text: v }); }, 250); };
+  const list = fonts.filter((f) => !query || f.name.toLowerCase().includes(query.toLowerCase())).slice(0, 80);
+  return (
+    <section>
+      <header><h3>Text</h3></header>
+      <textarea ref={ref} rows={Math.min(5, text.split('\n').length + 1)} value={text} aria-label="Text" onChange={(e) => type(e.target.value)} onBlur={() => { clearTimeout(timer.current); if (text.trim() && text !== p.text) set({ text }); }} />
+      <div className="font-pick">
+        <input aria-label={t('Schriftart suchen', 'Search fonts')} value={query ?? p.font} style={{ fontFamily: `"${p.font}"` }} onFocus={(e) => { setQuery(''); e.target.select(); }} onBlur={() => setTimeout(() => setQuery(null), 150)} onChange={(e) => setQuery(e.target.value)} placeholder={t('Schriftart suchen', 'Search fonts')} />
+        {query !== null && <ul>{list.map((f) => <li key={f.name}><button type="button" onPointerDown={(e) => { e.preventDefault(); set({ font: f.name }); setQuery(null); (document.activeElement as HTMLElement)?.blur(); }} style={{ fontFamily: `"${f.name}", sans-serif` }}>{f.name}</button></li>)}{!list.length && <li className="note">{t('Keine Schrift gefunden', 'No font found')}</li>}</ul>}
+      </div>
+      <div className="row2">
+        <Num label={t('Schriftgröße', 'Font size')} value={p.size} min={1} max={1000} onChange={(size) => set({ size })} />
+        <Num label={t('Zeichenabstand', 'Letter spacing')} value={p.letterSpacing} step={0.1} digits={2} min={-50} max={200} onChange={(letterSpacing) => set({ letterSpacing })} />
+        <Num label={t('Zeilenabstand', 'Line height')} unit="×" value={p.lineHeight} step={0.1} digits={2} min={0.3} max={5} onChange={(lineHeight) => set({ lineHeight })} />
+        <div className="btn-row end">{([['left', TextAlignStart], ['center', TextAlignCenter], ['right', TextAlignEnd]] as const).map(([a, I]) => <IconBtn key={a} active={p.align === a} label={{ left: t('Linksbündig', 'Left'), center: t('Zentriert', 'Centred'), right: t('Rechtsbündig', 'Right') }[a]} onClick={() => set({ align: a })}><I /></IconBtn>)}</div>
+      </div>
+      <Slider label={t('Bogen', 'Curve')} unit="°" min={-340} max={340} value={p.bend} onChange={(bend) => set({ bend })} />
+      <Toggle label={t('Buchstaben verschmelzen', 'Weld letters')} hint={t('Schreibschrift wird in einem Stück geschnitten', 'Script fonts cut as one piece')} checked={p.weld} onChange={(weld) => set({ weld })} />
+    </section>
+  );
+}
+
+function ShapeProps({ id, s }: { id: string; s: ShapeParams }) {
+  const set = (shape: ShapeParams) => void dispatch({ type: 'shape', id, shape });
+  if (s.kind === 'ellipse' || s.kind === 'heart' || s.kind === 'line') return null;
+  return (
+    <section>
+      <header><h3>{{ rect: t('Rechteck', 'Rectangle'), polygon: t('Vieleck', 'Polygon'), star: t('Stern', 'Star') }[s.kind]}</h3></header>
+      <div className="row2">
+        {s.kind === 'rect' && <Num label={t('Eckenradius', 'Corner radius')} value={s.radius} min={0} onChange={(radius) => set({ ...s, radius })} />}
+        {s.kind === 'polygon' && <Num label={t('Ecken', 'Sides')} unit="" digits={0} min={3} max={100} value={s.sides} onChange={(sides) => set({ ...s, sides })} />}
+        {s.kind === 'star' && <><Num label={t('Zacken', 'Points')} unit="" digits={0} min={3} max={100} value={s.points} onChange={(points) => set({ ...s, points })} /><Num label={t('Innenradius', 'Inner radius')} unit="%" digits={0} min={5} max={99} value={s.inner * 100} onChange={(v) => set({ ...s, inner: v / 100 })} /></>}
+      </div>
+    </section>
+  );
+}

@@ -1,0 +1,45 @@
+import type { CutSettings } from './types';
+
+export interface Material {
+  id: string;
+  name: { de: string; en: string };
+  group: 'vinyl' | 'htv' | 'paper' | 'special' | 'pen' | 'custom';
+  settings: CutSettings;
+  /** Has to be cut mirrored because it is applied face down */
+  mirrored?: boolean;
+  /** Needs a carrier mat even when it could be fed directly */
+  needsMat?: boolean;
+  tip?: { de: string; en: string };
+}
+
+export const BLADE: Pick<CutSettings, 'tool' | 'bladeOffset' | 'overcut' | 'passes'> = { tool: 1, bladeOffset: 0.9, overcut: 0.5, passes: 1 };
+const s = (depth: number, force: number, speed: number, passes = 1): CutSettings => ({ ...BLADE, depth, force, speed, passes });
+
+/**
+ * Starting points for the Cameo 4 AutoBlade, gathered from vendor tables (see docs/RECHERCHE.md).
+ * Brands and blade wear vary, which is why the app always offers a test cut.
+ */
+export const MATERIALS: Material[] = [
+  { id: 'vinyl-gloss', group: 'vinyl', name: { de: 'Vinylfolie glänzend', en: 'Vinyl, glossy' }, settings: s(1, 10, 5) },
+  { id: 'vinyl-matte', group: 'vinyl', name: { de: 'Vinylfolie matt', en: 'Vinyl, matte' }, settings: s(2, 10, 5) },
+  { id: 'vinyl-glitter', group: 'vinyl', name: { de: 'Vinylfolie Glitzer', en: 'Vinyl, glitter' }, settings: s(3, 16, 5) },
+  { id: 'stencil-film', group: 'vinyl', name: { de: 'Schablonenfolie', en: 'Stencil film' }, settings: s(2, 7, 5) },
+  { id: 'sticker-paper', group: 'vinyl', name: { de: 'Stickerpapier (Kiss Cut)', en: 'Sticker paper (kiss cut)' }, settings: s(2, 14, 5), tip: { de: 'Nur die Oberseite schneiden, das Trägerpapier soll ganz bleiben.', en: 'Cut the top layer only, the backing should stay whole.' } },
+  { id: 'htv-smooth', group: 'htv', name: { de: 'Flexfolie glatt', en: 'Heat transfer, smooth' }, mirrored: true, settings: s(3, 6, 8), tip: { de: 'Mit der glänzenden Trägerseite nach unten einlegen.', en: 'Load with the shiny carrier side down.' } },
+  { id: 'htv-glitter', group: 'htv', name: { de: 'Flexfolie Glitzer', en: 'Heat transfer, glitter' }, mirrored: true, settings: s(4, 11, 8), tip: { de: 'Mit der Trägerseite nach unten einlegen.', en: 'Load with the carrier side down.' } },
+  { id: 'htv-flock', group: 'htv', name: { de: 'Flockfolie', en: 'Heat transfer, flocked' }, mirrored: true, settings: s(4, 18, 4), tip: { de: 'Mit der Trägerseite nach unten einlegen.', en: 'Load with the carrier side down.' } },
+  { id: 'paper-copy', group: 'paper', name: { de: 'Druckerpapier 80 g', en: 'Copy paper 80 gsm' }, needsMat: true, settings: s(2, 5, 8) },
+  { id: 'paper-medium', group: 'paper', name: { de: 'Tonpapier 130 g', en: 'Medium paper 130 gsm' }, needsMat: true, settings: s(3, 12, 5) },
+  { id: 'cardstock', group: 'paper', name: { de: 'Fotokarton 220 g', en: 'Cardstock 220 gsm' }, needsMat: true, settings: s(4, 20, 4) },
+  { id: 'cardstock-heavy', group: 'paper', name: { de: 'Karton 300 g', en: 'Heavy cardstock 300 gsm' }, needsMat: true, settings: s(6, 28, 3, 2) },
+  { id: 'photo-paper', group: 'paper', name: { de: 'Fotopapier', en: 'Photo paper' }, needsMat: true, settings: s(4, 20, 5) },
+  { id: 'magnet', group: 'special', name: { de: 'Magnetfolie dünn', en: 'Magnetic sheet, thin' }, needsMat: true, settings: s(8, 30, 3, 2) },
+  { id: 'acetate', group: 'special', name: { de: 'Klarsichtfolie', en: 'Acetate' }, needsMat: true, settings: s(5, 25, 4, 2) },
+  { id: 'fabric-stiff', group: 'special', name: { de: 'Stoff, gestärkt', en: 'Fabric, stabilised' }, needsMat: true, settings: s(5, 20, 3) },
+  { id: 'pen', group: 'pen', name: { de: 'Nur zeichnen (Stift)', en: 'Draw only (pen)' }, settings: { tool: 1, bladeOffset: 0, overcut: 0, passes: 1, depth: null, force: 10, speed: 10 } },
+];
+/** Layers with action "pen" use this regardless of the material. */
+export const PEN_SETTINGS: CutSettings = MATERIALS[MATERIALS.length - 1].settings;
+
+export const findMaterial = (id: string, custom: Material[] = []): Material =>
+  custom.find((m) => m.id === id) ?? MATERIALS.find((m) => m.id === id) ?? MATERIALS[0];

@@ -1,0 +1,288 @@
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { request } from 'node:http';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { Client } from '@modelcontextprotocol/sdk/client/index.js';
+import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
+import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
+import { PNG } from 'pngjs';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { WebSocket } from 'ws';
+import { objectBox } from '../src/core/commands';
+import type { Engine as EngineT } from '../src/engine/engine';
+
+const dir = () => mkdtempSync(join(tmpdir(), 'klinge-test-'));
+const home = dir(), stdioHome = dir(), files = dir();
+process.env.KLINGE_HOME = home;
+const { Engine, isDoc } = await import('../src/engine/engine');
+const { Machine } = await import('../src/engine/machine');
+const { Simulator } = await import('../src/engine/transport');
+const { startServer } = await import('../src/engine/server');
+afterAll(() => { for (const d of [home, stdioHome, files]) rmSync(d, { recursive: true, force: true }); });
+
+const until = async (ok: () => boolean, ms = 4000) => { for (const end = Date.now() + ms; !ok();) { if (Date.now() > end) throw new Error('timeout'); await new Promise((r) => setTimeout(r, 5)); } };
+const offline = () => new Engine({ restore: false, machine: new Machine(async () => null) });
+const rect = (w = 10, h = w) => ({ type: 'add' as const, objects: [{ type: 'shape' as const, shape: { kind: 'rect' as const, w, h, radius: 0 } }] });
+const boxes = (e: EngineT) => e.doc.objects.map((o) => objectBox(o)!);
+/** white picture with filled squares of 40 px */
+function png(...squares: [number, number, number[]][]) {
+  const img = new PNG({ width: 100, height: 100 });
+  img.data.fill(255);
+  for (const [x0, y0, c] of squares) for (let y = y0; y < y0 + 40; y++) for (let x = x0; x < x0 + 40; x++) img.data.set([...c, 255], (y * 100 + x) * 4);
+  return PNG.sync.write(img);
+}
+
+describe('engine', () => {
+  it('undo, redo and atomic dispatch', () => {
+    const e = offline();
+    e.dispatch(rect());
+    e.dispatch([rect(), rect()]);
+    expect(e.doc.objects).toHaveLength(3);
+    e.undo();
+    expect(e.doc.objects).toHaveLength(1);
+    e.redo();
+    expect(e.doc.objects).toHaveLength(3);
+    const doc = e.doc, rev = e.revision;
+    expect(() => e.dispatch([rect(), { type: 'delete', ids: ['nope'] }])).toThrow(/not found/);
+    expect(e.doc).toBe(doc);
+    expect(e.revision).toBe(rev);
+  });
+
+  it('autosave is restored', () => {
+    const e = offline();
+    e.dispatch([rect(), { type: 'rename', name: 'gemerkt' }]);
+    e.flush();
+    expect(new Engine({ machine: new Machine(async () => null) }).doc).toEqual(e.doc);
+  });
+
+  it('imports SVG with colour layers and scales it to fit', () => {
+    const e = offline();
+    const r = e.importFile('big.svg', Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="1000mm" height="500mm" viewBox="0 0 1000 500"><rect width="500" height="500" fill="#ff0000"/><rect x="500" width="500" height="500" fill="#0000ff"/></svg>'));
+    expect(r.warnings).toContain('scaled');
+    expect(e.doc.layers.slice(1).map((l) => l.name)).toEqual(['Rot', 'Blau']);
+    // margin 5 → 294.8 wide, half as high, centred vertically: y = 5 + (294.8 - 147.4) / 2
+    const [a, b] = boxes(e);
+    for (const [v, x] of [[a.x, 5], [a.y, 78.7], [a.w, 147.4], [a.h, 147.4], [b.x, 152.4]]) expect(v).toBeCloseTo(x, 2);
+    e.undo();
+    expect(e.doc.layers).toHaveLength(1);
+    expect(e.doc.objects).toHaveLength(0);
+  });
+
+  it('imports DXF', () => {
+    const e = offline();
+    const dxf = ['0', 'SECTION', '2', 'ENTITIES', '0', 'LWPOLYLINE', '8', '0', '90', '4', '70', '1', '10', '0', '20', '0', '10', '30', '20', '0', '10', '30', '20', '20', '10', '0', '20', '20', '0', 'ENDSEC', '0', 'EOF', ''].join('\n');
+    e.importFile('a.dxf', Buffer.from(dxf));
+    expect(boxes(e)[0].w).toBeCloseTo(30, 3);
+    expect(boxes(e)[0].h).toBeCloseTo(20, 3);
+  });
+
+  it('traces PNG, as silhouette and in colours, or places it as print image', () => {
+    const e = offline();
+    e.importFile('q.png', png([20, 20, [0, 0, 0]]));
+    // 100 px → 100 mm, so the 40 px square is 40 mm, centred on the sheet
+    const [b] = boxes(e);
+    expect(b.w).toBeCloseTo(40, 0);
+    expect(b.x + b.w / 2).toBeCloseTo(152.4, 0);
+    const c = offline();
+    c.importFile('c.png', png([5, 5, [255, 0, 0]], [55, 55, [0, 0, 255]]), { trace: { mode: 'colors' } });
+    expect(c.doc.layers.slice(1).map((l) => l.name).sort()).toEqual(['Blau', 'Rot']);
+    expect(c.doc.objects).toHaveLength(2);
+    const p = offline();
+    p.importFile('q.png', png(), { asImage: true });
+    expect(p.doc.layers[1].action).toBe('print');
+    expect(isDoc(p.doc)).toBe(true);
+    const bad = structuredClone(p.doc);
+    for (const href of ['https://example.com/a.png', 'file:///etc/passwd', 'data:image/svg+xml;base64,AA']) {
+      (bad.objects[0] as { image: { href: string } }).image.href = href;
+      expect(isDoc(bad)).toBe(false);
+      expect(() => p.openDoc(bad)).toThrow();
+    }
+  });
+});
+
+describe('server and MCP', () => {
+  const sim = new Simulator(0.001);
+  let engine: EngineT, url = '', port = 0, server: { url: string; close(): Promise<void> }, client: Client;
+  beforeAll(async () => {
+    engine = new Engine({ restore: false, machine: new Machine(async () => sim, 50) });
+    server = await startServer(engine, 0);
+    url = server.url; port = Number(new URL(url).port);
+    client = new Client({ name: 'testclient', version: '1' });
+    await client.connect(new StreamableHTTPClientTransport(new URL(`${url}/mcp`)));
+    await until(() => engine.machine.state.status === 'ready');
+  });
+  afterAll(async () => { await client.close(); await server.close(); });
+
+  type Res = { isError?: boolean; content: { type: string; text?: string; data?: string; mimeType?: string }[] };
+  const call = async (name: string, args: Record<string, unknown> = {}) => (await client.callTool({ name, arguments: args })) as Res;
+  const ok = async (name: string, args: Record<string, unknown> = {}) => { const r = await call(name, args); expect(r.isError, r.content[0].text).toBeFalsy(); return r.content[0].text ? JSON.parse(r.content[0].text) : r; };
+  const fresh = () => engine.newDoc();
+  const addRect = (x = 50, y = 50, w = 20, h = w) => ok('add_shape', { shape: { kind: 'rect', w, h }, x, y });
+
+  const http = (path: string, headers: Record<string, string> = {}, method = 'GET') => new Promise<{ status: number; body: string }>((res, rej) => {
+    request({ host: '127.0.0.1', port, path, method, headers }, (r) => { let body = ''; r.on('data', (d) => (body += d)); r.on('end', () => res({ status: r.statusCode!, body })); }).on('error', rej).end();
+  });
+  const socket = (headers: Record<string, string> = {}) => new Promise<boolean>((res) => {
+    const ws = new WebSocket(`ws://127.0.0.1:${port}/ws`, { headers });
+    ws.on('open', () => { ws.close(); res(true); });
+    ws.on('error', () => res(false));
+  });
+
+  it('rejects foreign hosts and origins, and path traversal', async () => {
+    for (const h of [{ host: 'evil.example' }, { host: '127.0.0.1.evil.example' }, { origin: 'https://evil.example' }, { origin: 'null' }] as Record<string, string>[]) {
+      expect((await http('/', h)).status).toBe(403);
+      expect((await http('/mcp', h, 'POST')).status).toBe(403);
+      expect(await socket(h)).toBe(false);
+    }
+    expect(await socket({ origin: url })).toBe(true);
+    for (const p of ['/../package.json', '/..%2f..%2fpackage.json', '/fonts/..%2f..%2fpackage.json', '/%2e%2e/%2e%2e/package.json', '/fonts/../../package.json']) {
+      const r = await http(p);
+      expect(r.status).toBe(404);
+      expect(r.body).not.toContain('klinge');
+    }
+    expect((await http('/health')).body).toBe('klinge');
+    await until(() => engine.viewers === 0);
+  });
+
+  it('lists tools, none of which can change what the AI may cut', async () => {
+    const { tools } = await client.listTools();
+    expect(tools.map((t) => t.name)).toEqual(expect.arrayContaining(['get_document', 'add_text', 'add_shape', 'edit_objects', 'combine', 'render_preview', 'check_job', 'project_file', 'start_cut']));
+    expect(JSON.stringify(tools.map((t) => t.inputSchema))).not.toMatch(/aiCut|config/i);
+  });
+
+  it('adds text and shapes, edits, combines and renders', async () => {
+    fresh();
+    await ok('add_text', { text: 'Hallo', font: 'Pacifico', x: 20, y: 30 });
+    const [t] = boxes(engine);
+    expect([t.x, t.y]).toEqual([expect.closeTo(20, 2), expect.closeTo(30, 2)]);
+    expect(t.w).toBeGreaterThan(20);
+    const n = (await addRect(100, 120)).created[0];
+    expect(n.box).toEqual({ x: 100, y: 120, w: 20, h: 20 });
+    engine.undo(); // one step removes the whole addition
+    expect(engine.doc.objects).toHaveLength(1);
+    engine.redo();
+    const b = (await addRect(110, 120)).created[0];
+    const moved = await ok('edit_objects', { ids: [n.id, b.id], x: 10, y: 200, width: 60 });
+    expect(moved.objects.map((o: { box: object }) => o.box)).toEqual([{ x: 10, y: 200, w: 40, h: 40 }, { x: 30, y: 200, w: 40, h: 40 }]);
+    engine.undo(); // resize and move are one step, too
+    expect(boxes(engine).slice(1).map((x) => [x.x, x.w])).toEqual([[100, 20], [110, 20]]);
+    engine.redo();
+    const u = await ok('combine', { ids: [n.id, b.id], operation: 'union' });
+    expect(u.created[0].box).toEqual({ x: 10, y: 200, w: 60, h: 40 });
+    const png = (await call('render_preview', { width: 400 })).content[0];
+    expect(png.mimeType).toBe('image/png');
+    expect(PNG.sync.read(Buffer.from(png.data!, 'base64')).width).toBe(400);
+  });
+
+  it('arranging one member of a group takes the whole group along', async () => {
+    fresh();
+    const a = (await addRect()).created[0].id, b = (await addRect(55, 55, 5)).created[0].id;
+    await ok('combine', { ids: [a, b], operation: 'group' });
+    await ok('arrange', { ids: [a], action: 'grid', cols: 2, rows: 2, gap: 5 });
+    expect(engine.doc.objects).toHaveLength(8);
+    expect(new Set(engine.doc.objects.map((o) => o.groupId)).size).toBe(4);
+  });
+
+  it('check_job repairs the mirroring of heat transfer film', async () => {
+    fresh();
+    await addRect();
+    await ok('set_job', { material: 'htv-smooth' });
+    expect((await ok('check_job')).issues.map((i: { id: string }) => i.id)).toContain('mirror');
+    expect((await ok('check_job', { fix: ['mirror'] })).issues.map((i: { id: string }) => i.id)).not.toContain('mirror');
+    expect(engine.doc.job.mirror).toBe(true);
+    await ok('set_job', { material: 'vinyl-gloss', mirror: false });
+  });
+
+  it('project_file refuses to overwrite and wrong extensions', async () => {
+    const path = join(files, 'a.klinge');
+    await ok('project_file', { action: 'save', path });
+    const first = readFileSync(path, 'utf8');
+    await addRect(200, 200);
+    expect((await call('project_file', { action: 'save', path })).isError).toBe(true);
+    expect(readFileSync(path, 'utf8')).toBe(first);
+    await ok('project_file', { action: 'save', path, overwrite: true });
+    expect(readFileSync(path, 'utf8')).not.toBe(first);
+    for (const [action, p] of [['save', 'a.txt'], ['export_svg', 'a.klinge'], ['open', 'a.json']]) {
+      expect((await call('project_file', { action, path: join(files, p), overwrite: true })).isError).toBe(true);
+    }
+    expect(existsSync(join(files, 'a.txt'))).toBe(false);
+  });
+
+  describe('start_cut', () => {
+    let ws: WebSocket, request_: { id: string; by: string } | null = null;
+    const openWindow = async () => {
+      ws = new WebSocket(`ws://127.0.0.1:${port}/ws`);
+      ws.on('message', (d) => { const m = JSON.parse(String(d)); if (m.event === 'machine') request_ = m.request; });
+      await new Promise((r) => ws.on('open', r));
+    };
+    const send = (method: string, params: unknown) => ws.send(JSON.stringify({ id: 1, method, params }));
+    const pending = async () => {
+      sim.log = '';
+      let settled = false;
+      const result = call('start_cut').finally(() => { settled = true; });
+      await until(() => !!request_);
+      expect(request_!.by).toBe('testclient');
+      await new Promise((r) => setTimeout(r, 60));
+      expect(settled).toBe(false);
+      return result;
+    };
+    const answer = async (ok_: boolean, before?: () => Promise<unknown>) => {
+      const p = pending();
+      await until(() => !!request_);
+      await new Promise((r) => setTimeout(r, 80));
+      await before?.();
+      send('answer', { id: request_!.id, ok: ok_ });
+      const r = await p;
+      await until(() => !request_);
+      return r;
+    };
+    const noCut = () => expect(sim.log).not.toMatch(/(^|\x03)D\d/);
+
+    it('is refused without a window', async () => {
+      fresh();
+      await addRect();
+      await until(() => engine.viewers === 0);
+      sim.log = '';
+      const r = await call('start_cut');
+      expect(r.isError).toBe(true);
+      expect(r.content[0].text).toMatch(/no Klinge window/);
+      noCut();
+    });
+    it('deny does not cut', async () => {
+      await openWindow();
+      expect((await answer(false)).content[0].text).toMatch(/declined/);
+      noCut();
+    });
+    it('a design changed after the request is not cut', async () => {
+      const r = await answer(true, () => addRect(100, 100));
+      expect(r.isError).toBe(true);
+      expect(r.content[0].text).toMatch(/changed/);
+      noCut();
+    });
+    it('approve starts the job', async () => {
+      expect((await answer(true)).content[0].text).toMatch(/started/);
+      await until(() => engine.machine.job.phase === 'done');
+      expect(sim.log).toMatch(/\x03D\d/);
+    });
+    it('aiCut never blocks', async () => {
+      send('config', { aiCut: 'never' });
+      await until(() => engine.config.aiCut === 'never');
+      sim.log = '';
+      for (const tool of ['start_cut', 'test_cut']) expect((await call(tool)).isError).toBe(true);
+      noCut();
+      ws.close();
+    });
+  });
+});
+
+describe('stdio bridge', () => {
+  it('lists tools and adds a shape', async () => {
+    const client = new Client({ name: 'stdio-test', version: '1' });
+    await client.connect(new StdioClientTransport({ command: 'npx', args: ['tsx', resolve('src/engine/mcp-stdio.ts'), '--no-open'], env: { ...(process.env as Record<string, string>), KLINGE_HOME: stdioHome } }));
+    try {
+      expect((await client.listTools()).tools.map((t) => t.name)).toContain('add_shape');
+      const r = (await client.callTool({ name: 'add_shape', arguments: { shape: { kind: 'ellipse', w: 30, h: 20 }, x: 10, y: 15 } })) as { content: { text: string }[] };
+      expect(JSON.parse(r.content[0].text).created[0].box).toEqual({ x: 10, y: 15, w: 30, h: 20 });
+    } finally { await client.close(); }
+  }, 20000);
+});

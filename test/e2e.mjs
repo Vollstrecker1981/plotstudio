@@ -1,0 +1,127 @@
+// Drives the built app in a real browser against the virtual Cameo. Usage: npm run build && npm run test:e2e [screenshot dir]
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+const { chromium } = createRequire(import.meta.url)('playwright');
+const shots = process.argv[2], home = mkdtempSync(join(tmpdir(), 'klinge-e2e-')), port = 4900 + (process.pid % 90);
+const server = spawn('node', ['dist/engine/cli.js', '--no-open', '--simulator', '--port', String(port)], { env: { ...process.env, KLINGE_HOME: home }, stdio: 'inherit' });
+const url = `http://127.0.0.1:${port}`;
+for (let i = 0; i < 100; i++) { try { await fetch(`${url}/health`); break; } catch { await new Promise((r) => setTimeout(r, 100)); } }
+const browser = await chromium.launch();
+try {
+  const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, locale: 'de-DE', deviceScaleFactor: shots ? 2 : 1 });
+  page.setDefaultTimeout(6000);
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+  const shot = (n) => (shots ? page.screenshot({ path: join(shots, `${n}.png`) }) : null);
+  const btn = (name) => page.getByRole('button', { name, exact: true });
+  const until = async (n) => { for (let i = 0; i < 50 && (await objects()) !== n; i++) await page.waitForTimeout(100); assert.equal(await objects(), n); };
+  const objects = () => page.locator('.canvas [data-id]').count();
+  await page.goto(url);
+  await page.getByText('Was möchtest du schneiden?').waitFor();
+  await shot('1-leer');
+
+  // Text
+  await btn('Text schreiben').click();
+  await page.locator('textarea').fill('Lieblingsmensch');
+  await page.waitForTimeout(500);
+  await page.getByLabel('Schriftgröße').fill('38');
+  await page.keyboard.press('Enter');
+  await btn('Mittig aufs Material').click();
+  await btn('Kontur mit Abstand Erstellen').or(btn('Erstellen')).first().click();
+  await until(2);
+
+  // Shapes by mouse: heart, star with snapping off the text
+  const box = await page.locator('.canvas').boundingBox(), cx = box.x + box.width / 2, cy = box.y + box.height / 2;
+  for (const [name, x, y] of [['Herz', cx - 170, cy - 220], ['Stern', cx + 70, cy - 220]]) {
+    await btn('Weitere Formen').click();
+    await page.getByRole('menuitem', { name }).click();
+    await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x + 100, y + 95, { steps: 5 }); await page.mouse.up();
+    await page.waitForTimeout(150);
+  }
+  await until(4);
+  await shot('2-gestalten');
+
+  // Move, undo, redo
+  const star = page.locator('.canvas [data-id]').last(), before = await star.boundingBox();
+  await page.mouse.move(before.x + 50, before.y + 50); await page.mouse.down(); await page.mouse.move(before.x + 90, before.y + 260, { steps: 6 }); await page.mouse.up();
+  await page.waitForTimeout(200);
+  const moved = await star.boundingBox();
+  assert.ok(Math.abs(moved.x - before.x - 40) < 9, `star moved by ${moved.x - before.x}`);
+  await page.keyboard.press('Control+z'); await page.waitForTimeout(200);
+  assert.ok(Math.abs((await star.boundingBox()).x - before.x) < 1, 'undo restores the position');
+  await page.keyboard.press('Control+Shift+z'); await page.waitForTimeout(200);
+
+  // Node editing turns the star into a path with ten draggable points
+  await page.mouse.dblclick(moved.x + 50, moved.y + 50);
+  await page.locator('[data-node]').nth(9).waitFor();
+  assert.equal(await page.locator('[data-node]').count(), 10);
+  await shot('3-punkte');
+  await page.keyboard.press('Escape'); await page.keyboard.press('Escape');
+
+  // Cut mode: heat transfer film mirrors by itself, switching it off is caught by the check
+  await page.getByRole('tab', { name: 'Schneiden' }).click();
+  await page.getByLabel('Material', { exact: true }).selectOption('htv-smooth');
+  await page.getByText('Gespiegelte Ansicht').waitFor();
+  await page.getByRole('switch', { name: /Gespiegelt schneiden/ }).click();
+  await btn('Spiegeln einschalten').click();
+  await page.getByText('Gespiegelte Ansicht').waitFor();
+  await page.getByRole('switch', { name: /Entgitterrahmen/ }).click();
+  await page.waitForTimeout(300);
+  await page.getByLabel('Vorschau', { exact: true }).fill('550');
+  await shot('4-schneiden');
+  const go = btn('Jetzt schneiden');
+  await page.waitForFunction(() => !document.querySelector('.go')?.disabled);
+  await go.click();
+  await page.getByText('Schneidet', { exact: true }).waitFor();
+  await shot('5-laeuft');
+  await btn('Anhalten').click();
+  await btn('Weiter').waitFor();
+  await btn('Abbrechen').click();
+  await page.getByText('Abgebrochen').waitFor();
+  await btn('Schließen').click();
+
+  // Material comparison
+  await btn('Einstellungen vergleichen').click();
+  await page.getByText('Welches Kästchen').waitFor({ timeout: 60000 });
+  await page.locator('.matrix button').first().scrollIntoViewIfNeeded();
+  await page.locator('.matrix button').nth(1).click();
+  await shot('6-vergleich');
+  await btn('Schließen').click();
+
+  // Tracing a picture
+  await page.getByRole('tab', { name: 'Gestalten' }).click();
+  const png = await page.evaluate(() => { const c = document.createElement('canvas'); c.width = 600; c.height = 500; const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, 600, 500); g.fillStyle = '#e0452f'; g.beginPath(); g.ellipse(300, 260, 190, 170, 0, 0, 7); g.fill(); g.fillStyle = '#fff'; for (const [x, y] of [[230, 220], [370, 210], [300, 310], [200, 310], [390, 320]]) { g.beginPath(); g.arc(x, y, 28, 0, 7); g.fill(); } g.fillStyle = '#2b7a3d'; g.fillRect(285, 40, 30, 70); return c.toDataURL().split(',')[1]; });
+  writeFileSync(join(home, 'pilz.png'), Buffer.from(png, 'base64'));
+  const n = await objects(), chooser = page.waitForEvent('filechooser');
+  await page.getByRole('navigation').getByRole('button', { name: 'Motiv importieren' }).click();
+  await (await chooser).setFiles(join(home, 'pilz.png'));
+  await page.getByText('Nach Farben').click();
+  await page.waitForTimeout(400);
+  await shot('7-bild');
+  await btn('Einfügen').click();
+  await page.locator('dialog').waitFor({ state: 'detached' });
+  assert.ok((await objects()) >= n + 2, 'one object per colour');
+
+  await btn('Einstellungen').click();
+  await shot('8-einstellungen');
+  await page.getByLabel('Farbschema').selectOption('dark');
+  await btn('Fertig').click();
+  await page.waitForTimeout(300);
+  await shot('9-dunkel');
+  assert.deepEqual(errors, []);
+  console.log('e2e ok');
+} catch (e) {
+  for (const p of browser.contexts().flatMap((c) => c.pages())) await p.screenshot({ path: join(shots ?? tmpdir(), 'klinge-e2e-fail.png') });
+  throw e;
+} finally {
+  await browser.close();
+  server.kill();
+  await new Promise((r) => server.once('exit', r));
+  rmSync(home, { recursive: true, force: true });
+}

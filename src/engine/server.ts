@@ -1,0 +1,154 @@
+import { randomUUID } from 'node:crypto';
+import { createReadStream, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
+import { extname, join, normalize, sep } from 'node:path';
+import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
+import { isInitializeRequest } from '@modelcontextprotocol/sdk/types.js';
+import { WebSocketServer, type WebSocket } from 'ws';
+import type { Command } from '../core/commands';
+import type { Material } from '../core/materials';
+import { exportSvg } from '../core/svg-export';
+import type { Config, CutRequest, Engine, ImportOptions } from './engine';
+import { createMcpServer } from './mcp';
+import { DATA_DIR, ROOT } from './paths';
+import { printSvg } from './render';
+
+export const DEFAULT_PORT = 4747;
+const RUNTIME = join(DATA_DIR, 'runtime.json');
+export const runningUrl = async (): Promise<string | null> => {
+  try {
+    const { url } = JSON.parse(readFileSync(RUNTIME, 'utf8')) as { url: string };
+    const r = await fetch(`${url}/health`, { signal: AbortSignal.timeout(1500) });
+    return (await r.text()) === 'klinge' ? url : null;
+  } catch { return null; }
+};
+
+const MIME: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.woff': 'font/woff', '.woff2': 'font/woff2', '.png': 'image/png' };
+const LOCAL = /^(127\.0\.0\.1|localhost|\[::1\])(:\d+)?$/;
+/** Blocks other websites (and DNS rebinding) from talking to the plotter through the person's browser. */
+export function isLocal(req: IncomingMessage): boolean {
+  if (!LOCAL.test(req.headers.host ?? '')) return false;
+  const o = req.headers.origin;
+  if (!o) return true;
+  try { return new URL(o).host === req.headers.host; } catch { return false; }
+}
+
+interface Rpc { id: number; method: string; params?: unknown }
+
+export async function startServer(engine: Engine, wanted = DEFAULT_PORT): Promise<{ url: string; close(): Promise<void> }> {
+  const ui = join(ROOT, 'dist/app');
+  const sessions = new Map<string, StreamableHTTPServerTransport>();
+
+  const http = createServer((req, res) => { handle(req, res).catch((e) => { console.error(e); if (!res.headersSent) res.writeHead(500); res.end(); }); });
+  async function handle(req: IncomingMessage, res: ServerResponse) {
+    if (!isLocal(req)) { res.writeHead(403).end('forbidden'); return; }
+    const path = new URL(req.url ?? '/', 'http://x').pathname;
+    if (path === '/health') { res.end('klinge'); return; }
+    if (path === '/mcp') return mcp(req, res);
+    if (req.method !== 'GET') { res.writeHead(405).end(); return; }
+    if (path === '/print') {
+      const { w, h } = engine.doc.job.media;
+      res.setHeader('content-type', MIME['.html']);
+      res.end(`<!doctype html><meta charset="utf-8"><title>Klinge</title><style>@page{size:${w}mm ${h}mm;margin:0}body{margin:0}svg{display:block}</style>${printSvg(engine.doc)}<script>onload=()=>print()</script>`);
+      return;
+    }
+    const base = path.startsWith('/fonts/') ? join(ROOT, 'assets') : ui;
+    const file = normalize(join(base, path === '/' ? 'index.html' : decodeURIComponent(path)));
+    if (!file.startsWith(base + sep) || !existsSync(file)) { res.writeHead(404).end('not found'); return; }
+    res.setHeader('content-type', MIME[extname(file)] ?? 'application/octet-stream');
+    res.setHeader('x-frame-options', 'DENY');
+    createReadStream(file).on('error', () => res.end()).pipe(res);
+  }
+
+  async function mcp(req: IncomingMessage, res: ServerResponse) {
+    const id = req.headers['mcp-session-id'];
+    const known = typeof id === 'string' ? sessions.get(id) : undefined;
+    let body: unknown;
+    if (req.method === 'POST') {
+      const chunks: Buffer[] = [];
+      let size = 0;
+      for await (const c of req) { size += c.length; if (size > 20e6) { res.writeHead(413).end(); return; } chunks.push(c); }
+      try { body = JSON.parse(Buffer.concat(chunks).toString()); } catch { res.writeHead(400).end('invalid json'); return; }
+    }
+    if (known) return known.handleRequest(req, res, body);
+    if (id) { res.writeHead(404).end('unknown session'); return; }
+    if (!isInitializeRequest(body)) { res.writeHead(400).end('initialize first'); return; }
+    const t: StreamableHTTPServerTransport = new StreamableHTTPServerTransport({ sessionIdGenerator: randomUUID, onsessioninitialized: (s) => { sessions.set(s, t); engine.emit('machine'); } });
+    t.onclose = () => { if (t.sessionId) sessions.delete(t.sessionId); engine.emit('machine'); };
+    await createMcpServer(engine).connect(t);
+    return t.handleRequest(req, res, body);
+  }
+
+  const wss = new WebSocketServer({ noServer: true, maxPayload: 100e6 });
+  http.on('upgrade', (req, sock, head) => {
+    if (!isLocal(req) || req.url !== '/ws') { sock.destroy(); return; }
+    wss.handleUpgrade(req, sock, head, (ws) => wss.emit('connection', ws));
+  });
+  const docMsg = () => JSON.stringify({ event: 'doc', doc: engine.doc, revision: engine.revision, dirty: engine.dirty, history: engine.history });
+  const machineMsg = () => JSON.stringify({ event: 'machine', machine: engine.machine.state, job: engine.machine.job, pausing: engine.machine.pausing, request: engine.request, testCells: engine.testCells, running: engine.running, config: engine.config, mcpClients: sessions.size });
+  const all = (m: string) => { for (const c of wss.clients) if (c.readyState === 1) c.send(m); };
+  // Several changes within one tick become a single message.
+  const batched = (make: () => string) => { let q = false; return () => { if (q) return; q = true; setImmediate(() => { q = false; all(make()); }); }; };
+  const onDoc = batched(docMsg), onMachine = batched(machineMsg);
+  engine.on('doc', onDoc); engine.on('machine', onMachine);
+
+  wss.on('connection', (ws: WebSocket) => {
+    engine.viewers = wss.clients.size;
+    ws.on('error', () => {});
+    ws.on('close', () => { engine.viewers = wss.clients.size; });
+    ws.on('message', async (raw) => {
+      let m: Rpc;
+      try { m = JSON.parse(String(raw)) as Rpc; } catch { return; }
+      try { ws.send(JSON.stringify({ id: m.id, result: (await call(m.method, m.params)) ?? null })); }
+      catch (e) { ws.send(JSON.stringify({ id: m.id, error: (e as Error).message })); }
+    });
+    void engine.fonts.ready.then(() => { ws.send(docMsg()); ws.send(machineMsg()); ws.send(JSON.stringify({ event: 'fonts', fonts: engine.fonts.list().map((f) => ({ name: f.name, bundled: f.bundled })) })); });
+  });
+
+  async function call(method: string, p: unknown): Promise<unknown> {
+    switch (method) {
+      case 'dispatch': return engine.dispatch(p as Command[]);
+      case 'undo': return engine.undo();
+      case 'redo': return engine.redo();
+      case 'new': return engine.newDoc((p as { name?: string } | undefined)?.name);
+      case 'open': return engine.openDoc(p);
+      case 'saved': return engine.markSaved();
+      case 'import': { const { name, data, options } = p as { name: string; data: string; options?: ImportOptions }; return engine.importFile(name, Buffer.from(data, 'base64'), options); }
+      case 'export': return (p as { format: string }).format === 'gpgl' ? engine.gpgl() : exportSvg(engine.doc);
+      case 'cut': return engine.cut((p as { kind: CutRequest['kind'] }).kind);
+      case 'cancel': return engine.machine.cancel();
+      case 'pause': return engine.machine.pause();
+      case 'resume': return engine.machine.resume();
+      case 'dismiss': engine.testCells = []; return engine.machine.dismiss();
+      case 'answer': { const { id, ok } = p as { id: string; ok: boolean }; return engine.answerRequest(id, ok); }
+      case 'config': { const { simulator, aiCut, lang, theme } = p as Partial<Config>; return engine.setConfig(JSON.parse(JSON.stringify({ simulator, aiCut, lang, theme }))); }
+      case 'material.save': { const m = p as Material; return engine.setConfig({ custom: [...engine.config.custom.filter((x) => x.id !== m.id), m] }); }
+      case 'material.delete': return engine.setConfig({ custom: engine.config.custom.filter((x) => x.id !== (p as { id: string }).id) });
+      default: throw new Error(`Unknown method ${method}`);
+    }
+  }
+
+  const port = await listen(http, wanted);
+  const url = `http://127.0.0.1:${port}`;
+  mkdirSync(DATA_DIR, { recursive: true });
+  writeFileSync(RUNTIME, JSON.stringify({ url, pid: process.pid }));
+  engine.machine.start();
+  return {
+    url,
+    async close() {
+      engine.off('doc', onDoc); engine.off('machine', onMachine);
+      rmSync(RUNTIME, { force: true });
+      for (const c of wss.clients) c.terminate();
+      for (const s of sessions.values()) await s.close().catch(() => {});
+      await engine.close();
+      http.closeAllConnections();
+      await new Promise((r) => http.close(r));
+    },
+  };
+}
+function listen(http: Server, port: number): Promise<number> {
+  return new Promise((ok, fail) => {
+    http.once('error', (e: NodeJS.ErrnoException) => { if (e.code === 'EADDRINUSE' && port) listen(http, 0).then(ok, fail); else fail(e); });
+    http.listen(port, '127.0.0.1', () => { const a = http.address(); ok(typeof a === 'object' && a ? a.port : port); });
+  });
+}

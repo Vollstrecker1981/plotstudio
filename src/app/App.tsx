@@ -1,0 +1,167 @@
+import { useEffect, useMemo, useRef, useState, type DragEvent } from 'react';
+import { ChevronDown, Circle, FilePlus2, FolderOpen, Heart, Hexagon, ImageDown, Maximize, Minus, MousePointer2, PenTool, Printer, Redo2, Save, Settings, Shapes, Spline, Square, Star, Type, Undo2, FileCode2 } from 'lucide-react';
+import { buildPlan } from '../core/plan';
+import { preflight } from '../core/preflight';
+import { translate } from '../core/geometry';
+import { act, app, call, dispatch, download, importFile, lang, t, toast, toasts } from './api';
+import { run, saveProject, select, ui, type Tool } from './ui';
+import { Canvas } from './Canvas';
+import { DesignPanel } from './DesignPanel';
+import { CutPanel } from './CutPanel';
+import { ImportDialog, RequestDialog, SettingsDialog } from './dialogs';
+import { IconBtn, Menu } from './controls';
+
+const isPixel = (f: File) => /\.(png|jpe?g)$/i.test(f.name) || /^image\/(png|jpeg)$/.test(f.type);
+async function take(files: Iterable<File>) {
+  for (const f of files) {
+    if (/\.klinge$/i.test(f.name)) { try { await call('open', JSON.parse(await f.text())); select([]); ui.set((s) => ({ fit: s.fit + 1 })); } catch { toast(t('Diese Datei lässt sich nicht öffnen.', 'This file cannot be opened.'), 'error'); } }
+    else if (isPixel(f)) ui.set({ dialog: { file: f } });
+    else { const ids = await importFile(f); ui.set({ mode: 'design', tool: 'select' }); select(ids); }
+  }
+}
+export function pickFiles(accept: string) {
+  const i = document.createElement('input');
+  i.type = 'file'; i.accept = accept; i.multiple = accept !== '.klinge';
+  i.onchange = () => { if (i.files) void take(i.files); };
+  i.click();
+}
+const IMPORT = '.svg,.dxf,.png,.jpg,.jpeg,.klinge';
+
+export function App() {
+  const s = app.use(), u = ui.use(), { list } = toasts.use();
+  const [over, setOver] = useState(false);
+  const plan = useMemo(() => (s.doc && u.mode === 'cut' ? buildPlan(s.doc, s.config?.custom) : null), [s.doc, s.config?.custom, u.mode]);
+  const issues = useMemo(() => (s.doc && u.mode === 'cut' ? preflight(s.doc, s.config?.custom) : []), [s.doc, s.config?.custom, u.mode]);
+  useShortcuts();
+  useEffect(() => { document.documentElement.lang = lang(); document.documentElement.dataset.theme = s.config?.theme ?? ''; }, [s.config]);
+  // Objects can vanish through undo or through an assistant; the selection must follow.
+  useEffect(() => { if (!s.doc) return; const have = new Set(s.doc.objects.map((o) => o.id)), sel = ui.get().sel.filter((i) => have.has(i)); if (sel.length !== ui.get().sel.length) ui.set({ sel }); }, [s.doc]);
+  useEffect(() => { if (s.doc) document.title = `${s.doc.name}${s.dirty ? ' •' : ''} · Klinge`; }, [s.doc, s.dirty]);
+
+  if (!s.doc) return <main className="boot"><img src="./icon.svg" alt="" width={56} />{s.online ? '' : t('Verbinde mit Klinge …', 'Connecting to Klinge …')}</main>;
+  const drop = (e: DragEvent) => { e.preventDefault(); setOver(false); void take([...e.dataTransfer.files]); };
+  return (
+    <div className="app" onDragOver={(e) => { e.preventDefault(); if (e.dataTransfer.types.includes('Files')) setOver(true); }} onDragLeave={(e) => { if (!e.relatedTarget) setOver(false); }} onDrop={drop}>
+      <Header />
+      <div className="work">
+        {u.mode === 'design' && <ToolRail />}
+        <main className="stage">
+          <Canvas plan={plan} />
+          {u.mode === 'design' && !s.doc.objects.length && <div className="empty">
+            <h1>{t('Was möchtest du schneiden?', 'What would you like to cut?')}</h1>
+            <p>{t('Zieh eine SVG-, DXF- oder Bilddatei hierher oder fang direkt an.', 'Drop an SVG, DXF or image file here, or start right away.')}</p>
+            <div><button type="button" className="primary" onClick={() => pickFiles(IMPORT)}><FolderOpen />{t('Datei öffnen', 'Open file')}</button><button type="button" onClick={async () => { const ids = await run({ type: 'add', objects: [{ type: 'text', text: { text: t('Hallo', 'Hello'), size: 60 } as never }] }); if (ids.length) { await dispatch({ type: 'align', ids, edge: 'center', to: 'media' }); ui.set((x) => ({ focusText: x.focusText + 1 })); } }}><Type />{t('Text schreiben', 'Write text')}</button></div>
+          </div>}
+          {u.mode === 'cut' && s.doc.job.mirror && <p className="badge">{t('Gespiegelte Ansicht, so schneidet die Maschine', 'Mirrored view, as the machine cuts it')}</p>}
+          <div className="zoom"><IconBtn label={t('Alles zeigen', 'Fit view')} keys="0" onClick={() => ui.set((x) => ({ fit: x.fit + 1 }))}><Maximize /></IconBtn></div>
+          {over && <div className="dropzone">{t('Loslassen zum Einfügen', 'Drop to add')}</div>}
+        </main>
+        {u.mode === 'design' ? <DesignPanel /> : plan && <CutPanel plan={plan} issues={issues} />}
+      </div>
+      <div className="toasts" role="status">{list.map((x) => <p key={x.id} className={x.kind}>{x.text}</p>)}</div>
+      {!s.online && <div className="offline" role="alert">{t('Verbindung zu Klinge unterbrochen. Ich versuche es weiter …', 'Connection to Klinge lost. Retrying …')}</div>}
+      {u.dialog === 'settings' && <SettingsDialog />}
+      {u.dialog && typeof u.dialog === 'object' && <ImportDialog file={u.dialog.file} />}
+      {s.request && <RequestDialog key={s.request.id} request={s.request} />}
+    </div>
+  );
+}
+
+function Header() {
+  const s = app.use(), doc = s.doc!, { mode } = ui.use(), m = s.machine;
+  const status = m.status === 'offline' ? t('Keine Cameo gefunden', 'No Cameo found') : m.status === 'no-permission' ? t('Kein Zugriff auf die Cameo', 'No access to the Cameo') : `${m.model.replace('Silhouette ', '')} · ${{ ready: t('bereit', 'ready'), moving: t('in Bewegung', 'moving'), unloaded: t('kein Material', 'no material'), paused: t('angehalten', 'paused'), cancelled: t('abgebrochen', 'cancelled') }[m.status]}`;
+  const exp = async (format: 'svg' | 'gpgl') => { const d = await act<string>('export', { format }); if (d) download(`${doc.name}.${format}`, d, format === 'svg' ? 'image/svg+xml' : 'application/octet-stream'); };
+  return (
+    <header className="top">
+      <Menu label={t('Datei', 'File')} button={<><img src="./icon.svg" alt="" width={26} /><span>{t('Datei', 'File')}</span><ChevronDown /></>}>
+        <button type="button" role="menuitem" onClick={() => { if (!s.dirty || confirm(t('Neues Projekt beginnen? Nicht gespeicherte Änderungen gehen verloren.', 'Start a new project? Unsaved changes will be lost.'))) void act('new', { name: t('Unbenannt', 'Untitled') }); }}><FilePlus2 />{t('Neues Projekt', 'New project')}</button>
+        <button type="button" role="menuitem" onClick={() => pickFiles('.klinge')}><FolderOpen />{t('Projekt öffnen', 'Open project')}<kbd>Strg O</kbd></button>
+        <button type="button" role="menuitem" onClick={() => { saveProject(); void act('saved'); }}><Save />{t('Projekt speichern', 'Save project')}<kbd>Strg S</kbd></button>
+        <hr />
+        <button type="button" role="menuitem" onClick={() => pickFiles(IMPORT)}><ImageDown />{t('Motiv importieren', 'Import artwork')}<kbd>Strg I</kbd></button>
+        <button type="button" role="menuitem" onClick={() => void exp('svg')}><FileCode2 />{t('Als SVG exportieren', 'Export as SVG')}</button>
+        <button type="button" role="menuitem" onClick={() => void exp('gpgl')}><FileCode2 />{t('Maschinendaten exportieren', 'Export machine data')}</button>
+        <button type="button" role="menuitem" onClick={() => open('/print')}><Printer />{t('Druckbogen drucken', 'Print the sheet')}</button>
+      </Menu>
+      <DocName name={doc.name} dirty={s.dirty} />
+      <IconBtn label={t('Rückgängig', 'Undo')} keys="Strg+Z" disabled={!s.history.undo} onClick={() => void act('undo')}><Undo2 /></IconBtn>
+      <IconBtn label={t('Wiederholen', 'Redo')} keys="Strg+Umschalt+Z" disabled={!s.history.redo} onClick={() => void act('redo')}><Redo2 /></IconBtn>
+      <div className="modes" role="tablist">
+        <button type="button" role="tab" aria-selected={mode === 'design'} onClick={() => ui.set({ mode: 'design', playing: false, sim: null })}>{t('Gestalten', 'Design')}</button>
+        <button type="button" role="tab" aria-selected={mode === 'cut'} onClick={() => ui.set({ mode: 'cut', tool: 'select' })}>{t('Schneiden', 'Cut')}</button>
+      </div>
+      <span className="grow" />
+      {s.mcpClients > 0 && <span className="ai" title={t('Ein KI-Assistent ist über MCP verbunden und kann den Entwurf bearbeiten', 'An AI assistant is connected through MCP and can edit the design')}>{t('KI verbunden', 'AI connected')}</span>}
+      <button type="button" className={`machine ${m.status}`} onClick={() => ui.set(m.status === 'offline' || m.status === 'no-permission' ? { dialog: 'settings' } : { mode: 'cut' })}><i />{status}</button>
+      <IconBtn label={t('Einstellungen', 'Settings')} onClick={() => ui.set({ dialog: 'settings' })}><Settings /></IconBtn>
+    </header>
+  );
+}
+function DocName({ name, dirty }: { name: string; dirty: boolean }) {
+  const [v, setV] = useState<string | null>(null);
+  const done = () => { if (v?.trim() && v !== name) void dispatch({ type: 'rename', name: v.trim() }); setV(null); };
+  return <span className="doc-name"><input aria-label={t('Projektname', 'Project name')} value={v ?? name} size={Math.max(8, (v ?? name).length)} onChange={(e) => setV(e.target.value)} onBlur={done} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === 'Escape') { if (e.key === 'Escape') setV(null); e.currentTarget.blur(); } }} />{dirty && <i title={t('Nicht gespeichert', 'Unsaved')} />}</span>;
+}
+
+function ToolRail() {
+  const { tool } = ui.use(), b = (id: Tool, label: string, keys: string, icon: React.ReactNode) => <IconBtn label={label} keys={keys} active={tool === id} onClick={() => ui.set({ tool: id })}>{icon}</IconBtn>;
+  const more: [Tool, string, React.ReactNode][] = [['polygon', t('Vieleck', 'Polygon'), <Hexagon key="p" />], ['star', t('Stern', 'Star'), <Star key="s" />], ['heart', t('Herz', 'Heart'), <Heart key="h" />], ['line', t('Linie', 'Line'), <Minus key="l" />]];
+  return (
+    <nav className="rail" aria-label={t('Werkzeuge', 'Tools')}>
+      {b('select', t('Auswählen', 'Select'), 'V', <MousePointer2 />)}
+      {b('nodes', t('Punkte bearbeiten', 'Edit nodes'), 'A', <Spline />)}
+      <hr />
+      {b('text', 'Text', 'T', <Type />)}
+      {b('rect', t('Rechteck', 'Rectangle'), 'R', <Square />)}
+      {b('ellipse', t('Kreis', 'Circle'), 'O', <Circle />)}
+      <Menu align="side" label={t('Weitere Formen', 'More shapes')} button={more.find(([x]) => x === tool)?.[2] ?? <Shapes />}>{more.map(([id, n, i]) => <button type="button" role="menuitem" key={id} onClick={() => ui.set({ tool: id })}>{i}{n}</button>)}</Menu>
+      {b('pen', t('Zeichenfeder', 'Pen'), 'P', <PenTool />)}
+      <hr />
+      <IconBtn label={t('Motiv importieren', 'Import artwork')} keys="Strg+I" onClick={() => pickFiles(IMPORT)}><ImageDown /></IconBtn>
+    </nav>
+  );
+}
+
+function useShortcuts() {
+  const clip = useRef<string[]>([]);
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      const el = e.target as Element;
+      if (el.closest('dialog')) return;
+      const mod = e.ctrlKey || e.metaKey, k = e.key.toLowerCase(), typing = !!el.closest('input:not([type=range]):not([type=checkbox]),textarea,select');
+      const stop = () => e.preventDefault();
+      if (mod && k === 's') { stop(); saveProject(); void act('saved'); return; }
+      if (mod && k === 'o') { stop(); pickFiles('.klinge'); return; }
+      if (mod && k === 'i') { stop(); pickFiles(IMPORT); return; }
+      if (typing) return;
+      const { sel, mode } = ui.get(), doc = app.get().doc;
+      if (mod && k === 'z') { stop(); void act(e.shiftKey ? 'redo' : 'undo'); return; }
+      if (mod && k === 'y') { stop(); void act('redo'); return; }
+      if (k === '0') { ui.set((s) => ({ fit: s.fit + 1 })); return; }
+      if (mode !== 'design' || !doc) return;
+      if (mod) {
+        if (k === 'a') { stop(); const ok = new Set(doc.layers.filter((l) => l.visible && !l.locked).map((l) => l.id)); select(doc.objects.filter((o) => ok.has(o.layerId)).map((o) => o.id)); }
+        if (k === 'c' && sel.length) clip.current = sel;
+        if (k === 'd' && sel.length) { stop(); void run({ type: 'duplicate', ids: sel, dx: 5, dy: 5 }); }
+        if (k === 'g' && sel.length) { stop(); void act('dispatch', [{ type: e.shiftKey ? 'ungroup' : 'group', ids: sel }]); }
+        return;
+      }
+      const tools: Record<string, Tool> = { v: 'select', a: 'nodes', t: 'text', r: 'rect', o: 'ellipse', p: 'pen', l: 'line' };
+      if (tools[k]) { stop(); ui.set({ tool: tools[k] }); return; }
+      if (k === 'escape') { if (ui.get().tool !== 'select') ui.set({ tool: 'select' }); else select([]); return; }
+      if (!sel.length) return;
+      if (k === 'delete' || k === 'backspace') { stop(); select([]); void dispatch({ type: 'delete', ids: sel }); }
+      const d = e.shiftKey ? 10 : e.altKey ? 0.1 : 1, n = { arrowleft: [-d, 0], arrowright: [d, 0], arrowup: [0, -d], arrowdown: [0, d] }[k];
+      if (n) { stop(); void dispatch({ type: 'transform', ids: sel, matrix: translate(n[0], n[1]) }); }
+    };
+    const paste = (e: ClipboardEvent) => {
+      if ((e.target as Element).closest?.('input,textarea')) return;
+      const files = [...(e.clipboardData?.files ?? [])], text = e.clipboardData?.getData('text') ?? '';
+      if (files.length) void take(files);
+      else if (/<svg[\s>]/i.test(text)) void take([new File([text], 'Zwischenablage.svg')]);
+      else if (clip.current.length) { const have = new Set(app.get().doc?.objects.map((o) => o.id)), ids = clip.current.filter((i) => have.has(i)); if (ids.length) void run({ type: 'duplicate', ids, dx: 5, dy: 5 }).then((n) => { clip.current = n; }); }
+    };
+    addEventListener('keydown', key); addEventListener('paste', paste);
+    return () => { removeEventListener('keydown', key); removeEventListener('paste', paste); };
+  }, []);
+}

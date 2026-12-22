@@ -1,0 +1,45 @@
+# Klinge mit einer KI bedienen (MCP)
+
+Der MCP-Server steckt in Klinge selbst. Fenster und KI arbeiten am selben Dokument: Jede Änderung erscheint sofort und lässt sich mit Strg+Z zurücknehmen.
+
+## Verbinden
+
+**Über HTTP** (Klinge läuft bereits), hier für Claude Code:
+
+```bash
+claude mcp add --transport http klinge http://127.0.0.1:4747/mcp
+```
+
+Ist der Port 4747 belegt, nimmt Klinge einen anderen. Der genaue Befehl steht immer in den Einstellungen.
+
+**Über einen lokalen Befehl**, etwa für Claude Desktop. Läuft Klinge schon, klinkt sich der Befehl dort ein, sonst startet er es. Nach Installation des `.deb`:
+
+```json
+{ "mcpServers": { "klinge": { "command": "klinge-mcp" } } }
+```
+
+Aus dem Quellcode: `"command": "node", "args": ["/pfad/zu/klinge/dist/engine/mcp-stdio.js"]`.
+
+## Werkzeuge
+
+| Werkzeug | Zweck |
+|---|---|
+| `get_document`, `render_preview` | Entwurf lesen und als Bild ansehen (auch mit echtem Messerweg) |
+| `list_fonts`, `list_materials` | Schriften und Materialien |
+| `set_job` | Material, Blattgröße, Matte, Spiegeln, Entgittern, Passermarken |
+| `add_text`, `add_shape`, `add_path`, `import_file` | Inhalte anlegen oder importieren |
+| `edit_objects`, `edit_text`, `delete_objects` | Ändern und löschen |
+| `combine`, `offset_outline`, `arrange` | Verschmelzen, Konturen, Ausrichten, Raster, Platz sparen |
+| `set_layer` | Ebenen und ihre Aktion |
+| `check_job` | Prüfung samt Reparaturen und Zeitschätzung |
+| `test_cut`, `start_cut` | Schneiden, **nach Bestätigung im Fenster** |
+| `machine_status`, `control_job` | Zustand, Anhalten, Abbrechen |
+| `project_file`, `undo` | Speichern, Exportieren, Öffnen, Rückgängig |
+
+## Sicherheit
+
+- Jeder Schnitt durch die KI öffnet eine Rückfrage. Ändert sich der Entwurf nach der Anfrage, verfällt sie. Ohne offenes Fenster wird nicht geschnitten.
+- In den Einstellungen lässt sich das Schneiden durch die KI ganz sperren oder ohne Rückfrage erlauben. Die KI selbst kann diese Einstellung nicht ändern.
+- Fortsetzen nach einer Pause geht nur im Fenster.
+- Der Server ist nur vom eigenen Rechner erreichbar und weist fremde Webseiten ab. Andere Benutzerkonten desselben Rechners könnten ihn erreichen, auf geteilten Rechnern also bedenken.
+- Die KI darf über Pfade nur `.svg`, `.dxf`, `.png`, `.jpg` und `.klinge` lesen und nur `.klinge` und `.svg` schreiben.

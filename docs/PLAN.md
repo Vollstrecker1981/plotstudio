@@ -1,0 +1,46 @@
+# Plan und Aufbau
+
+## Idee
+
+Ein kleiner Dienst auf dem eigenen Rechner besitzt das Dokument und die Maschine. Fenster und KI sind gleichberechtigte Gäste und schicken dieselben Befehle. So sieht der Mensch jede Änderung sofort, und Rückgängig gilt für alle.
+
+```
+ Fenster (React) ── WebSocket ─┐
+                               ├─ Engine: Dokument, Rückgängig, Schriften ── Maschine ── USB ── Cameo 4
+ KI-Assistent ───── MCP ───────┘                                              └── virtuelle Cameo
+```
+
+| Ordner | Inhalt |
+|---|---|
+| `src/core` | Reine Logik ohne Ein- und Ausgabe: Geometrie, Befehle, Schnittplanung, Prüfung, Import, GPGL |
+| `src/engine` | Dienst: Dokument, Schriften, USB, Auftragssteuerung, HTTP, MCP |
+| `src/app` | Oberfläche |
+| `electron` | Programmfenster um den Dienst |
+| `test` | Unit-, Integrations- und Browsertests |
+
+## Entscheidungen
+
+- **TypeScript überall**, damit Fenster und Dienst dieselbe Schnittplanung nutzen. Die Vorschau zeigt genau das, was gesendet wird.
+- **Alle Änderungen sind Befehle** (`src/core/commands.ts`). Eine neue Funktion ist damit im Fenster und per MCP erreichbar.
+- **Kurven bleiben Kurven.** Nach dem Verschmelzen werden wieder Béziers angepasst, damit Punkte bearbeitbar bleiben.
+- **Löcher vor Außenform**, Entgitterschnitte zuletzt, kurze Wege dazwischen.
+
+## Fahrplan
+
+**0.1 (jetzt):** alles aus dem README, geprüft mit der virtuellen Cameo.
+
+**0.2: Erprobung an der echten Cameo 4**
+- [ ] Verbindung, Laden, Testschnitt, Abbruch
+- [ ] Maße und Überschnitt nachmessen, Materialwerte berichtigen
+- [ ] Passermarken an einem Druck prüfen, Feinversatz einstellbar machen
+
+**0.3**
+- [ ] Große Motive in Bahnen teilen
+- [ ] Passkreuze für mehrfarbige Folien
+- [ ] Bluetooth
+- [ ] Breiten der Plus- und Pro-Modelle, Werkzeughalter 2
+- [ ] PDF-Import
+
+**Später**
+- [ ] Strass-Schablonen, Schraffuren für Stifte, Text an Pfad, Import von `.studio3`
+- [ ] Flatpak

@@ -1,0 +1,248 @@
+import { readFileSync, statSync, writeFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { homedir } from 'node:os';
+import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
+import { z } from 'zod';
+import type { DesignObject, Layer, ShapeParams } from '../core/types';
+import { applyCommand, objectBox, selectionBox, type Command } from '../core/commands';
+import { rotateAbout, scaleAbout, translate, mul, parsePath, boxOfContours, IDENTITY } from '../core/geometry';
+import { MATERIALS } from '../core/materials';
+import { MATS, layerSettings } from '../core/plan';
+import { exportSvg } from '../core/svg-export';
+import type { Engine } from './engine';
+import { previewPng } from './render';
+
+const INSTRUCTIONS = `Klinge is a cutting studio for Silhouette plotters. You share one live document with the person at the screen: they see each of your changes immediately and can undo it.
+Units are millimetres. The origin is the top left corner of the material, y points down. x/y arguments always mean the top left corner of an object's bounding box.
+Typical flow: get_document -> set_job (material, sheet size) -> add_text / add_shape / import_file -> arrange -> render_preview (look at it!) -> check_job -> test_cut -> start_cut.
+Layers decide what happens: "cut", "perforate", "pen" (draw) or "print" (never cut). Use one layer per vinyl colour.
+Heat transfer film (htv-*) must be mirrored: use set_job mirror=true, never mirror the design itself.
+start_cut and test_cut move a real blade. The person confirms them in the app; never retry after a refusal.`;
+
+const round = (n: number) => Math.round(n * 100) / 100;
+const ids = z.array(z.string()).min(1).describe('Object ids; members of a group may be addressed by the group id');
+const settings = z.object({ force: z.number().min(1).max(33), speed: z.number().min(1).max(30), passes: z.number().int().min(1).max(10), depth: z.number().int().min(0).max(10).nullable(), bladeOffset: z.number().min(0).max(2), overcut: z.number().min(0).max(5) }).partial();
+
+export function createMcpServer(engine: Engine): McpServer {
+  const server = new McpServer({ name: 'klinge', version: '0.1.0' }, { instructions: INSTRUCTIONS });
+  const text = (v: unknown): CallToolResult => ({ content: [{ type: 'text', text: typeof v === 'string' ? v : JSON.stringify(v) }] });
+  const describe = (o: DesignObject) => {
+    const b = objectBox(o);
+    return {
+      id: o.id, type: o.type, name: o.name || undefined, layer: o.layerId, group: o.groupId,
+      box: b && { x: round(b.x), y: round(b.y), w: round(b.w), h: round(b.h) },
+      ...(o.type === 'text' ? { text: o.text } : o.type === 'shape' ? { shape: o.shape } : {}),
+    };
+  };
+  const show = (list: string[]) => { const s = new Set(list); return engine.doc.objects.filter((o) => s.has(o.id)).slice(0, 60).map(describe); };
+  const expand = (list: string[]) => {
+    const s = new Set(list), out = engine.doc.objects.filter((o) => s.has(o.id) || (o.groupId && s.has(o.groupId))).map((o) => o.id);
+    if (!out.length) throw new Error('No such object. Call get_document for current ids.');
+    return out;
+  };
+  /** Moving part of a group would tear it apart, so arranging always takes whole groups, as the window does. */
+  const expandGroups = (list: string[]) => {
+    const l = expand(list), s = new Set(l), g = new Set(engine.doc.objects.filter((o) => s.has(o.id) && o.groupId).map((o) => o.groupId));
+    return engine.doc.objects.filter((o) => s.has(o.id) || (o.groupId && g.has(o.groupId))).map((o) => o.id);
+  };
+  const run = (c: Command | Command[]) => {
+    const r = engine.dispatch(c);
+    return text({ ok: true, created: r.created.length ? show(r.created) : undefined, createdCount: r.created.length || undefined, notes: r.notes.length ? r.notes : undefined });
+  };
+  type Schema = z.ZodRawShape;
+  const tool = <S extends Schema>(name: string, description: string, input: S, fn: (a: z.infer<z.ZodObject<S>>) => CallToolResult | Promise<CallToolResult>, hints: { readOnlyHint?: boolean; destructiveHint?: boolean } = {}) => {
+    const cb = async (a: unknown): Promise<CallToolResult> => {
+      try { return await fn(a as z.infer<z.ZodObject<S>>); } catch (e) { return { isError: true, content: [{ type: 'text', text: (e as Error).message }] }; }
+    };
+    server.registerTool(name, { description, inputSchema: input as Schema, annotations: { openWorldHint: false, destructiveHint: false, ...hints } }, cb as never);
+  };
+  const RO = { readOnlyHint: true };
+
+  /** What the document would look like, without changing it. */
+  const preview = (cmds: Command[]) => cmds.reduce((r, c) => { const n = applyCommand(r.doc, c, { layoutText: engine.fonts.layout }); return { doc: n.doc, created: [...r.created, ...n.created] }; }, { doc: engine.doc, created: [] as string[] });
+  /** Adds objects with their bounding box at x/y, or centred on the sheet, as one undo step. */
+  const add = (objects: Extract<Command, { type: 'add' }>['objects'], x?: number, y?: number) => {
+    const probe = preview([{ type: 'add', objects }]), b = selectionBox(probe.doc, probe.created), { media } = engine.doc.job;
+    const m = b ? translate((x ?? (media.w - b.w) / 2) - b.x, (y ?? (media.h - b.h) / 2) - b.y) : translate(0, 0);
+    const { created } = engine.dispatch({ type: 'add', objects: objects.map((o) => ({ ...o, matrix: mul(m, o.matrix ?? IDENTITY) })) });
+    return text({ ok: true, created: show(created) });
+  };
+
+  tool('get_document', 'Read the current design: layers, objects with bounding boxes, material and job setup, machine status. Call this first.', {}, () => {
+    const { doc, machine, config } = engine;
+    return text({
+      name: doc.name, job: doc.job, mat: MATS[doc.job.mat],
+      layers: doc.layers.map((l) => ({ ...l, effectiveSettings: l.action === 'print' ? undefined : layerSettings(doc, l, config.custom) })),
+      objectCount: doc.objects.length, objects: doc.objects.slice(0, 200).map(describe),
+      machine: { ...machine.state, job: machine.job.phase },
+    });
+  }, RO);
+
+  tool('render_preview', 'Look at the design as a picture: mat, rulers in mm, colours, object ids. Use it after changes to verify placement. toolpath=true shows the real blade path with start points.', { labels: z.boolean().optional(), toolpath: z.boolean().optional(), width: z.number().int().min(300).max(2400).optional() },
+    (a) => ({ content: [{ type: 'image', mimeType: 'image/png', data: previewPng(engine.doc, engine.config.custom, a).toString('base64') }] }), RO);
+
+  tool('list_materials', 'All materials with their cut settings and hints.', {}, () => text([...engine.config.custom, ...MATERIALS].map((m) => ({ id: m.id, name: m.name.en, group: m.group, mirrored: m.mirrored, needsMat: m.needsMat, ...m.settings }))), RO);
+
+  tool('list_fonts', 'Installed fonts. Bundled ones work on every computer.', { query: z.string().optional() }, async ({ query }) => {
+    await engine.fonts.ready;
+    const l = engine.fonts.list().filter((f) => !query || f.name.toLowerCase().includes(query.toLowerCase()));
+    return text({ total: l.length, bundled: l.filter((f) => f.bundled).map((f) => f.name), installed: l.filter((f) => !f.bundled).slice(0, 150).map((f) => f.name) });
+  }, RO);
+
+  tool('set_job', 'Choose material, sheet size, mat, mirroring, weeding help and registration marks.', {
+    material: z.string().optional().describe('Material id from list_materials'),
+    sheet: z.object({ w: z.number(), h: z.number() }).optional().describe('Size of the loaded material in mm'),
+    mat: z.enum(['12x12', '12x24', 'none']).optional(), mirror: z.boolean().optional(),
+    weedBox: z.boolean().optional(), weedMargin: z.number().min(0).optional(), weedLines: z.number().min(0).optional().describe('Spacing of helper cuts, 0 = off'),
+    regmarks: z.boolean().optional().describe('Print and cut with registration marks'), overrides: settings.nullable().optional().describe('Settings that replace those of the material; null clears them'),
+  }, ({ material, sheet, overrides, ...rest }) => {
+    if (material && ![...MATERIALS, ...engine.config.custom].some((m) => m.id === material)) throw new Error('Unknown material, see list_materials');
+    const patch = Object.fromEntries(Object.entries(rest).filter(([, v]) => v !== undefined));
+    engine.dispatch({ type: 'job', patch: { ...patch, ...(material ? { materialId: material, overrides: undefined } : {}), ...(sheet ? { media: sheet } : {}), ...(overrides !== undefined ? { overrides: overrides ?? undefined } : {}) } });
+    return text({ ok: true, job: engine.doc.job });
+  });
+
+  tool('add_text', 'Add editable text. Letters are welded by default so script fonts cut in one piece. bend curves the line (degrees, positive = arch).', {
+    text: z.string().min(1).max(2000), font: z.string().optional().describe('Default Pacifico'), size: z.number().positive().max(1000).optional().describe('Font size (em) in mm, default 25'),
+    letterSpacing: z.number().optional(), align: z.enum(['left', 'center', 'right']).optional(), bend: z.number().min(-350).max(350).optional(), weld: z.boolean().optional(),
+    x: z.number().optional(), y: z.number().optional(), layer: z.string().optional(),
+  }, async ({ x, y, layer, font, ...t }) => {
+    await engine.fonts.ready;
+    const f = font ? engine.fonts.find(font) : undefined;
+    if (font && !f) throw new Error(`Font "${font}" is not installed. See list_fonts.`);
+    return add([{ type: 'text', layerId: layer, text: { ...defined(t), ...(f ? { font: f.name } : {}) } as never }], x, y);
+  });
+
+  tool('add_shape', 'Add a basic shape. polygon/star sizes are outer radii, inner is the ratio of the inner star radius.', {
+    shape: z.discriminatedUnion('kind', [
+      z.object({ kind: z.literal('rect'), w: z.number().positive(), h: z.number().positive(), radius: z.number().min(0).default(0) }),
+      z.object({ kind: z.literal('ellipse'), w: z.number().positive(), h: z.number().positive() }),
+      z.object({ kind: z.literal('polygon'), sides: z.number().int().min(3).max(100), r: z.number().positive() }),
+      z.object({ kind: z.literal('star'), points: z.number().int().min(3).max(100), r: z.number().positive(), inner: z.number().min(0.05).max(0.99).default(0.5) }),
+      z.object({ kind: z.literal('heart'), w: z.number().positive(), h: z.number().positive() }),
+      z.object({ kind: z.literal('line'), length: z.number().positive() }),
+    ]), x: z.number().optional(), y: z.number().optional(), layer: z.string().optional(), name: z.string().optional(),
+  }, ({ shape, x, y, layer, name }) => add([{ type: 'shape', shape: shape as ShapeParams, layerId: layer, name }], x, y));
+
+  tool('add_path', 'Draw your own artwork from SVG path data. Holes are subpaths (even-odd rule). width scales the result to that many mm.', {
+    d: z.string().min(2).max(500000), width: z.number().positive().optional(), x: z.number().optional(), y: z.number().optional(), layer: z.string().optional(), name: z.string().optional(),
+  }, ({ d, width, x, y, layer, name }) => {
+    const contours = parsePath(d), b = boxOfContours(contours);
+    if (!b) throw new Error('The path is empty');
+    const k = width ? width / b.w : 1;
+    if (!Number.isFinite(k)) throw new Error('Cannot scale a path without width');
+    return add([{ type: 'path', contours, matrix: [k, 0, 0, k, 0, 0], layerId: layer, name }], x, y);
+  });
+
+  tool('import_file', 'Import SVG, DXF, PNG or JPG, either from a path on this computer or from inline SVG source. Pixel images are traced: silhouette (shape with holes), outline (outer edge only) or colors (one layer per colour).', {
+    path: z.string().optional(), svg: z.string().optional(), traceMode: z.enum(['silhouette', 'outline', 'colors']).optional(), colors: z.number().int().min(2).max(8).optional(), threshold: z.number().min(0).max(255).optional(), invert: z.boolean().optional(), width: z.number().positive().optional().describe('Target width in mm for pixel images'), asPrintImage: z.boolean().optional().describe('Place the picture for print and cut instead of tracing it'),
+  }, ({ path, svg, traceMode, colors, threshold, invert, width, asPrintImage }) => {
+    let name = 'import.svg', data: Buffer;
+    if (svg) data = Buffer.from(svg);
+    else {
+      if (!path) throw new Error('Give either path or svg');
+      name = userPath(path);
+      if (!/\.(svg|dxf|png|jpe?g)$/i.test(name)) throw new Error('Only .svg, .dxf, .png and .jpg can be imported');
+      if (statSync(name).size > 60e6) throw new Error('File is larger than 60 MB');
+      data = readFileSync(name);
+    }
+    const r = engine.importFile(name, data, { width, asImage: asPrintImage, trace: { mode: traceMode ?? 'silhouette', ...defined({ colors, threshold, invert }) } });
+    return text({ ok: true, warnings: r.warnings, count: r.created.length, created: show(r.created) });
+  });
+
+  tool('edit_objects', 'Move, resize, rotate, rename objects or put them on another layer. Position and size refer to the common bounding box of all given objects. Giving only width or height keeps the proportions.', {
+    ids, x: z.number().optional(), y: z.number().optional(), dx: z.number().optional(), dy: z.number().optional(), width: z.number().positive().optional(), height: z.number().positive().optional(), rotate: z.number().optional().describe('Degrees clockwise around the centre'), flip: z.enum(['horizontal', 'vertical']).optional(), layer: z.string().optional(), name: z.string().optional(),
+  }, (a) => {
+    const l = expand(a.ids), b = selectionBox(engine.doc, l), cmds: Command[] = [];
+    if (a.layer || a.name !== undefined) cmds.push({ type: 'update', ids: l, patch: { layerId: a.layer, name: a.name } });
+    if (b) {
+      let m = translate(0, 0);
+      const cx = b.x + b.w / 2, cy = b.y + b.h / 2;
+      if (a.width || a.height) { const k = a.width ? a.width / b.w : a.height! / b.h; m = scaleAbout(k, a.height ? a.height / b.h : k, b.x, b.y); }
+      if (a.flip) m = mul(scaleAbout(a.flip === 'horizontal' ? -1 : 1, a.flip === 'vertical' ? -1 : 1, cx, cy), m);
+      if (a.rotate) m = mul(rotateAbout(a.rotate, cx, cy), m);
+      cmds.push({ type: 'transform', ids: l, matrix: m });
+    }
+    if (a.x !== undefined || a.y !== undefined || a.dx || a.dy) {
+      const n = selectionBox(preview(cmds).doc, l)!;
+      cmds.push({ type: 'transform', ids: l, matrix: translate((a.x ?? n.x) - n.x + (a.dx ?? 0), (a.y ?? n.y) - n.y + (a.dy ?? 0)) });
+    }
+    if (cmds.length) engine.dispatch(cmds);
+    return text({ ok: true, objects: show(l) });
+  });
+
+  tool('edit_text', 'Change wording, font or layout of a text object.', { id: z.string(), text: z.string().optional(), font: z.string().optional(), size: z.number().positive().optional(), letterSpacing: z.number().optional(), lineHeight: z.number().positive().optional(), align: z.enum(['left', 'center', 'right']).optional(), bend: z.number().min(-350).max(350).optional(), weld: z.boolean().optional() },
+    ({ id, ...patch }) => { engine.dispatch({ type: 'text', id, patch: defined(patch) }); return text({ ok: true, object: show([id])[0] }); });
+
+  tool('delete_objects', 'Delete objects (can be undone).', { ids }, ({ ids: l }) => run({ type: 'delete', ids: expand(l) }), { destructiveHint: true });
+
+  tool('combine', 'Combine outlines. union welds, subtract cuts the later objects out of the first one in stacking order, intersect keeps the shared area, xor removes it. split separates one object into its pieces; group/ungroup keep objects together without changing them.', { ids, operation: z.enum(['union', 'subtract', 'intersect', 'xor', 'split', 'group', 'ungroup']) },
+    ({ ids: l, operation }) => { const e = expand(l); return run(operation === 'split' || operation === 'group' || operation === 'ungroup' ? { type: operation, ids: e } : { type: 'boolean', op: operation, ids: e }); });
+
+  tool('offset_outline', 'Create a contour around objects (positive distance: sticker border, shadow layer) or inside them (negative).', { ids, distance: z.number(), outerOnly: z.boolean().optional().describe('Ignore holes'), sharp: z.boolean().optional(), layer: z.string().optional() },
+    ({ ids: l, distance, outerOnly, sharp, layer }) => {
+      const r = engine.dispatch({ type: 'offset', ids: expand(l), distance, outerOnly, sharp });
+      if (layer) engine.dispatch({ type: 'update', ids: r.created, patch: { layerId: layer } });
+      return text({ ok: true, created: show(r.created) });
+    });
+
+  tool('arrange', 'align: line objects up with each other or with the sheet. distribute: equal gaps. grid: fill rows and columns with copies. nest: pack objects tightly to save material. Groups always move as a whole.', {
+    ids, action: z.enum(['align', 'distribute', 'grid', 'nest', 'duplicate', 'front', 'back']),
+    edge: z.enum(['left', 'hcenter', 'right', 'top', 'vcenter', 'bottom', 'center', 'inside']).optional(), to: z.enum(['selection', 'media']).optional(), axis: z.enum(['x', 'y']).optional(),
+    cols: z.number().int().min(1).optional(), rows: z.number().int().min(1).optional(), gap: z.number().min(0).optional(), rotate: z.boolean().optional(),
+  }, (a) => {
+    const l = expandGroups(a.ids), gap = a.gap ?? 3;
+    switch (a.action) {
+      case 'align': return run({ type: 'align', ids: l, edge: a.edge ?? 'center', to: a.to ?? 'media' });
+      case 'distribute': return run({ type: 'distribute', ids: l, axis: a.axis ?? 'x' });
+      case 'grid': return run({ type: 'grid', ids: l, cols: a.cols ?? 1, rows: a.rows ?? 1, gap });
+      case 'nest': return run({ type: 'nest', ids: l, gap, rotate: a.rotate ?? true });
+      case 'duplicate': return run({ type: 'duplicate', ids: l, dx: 5, dy: 5 });
+      default: return run({ type: 'order', ids: l, to: a.action });
+    }
+  });
+
+  tool('set_layer', 'Create a layer (no id) or change one. Settings override the material for this layer only.', { id: z.string().optional(), name: z.string().optional(), color: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(), action: z.enum(['cut', 'perforate', 'pen', 'print']).optional(), visible: z.boolean().optional(), settings: settings.optional(), delete: z.boolean().optional() },
+    ({ id, delete: del, ...p }) => {
+      const patch = defined(p) as Partial<Layer>;
+      if (id && del) engine.dispatch({ type: 'layer.delete', id });
+      else if (id) engine.dispatch({ type: 'layer.update', id, patch });
+      else engine.dispatch({ type: 'layer.add', layer: patch });
+      return text({ ok: true, layers: engine.doc.layers });
+    }, { destructiveHint: true });
+
+  tool('undo', 'Undo or redo the last change.', { redo: z.boolean().optional() }, ({ redo }) => text({ ok: redo ? engine.redo() : engine.undo() }));
+
+  tool('check_job', 'Check the job before cutting: problems, warnings, one-click repairs, estimated time. fix applies all available repairs for the given issue ids.', { fix: z.array(z.string()).optional() }, ({ fix }) => {
+    for (const id of fix ?? []) { const i = engine.check().find((x) => x.id === id); if (i?.fix) engine.dispatch(i.fix.commands); }
+    const { stats, steps } = engine.plan();
+    return text({
+      issues: engine.check().map((i) => ({ id: i.id, level: i.level, text: i.text.en, objects: i.objects, repair: i.fix?.label.en })),
+      steps: steps.map((s) => ({ layer: s.name, kind: s.kind, paths: s.paths.length, ...s.settings })),
+      estimate: { seconds: Math.round(stats.seconds), cutLengthMm: Math.round(stats.cutLength) },
+    });
+  });
+
+  const cut = async (kind: 'cut' | 'test' | 'matrix') => {
+    const r = await engine.requestCut(kind, server.server.getClientVersion()?.name ?? 'KI');
+    return text({ started: 'Confirmed by the person, cutting has started. Follow it with machine_status.', denied: 'The person declined. Do not ask again unless they want you to.', timeout: 'Nobody confirmed within two minutes. Ask the person to look at the Klinge window.' }[r]);
+  };
+  tool('test_cut', 'Cut a small test figure (square with triangle, 10 mm) in the top left corner of the sheet; matrix=true cuts a grid of force and speed combinations. The person confirms in the app.', { matrix: z.boolean().optional() }, ({ matrix }) => cut(matrix ? 'matrix' : 'test'), { destructiveHint: true });
+  tool('start_cut', 'Cut the design on the real machine. The person confirms in the app. Run check_job first.', {}, () => cut('cut'), { destructiveHint: true });
+  tool('machine_status', 'Machine state, inserted tool and job progress.', {}, () => text({ machine: engine.machine.state, job: engine.machine.job, testCells: engine.testCells }), RO);
+  tool('control_job', 'Pause or cancel the running job. Resuming is left to the person at the machine.', { action: z.enum(['pause', 'cancel']) }, async ({ action }) => { if (action === 'pause') engine.machine.pause(); else await engine.machine.cancel(); return text({ ok: true, job: engine.machine.job }); }, { destructiveHint: true });
+
+  tool('project_file', 'Save the design as a .klinge project, export it as .svg, or open a .klinge project. Existing files are only replaced with overwrite=true.', { action: z.enum(['save', 'export_svg', 'open']), path: z.string(), overwrite: z.boolean().optional() }, ({ action, path, overwrite }) => {
+    const ext = action === 'export_svg' ? '.svg' : '.klinge', file = userPath(path);
+    if (!file.endsWith(ext)) throw new Error(`The path has to end in ${ext}`);
+    if (action === 'open') { engine.openDoc(JSON.parse(readFileSync(file, 'utf8'))); return text({ ok: true, name: engine.doc.name }); }
+    writeFileSync(file, action === 'save' ? JSON.stringify(engine.doc) : exportSvg(engine.doc), { flag: overwrite ? 'w' : 'wx' });
+    if (action === 'save') engine.markSaved();
+    return text({ ok: true, path: file });
+  }, { destructiveHint: true });
+
+  return server;
+}
+const userPath = (p: string) => resolve(p.replace(/^~(?=\/|$)/, homedir()));
+const defined = <T extends object>(o: T) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined)) as T;

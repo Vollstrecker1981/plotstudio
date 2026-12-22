@@ -1,0 +1,7 @@
+{
+  "compilerOptions": {
+    "target": "es2023", "module": "esnext", "moduleResolution": "bundler", "lib": ["es2023", "dom", "dom.iterable"],
+    "jsx": "react-jsx", "strict": true, "noEmit": true, "skipLibCheck": true, "types": ["node", "vite/client", "w3c-web-usb"], "resolveJsonModule": true
+  },
+  "include": ["src", "test", "electron"]
+}

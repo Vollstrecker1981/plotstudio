@@ -1,0 +1,104 @@
+import type { Doc } from './types';
+import { boxOfContours, boxOfPts, flatten, insideRings, polyArea, polyLength } from './geometry';
+import { booleanRings, closedRings, ringsArea } from './boolean';
+import { objectContours } from './shapes';
+import { findMaterial, type Material } from './materials';
+import { buildPlan, layerSettings, MACHINE_WIDTH, MATS, REG } from './plan';
+import type { Command } from './commands';
+
+export interface Issue {
+  id: string;
+  /** error blocks the cut, warning needs a look, info is a hint */
+  level: 'error' | 'warning' | 'info';
+  text: { de: string; en: string };
+  objects?: string[];
+  /** One click repair */
+  fix?: { label: { de: string; en: string }; commands: Command[] };
+}
+
+export function preflight(doc: Doc, custom: Material[] = []): Issue[] {
+  const out: Issue[] = [], { job } = doc, mat = findMaterial(job.materialId, custom);
+  const plan = buildPlan(doc, custom);
+  const active = new Map(doc.layers.filter((l) => l.visible && l.action !== 'print').map((l) => [l.id, l]));
+  const objs = doc.objects.filter((o) => active.has(o.layerId) && o.type !== 'image' && o.contours.length);
+
+  if (!plan.steps.length) {
+    out.push({ id: 'empty', level: 'error', text: { de: 'Es gibt nichts zu schneiden. Lege ein Motiv an oder stelle eine Ebene auf „Schneiden“.', en: 'There is nothing to cut. Add a design or set a layer to “Cut”.' } });
+    return out;
+  }
+
+  const outside = objs.filter((o) => {
+    const b = boxOfContours(objectContours(o));
+    return b && (b.x < -0.01 || b.y < -0.01 || b.x + b.w > job.media.w + 0.01 || b.y + b.h > job.media.h + 0.01);
+  });
+  if (outside.length) {
+    // Printed parts move along, otherwise the cut would no longer match them.
+    const shown = new Set(doc.layers.filter((l) => l.visible).map((l) => l.id)), ids = doc.objects.filter((o) => shown.has(o.layerId)).map((o) => o.id), all = boxOfPts(objs.flatMap((o) => objectContours(o).map((c) => flatten(c, 0.05))))!;
+    const fits = all.w <= job.media.w && all.h <= job.media.h;
+    out.push({
+      id: 'outside', level: 'error', objects: outside.map((o) => o.id),
+      text: { de: `${outside.length === 1 ? 'Ein Objekt ragt' : `${outside.length} Objekte ragen`} über das Material hinaus.`, en: `${outside.length === 1 ? 'One object extends' : `${outside.length} objects extend`} past the material.` },
+      fix: fits ? { label: { de: 'Auf das Material schieben', en: 'Move onto material' }, commands: [{ type: 'align', ids, edge: 'inside', to: 'media' }] } : undefined,
+    });
+  }
+  const m = MATS[job.mat];
+  if (job.media.w > m.w + 0.01 || job.media.h > m.h + 0.01) {
+    out.push({
+      id: 'media', level: 'error', text: { de: `Das Material ist größer als ${job.mat === 'none' ? 'die Maschinenbreite' : 'die Matte'} (${m.w} × ${m.h} mm).`, en: `The material is larger than ${job.mat === 'none' ? 'the machine width' : 'the mat'} (${m.w} × ${m.h} mm).` },
+      fix: { label: { de: 'Größe anpassen', en: 'Adjust size' }, commands: [{ type: 'job', patch: { media: { w: Math.min(job.media.w, m.w), h: Math.min(job.media.h, m.h) } } }] },
+    });
+  }
+  if (mat.mirrored && !job.mirror) {
+    out.push({ id: 'mirror', level: 'error', text: { de: 'Flex- und Flockfolie muss gespiegelt geschnitten werden, sonst ist das Motiv auf dem Stoff verkehrt herum.', en: 'Heat transfer film has to be cut mirrored, otherwise the design ends up reversed on the fabric.' }, fix: { label: { de: 'Spiegeln einschalten', en: 'Turn on mirroring' }, commands: [{ type: 'job', patch: { mirror: true } }] } });
+  } else if (!mat.mirrored && job.mirror && mat.group !== 'custom') {
+    out.push({ id: 'mirror-off', level: 'warning', text: { de: 'Spiegeln ist an, für dieses Material aber unüblich.', en: 'Mirroring is on, which is unusual for this material.' }, fix: { label: { de: 'Spiegeln ausschalten', en: 'Turn off mirroring' }, commands: [{ type: 'job', patch: { mirror: false } }] } });
+  }
+  if (job.regmarks && job.mirror) out.push({ id: 'reg-mirror', level: 'error', text: { de: 'Passermarken und Spiegeln schließen sich aus: Der Schnitt würde nicht zum Druck passen.', en: 'Registration marks and mirroring exclude each other: the cut would not match the print.' }, fix: mat.mirrored ? { label: { de: 'Passermarken ausschalten', en: 'Turn off registration marks' }, commands: [{ type: 'job', patch: { regmarks: false } }] } : { label: { de: 'Spiegeln ausschalten', en: 'Turn off mirroring' }, commands: [{ type: 'job', patch: { mirror: false } }] } });
+  if (mat.needsMat && job.mat === 'none') out.push({ id: 'mat', level: 'warning', text: { de: 'Dieses Material braucht eine Schneidematte, ohne sie wird die Maschine selbst angeschnitten.', en: 'This material needs a cutting mat. Without it the blade cuts into the machine.' }, fix: { label: { de: 'Matte 12×12 verwenden', en: 'Use the 12×12 mat' }, commands: [{ type: 'job', patch: { mat: '12x12' } }] } });
+
+  if (plan.regmarks) {
+    const i = job.regInset, a = REG.arm + 1, W = job.media.w, H = job.media.h;
+    if (plan.regmarks.w < 60 || plan.regmarks.h < 60) out.push({ id: 'reg-size', level: 'error', text: { de: 'Das Blatt ist für Passermarken zu klein.', en: 'The sheet is too small for registration marks.' } });
+    const zones = [[i, i], [W - i - a, i], [i, H - i - a]];
+    const hit = objs.filter((o) => {
+      const b = boxOfContours(objectContours(o))!;
+      return b.x < i || b.y < i || b.x + b.w > W - i || b.y + b.h > H - i || zones.some(([x, y]) => b.x < x + a && b.x + b.w > x && b.y < y + a && b.y + b.h > y);
+    });
+    if (hit.length) out.push({ id: 'reg-zone', level: 'error', objects: hit.map((o) => o.id), text: { de: 'Objekte liegen im Bereich der Passermarken. Der Sensor würde sie falsch lesen.', en: 'Objects overlap the registration mark area. The sensor would misread the marks.' } });
+  }
+
+  // Unwelded overlaps would cut right through the neighbour.
+  const cut = objs.filter((o) => active.get(o.layerId)!.action === 'cut');
+  const geo = cut.slice(0, 150).map((o) => { const cs = objectContours(o); return { o, cs, b: boxOfContours(cs)!, closed: cs.some((c) => c.closed) }; }).filter((g) => g.closed);
+  const over = new Set<string>(), dup = new Set<string>();
+  for (let i = 0; i < geo.length; i++) for (let j = i + 1; j < geo.length; j++) {
+    const p = geo[i], q = geo[j];
+    if (p.o.layerId !== q.o.layerId || p.b.x > q.b.x + q.b.w || q.b.x > p.b.x + p.b.w || p.b.y > q.b.y + q.b.h || q.b.y > p.b.y + p.b.h) continue;
+    const inter = ringsArea(booleanRings('intersect', p.cs, [q.cs]));
+    if (inter < 0.05) continue;
+    const ap = ringsArea(booleanRings('union', p.cs, [])), aq = ringsArea(booleanRings('union', q.cs, []));
+    if (inter > 0.995 * Math.max(ap, aq)) dup.add(q.o.id);
+    // Fully contained shapes are holes or inner details and cut cleanly.
+    else if (inter < 0.995 * Math.min(ap, aq)) { over.add(p.o.id); over.add(q.o.id); }
+  }
+  if (dup.size) out.push({ id: 'duplicate', level: 'warning', objects: [...dup], text: { de: `${dup.size} Objekt(e) liegen doppelt übereinander und würden zweimal geschnitten.`, en: `${dup.size} object(s) are exact duplicates and would be cut twice.` }, fix: { label: { de: 'Doppelte löschen', en: 'Delete duplicates' }, commands: [{ type: 'delete', ids: [...dup] }] } });
+  if (over.size) out.push({ id: 'overlap', level: 'warning', objects: [...over], text: { de: 'Objekte überschneiden sich. Das Messer schneidet dort quer durch das Nachbarmotiv.', en: 'Objects overlap. The blade will cut straight through the neighbouring shape.' }, fix: { label: { de: 'Verschmelzen', en: 'Weld' }, // One weld per layer, so that nothing changes colour.
+    commands: [...active.keys()].map((id) => cut.filter((o) => o.layerId === id && over.has(o.id)).map((o) => o.id)).filter((ids) => ids.length).map((ids): Command => ({ type: 'boolean', op: 'union', ids })) } });
+
+  const tiny = geo.filter((g) => closedRings(g.cs, 0.05).some((r, _, all) => {
+    const b = boxOfPts([r])!;
+    return Math.max(b.w, b.h) < 1.2 && !(all.length > 1 && all.some((q) => q !== r && Math.abs(polyArea(q)) < Math.abs(polyArea(r)) && insideRings(q[0][0], q[0][1], [r])));
+  }));
+  if (tiny.length) out.push({ id: 'tiny', level: 'warning', objects: tiny.map((g) => g.o.id), text: { de: 'Einige Teile sind kleiner als 1,2 mm. Sie lösen sich beim Entgittern leicht mit ab.', en: 'Some parts are smaller than 1.2 mm and tend to lift off while weeding.' } });
+
+  const open = cut.filter((o) => o.contours.some((c) => !c.closed && polyLength(flatten(c)) > 2));
+  if (open.length) out.push({ id: 'open', level: 'info', objects: open.map((o) => o.id), text: { de: 'Offene Linien werden geschnitten, lösen aber kein Teil heraus.', en: 'Open lines will be cut but do not release a piece.' } });
+
+  for (const l of active.values()) {
+    const s = layerSettings(doc, l, custom);
+    if (s.force > 33 || s.force < 1 || s.speed < 1 || s.speed > 30 || (s.depth !== null && (s.depth < 0 || s.depth > 10))) out.push({ id: `range-${l.id}`, level: 'error', text: { de: `Ebene „${l.name}“: Kraft 1–33, Tempo 1–30 und Tiefe 0–10 sind erlaubt.`, en: `Layer “${l.name}”: force must be 1–33, speed 1–30 and depth 0–10.` } });
+  }
+  if (new Set(plan.steps.map((s) => s.kind)).size > 1) out.push({ id: 'toolchange', level: 'info', text: { de: 'Der Auftrag nutzt Stift und Messer. Klinge hält zwischendurch an, damit du wechseln kannst.', en: 'This job uses pen and blade. Klinge pauses in between so you can swap them.' } });
+  if (job.mat === 'none' && job.media.w < MACHINE_WIDTH - 60) out.push({ id: 'narrow', level: 'info', text: { de: 'Schmales Material ohne Matte: Prüfe, ob beide Andruckrollen das Material greifen.', en: 'Narrow material without a mat: make sure both pinch rollers grip it.' } });
+  return out.sort((a, b) => 'ewi'.indexOf(a.level[0]) - 'ewi'.indexOf(b.level[0]));
+}

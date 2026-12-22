@@ -1,0 +1,2 @@
+# Lets the person at the screen use Silhouette plotters without root rights.
+SUBSYSTEM=="usb", ATTR{idVendor}=="0b4d", TAG+="uaccess", MODE="0660", GROUP="lp"

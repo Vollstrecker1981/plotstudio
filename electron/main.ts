@@ -1,0 +1,33 @@
+import { join } from 'node:path';
+import { app, BrowserWindow, Menu, session, shell } from 'electron';
+
+/** The window is only a frame around the local server, so the app and `klinge` in a browser behave the same. */
+let win: BrowserWindow | null = null;
+// Klinge works offline: no dictionary or component downloads.
+app.commandLine.appendSwitch('disable-component-update');
+if (!app.requestSingleInstanceLock()) app.quit();
+else {
+  app.on('second-instance', () => { win?.restore(); win?.focus(); });
+  void app.whenReady().then(start).catch((e) => { console.error(e); app.exit(1); });
+}
+
+async function start() {
+  const { Engine, startServer, runningUrl } = (await import(join(__dirname, '../engine/lib.js'))) as typeof import('../src/engine/lib');
+  const running = await runningUrl();
+  const own = running ? null : await startServer(new Engine());
+  const url = running ?? own!.url;
+  Menu.setApplicationMenu(null);
+  session.defaultSession.setSpellCheckerEnabled(false);
+  session.defaultSession.setSpellCheckerLanguages([]);
+  win = new BrowserWindow({ width: 1440, height: 900, minWidth: 900, minHeight: 600, backgroundColor: '#dbe2e0', icon: join(__dirname, '../../packaging/icon.png'), webPreferences: { contextIsolation: true, sandbox: true, spellcheck: false } });
+  win.webContents.setWindowOpenHandler(({ url: u }) => {
+    if (u.startsWith(`${url}/print`)) return { action: 'allow' };
+    if (u.startsWith('https://')) void shell.openExternal(u);
+    return { action: 'deny' };
+  });
+  win.webContents.on('will-navigate', (e, u) => { if (new URL(u).origin !== new URL(url).origin) e.preventDefault(); });
+  await win.loadURL(url);
+  let closing = false;
+  app.on('window-all-closed', () => app.quit());
+  app.on('before-quit', (e) => { if (!own || closing) return; e.preventDefault(); closing = true; void own.close().finally(() => app.quit()); });
+}

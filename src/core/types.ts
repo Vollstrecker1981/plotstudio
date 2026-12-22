@@ -1,0 +1,103 @@
+/** All lengths are millimetres, all angles degrees, y points down (like SVG and like the mat). */
+export type Pt = [number, number];
+export type Matrix = [number, number, number, number, number, number];
+
+/** A path node with optional absolute bezier handles. */
+export interface PathNode { x: number; y: number; hi?: Pt; ho?: Pt }
+export interface Contour { closed: boolean; nodes: PathNode[] }
+export interface Box { x: number; y: number; w: number; h: number }
+
+/** What the machine does with everything on a layer. "print" is shown and printed but never cut. */
+export type LayerAction = 'cut' | 'perforate' | 'pen' | 'print';
+
+export interface CutSettings {
+  /** 1..33, Cameo 4 tool 1 limit */
+  force: number;
+  /** 1..30 */
+  speed: number;
+  passes: number;
+  /** AutoBlade depth 0..10; null leaves the blade alone (ratchet blade, pen) */
+  depth: number | null;
+  /** Tool holder: 1 = left, 2 = right */
+  tool: 1 | 2;
+  /** Distance blade tip to rotation axis in mm; 0 for pens */
+  bladeOffset: number;
+  /** Extra travel past the start point of closed shapes, mm */
+  overcut: number;
+}
+
+export interface Layer {
+  id: string;
+  name: string;
+  color: string;
+  action: LayerAction;
+  visible: boolean;
+  locked: boolean;
+  /** Overrides on top of the chosen material */
+  settings?: Partial<CutSettings>;
+}
+
+export interface TextParams {
+  text: string;
+  font: string;
+  /** Cap-to-descender em size in mm */
+  size: number;
+  letterSpacing: number;
+  lineHeight: number;
+  align: 'left' | 'center' | 'right';
+  /** Merge overlapping letters so script fonts cut as one piece */
+  weld: boolean;
+  /** Bend: arc angle in degrees, 0 = straight, positive bends upwards */
+  bend: number;
+}
+
+export type ShapeParams =
+  | { kind: 'rect'; w: number; h: number; radius: number }
+  | { kind: 'ellipse'; w: number; h: number }
+  | { kind: 'polygon'; sides: number; r: number }
+  | { kind: 'star'; points: number; r: number; inner: number }
+  | { kind: 'heart'; w: number; h: number }
+  | { kind: 'line'; length: number };
+
+export interface BaseObject {
+  id: string;
+  name: string;
+  layerId: string;
+  groupId?: string;
+  matrix: Matrix;
+  /** Outline in local coordinates. Regenerated from params for text and shapes. */
+  contours: Contour[];
+}
+export type DesignObject =
+  | (BaseObject & { type: 'path' })
+  | (BaseObject & { type: 'shape'; shape: ShapeParams })
+  | (BaseObject & { type: 'text'; text: TextParams })
+  | (BaseObject & { type: 'image'; image: { href: string; w: number; h: number } });
+
+export type MatKind = '12x12' | '12x24' | 'none';
+
+export interface JobSetup {
+  materialId: string;
+  /** Mirrors at cut time only; the design on screen stays readable */
+  mirror: boolean;
+  mat: MatKind;
+  /** Usable material placed on the mat, from its top left corner */
+  media: { w: number; h: number };
+  weedBox: boolean;
+  weedMargin: number;
+  /** Distance of helper lines through the weed box; 0 = none */
+  weedLines: number;
+  regmarks: boolean;
+  /** Distance of the registration marks from the page edge */
+  regInset: number;
+  perforation: { cut: number; gap: number };
+  overrides?: Partial<CutSettings>;
+}
+
+export interface Doc {
+  version: 1;
+  name: string;
+  layers: Layer[];
+  objects: DesignObject[];
+  job: JobSetup;
+}

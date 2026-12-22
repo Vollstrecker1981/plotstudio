@@ -1,0 +1,46 @@
+import { Resvg } from '@resvg/resvg-js';
+import type { Doc } from '../core/types';
+import { contoursToPath } from '../core/geometry';
+import { objectBox } from '../core/commands';
+import { buildPlan, MATS, REG } from '../core/plan';
+import { findMaterial, type Material } from '../core/materials';
+
+const esc = (s: string) => s.replace(/[<>&"']/g, (c) => `&#${c.charCodeAt(0)};`);
+
+export function regmarkSvg(w: number, h: number, i: number): string {
+  const a = REG.arm, l = (x: number, y: number, dx: number, dy: number) => `<path d="M${x + dx * a} ${y}H${x}V${y + dy * a}" fill="none" stroke="#000" stroke-width="${REG.line}"/>`;
+  return `<rect x="${i}" y="${i}" width="${REG.square}" height="${REG.square}"/>${l(w - i, i, -1, 1)}${l(i, h - i, 1, -1)}`;
+}
+
+function objects(doc: Doc, only: (action: string) => boolean): string {
+  return doc.layers.filter((l) => l.visible && only(l.action)).map((l) => doc.objects.filter((o) => o.layerId === l.id).map((o) => {
+    const t = `transform="matrix(${o.matrix.join(' ')})"`;
+    if (o.type === 'image') return `<image href="${esc(o.image.href)}" width="${o.image.w}" height="${o.image.h}" preserveAspectRatio="none" ${t}/>`;
+    const d = contoursToPath(o.contours);
+    return l.action === 'print' ? `<path d="${d}" fill="${esc(l.color)}" fill-rule="evenodd" ${t}/>`
+      : `<path d="${d}" fill="${l.action === 'cut' ? esc(l.color) : 'none'}" fill-opacity=".12" fill-rule="evenodd" stroke="${esc(l.color)}" stroke-width="1.6" vector-effect="non-scaling-stroke" ${l.action === 'perforate' ? 'stroke-dasharray="6 3"' : ''} ${t}/>`;
+  }).join('')).join('');
+}
+
+/** Print sheet at true size: print layers plus registration marks. */
+export function printSvg(doc: Doc): string {
+  const { w, h } = doc.job.media;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}mm" height="${h}mm" viewBox="0 0 ${w} ${h}">${objects(doc, (a) => a === 'print')}${doc.job.regmarks ? regmarkSvg(w, h, doc.job.regInset) : ''}</svg>`;
+}
+
+/** What an assistant sees: the mat with rulers, the design, and optionally object ids and the real tool path. */
+export function previewPng(doc: Doc, custom: Material[], o: { labels?: boolean; toolpath?: boolean; width?: number }): Buffer {
+  const { media } = doc.job, mat = MATS[doc.job.mat], W = Math.max(media.w, mat.w), H = doc.job.mat === 'none' ? media.h : Math.max(media.h, mat.h), p = 12;
+  let g = '';
+  for (let x = 0; x <= W; x += 10) g += `<path d="M${x} 0V${H}" stroke="#fff" stroke-opacity="${x % 50 ? 0.12 : 0.35}" stroke-width=".25"/>${x % 50 ? '' : `<text x="${x}" y="-3" font-size="5" text-anchor="middle" fill="#334">${x}</text>`}`;
+  for (let y = 0; y <= H; y += 10) g += `<path d="M0 ${y}H${W}" stroke="#fff" stroke-opacity="${y % 50 ? 0.12 : 0.35}" stroke-width=".25"/>${y % 50 ? '' : `<text x="-2" y="${y + 2}" font-size="5" text-anchor="end" fill="#334">${y}</text>`}`;
+  let body = objects(doc, () => true);
+  if (o.toolpath) {
+    const plan = buildPlan(doc, custom);
+    body = plan.steps.map((s) => s.paths.map((q, i) => `<path d="M${q.map((v) => v.map((n) => n.toFixed(2)).join(' ')).join('L')}" fill="none" stroke="${s.color}" stroke-width=".5"/>${i < 300 ? `<circle cx="${q[0][0]}" cy="${q[0][1]}" r=".9" fill="#111"/>` : ''}`).join('')).join('');
+  }
+  const labels = o.labels === false ? '' : doc.objects.slice(0, 200).map((x) => { const b = objectBox(x); return b ? `<text x="${b.x}" y="${b.y - 1}" font-size="3.6" fill="#111">${esc(x.id)}${x.name ? ` ${esc(x.name.slice(0, 24))}` : ''}</text>` : ''; }).join('');
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${-p} ${-p} ${W + p + 4} ${H + p + 4}"><rect x="${-p}" y="${-p}" width="${W + p + 4}" height="${H + p + 4}" fill="#e8ebee"/><rect width="${W}" height="${H}" fill="#2f6b5e"/><rect width="${media.w}" height="${media.h}" fill="#fff"/>${g.replaceAll('#fff', '#8aa')}${doc.job.regmarks ? regmarkSvg(media.w, media.h, doc.job.regInset) : ''}${body}${labels}</svg>`;
+  return Buffer.from(new Resvg(svg, { fitTo: { mode: 'width', value: Math.min(2400, o.width ?? 1200) }, font: { loadSystemFonts: true } }).render().asPng());
+}
+export const materialName = (id: string, custom: Material[], lang: 'de' | 'en') => findMaterial(id, custom).name[lang];

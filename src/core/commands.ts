@@ -1,0 +1,287 @@
+import type { Box, Contour, DesignObject, Doc, JobSetup, Layer, Matrix, Pt, ShapeParams, TextParams } from './types';
+import { applyPt, boxOfContours, flatten, IDENTITY, insideRings, mul, rotateAbout, translate, unionBox } from './geometry';
+import { booleanOp, offsetContours, type BooleanOp } from './boolean';
+import { objectContours, shapeContours } from './shapes';
+import { nest } from './nest';
+
+export type Edge = 'left' | 'hcenter' | 'right' | 'top' | 'vcenter' | 'bottom' | 'center' | 'inside';
+export type NewObject = Partial<DesignObject> & { type: DesignObject['type'] };
+
+/** Every change to a document is one of these. The window, the undo history and the MCP server all speak this language. */
+export type Command =
+  | { type: 'add'; objects: NewObject[] }
+  | { type: 'update'; ids: string[]; patch: { name?: string; layerId?: string } }
+  | { type: 'transform'; ids: string[]; matrix: Matrix }
+  | { type: 'text'; id: string; patch: Partial<TextParams> }
+  | { type: 'shape'; id: string; shape: ShapeParams }
+  | { type: 'contours'; id: string; contours: Contour[] }
+  | { type: 'delete'; ids: string[] }
+  | { type: 'duplicate'; ids: string[]; dx: number; dy: number }
+  | { type: 'order'; ids: string[]; to: 'front' | 'back' }
+  | { type: 'group'; ids: string[] }
+  | { type: 'ungroup'; ids: string[] }
+  | { type: 'boolean'; op: BooleanOp; ids: string[] }
+  | { type: 'offset'; ids: string[]; distance: number; outerOnly?: boolean; sharp?: boolean }
+  | { type: 'split'; ids: string[] }
+  | { type: 'align'; ids: string[]; edge: Edge; to: 'selection' | 'media' }
+  | { type: 'distribute'; ids: string[]; axis: 'x' | 'y' }
+  | { type: 'grid'; ids: string[]; cols: number; rows: number; gap: number }
+  | { type: 'nest'; ids: string[]; gap: number; rotate: boolean }
+  | { type: 'layer.add'; layer: Partial<Layer> }
+  | { type: 'layer.update'; id: string; patch: Partial<Layer> }
+  | { type: 'layer.delete'; id: string }
+  | { type: 'layer.move'; id: string; index: number }
+  | { type: 'job'; patch: Partial<JobSetup> }
+  | { type: 'rename'; name: string };
+
+export interface CommandContext {
+  /** Lays out text; supplied by the engine because fonts live on disk */
+  layoutText(t: TextParams): Contour[];
+}
+export interface CommandResult { doc: Doc; created: string[]; note?: string }
+
+export class CommandError extends Error {}
+
+export const LAYER_COLORS = ['#d6006d', '#0077c8', '#e07800', '#1a8f4c', '#7a3fd1', '#c0392b', '#00868b', '#5b6470'];
+let counter = 0;
+export const newId = (p: string) => `${p}${Date.now().toString(36)}${(counter++).toString(36)}`;
+
+export const DEFAULT_TEXT: TextParams = { text: 'Text', font: 'Pacifico', size: 25, letterSpacing: 0, lineHeight: 1.2, align: 'left', weld: true, bend: 0 };
+
+export function emptyDoc(name = 'Unbenannt'): Doc {
+  return {
+    version: 1, name, objects: [],
+    layers: [{ id: 'cut', name: 'Schneiden', color: LAYER_COLORS[0], action: 'cut', visible: true, locked: false }],
+    job: { materialId: 'vinyl-gloss', mirror: false, mat: '12x12', media: { w: 304.8, h: 304.8 }, weedBox: false, weedMargin: 5, weedLines: 0, regmarks: false, regInset: 10, perforation: { cut: 3, gap: 1 } },
+  };
+}
+
+export const objectBox = (o: DesignObject): Box | null => {
+  if (o.type !== 'image') return boxOfContours(objectContours(o));
+  const { w, h } = o.image;
+  return boxOfContours([{ closed: true, nodes: ([[0, 0], [w, 0], [w, h], [0, h]] as Pt[]).map(([x, y]) => { const p = applyPt(o.matrix, x, y); return { x: p[0], y: p[1] }; }) }]);
+};
+export const selectionBox = (doc: Doc, ids: string[]) => { const s = new Set(ids); return unionBox(doc.objects.filter((o) => s.has(o.id)).map(objectBox)); };
+/** Groups move as one, everything else stands alone. */
+export function units(objs: DesignObject[]): DesignObject[][] {
+  const g = new Map<string, DesignObject[]>();
+  for (const o of objs) { const k = o.groupId ?? o.id; const l = g.get(k); if (l) l.push(o); else g.set(k, [o]); }
+  return [...g.values()];
+}
+
+const finite = (m: Matrix) => { if (!Array.isArray(m) || m.length !== 6 || !m.every(Number.isFinite) || Math.abs(m[0] * m[3] - m[1] * m[2]) < 1e-9) throw new CommandError('Ungültige Transformation / invalid transform'); return m; };
+const clone = (o: DesignObject, groups: Map<string, string>): DesignObject => {
+  let groupId = o.groupId;
+  if (groupId) { if (!groups.has(groupId)) groups.set(groupId, newId('g')); groupId = groups.get(groupId); }
+  return { ...o, id: newId('o'), groupId };
+};
+
+export function applyCommand(doc: Doc, cmd: Command, ctx: CommandContext): CommandResult {
+  const created: string[] = [];
+  let objects = doc.objects, note: string | undefined;
+  const pick = (ids: string[], min = 1) => {
+    const s = new Set(ids), l = objects.filter((o) => s.has(o.id));
+    if (l.length < min) throw new CommandError(min > 1 ? `Mindestens ${min} Objekte nötig / needs at least ${min} objects` : 'Objekt nicht gefunden / object not found');
+    return l;
+  };
+  const moveMany = (m: Map<string, Matrix>) => { objects = objects.map((o) => (m.has(o.id) ? { ...o, matrix: mul(m.get(o.id)!, o.matrix) } : o)); };
+  const done = (patch: Partial<Doc> = {}): CommandResult => ({ doc: { ...doc, objects, ...patch }, created, note });
+
+  switch (cmd.type) {
+    case 'add': {
+      const add = cmd.objects.map((raw): DesignObject => {
+        const layerId = doc.layers.some((l) => l.id === raw.layerId) ? raw.layerId! : (doc.layers.find((l) => l.action !== 'print' && l.visible) ?? doc.layers[0]).id;
+        const base = { id: newId('o'), name: raw.name ?? '', layerId, groupId: raw.groupId, matrix: finite(raw.matrix ?? IDENTITY), contours: raw.contours ?? [] };
+        created.push(base.id);
+        if (raw.type === 'text') { const text = { ...DEFAULT_TEXT, ...raw.text }; return { ...base, type: 'text', text, contours: ctx.layoutText(text) }; }
+        if (raw.type === 'shape') return { ...base, type: 'shape', shape: raw.shape!, contours: shapeContours(raw.shape!) };
+        if (raw.type === 'image') return { ...base, type: 'image', image: raw.image!, contours: [] };
+        return { ...base, type: 'path' };
+      });
+      objects = [...objects, ...add];
+      return done();
+    }
+    case 'update': {
+      pick(cmd.ids);
+      if (cmd.patch.layerId && !doc.layers.some((l) => l.id === cmd.patch.layerId)) throw new CommandError('Ebene nicht gefunden / layer not found');
+      const s = new Set(cmd.ids), patch: { name?: string; layerId?: string } = {};
+      if (cmd.patch.name !== undefined) patch.name = cmd.patch.name;
+      if (cmd.patch.layerId !== undefined) patch.layerId = cmd.patch.layerId;
+      objects = objects.map((o) => (s.has(o.id) ? { ...o, ...patch } : o));
+      return done();
+    }
+    case 'transform': {
+      const m = finite(cmd.matrix);
+      moveMany(new Map(pick(cmd.ids).map((o) => [o.id, m])));
+      return done();
+    }
+    case 'text': case 'shape': case 'contours': {
+      const [t] = pick([cmd.id]);
+      let next: DesignObject;
+      if (cmd.type === 'text') {
+        if (t.type !== 'text') throw new CommandError('Kein Textobjekt / not a text object');
+        const text = { ...t.text, ...cmd.patch };
+        next = { ...t, text, contours: ctx.layoutText(text) };
+      } else if (cmd.type === 'shape') {
+        if (t.type !== 'shape') throw new CommandError('Keine Form / not a shape');
+        next = { ...t, shape: cmd.shape, contours: shapeContours(cmd.shape) };
+      } else {
+        const { id, name, layerId, groupId, matrix } = t;
+        next = { id, name, layerId, groupId, matrix, type: 'path', contours: cmd.contours };
+      }
+      objects = objects.map((o) => (o === t ? next : o));
+      return done();
+    }
+    case 'delete': { const s = new Set(cmd.ids); pick(cmd.ids); objects = objects.filter((o) => !s.has(o.id)); return done(); }
+    case 'duplicate': {
+      const groups = new Map<string, string>();
+      const add = pick(cmd.ids).map((o) => { const c = clone(o, groups); created.push(c.id); return { ...c, matrix: mul(translate(cmd.dx, cmd.dy), o.matrix) }; });
+      objects = [...objects, ...add];
+      return done();
+    }
+    case 'order': {
+      const l = pick(cmd.ids), s = new Set(l), rest = objects.filter((o) => !s.has(o));
+      objects = cmd.to === 'front' ? [...rest, ...l] : [...l, ...rest];
+      return done();
+    }
+    case 'group': case 'ungroup': {
+      const s = new Set(pick(cmd.ids, cmd.type === 'group' ? 2 : 1).map((o) => o.id)), groupId = cmd.type === 'group' ? newId('g') : undefined;
+      objects = objects.map((o) => (s.has(o.id) ? { ...o, groupId } : o));
+      return done();
+    }
+    case 'boolean': {
+      const l = pick(cmd.ids).filter((o) => o.type !== 'image');
+      const [first, ...rest] = l;
+      if (!first || (!rest.length && cmd.op !== 'union')) throw new CommandError('Mindestens 2 Objekte nötig / needs at least 2 objects');
+      // Open lines have no area; they stay as they are instead of vanishing.
+      const open = (cmd.op === 'union' ? l : [first]).flatMap((o) => objectContours(o).filter((c) => !c.closed));
+      const contours = [...booleanOp(cmd.op, objectContours(first), rest.map(objectContours)), ...open];
+      if (!contours.length) throw new CommandError('Das Ergebnis wäre leer / the result would be empty');
+      const s = new Set(l.map((o) => o.id)), o: DesignObject = { type: 'path', id: newId('o'), name: first.name, layerId: first.layerId, matrix: IDENTITY, contours };
+      created.push(o.id);
+      objects = objects.flatMap((x) => (x === first ? [o] : s.has(x.id) ? [] : [x]));
+      return done();
+    }
+    case 'offset': {
+      const l = pick(cmd.ids).filter((o) => o.type !== 'image');
+      if (!Number.isFinite(cmd.distance) || !cmd.distance) throw new CommandError('Abstand fehlt / distance missing');
+      const all = l.length > 1 ? booleanOp('union', objectContours(l[0]), l.slice(1).map(objectContours)) : l.flatMap(objectContours);
+      const contours = offsetContours(all, cmd.distance, cmd.sharp ? 'miter' : 'round', cmd.outerOnly);
+      if (!contours.length) throw new CommandError('Das Ergebnis wäre leer / the result would be empty');
+      const o: DesignObject = { type: 'path', id: newId('o'), name: 'Kontur', layerId: l[0].layerId, matrix: IDENTITY, contours };
+      created.push(o.id);
+      const at = objects.indexOf(l[0]);
+      objects = [...objects.slice(0, at), o, ...objects.slice(at)];
+      return done();
+    }
+    case 'split': {
+      const l = pick(cmd.ids);
+      objects = objects.flatMap((o): DesignObject[] => {
+        if (!l.includes(o) || o.type === 'image' || o.contours.length < 2) return [o];
+        const parts = islands(objectContours(o));
+        if (parts.length < 2) return [o];
+        return parts.map((contours, i) => { const id = newId('o'); created.push(id); return { type: 'path', id, name: `${o.name || 'Teil'} ${i + 1}`, layerId: o.layerId, matrix: IDENTITY, contours }; });
+      });
+      if (!created.length) throw new CommandError('Besteht nur aus einem Teil / consists of a single part');
+      return done();
+    }
+    case 'align': {
+      const us = units(pick(cmd.ids)), media: Box = { x: 0, y: 0, ...doc.job.media };
+      const whole = unionBox(us.flat().map(objectBox))!, moves = new Map<string, Matrix>();
+      // Against the sheet a multi-selection keeps its inner arrangement.
+      const list = cmd.to === 'media' ? [us.flat()] : us, ref = cmd.to === 'media' ? media : whole;
+      for (const u of list) {
+        const b = unionBox(u.map(objectBox));
+        if (!b) continue;
+        let dx = 0, dy = 0;
+        if (cmd.edge === 'left') dx = ref.x - b.x;
+        if (cmd.edge === 'right') dx = ref.x + ref.w - b.x - b.w;
+        if (cmd.edge === 'hcenter' || cmd.edge === 'center') dx = ref.x + ref.w / 2 - b.x - b.w / 2;
+        if (cmd.edge === 'top') dy = ref.y - b.y;
+        if (cmd.edge === 'bottom') dy = ref.y + ref.h - b.y - b.h;
+        if (cmd.edge === 'vcenter' || cmd.edge === 'center') dy = ref.y + ref.h / 2 - b.y - b.h / 2;
+        if (cmd.edge === 'inside') {
+          const fit = (p: number, l: number, max: number) => { const pad = Math.min(5, Math.max(0, (max - l) / 2)); return Math.max(pad, Math.min(p, max - l - pad)) - p; };
+          dx = fit(b.x, b.w, media.w); dy = fit(b.y, b.h, media.h);
+        }
+        for (const o of u) moves.set(o.id, translate(dx, dy));
+      }
+      moveMany(moves);
+      return done();
+    }
+    case 'distribute': {
+      const k = cmd.axis === 'x' ? 'x' : 'y', d = k === 'x' ? 'w' : 'h';
+      const us = units(pick(cmd.ids, 3)).map((u) => ({ u, b: unionBox(u.map(objectBox))! })).filter((x) => x.b).sort((a, b) => a.b[k] - b.b[k]);
+      if (us.length < 3) throw new CommandError('Mindestens 3 Objekte nötig / needs at least 3 objects');
+      const last = us[us.length - 1].b, span = last[k] + last[d] - us[0].b[k], gap = (span - us.reduce((s, x) => s + x.b[d], 0)) / (us.length - 1);
+      const moves = new Map<string, Matrix>();
+      let at = us[0].b[k];
+      for (const { u, b } of us) { const v = at - b[k]; for (const o of u) moves.set(o.id, k === 'x' ? translate(v, 0) : translate(0, v)); at += b[d] + gap; }
+      moveMany(moves);
+      return done();
+    }
+    case 'grid': {
+      const l = pick(cmd.ids), b = unionBox(l.map(objectBox));
+      const cols = Math.round(cmd.cols), rows = Math.round(cmd.rows);
+      if (!b || !(cols >= 1 && rows >= 1 && cols * rows * l.length <= 5000)) throw new CommandError('Ungültige Anzahl / invalid count');
+      const add: DesignObject[] = [];
+      for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+        if (!r && !c) continue;
+        const groups = new Map<string, string>();
+        for (const o of l) { const n = clone(o, groups); created.push(n.id); add.push({ ...n, matrix: mul(translate(c * (b.w + cmd.gap), r * (b.h + cmd.gap)), o.matrix) }); }
+      }
+      objects = [...objects, ...add];
+      return done();
+    }
+    case 'nest': {
+      const us = units(pick(cmd.ids).filter((o) => o.type !== 'image')), { media, regmarks, regInset } = doc.job;
+      const res = nest(us.map((u) => u.flatMap((o) => objectContours(o).map((c) => flatten(c, 0.1)))), media, Math.max(0, cmd.gap), regmarks ? regInset + 21 : 5, cmd.rotate ? [0, 90, 180, 270] : [0]);
+      const moves = new Map<string, Matrix>();
+      for (const p of res.placed) for (const o of us[p.index]) moves.set(o.id, mul(translate(p.dx, p.dy), rotateAbout(p.angle, 0, 0)));
+      moveMany(moves);
+      if (res.failed.length) note = `${res.failed.length} Objekt(e) passen nicht auf das Material / ${res.failed.length} object(s) do not fit`;
+      return done();
+    }
+    case 'layer.add': {
+      const id = newId('l');
+      created.push(id);
+      const layer: Layer = { name: `Ebene ${doc.layers.length + 1}`, color: LAYER_COLORS[doc.layers.length % LAYER_COLORS.length], action: 'cut', visible: true, locked: false, ...cmd.layer, id };
+      return done({ layers: [...doc.layers, layer] });
+    }
+    case 'layer.update': {
+      if (!doc.layers.some((l) => l.id === cmd.id)) throw new CommandError('Ebene nicht gefunden / layer not found');
+      return done({ layers: doc.layers.map((l) => (l.id === cmd.id ? { ...l, ...cmd.patch, id: l.id } : l)) });
+    }
+    case 'layer.delete': {
+      if (!doc.layers.some((l) => l.id === cmd.id)) throw new CommandError('Ebene nicht gefunden / layer not found');
+      if (doc.layers.length < 2) throw new CommandError('Die letzte Ebene bleibt / the last layer cannot be deleted');
+      objects = objects.filter((o) => o.layerId !== cmd.id);
+      return done({ layers: doc.layers.filter((l) => l.id !== cmd.id) });
+    }
+    case 'layer.move': {
+      const l = doc.layers.find((x) => x.id === cmd.id);
+      if (!l) throw new CommandError('Ebene nicht gefunden / layer not found');
+      const rest = doc.layers.filter((x) => x !== l);
+      rest.splice(Math.max(0, Math.min(rest.length, cmd.index)), 0, l);
+      return done({ layers: rest });
+    }
+    case 'job': {
+      const job = { ...doc.job, ...cmd.patch };
+      const { w, h } = job.media;
+      if (!(w >= 10 && h >= 10 && w <= 700 && h <= 10000)) throw new CommandError('Ungültige Materialgröße / invalid material size');
+      return done({ job });
+    }
+    case 'rename': return done({ name: cmd.name.slice(0, 200) });
+  }
+}
+
+/** Splits outlines into separate pieces and keeps holes with the shape that surrounds them. */
+function islands(cs: Contour[]): Contour[][] {
+  const r = cs.map((c) => ({ c, p: flatten(c, 0.05), b: boxOfContours([c])! }));
+  const inside = (a: (typeof r)[0], b: (typeof r)[0]) => b.c.closed && a !== b && a.b.w * a.b.h < b.b.w * b.b.h && insideRings(a.p[0][0], a.p[0][1], [b.p]);
+  const around = r.map((a) => r.filter((b) => inside(a, b)));
+  const out = new Map<(typeof r)[0], Contour[]>();
+  r.forEach((a, i) => { if (around[i].length % 2 === 0) out.set(a, [a.c]); });
+  r.forEach((a, i) => { if (around[i].length % 2) { const host = around[i].sort((p, q) => p.b.w * p.b.h - q.b.w * q.b.h)[0]; (out.get(host) ?? out.set(host, []).get(host)!).push(a.c); } });
+  return [...out.values()];
+}

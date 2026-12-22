@@ -1,0 +1,88 @@
+import { useEffect, useMemo, useState } from 'react';
+import { trace, type TraceOptions, type Raster } from '../core/trace';
+import { contoursToPath } from '../core/geometry';
+import type { Config, CutRequest } from '../engine/engine';
+import { act, app, importFile, t, toast } from './api';
+import { select, ui } from './ui';
+import { Dialog, Num, Slider, Toggle } from './controls';
+
+const close = () => ui.set({ dialog: null });
+
+/** Live tracing preview on a reduced copy; the engine traces the original afterwards. */
+export function ImportDialog({ file }: { file: File }) {
+  const [img, setImg] = useState<{ r: Raster; url: string; ratio: number; scale: number } | null>(null);
+  const [mode, setMode] = useState<TraceOptions['mode'] | 'print'>('silhouette'), [threshold, setThreshold] = useState<number | null>(null);
+  const [colors, setColors] = useState(4), [smooth, setSmooth] = useState(1), [invert, setInvert] = useState(false), [width, setWidth] = useState(100), [busy, setBusy] = useState(false);
+  useEffect(() => {
+    const url = URL.createObjectURL(file), im = new Image();
+    im.onload = () => {
+      const k = Math.min(1, 480 / Math.max(im.width, im.height)), c = document.createElement('canvas');
+      c.width = Math.max(1, Math.round(im.width * k)); c.height = Math.max(1, Math.round(im.height * k));
+      const g = c.getContext('2d')!;
+      g.drawImage(im, 0, 0, c.width, c.height);
+      setImg({ r: g.getImageData(0, 0, c.width, c.height), url, ratio: im.height / im.width, scale: k });
+    };
+    im.onerror = () => { toast(t('Das Bild lässt sich nicht lesen.', 'The image cannot be read.'), 'error'); close(); };
+    im.src = url;
+    return () => URL.revokeObjectURL(url);
+  }, [file]);
+  const opts = { mode: mode === 'print' ? 'silhouette' as const : mode, colors, smooth, invert, ...(threshold !== null ? { threshold } : {}) };
+  const result = useMemo(() => (img && mode !== 'print' ? trace(img.r, { ...opts, smooth: smooth * img.scale, despeckle: 12 * img.scale ** 2, width: 100 }) : []), [img, mode, threshold, colors, smooth, invert]);
+  const nodes = result.reduce((s, x) => s + x.contours.length, 0);
+  const add = async () => {
+    setBusy(true);
+    const ids = await importFile(file, mode === 'print' ? { asImage: true, width } : { trace: opts, width });
+    setBusy(false);
+    if (ids.length) { ui.set({ dialog: null, mode: 'design', tool: 'select' }); select(ids); }
+  };
+  return (
+    <Dialog title={t('Bild einfügen', 'Add image')} onClose={close} actions={<><button type="button" onClick={close}>{t('Abbrechen', 'Cancel')}</button><button type="button" className="primary" disabled={busy || (mode !== 'print' && !nodes)} onClick={() => void add()}>{busy ? t('Einen Moment …', 'One moment …') : t('Einfügen', 'Add')}</button></>}>
+      <div className="trace">
+        <div className="trace-view">
+          {img && <svg viewBox={`-2 -2 104 ${100 * img.ratio + 4}`}><image href={img.url} width={100} height={100 * img.ratio} opacity={mode === 'print' ? 1 : 0.25} />{result.map((r, i) => <path key={i} d={contoursToPath(r.contours)} fill={mode === 'colors' ? r.color : 'var(--cut)'} fillOpacity={mode === 'colors' ? 0.85 : 0.2} fillRule="evenodd" stroke={mode === 'colors' ? 'none' : 'var(--cut)'} strokeWidth={1.5} vectorEffect="non-scaling-stroke" />)}</svg>}
+        </div>
+        <div className="trace-opts">
+          <div className="radios" role="radiogroup">{([['silhouette', t('Form', 'Shape'), t('Dunkle Flächen mit Löchern', 'Dark areas including holes')], ['outline', t('Außenkontur', 'Outer edge'), t('Nur der Umriss, gut für Sticker', 'Just the silhouette, good for stickers')], ['colors', t('Nach Farben', 'By colour'), t('Eine Ebene je Folienfarbe', 'One layer per vinyl colour')], ['print', t('Drucken und schneiden', 'Print and cut'), t('Bild bleibt Bild und wird gedruckt', 'Keeps the picture for printing')]] as const).map(([k, n, h]) => <label key={k} className={mode === k ? 'on' : ''}><input type="radio" name="mode" checked={mode === k} onChange={() => setMode(k)} /><b>{n}</b><small>{h}</small></label>)}</div>
+          {(mode === 'silhouette' || mode === 'outline') && <><Slider label={t('Helligkeitsschwelle', 'Threshold')} min={1} max={254} value={threshold ?? 128} onChange={setThreshold} /><Toggle label={t('Umkehren', 'Invert')} checked={invert} onChange={setInvert} /></>}
+          {mode === 'colors' && <Slider label={t('Farben mit Hintergrund', 'Colours incl. background')} min={2} max={8} value={colors} onChange={setColors} />}
+          {mode !== 'print' && <Slider label={t('Glätten', 'Smoothing')} min={0} max={5} value={smooth} onChange={setSmooth} />}
+          <Num label={t('Breite', 'Width')} value={width} min={5} max={600} onChange={setWidth} />
+          {mode !== 'print' && <p className="note">{nodes ? t(`${nodes} Konturen`, `${nodes} outlines`) : t('Keine Kontur gefunden. Verschiebe die Schwelle.', 'No outline found. Move the threshold.')}</p>}
+        </div>
+      </div>
+    </Dialog>
+  );
+}
+
+export function SettingsDialog() {
+  const { config, machine } = app.use();
+  if (!config) return null;
+  const set = (p: Partial<Config>) => void act('config', { simulator: config.simulator, aiCut: config.aiCut, lang: config.lang, theme: config.theme, ...p });
+  const copy = (x: string) => void navigator.clipboard.writeText(x).then(() => toast(t('Kopiert', 'Copied')));
+  const udev = `echo 'SUBSYSTEM=="usb", ATTR{idVendor}=="0b4d", TAG+="uaccess", MODE="0660", GROUP="lp"' | sudo tee /etc/udev/rules.d/70-klinge.rules && sudo udevadm control --reload && sudo udevadm trigger`;
+  const mcp = `claude mcp add --transport http klinge ${location.origin}/mcp`;
+  return (
+    <Dialog title={t('Einstellungen', 'Settings')} onClose={close} actions={<button type="button" className="primary" onClick={close}>{t('Fertig', 'Done')}</button>}>
+      <h3>{t('Maschine', 'Machine')}</h3>
+      <p className="note">{machine.kind ? `${machine.model}${machine.version ? ` · ${machine.version}` : ''}${machine.tool ? ` · ${t('Halter 1', 'Holder 1')}: ${{ empty: t('leer', 'empty'), autoblade: 'AutoBlade', ratchet: t('Ratschenmesser', 'ratchet blade'), pen: t('Stift', 'pen'), deepcut: t('Tiefschnittmesser', 'deep cut blade'), kraft: t('Kraftmesser', 'kraft blade'), rotary: t('Rollmesser', 'rotary blade') }[machine.tool] ?? machine.tool}` : ''}` : t('Keine Cameo gefunden. Ist sie eingeschaltet und per USB verbunden?', 'No Cameo found. Is it on and connected by USB?')}{machine.problem ? ` (${machine.problem})` : ''}</p>
+      {machine.status !== 'ready' && <details open={machine.status === 'no-permission'}><summary>{t('Zugriff unter Linux einrichten', 'Set up access on Linux')}</summary><p className="note">{t('Führe das einmal im Terminal aus und stecke danach das USB-Kabel neu ein:', 'Run this once in a terminal, then replug the USB cable:')}</p><button type="button" className="code" onClick={() => copy(udev)}>{udev}</button></details>}
+      <Toggle label={t('Virtuelle Cameo', 'Virtual Cameo')} hint={t('Zum Ausprobieren ohne Maschine', 'Try everything without a machine')} checked={config.simulator} onChange={(simulator) => set({ simulator })} />
+      <h3>{t('KI-Assistent (MCP)', 'AI assistant (MCP)')}</h3>
+      <p className="note">{t('Assistenten wie Claude können hier mitgestalten. Du siehst jede Änderung sofort und kannst sie rückgängig machen. In Claude Code verbindest du Klinge so:', 'Assistants such as Claude can work on the design with you. You see and can undo every change. Connect it in Claude Code with:')}</p>
+      <button type="button" className="code" onClick={() => copy(mcp)}>{mcp}</button>
+      <label className="field"><span>{t('Darf die KI schneiden?', 'May the AI cut?')}</span><select value={config.aiCut} onChange={(e) => set({ aiCut: e.target.value as Config['aiCut'] })}><option value="ask">{t('Jedes Mal nachfragen', 'Ask every time')}</option><option value="never">{t('Nie', 'Never')}</option><option value="allow">{t('Ohne Nachfrage', 'Without asking')}</option></select></label>
+      <h3>{t('Darstellung', 'Appearance')}</h3>
+      <label className="field"><span>{t('Sprache', 'Language')}</span><select value={config.lang ?? ''} onChange={(e) => set({ lang: (e.target.value || null) as Config['lang'] })}><option value="">{t('Wie das System', 'System')}</option><option value="de">Deutsch</option><option value="en">English</option></select></label>
+      <label className="field"><span>{t('Farbschema', 'Theme')}</span><select value={config.theme ?? ''} onChange={(e) => set({ theme: (e.target.value || null) as Config['theme'] })}><option value="">{t('Wie das System', 'System')}</option><option value="light">{t('Hell', 'Light')}</option><option value="dark">{t('Dunkel', 'Dark')}</option></select></label>
+    </Dialog>
+  );
+}
+
+export function RequestDialog({ request }: { request: CutRequest }) {
+  const { doc, machine } = app.use(), answer = (ok: boolean) => void act('answer', { id: request.id, ok });
+  return (
+    <Dialog tone="cut" title={request.kind === 'cut' ? t(`„${request.by}“ möchte jetzt schneiden`, `“${request.by}” wants to cut now`) : t(`„${request.by}“ möchte einen Testschnitt machen`, `“${request.by}” wants to make a test cut`)} onClose={() => answer(false)} actions={<><button type="button" onClick={() => answer(false)}>{t('Nicht schneiden', 'Do not cut')}</button><button type="button" className="go" onClick={() => answer(true)}>{t('Schneiden', 'Cut')}</button></>}>
+      <p>{t(`Projekt „${doc?.name}“ auf ${machine.model || 'der Cameo'}. Prüfe, ob das richtige Material eingelegt ist und nichts im Weg liegt.`, `Project “${doc?.name}” on ${machine.model || 'the Cameo'}. Make sure the right material is loaded and nothing is in the way.`)}</p>
+    </Dialog>
+  );
+}

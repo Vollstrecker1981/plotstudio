@@ -1,0 +1,120 @@
+import { useSyncExternalStore } from 'react';
+import type { Doc } from '../core/types';
+import type { Command } from '../core/commands';
+import type { TestCell } from '../core/plan';
+import type { Config, CutRequest, ImportOptions } from '../engine/engine';
+import type { JobState, MachineState } from '../engine/machine';
+
+export interface AppState {
+  online: boolean;
+  doc: Doc | null;
+  revision: number;
+  dirty: boolean;
+  history: { undo: boolean; redo: boolean };
+  machine: MachineState;
+  job: JobState;
+  pausing: boolean;
+  request: CutRequest | null;
+  testCells: TestCell[];
+  running: CutRequest['kind'];
+  config: Config | null;
+  mcpClients: number;
+  fonts: { name: string; bundled?: string }[];
+}
+
+export function createStore<T extends object>(init: T) {
+  let s = init;
+  const subs = new Set<() => void>();
+  const get = () => s;
+  return {
+    get,
+    set(p: Partial<T> | ((s: T) => Partial<T>)) { s = { ...s, ...(typeof p === 'function' ? p(s) : p) }; subs.forEach((f) => f()); },
+    use: () => useSyncExternalStore((f) => { subs.add(f); return () => { subs.delete(f); }; }, get),
+  };
+}
+
+export const app = createStore<AppState>({
+  online: false, doc: null, revision: 0, dirty: false, history: { undo: false, redo: false },
+  machine: { status: 'offline', model: '', kind: null, version: '', tool: null }, job: { phase: 'idle', progress: 0, label: '', step: 0, steps: 0 },
+  pausing: false, request: null, testCells: [], running: 'cut', config: null, mcpClients: 0, fonts: [],
+});
+
+export type ToastKind = 'info' | 'error';
+export const toasts = createStore<{ list: { id: number; kind: ToastKind; text: string }[] }>({ list: [] });
+let tid = 0;
+export function toast(text: string, kind: ToastKind = 'info') {
+  const id = ++tid;
+  toasts.set((s) => ({ list: [...s.list.slice(-3), { id, kind, text }] }));
+  setTimeout(() => toasts.set((s) => ({ list: s.list.filter((t) => t.id !== id) })), kind === 'error' ? 7000 : 3500);
+}
+
+let ws: WebSocket | null = null, seq = 0;
+const waiting = new Map<number, { ok: (v: never) => void; fail: (e: Error) => void }>();
+let docWaiters: (() => void)[] = [];
+
+export function connect() {
+  ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`);
+  ws.onopen = () => app.set({ online: true });
+  ws.onclose = () => {
+    app.set({ online: false });
+    waiting.forEach((w) => w.fail(new Error('offline')));
+    waiting.clear();
+    setTimeout(connect, 1000);
+  };
+  ws.onmessage = (e) => {
+    const { event, id, result, error, ...rest } = JSON.parse(e.data as string);
+    if (event) {
+      app.set(rest);
+      if (event === 'doc') { docWaiters.forEach((f) => f()); docWaiters = []; }
+      return;
+    }
+    const w = waiting.get(id);
+    waiting.delete(id);
+    if (error) w?.fail(new Error(error)); else w?.ok(result as never);
+  };
+}
+export function call<T = unknown>(method: string, params?: unknown): Promise<T> {
+  return new Promise<T>((ok, fail) => {
+    if (ws?.readyState !== 1) { fail(new Error('Klinge ist nicht erreichbar / connection lost')); return; }
+    const id = ++seq;
+    waiting.set(id, { ok: ok as never, fail });
+    ws.send(JSON.stringify({ id, method, params }));
+  });
+}
+/** Messages from the engine carry both languages, "de / en". */
+export const pickLang = (m: string) => { const p = m.split(' / '); return p.length === 2 ? p[lang() === 'de' ? 0 : 1] : m; };
+/** Runs a request and reports failure where the person can see it. */
+export const act = <T = unknown>(method: string, params?: unknown) => call<T>(method, params).catch((e: Error) => { toast(pickLang(e.message), 'error'); return undefined; });
+
+/** Resolves once the new document has arrived, so previews can hand over without a flicker. */
+export async function dispatch(...cmds: Command[]): Promise<string[]> {
+  const arrived = new Promise<void>((r) => { docWaiters.push(r); setTimeout(r, 1500); });
+  const r = await act<{ created: string[]; notes: string[] }>('dispatch', cmds);
+  if (!r) return [];
+  await arrived;
+  r.notes.forEach((n) => toast(pickLang(n)));
+  return r.created;
+}
+export async function importFile(file: File, options?: ImportOptions): Promise<string[]> {
+  const url = await new Promise<string>((ok, fail) => { const r = new FileReader(); r.onload = () => ok(r.result as string); r.onerror = () => fail(r.error); r.readAsDataURL(file); });
+  const r = await act<{ created: string[]; warnings: string[] }>('import', { name: file.name, data: url.slice(url.indexOf(',') + 1), options });
+  if (!r) return [];
+  const say: Record<string, string> = {
+    text: t('Text in der Datei wurde übersprungen. Wandle ihn vorher in Pfade um.', 'Text in the file was skipped. Convert it to paths first.'),
+    image: t('Eingebettete Pixelbilder wurden übersprungen.', 'Embedded pixel images were skipped.'),
+    scaled: t('Das Motiv war größer als das Material und wurde verkleinert.', 'The design was larger than the material and has been scaled down.'),
+  };
+  [...new Set(r.warnings)].forEach((w) => toast(say[w] ?? t(`Nicht alles wurde übernommen (${w}).`, `Some content was not imported (${w}).`)));
+  return r.created;
+}
+export const lang = (): 'de' | 'en' => app.get().config?.lang ?? (navigator.language.startsWith('de') ? 'de' : 'en');
+export const t = (de: string, en: string) => (lang() === 'de' ? de : en);
+export const say = (x: { de: string; en: string }) => x[lang()];
+
+export function download(name: string, data: string, type: string) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([data], { type }));
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
