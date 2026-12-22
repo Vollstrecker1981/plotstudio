@@ -53,10 +53,15 @@ describe('gpgl', () => {
     // the corner (40, 50) becomes (25, 35) relative to the marks → y,x = 700,500
     expect(planToGpgl(plan)).toContain('\x03M700,500\x03');
   });
-  it('packets never split a command and stay within 1024 bytes', () => {
-    const cmds = Array.from({ length: 700 }, (_, i) => `D${i * 13},${i}`), p = packets(cmds);
+  it('packets never split a command and stay within 3 kB', () => {
+    const cmds = ['M0,0', ...Array.from({ length: 1700 }, (_, i) => `D${i * 13},${i}`)], p = packets(cmds);
     expect(p.length).toBeGreaterThan(4);
-    for (const x of p) { expect(x.length).toBeLessThanOrEqual(1024); expect(x.endsWith('\x03')).toBe(true); }
+    for (const x of p) { expect(x.length).toBeLessThanOrEqual(3072); expect(x.endsWith('\x03')).toBe(true); }
+    expect(p.join('')).toBe(encode(cmds));
+  });
+  it('the machine only stops between lines unless a single line is too long', () => {
+    const line = (n: number) => ['M0,0', ...Array.from({ length: n }, (_, i) => `D1000,${1000 + i}`)], cmds = [...toolCommands(vinyl, 'blade'), ...Array.from({ length: 9 }, () => line(150)).flat()], p = packets(cmds);
+    expect(p.slice(1).every((x) => x[0] === 'M')).toBe(true);
     expect(p.join('')).toBe(encode(cmds));
   });
 });

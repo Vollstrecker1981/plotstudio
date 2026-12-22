@@ -54,15 +54,26 @@ export function pathCommands(paths: Pt[][], origin: Pt = [0, 0]): string[] {
 export const homeCommands = () => ['L0', '\\0,0', 'M0,0', 'J0', 'FN0', 'TB50,0'];
 
 export const encode = (cmds: string[]) => cmds.map((c) => c + ETX).join('');
-/** Packs whole commands into packets small enough for the plotter's buffer. */
-export function packets(cmds: string[], size = 1024): string[] {
+/**
+ * Packs whole commands into packets for the plotter's buffer. The machine stops after every packet, so
+ * packets end between two lines wherever possible: a stop in the middle of a line looks jerky and may
+ * leave a mark in the cut. The vendor software sends up to 3k at once.
+ */
+export function packets(cmds: string[], size = 3072): string[] {
   const out: string[] = [];
   let cur = '';
-  for (const c of cmds) {
-    if (cur && cur.length + c.length + 1 > size) { out.push(cur); cur = ''; }
-    cur += c + ETX;
+  const flush = () => { if (cur) out.push(cur); cur = ''; };
+  for (let i = 0; i < cmds.length;) {
+    // One line: a move (or setup command) and all the strokes after it
+    let j = i + 1, len = cmds[i].length + 1;
+    while (j < cmds.length && cmds[j][0] === 'D') len += cmds[j++].length + 1;
+    if (cur.length + len > size) flush();
+    for (; i < j; i++) {
+      if (cur.length + cmds[i].length + 1 > size) flush();
+      cur += cmds[i] + ETX;
+    }
   }
-  if (cur) out.push(cur);
+  flush();
   return out;
 }
 /** The complete job as text, for the dry run export and for tests. */

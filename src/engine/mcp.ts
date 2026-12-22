@@ -25,7 +25,7 @@ const ids = z.array(z.string()).min(1).describe('Object ids; members of a group 
 const settings = z.object({ force: z.number().min(1).max(33), speed: z.number().min(1).max(30), passes: z.number().int().min(1).max(10), depth: z.number().int().min(0).max(10).nullable(), bladeOffset: z.number().min(0).max(2), overcut: z.number().min(0).max(5) }).partial();
 
 export function createMcpServer(engine: Engine): McpServer {
-  const server = new McpServer({ name: 'klinge', version: '0.1.0' }, { instructions: INSTRUCTIONS });
+  const server = new McpServer({ name: 'klinge', version: '0.1.1' }, { instructions: INSTRUCTIONS });
   const text = (v: unknown): CallToolResult => ({ content: [{ type: 'text', text: typeof v === 'string' ? v : JSON.stringify(v) }] });
   const describe = (o: DesignObject) => {
     const b = objectBox(o);
