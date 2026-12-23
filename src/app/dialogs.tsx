@@ -50,7 +50,7 @@ export function ImportDialog({ file }: { file: File }) {
           {(mode === 'silhouette' || mode === 'outline') && <><Slider label={t('Helligkeitsschwelle', 'Threshold')} min={1} max={254} value={threshold ?? 128} onChange={setThreshold} /><Toggle label={t('Umkehren', 'Invert')} checked={invert} onChange={setInvert} /></>}
           {mode === 'colors' && <Slider label={t('Farben mit Hintergrund', 'Colours incl. background')} min={2} max={8} value={colors} onChange={setColors} />}
           {mode !== 'print' && <Slider label={t('Glätten', 'Smoothing')} min={0} max={5} value={smooth} onChange={setSmooth} />}
-          {mode === 'print' && <><Toggle label={t('Schnittlinie um das Bild', 'Cut line around the picture')} hint={t('Klinge schaltet dazu die Passermarken ein', 'Klinge turns on the registration marks for this')} checked={line} onChange={setLine} />{line && <><Num label={t('Weißer Rand', 'White border')} value={border} min={0} max={50} step={0.5} onChange={setBorder} />{!nodes && <p className="note">{t('Kein freier Hintergrund erkannt. Geschnitten wird am Bildrand.', 'No clear background found. The cut follows the edge of the picture.')}</p>}</>}</>}
+          {mode === 'print' && <><Toggle label={t('Schnittlinie um das Bild', 'Cut line around the picture')} hint={t('PlotStudio schaltet dazu die Passermarken ein', 'PlotStudio turns on the registration marks for this')} checked={line} onChange={setLine} />{line && <><Num label={t('Weißer Rand', 'White border')} value={border} min={0} max={50} step={0.5} onChange={setBorder} />{!nodes && <p className="note">{t('Kein freier Hintergrund erkannt. Geschnitten wird am Bildrand.', 'No clear background found. The cut follows the edge of the picture.')}</p>}</>}</>}
           <Num label={t('Breite', 'Width')} value={width} min={5} max={600} onChange={setWidth} />
           {mode !== 'print' && <p className="note">{nodes ? t(`${nodes} Konturen`, `${nodes} outlines`) : t('Keine Kontur gefunden. Verschiebe die Schwelle.', 'No outline found. Move the threshold.')}</p>}
         </div>
@@ -64,7 +64,7 @@ type PairedCutter = BluetoothDevice & { le: boolean };
 function PairClassic({ cutter }: { cutter: PairedCutter }) {
   const to = classicAddress(cutter.address) ?? '00:1B:41:…';
   return <>
-    <p className="note warn">{t('Linux hat die Cameo über Bluetooth LE gekoppelt. Zum Schneiden braucht Klinge klassisches Bluetooth.', 'Linux paired the Cameo over Bluetooth LE. Klinge needs classic Bluetooth to cut.')}</p>
+    <p className="note warn">{t('Linux hat die Cameo über Bluetooth LE gekoppelt. Zum Schneiden braucht PlotStudio klassisches Bluetooth.', 'Linux paired the Cameo over Bluetooth LE. PlotStudio needs classic Bluetooth to cut.')}</p>
     <p className="note">{t('Entferne die Kopplung im Terminal, schalte die Cameo aus und wieder ein und öffne das Bluetooth-Programm:', 'Remove the pairing in a terminal, turn the Cameo off and on again and open the Bluetooth tool:')}</p>
     <pre className="code" style={{ whiteSpace: 'pre-wrap', margin: 0 }}>{`bluetoothctl remove ${cutter.address}\nbluetoothctl`}</pre>
     <p className="note">{t('Gib darin die Suche ein, warte auf die Cameo und kopple sie dann:', 'In there start the search, wait for the Cameo, then pair it:')}</p>
@@ -79,8 +79,8 @@ export function SettingsDialog({ start }: { start: SettingsTab }) {
   if (!config) return null;
   const set = (p: Partial<Config>) => void act('config', { simulator: config.simulator, aiCut: config.aiCut, lang: config.lang, theme: config.theme, ...p });
   const copy = (x: string) => void navigator.clipboard.writeText(x).then(() => toast(t('Kopiert', 'Copied')));
-  const udev = `echo 'SUBSYSTEM=="usb", ATTR{idVendor}=="0b4d", TAG+="uaccess", MODE="0660", GROUP="lp"' | sudo tee /etc/udev/rules.d/70-klinge.rules && sudo udevadm control --reload && sudo udevadm trigger`;
-  const mcp = `claude mcp add --transport http klinge ${location.origin}/mcp`;
+  const udev = `echo 'SUBSYSTEM=="usb", ATTR{idVendor}=="0b4d", TAG+="uaccess", MODE="0660", GROUP="lp"' | sudo tee /etc/udev/rules.d/70-plotstudio.rules && sudo udevadm control --reload && sudo udevadm trigger`;
+  const mcp = `claude mcp add --transport http plotstudio ${location.origin}/mcp`;
   return (
     <Dialog title={t('Einstellungen', 'Settings')} onClose={close} actions={<button type="button" className="primary" onClick={close}>{t('Fertig', 'Done')}</button>}>
       <div className="tabs" role="tablist">{([['machine', 'Cameo'], ['calibrate', t('Kalibrieren', 'Calibrate')], ['ai', t('KI', 'AI')], ['look', t('Darstellung', 'Appearance')]] as const).map(([k, n]) => <button type="button" role="tab" key={k} aria-selected={tab === k} onClick={() => setTab(k)}>{n}</button>)}</div>
@@ -89,14 +89,14 @@ export function SettingsDialog({ start }: { start: SettingsTab }) {
       {machine.status !== 'ready' && <details open={machine.status === 'no-permission'}><summary>{t('Zugriff unter Linux einrichten', 'Set up access on Linux')}</summary><p className="note">{t('Führe das einmal im Terminal aus und stecke danach das USB-Kabel neu ein:', 'Run this once in a terminal, then replug the USB cable:')}</p><button type="button" className="code" onClick={() => copy(udev)}>{udev}</button></details>}
       <Toggle label={t('Virtuelle Cameo', 'Virtual Cameo')} hint={t('Zum Ausprobieren ohne Maschine', 'Try everything without a machine')} checked={config.simulator} onChange={(simulator) => set({ simulator })} />
       <h3>Bluetooth</h3>
-      {config.bluetooth ? <><p className="note">{t(`Ohne USB-Kabel verbindet sich Klinge mit „${config.bluetooth.name}“.`, `Without a USB cable Klinge connects to “${config.bluetooth.name}”.`)}{machine.problem && !machine.kind ? ` ${pickLang(machine.problem)}` : ''}</p><button type="button" onClick={() => void act('config', { bluetooth: null })}>{t('Bluetooth nicht mehr verwenden', 'Stop using Bluetooth')}</button></>
+      {config.bluetooth ? <><p className="note">{t(`Ohne USB-Kabel verbindet sich PlotStudio mit „${config.bluetooth.name}“.`, `Without a USB cable PlotStudio connects to “${config.bluetooth.name}”.`)}{machine.problem && !machine.kind ? ` ${pickLang(machine.problem)}` : ''}</p><button type="button" onClick={() => void act('config', { bluetooth: null })}>{t('Bluetooth nicht mehr verwenden', 'Stop using Bluetooth')}</button></>
         : <><p className="note">{t('Schalte Bluetooth an der Cameo ein und koppele sie zuerst in den Einstellungen von Linux.', 'Turn on Bluetooth on the Cameo and pair it in the Linux settings first.')}</p>
           <button type="button" onClick={() => void act<PairedCutter[]>('bluetooth.list').then((l) => l && setCutters(l))}>{t('Gekoppelte Cameo suchen', 'Find a paired Cameo')}</button>
           {cutters && (cutters.some((c) => !c.le) ? <div className="chips">{cutters.filter((c) => !c.le).map(({ le: _, ...c }) => <button type="button" key={c.address} onClick={() => { setCutters(null); void act('config', { bluetooth: c }); }}>{c.name}</button>)}</div> : cutters.length ? <PairClassic cutter={cutters[0]} /> : <p className="note warn">{t('Keine gekoppelte Cameo gefunden.', 'No paired Cameo found.')}</p>)}</>}
       </>}
       {tab === 'calibrate' && <Calibrate close={close} />}
       {tab === 'ai' && <>
-      <p className="note">{t('Assistenten wie Claude können hier mitgestalten. Du siehst jede Änderung sofort und kannst sie rückgängig machen. In Claude Code verbindest du Klinge so:', 'Assistants such as Claude can work on the design with you. You see and can undo every change. Connect it in Claude Code with:')}</p>
+      <p className="note">{t('Assistenten wie Claude können hier mitgestalten. Du siehst jede Änderung sofort und kannst sie rückgängig machen. In Claude Code verbindest du PlotStudio so:', 'Assistants such as Claude can work on the design with you. You see and can undo every change. Connect it in Claude Code with:')}</p>
       <button type="button" className="code" onClick={() => copy(mcp)}>{mcp}</button>
       <label className="field"><span>{t('Darf die KI schneiden?', 'May the AI cut?')}</span><select value={config.aiCut} onChange={(e) => set({ aiCut: e.target.value as Config['aiCut'] })}><option value="ask">{t('Jedes Mal nachfragen', 'Ask every time')}</option><option value="never">{t('Nie', 'Never')}</option><option value="allow">{t('Ohne Nachfrage', 'Without asking')}</option></select></label>
       </>}
@@ -105,7 +105,7 @@ export function SettingsDialog({ start }: { start: SettingsTab }) {
       <label className="field"><span>{t('Farbschema', 'Theme')}</span><select value={config.theme ?? ''} onChange={(e) => set({ theme: (e.target.value || null) as Config['theme'] })}><option value="">{t('Wie das System', 'System')}</option><option value="light">{t('Hell', 'Light')}</option><option value="dark">{t('Dunkel', 'Dark')}</option></select></label>
       <label className="field"><span>{t('Zahlen auf deiner Matte', 'Numbers on your mat')}</span><select value={config.matUnit} onChange={(e) => set({ matUnit: e.target.value as Config['matUnit'] })}><option value="in">{t('Zoll', 'Inches')}</option><option value="cm">{t('Zentimeter', 'Centimetres')}</option></select></label>
       </>}
-      <p className="note version">Klinge {VERSION}</p>
+      <p className="note version">PlotStudio {VERSION}</p>
     </Dialog>
   );
 }

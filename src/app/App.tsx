@@ -17,18 +17,19 @@ import { IconBtn, Menu } from './controls';
 const isPixel = (f: File) => /\.(png|jpe?g)$/i.test(f.name) || /^image\/(png|jpeg)$/.test(f.type);
 async function take(files: Iterable<File>) {
   for (const f of files) {
-    if (/\.klinge$/i.test(f.name)) { try { await call('open', JSON.parse(await f.text())); select([]); ui.set((s) => ({ fit: s.fit + 1 })); } catch { toast(t('Diese Datei lässt sich nicht öffnen.', 'This file cannot be opened.'), 'error'); } }
+    if (/\.(plotstudio|klinge)$/i.test(f.name)) { try { await call('open', JSON.parse(await f.text())); select([]); ui.set((s) => ({ fit: s.fit + 1 })); } catch { toast(t('Diese Datei lässt sich nicht öffnen.', 'This file cannot be opened.'), 'error'); } }
     else if (isPixel(f)) ui.set({ dialog: { file: f } });
     else { const ids = await importFile(f); ui.set({ mode: 'design', tool: 'select' }); select(ids); }
   }
 }
 export function pickFiles(accept: string) {
   const i = document.createElement('input');
-  i.type = 'file'; i.accept = accept; i.multiple = accept !== '.klinge';
+  i.type = 'file'; i.accept = accept; i.multiple = accept !== PROJECT;
   i.onchange = () => { if (i.files) void take(i.files); };
   i.click();
 }
-const IMPORT = '.svg,.dxf,.png,.jpg,.jpeg,.klinge';
+/** .klinge: projects from before the program was renamed */
+const PROJECT = '.plotstudio,.klinge', IMPORT = `.svg,.dxf,.png,.jpg,.jpeg,${PROJECT}`;
 
 const PICK: Issue = { id: 'parts', level: 'error', text: { de: 'Klicke auf der Matte die Teile an, die geschnitten werden sollen.', en: 'Click the parts on the mat that should be cut.' } };
 
@@ -49,9 +50,9 @@ export function App() {
   useEffect(() => { const p = ui.get().parts; if (!p || !s.doc) return; const have = new Set(s.doc.objects.map((o) => o.id)), left = p.filter((i) => have.has(i)); if (left.length !== p.length) ui.set({ parts: left.length ? left : null }); }, [s.doc]);
   // Leaving the cut view ends the partial cut, so that nobody cuts half a design later by accident.
   useEffect(() => { if (u.mode === 'design') ui.set({ parts: null }); }, [u.mode]);
-  useEffect(() => { if (s.doc) document.title = `${s.doc.name}${s.dirty ? ' •' : ''} · Klinge`; }, [s.doc, s.dirty]);
+  useEffect(() => { if (s.doc) document.title = `${s.doc.name}${s.dirty ? ' •' : ''} · PlotStudio`; }, [s.doc, s.dirty]);
 
-  if (!s.doc) return <main className="boot"><img src="./icon.svg" alt="" width={56} />{s.online ? '' : t('Verbinde mit Klinge …', 'Connecting to Klinge …')}</main>;
+  if (!s.doc) return <main className="boot"><img src="./icon.svg" alt="" width={56} />{s.online ? '' : t('Verbinde mit PlotStudio …', 'Connecting to PlotStudio …')}</main>;
   const drop = (e: DragEvent) => { e.preventDefault(); setOver(false); void take([...e.dataTransfer.files]); };
   return (
     <div className="app" onDragOver={(e) => { e.preventDefault(); if (e.dataTransfer.types.includes('Files')) setOver(true); }} onDragLeave={(e) => { if (!e.relatedTarget) setOver(false); }} onDrop={drop}>
@@ -72,7 +73,7 @@ export function App() {
         {u.mode === 'design' ? <DesignPanel /> : plan && <CutPanel plan={plan} issues={issues} colour={colour} />}
       </div>
       <div className="toasts" role="status">{list.map((x) => <p key={x.id} className={x.kind}>{x.text}</p>)}</div>
-      {!s.online && <div className="offline" role="alert">{t('Verbindung zu Klinge unterbrochen. Ich versuche es weiter …', 'Connection to Klinge lost. Retrying …')}</div>}
+      {!s.online && <div className="offline" role="alert">{t('Verbindung zu PlotStudio unterbrochen. Ich versuche es weiter …', 'Connection to PlotStudio lost. Retrying …')}</div>}
       {(u.dialog === 'settings' || u.dialog === 'calibrate') && <SettingsDialog start={u.dialog === 'calibrate' ? 'calibrate' : 'machine'} />}
       {u.dialog === 'qr' && <QrDialog />}
       {u.dialog && typeof u.dialog === 'object' && 'photo' in u.dialog && <PhotoDialog file={u.dialog.photo} />}
@@ -90,7 +91,7 @@ function Header() {
     <header className="top">
       <Menu label={t('Datei', 'File')} button={<><img src="./icon.svg" alt="" width={26} /><span>{t('Datei', 'File')}</span><ChevronDown /></>}>
         <button type="button" role="menuitem" onClick={() => { if (!s.dirty || confirm(t('Neues Projekt beginnen? Nicht gespeicherte Änderungen gehen verloren.', 'Start a new project? Unsaved changes will be lost.'))) void act('new', { name: t('Unbenannt', 'Untitled') }); }}><FilePlus2 />{t('Neues Projekt', 'New project')}</button>
-        <button type="button" role="menuitem" onClick={() => pickFiles('.klinge')}><FolderOpen />{t('Projekt öffnen', 'Open project')}<kbd>Strg O</kbd></button>
+        <button type="button" role="menuitem" onClick={() => pickFiles(PROJECT)}><FolderOpen />{t('Projekt öffnen', 'Open project')}<kbd>Strg O</kbd></button>
         <button type="button" role="menuitem" onClick={() => { saveProject(); void act('saved'); }}><Save />{t('Projekt speichern', 'Save project')}<kbd>Strg S</kbd></button>
         <hr />
         <button type="button" role="menuitem" onClick={() => pickFiles(IMPORT)}><ImageDown />{t('Motiv importieren', 'Import artwork')}<kbd>Strg I</kbd></button>
@@ -146,7 +147,7 @@ function useShortcuts() {
       const mod = e.ctrlKey || e.metaKey, k = e.key.toLowerCase(), typing = !!el.closest('input:not([type=range]):not([type=checkbox]),textarea,select');
       const stop = () => e.preventDefault();
       if (mod && k === 's') { stop(); saveProject(); void act('saved'); return; }
-      if (mod && k === 'o') { stop(); pickFiles('.klinge'); return; }
+      if (mod && k === 'o') { stop(); pickFiles(PROJECT); return; }
       if (mod && k === 'i') { stop(); pickFiles(IMPORT); return; }
       if (typing) return;
       const { sel, mode } = ui.get(), doc = app.get().doc;

@@ -13,7 +13,7 @@ Stand: Dezember 2026. Grundlage sind Websuchen (Zusammenfassungen, nicht jede Se
 
 ## Woran Projekte scheitern
 
-- **Spiegeln vergessen** ist bei Flexfolie der meistgenannte Anfängerfehler [6]. → Klinge spiegelt bei Flexfolie von selbst und sperrt sonst den Schnitt.
+- **Spiegeln vergessen** ist bei Flexfolie der meistgenannte Anfängerfehler [6]. → PlotStudio spiegelt bei Flexfolie von selbst und sperrt sonst den Schnitt.
 - **Falsche Messerwerte.** Die Quellen widersprechen sich je nach Folienmarke deutlich [7][8]. Silhouette rät zum niedrigsten Wert, der sauber schneidet. → Startwerte plus Vergleichsschnitt statt blindem Vertrauen in Tabellen.
 - **Messerversatz und offene Ecken.** Ein Schleppmesser läuft der Achse nach und braucht Versatz und Überschnitt [9]. → Beides ist voreingestellt.
 - **Passermarken werden nicht erkannt**, meist wegen Druckrand, falscher Seitengröße oder Licht [10]. → Druckbogen in Originalgröße, Sperrzonen um die Marken.
@@ -28,7 +28,7 @@ Stand: Dezember 2026. Grundlage sind Websuchen (Zusammenfassungen, nicht jede Se
 
 ## Zum Maschinenprotokoll
 
-Die Cameo 4 spricht GPGL (Textbefehle, 1/20 mm, Vorschubachse zuerst). Vorlage waren die Befehlsliste und der Ablauf aus [4]. Klinge sendet kleine Pakete und wartet jeweils auf „bereit“, damit Anhalten und Abbrechen greifen.
+Die Cameo 4 spricht GPGL (Textbefehle, 1/20 mm, Vorschubachse zuerst). Vorlage waren die Befehlsliste und der Ablauf aus [4]. PlotStudio sendet kleine Pakete und wartet jeweils auf „bereit“, damit Anhalten und Abbrechen greifen.
 
 Die Materialwerte für Flexfolie und Karton lehnen sich an [7][8] an. Die übrigen sind begründete Schätzungen und müssen sich an der Maschine noch beweisen.
 

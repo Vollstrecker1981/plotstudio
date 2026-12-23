@@ -28,7 +28,7 @@ function PrinterScale() {
   const save = async (v: Printer | null) => { await act('config', { printer: v }); setGot(null); toast(v ? t(`Gespeichert: ${percent(v)}`, `Saved: ${percent(v)}`) : t('Gespeichert: Originalgröße', 'Saved: true size')); };
   return <>
     <h3>{t('Drucker', 'Printer')}</h3>
-    <p className="note">{t('Viele Drucker verkleinern das Blatt ein wenig. Einmal gemessen, passt Klinge jeden Schnitt mit Passermarken daran an.', 'Many printers shrink the page a little. Measure it once and Klinge matches every cut with registration marks.')}</p>
+    <p className="note">{t('Viele Drucker verkleinern das Blatt ein wenig. Einmal gemessen, passt PlotStudio jeden Schnitt mit Passermarken daran an.', 'Many printers shrink the page a little. Measure it once and PlotStudio matches every cut with registration marks.')}</p>
     <div className="acts one"><button type="button" onClick={() => open(`/print?test=${sheet.w}x${sheet.h}`)}><PrinterIcon />{t(`Messblatt drucken (${size(sheet)})`, `Print the test sheet (${size(sheet)})`)}</button></div>
     <p className="note">{t(`Miss die Pfeile A und B auf dem Papier. In Originalgröße wären es ${n(want.h)} und ${n(want.w)} mm.`, `Measure the arrows A and B on the paper. At true size they are ${n(want.h)} and ${n(want.w)} mm.`)}</p>
     <div className="row2"><Num label={t('A, nach unten', 'A, downwards')} value={m.h} min={20} max={700} step={0.5} onChange={(h) => setGot({ ...m, h })} /><Num label={t('B, nach rechts', 'B, across')} value={m.w} min={20} max={700} step={0.5} onChange={(w) => setGot({ ...m, w })} /></div>
@@ -51,7 +51,7 @@ function Cross({ close }: { close: () => void }) {
   const { config, job } = app.use(), { testAt } = ui.use(), old = config!.offset, busy = !['idle', 'done', 'cancelled', 'error'].includes(job.phase);
   return <>
     <h3>{t('Position auf der Matte', 'Position on the mat')}</h3>
-    <p className="note">{old.x || old.y ? t(`Korrektur aktiv: ${words(old.x, old.y)}.`, `Correction active: ${words(old.x, old.y)}.`) : t('Schneide ein Kreuz und miss nach, ob es da liegt, wo Klinge es anzeigt.', 'Cut a cross and measure whether it is where Klinge shows it.')} {(old.x !== 0 || old.y !== 0) && <button type="button" className="link" onClick={() => void act('config', { offset: { x: 0, y: 0 } })}>{t('Korrektur entfernen', 'Remove correction')}</button>}</p>
+    <p className="note">{old.x || old.y ? t(`Korrektur aktiv: ${words(old.x, old.y)}.`, `Correction active: ${words(old.x, old.y)}.`) : t('Schneide ein Kreuz und miss nach, ob es da liegt, wo PlotStudio es anzeigt.', 'Cut a cross and measure whether it is where PlotStudio shows it.')} {(old.x !== 0 || old.y !== 0) && <button type="button" className="link" onClick={() => void act('config', { offset: { x: 0, y: 0 } })}>{t('Korrektur entfernen', 'Remove correction')}</button>}</p>
     <div className="acts one"><button type="button" disabled={busy} onClick={() => { close(); ui.set({ mode: 'cut', placing: null }); void act('cut', { kind: 'position', at: testAt }); }}><Plus />{t('Messkreuz schneiden', 'Cut measuring cross')}</button></div>
   </>;
 }

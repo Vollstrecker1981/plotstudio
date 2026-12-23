@@ -7,8 +7,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
-const shots = process.argv[2], home = mkdtempSync(join(tmpdir(), 'klinge-e2e-print-')), port = 5000 + (process.pid % 90);
-const server = spawn('node', ['dist/engine/cli.js', '--no-open', '--simulator', '--port', String(port)], { env: { ...process.env, KLINGE_HOME: home }, stdio: 'inherit' });
+const shots = process.argv[2], home = mkdtempSync(join(tmpdir(), 'plotstudio-e2e-print-')), port = 5000 + (process.pid % 90);
+const server = spawn('node', ['dist/engine/cli.js', '--no-open', '--simulator', '--port', String(port)], { env: { ...process.env, PLOTSTUDIO_HOME: home }, stdio: 'inherit' });
 const url = `http://127.0.0.1:${port}`;
 for (let i = 0; i < 100; i++) { try { await fetch(`${url}/health`); break; } catch { await new Promise((r) => setTimeout(r, 100)); } }
 const browser = await chromium.launch();
@@ -50,7 +50,7 @@ try {
   await page.getByText('Erkannte Stücke, wähle eines:').waitFor();
   assert.equal(await page.locator('.scrap .chips button').count(), 2);
   assert.match(await page.locator('.scrap .chips button.on').innerText(), /^1: 9,\d × 7,\d cm$/, 'the larger piece is chosen');
-  await page.getByText('Klinge nutzt die ganze Form des Stücks.').waitFor();
+  await page.getByText('PlotStudio nutzt die ganze Form des Stücks.').waitFor();
   await btn('Motiv hineinsetzen').click();
   await page.waitForTimeout(300);
   await shot('21-foto-matte');
@@ -98,7 +98,7 @@ try {
   assert.deepEqual(errors, []);
   console.log('e2e print ok');
 } catch (e) {
-  for (const p of browser.contexts().flatMap((c) => c.pages())) await p.screenshot({ path: join(shots ?? tmpdir(), 'klinge-e2e-print-fail.png') });
+  for (const p of browser.contexts().flatMap((c) => c.pages())) await p.screenshot({ path: join(shots ?? tmpdir(), 'plotstudio-e2e-print-fail.png') });
   throw e;
 } finally {
   await browser.close();

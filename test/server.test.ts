@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { request } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -12,10 +12,11 @@ import { objectBox } from '../src/core/commands';
 import { printSvg } from '../src/engine/render';
 import type { Engine as EngineT } from '../src/engine/engine';
 
-const dir = () => mkdtempSync(join(tmpdir(), 'klinge-test-'));
+const dir = () => mkdtempSync(join(tmpdir(), 'plotstudio-test-'));
 const home = dir(), stdioHome = dir(), files = dir();
-process.env.KLINGE_HOME = home;
+process.env.PLOTSTUDIO_HOME = home;
 const { Engine, isDoc } = await import('../src/engine/engine');
+const { adopt } = await import('../src/engine/paths');
 const { Machine } = await import('../src/engine/machine');
 const { Simulator } = await import('../src/engine/transport');
 const { startServer } = await import('../src/engine/server');
@@ -69,6 +70,19 @@ describe('engine', () => {
     n.setConfig({ printer: null });
     expect(() => n.setConfig({ printer: { x: 0.5, y: 1, sheet: { w: 210, h: 297 } } })).toThrow(/too far off/);
     e.newDoc(); e.flush();
+  });
+
+  it('takes over the files from when it was called Klinge, once and without touching them', () => {
+    const base = mkdtempSync(join(files, 'move-')), old = join(base, 'klinge'), now = join(base, 'plotstudio');
+    expect(adopt(base)).toBe(now);
+    expect(existsSync(now)).toBe(false);
+    mkdirSync(old); writeFileSync(join(old, 'config.json'), '{"aiCut":"never"}');
+    adopt(base);
+    expect(readFileSync(join(now, 'config.json'), 'utf8')).toBe('{"aiCut":"never"}');
+    writeFileSync(join(now, 'config.json'), '{}');
+    adopt(base);
+    expect(readFileSync(join(now, 'config.json'), 'utf8')).toBe('{}');
+    expect(readFileSync(join(old, 'config.json'), 'utf8')).toBe('{"aiCut":"never"}');
   });
 
   it('imports SVG with colour layers and scales it to fit', () => {
@@ -180,9 +194,9 @@ describe('server and MCP', () => {
     for (const p of ['/../package.json', '/..%2f..%2fpackage.json', '/fonts/..%2f..%2fpackage.json', '/%2e%2e/%2e%2e/package.json', '/fonts/../../package.json']) {
       const r = await http(p);
       expect(r.status).toBe(404);
-      expect(r.body).not.toContain('klinge');
+      expect(r.body).not.toContain('plotstudio');
     }
-    expect((await http('/health')).body).toBe('klinge');
+    expect((await http('/health')).body).toBe('plotstudio');
     await until(() => engine.viewers === 0);
   });
 
@@ -236,7 +250,7 @@ describe('server and MCP', () => {
   });
 
   it('project_file refuses to overwrite and wrong extensions', async () => {
-    const path = join(files, 'a.klinge');
+    const path = join(files, 'a.plotstudio');
     await ok('project_file', { action: 'save', path });
     const first = readFileSync(path, 'utf8');
     await addRect(200, 200);
@@ -244,7 +258,7 @@ describe('server and MCP', () => {
     expect(readFileSync(path, 'utf8')).toBe(first);
     await ok('project_file', { action: 'save', path, overwrite: true });
     expect(readFileSync(path, 'utf8')).not.toBe(first);
-    for (const [action, p] of [['save', 'a.txt'], ['export_svg', 'a.klinge'], ['open', 'a.json']]) {
+    for (const [action, p] of [['save', 'a.txt'], ['export_svg', 'a.plotstudio'], ['open', 'a.json']]) {
       expect((await call('project_file', { action, path: join(files, p), overwrite: true })).isError).toBe(true);
     }
     expect(existsSync(join(files, 'a.txt'))).toBe(false);
@@ -287,7 +301,7 @@ describe('server and MCP', () => {
       sim.log = '';
       const r = await call('start_cut');
       expect(r.isError).toBe(true);
-      expect(r.content[0].text).toMatch(/no Klinge window/);
+      expect(r.content[0].text).toMatch(/no PlotStudio window/);
       noCut();
     });
     it('deny does not cut', async () => {
@@ -393,7 +407,7 @@ describe('server and MCP', () => {
 describe('stdio bridge', () => {
   it('lists tools and adds a shape', async () => {
     const client = new Client({ name: 'stdio-test', version: '1' });
-    await client.connect(new StdioClientTransport({ command: 'npx', args: ['tsx', resolve('src/engine/mcp-stdio.ts'), '--no-open'], env: { ...(process.env as Record<string, string>), KLINGE_HOME: stdioHome } }));
+    await client.connect(new StdioClientTransport({ command: 'npx', args: ['tsx', resolve('src/engine/mcp-stdio.ts'), '--no-open'], env: { ...(process.env as Record<string, string>), PLOTSTUDIO_HOME: stdioHome } }));
     try {
       expect((await client.listTools()).tools.map((t) => t.name)).toContain('add_shape');
       const r = (await client.callTool({ name: 'add_shape', arguments: { shape: { kind: 'ellipse', w: 30, h: 20 }, x: 10, y: 15 } })) as { content: { text: string }[] };

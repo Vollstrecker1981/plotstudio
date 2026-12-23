@@ -20,7 +20,7 @@ export const runningUrl = async (): Promise<string | null> => {
   try {
     const { url } = JSON.parse(readFileSync(RUNTIME, 'utf8')) as { url: string };
     const r = await fetch(`${url}/health`, { signal: AbortSignal.timeout(1500) });
-    return (await r.text()) === 'klinge' ? url : null;
+    return (await r.text()) === 'plotstudio' ? url : null;
   } catch { return null; }
 };
 
@@ -44,14 +44,14 @@ export async function startServer(engine: Engine, wanted = DEFAULT_PORT): Promis
   async function handle(req: IncomingMessage, res: ServerResponse) {
     if (!isLocal(req)) { res.writeHead(403).end('forbidden'); return; }
     const path = new URL(req.url ?? '/', 'http://x').pathname;
-    if (path === '/health') { res.end('klinge'); return; }
+    if (path === '/health') { res.end('plotstudio'); return; }
     if (path === '/mcp') return mcp(req, res);
     if (req.method !== 'GET') { res.writeHead(405).end(); return; }
     if (path === '/print') {
       // ?test=210x297 prints a sheet for measuring instead of the design
       const test = /^(\d{2,4}(?:\.\d+)?)x(\d{2,4}(?:\.\d+)?)$/.exec(new URL(req.url!, 'http://x').searchParams.get('test') ?? ''), { w, h } = test ? { w: Number(test[1]), h: Number(test[2]) } : engine.doc.job.media;
       res.setHeader('content-type', MIME['.html']);
-      res.end(`<!doctype html><meta charset="utf-8"><title>Klinge</title><style>@page{size:${w}mm ${h}mm;margin:0}body{margin:0}svg{display:block}</style>${test ? testSheetSvg(w, h, engine.doc.job.regInset) : printSvg(engine.doc)}<script>onload=()=>print()</script>`);
+      res.end(`<!doctype html><meta charset="utf-8"><title>PlotStudio</title><style>@page{size:${w}mm ${h}mm;margin:0}body{margin:0}svg{display:block}</style>${test ? testSheetSvg(w, h, engine.doc.job.regInset) : printSvg(engine.doc)}<script>onload=()=>print()</script>`);
       return;
     }
     const base = path.startsWith('/fonts/') ? join(ROOT, 'assets') : ui;

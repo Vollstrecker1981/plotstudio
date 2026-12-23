@@ -1,2 +1,2 @@
 #!/bin/sh
-rm -f /usr/lib/udev/rules.d/70-klinge.rules /usr/bin/klinge /usr/bin/klinge-mcp
+rm -f /usr/lib/udev/rules.d/70-plotstudio.rules /usr/bin/plotstudio /usr/bin/plotstudio-mcp

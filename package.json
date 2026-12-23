@@ -1,14 +1,14 @@
 {
-  "name": "klinge",
-  "productName": "Klinge",
-  "version": "0.1.7",
+  "name": "plotstudio",
+  "productName": "PlotStudio",
+  "version": "0.2.0",
   "description": "Cutting studio for Silhouette plotters on Linux, with a built-in MCP server",
   "license": "GPL-3.0-or-later",
   "type": "module",
   "main": "dist/electron/main.cjs",
   "bin": {
-    "klinge": "dist/engine/cli.js",
-    "klinge-mcp": "dist/engine/mcp-stdio.js"
+    "plotstudio": "dist/engine/cli.js",
+    "plotstudio-mcp": "dist/engine/mcp-stdio.js"
   },
   "engines": {
     "node": ">=20"
@@ -63,10 +63,10 @@
     "vite": "^8.4.5",
     "vitest": "^5.1.2"
   },
-  "author": "Klinge contributors",
-  "homepage": "https://github.com/Vollstrecker1981/klinge",
+  "author": "PlotStudio contributors",
+  "homepage": "https://github.com/Vollstrecker1981/plotstudio",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/Vollstrecker1981/klinge.git"
+    "url": "git+https://github.com/Vollstrecker1981/plotstudio.git"
   }
 }

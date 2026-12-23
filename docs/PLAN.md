@@ -34,7 +34,7 @@ Ein kleiner Dienst auf dem eigenen Rechner besitzt das Dokument und die Maschine
 - [x] Testschnitt-Hilfe: Ergebnis beurteilen, nächste Werte, feiner Vergleich, freie Stelle
 - [ ] Pause, Abbruch, Wechsel zwischen Stift und Messer
 - [ ] Maße und Überschnitt nachmessen, Materialwerte berichtigen
-- [ ] Passermarken an einem Druck prüfen, Feinversatz einstellbar machen
+- [x] Passermarken an einem Druck prüfen, Drucker kalibrieren
 
 **0.3**
 - [ ] Große Motive in Bahnen teilen
@@ -47,9 +47,14 @@ Ein kleiner Dienst auf dem eigenen Rechner besitzt das Dokument und die Maschine
 - [x] Einzelne Teile schneiden, Messkreuz mit Positionskorrektur, QR-Codes
 - [x] Folienreste auf einem Foto der Matte erkennen
 - [x] Aufkleber mit Schnittlinie und gespiegelter Druck für Sublimation
-- [ ] Foto direkt vom Handy an Klinge schicken
+- [ ] Foto direkt vom Handy an PlotStudio schicken
 - [ ] Breiten der Plus- und Pro-Modelle, Werkzeughalter 2
 - [ ] PDF-Import
+
+**Übersicht geht vor Umfang**
+- [ ] Startseite mit den letzten Projekten und Vorschaubildern
+- [ ] Rechtsklick-Menü, das nur zeigt, was zur Auswahl passt
+- [ ] Einzelne Innenlinien eines Motivs vom Schnitt ausnehmen
 
 **Später**
 - [ ] Strass-Schablonen, Schraffuren für Stifte, Text an Pfad, Import von `.studio3`

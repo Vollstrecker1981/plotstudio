@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Bridge for AI clients that start a local command. It joins the running app, so person and
- * assistant work on the same document; if nothing is running it starts Klinge first.
+ * assistant work on the same document; if nothing is running it starts PlotStudio first.
  */
 import { spawn } from 'node:child_process';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
@@ -24,12 +24,12 @@ async function connect(): Promise<Client> {
     url = own.url;
     if (!process.argv.includes('--no-open')) spawn('xdg-open', [url], { stdio: 'ignore', detached: true }).on('error', () => {}).unref();
   }
-  const c = new Client({ name: process.env.KLINGE_CLIENT ?? 'KI-Assistent', version: VERSION });
+  const c = new Client({ name: process.env.PLOTSTUDIO_CLIENT ?? 'KI-Assistent', version: VERSION });
   await c.connect(new StreamableHTTPClientTransport(new URL(`${url}/mcp`)));
   return c;
 }
 let client = await connect();
-const server = new Server({ name: 'klinge', version: VERSION }, { capabilities: { tools: {} }, instructions: client.getInstructions() });
+const server = new Server({ name: 'plotstudio', version: VERSION }, { capabilities: { tools: {} }, instructions: client.getInstructions() });
 server.setRequestHandler(ListToolsRequestSchema, () => client.listTools());
 server.setRequestHandler(CallToolRequestSchema, async (r) => {
   const call = () => client.callTool(r.params, undefined, { timeout: 180000 });

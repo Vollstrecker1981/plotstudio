@@ -1,24 +1,24 @@
-# Klinge mit einer KI bedienen (MCP)
+# PlotStudio mit einer KI bedienen (MCP)
 
-Der MCP-Server steckt in Klinge selbst. Fenster und KI arbeiten am selben Dokument: Jede Änderung erscheint sofort und lässt sich mit Strg+Z zurücknehmen.
+Der MCP-Server steckt in PlotStudio selbst. Fenster und KI arbeiten am selben Dokument: Jede Änderung erscheint sofort und lässt sich mit Strg+Z zurücknehmen.
 
 ## Verbinden
 
-**Über HTTP** (Klinge läuft bereits), hier für Claude Code:
+**Über HTTP** (PlotStudio läuft bereits), hier für Claude Code:
 
 ```bash
-claude mcp add --transport http klinge http://127.0.0.1:4747/mcp
+claude mcp add --transport http plotstudio http://127.0.0.1:4747/mcp
 ```
 
-Ist der Port 4747 belegt, nimmt Klinge einen anderen. Der genaue Befehl steht immer in den Einstellungen.
+Ist der Port 4747 belegt, nimmt PlotStudio einen anderen. Der genaue Befehl steht immer in den Einstellungen.
 
-**Über einen lokalen Befehl**, etwa für Claude Desktop. Läuft Klinge schon, klinkt sich der Befehl dort ein, sonst startet er es. Nach Installation des `.deb`:
+**Über einen lokalen Befehl**, etwa für Claude Desktop. Läuft PlotStudio schon, klinkt sich der Befehl dort ein, sonst startet er es. Nach Installation des `.deb`:
 
 ```json
-{ "mcpServers": { "klinge": { "command": "klinge-mcp" } } }
+{ "mcpServers": { "plotstudio": { "command": "plotstudio-mcp" } } }
 ```
 
-Aus dem Quellcode: `"command": "node", "args": ["/pfad/zu/klinge/dist/engine/mcp-stdio.js"]`.
+Aus dem Quellcode: `"command": "node", "args": ["/pfad/zu/plotstudio/dist/engine/mcp-stdio.js"]`.
 
 ## Werkzeuge
 
@@ -44,4 +44,4 @@ Aus dem Quellcode: `"command": "node", "args": ["/pfad/zu/klinge/dist/engine/mcp
 - In den Einstellungen lässt sich das Schneiden durch die KI ganz sperren oder ohne Rückfrage erlauben. Die KI selbst kann diese Einstellung nicht ändern.
 - Fortsetzen nach einer Pause geht nur im Fenster.
 - Der Server ist nur vom eigenen Rechner erreichbar und weist fremde Webseiten ab. Andere Benutzerkonten desselben Rechners könnten ihn erreichen, auf geteilten Rechnern also bedenken.
-- Die KI darf über Pfade nur `.svg`, `.dxf`, `.png`, `.jpg` und `.klinge` lesen und nur `.klinge` und `.svg` schreiben.
+- Die KI darf über Pfade nur `.svg`, `.dxf`, `.png`, `.jpg` und `.plotstudio` lesen und nur `.plotstudio` und `.svg` schreiben.

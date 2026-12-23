@@ -61,5 +61,5 @@ export async function centreNew(ids: string[]) {
 }
 export function saveProject() {
   const { doc } = app.get();
-  if (doc) download(`${doc.name.replace(/[^\p{L}\p{N} _-]/gu, '') || 'Klinge'}.klinge`, JSON.stringify(doc), 'application/json');
+  if (doc) download(`${doc.name.replace(/[^\p{L}\p{N} _-]/gu, '') || 'PlotStudio'}.plotstudio`, JSON.stringify(doc), 'application/json');
 }

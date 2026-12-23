@@ -83,7 +83,7 @@ export class Engine extends EventEmitter {
     this.config = { ...DEFAULTS, ...readJson<Partial<Config>>(join(CONFIG_DIR, 'config.json')) };
     const saved = opts.restore === false ? null : readJson<Doc>(join(DATA_DIR, 'autosave.json'));
     this.doc = saved && isDoc(saved) ? saved : emptyDoc();
-    // Klinge 0.1.6 kept the measured print in the project.
+    // Version 0.1.6 kept the measured print in the project.
     const { printed, ...job } = this.doc.job as Doc['job'] & { printed?: { w: number; h: number } | null };
     if (printed) {
       const size = regSize(job), printer = { x: printed.w / size.w, y: printed.h / size.h, sheet: job.media };
@@ -129,7 +129,7 @@ export class Engine extends EventEmitter {
   /** Starts the colour by colour job over. */
   resetColours() { this.cutLayers = []; this.runLayer = null; this.emit('machine'); }
   openDoc(data: unknown) {
-    if (!isDoc(data)) throw new CommandError('Das ist keine Klinge-Datei / not a Klinge project');
+    if (!isDoc(data)) throw new CommandError('Das ist keine PlotStudio-Datei / not a PlotStudio project');
     this.commit(data); this.dirty = false; this.resetColours();
   }
   markSaved() { this.dirty = false; this.emit('doc'); }
@@ -262,7 +262,7 @@ export class Engine extends EventEmitter {
     if (this.config.aiCut === 'never') throw new Error('Schneiden per KI ist in den Einstellungen gesperrt / cutting by AI is disabled in the settings');
     if (kind === 'cut') { this.runDoc(layer, ids); const stop = this.check(layer, ids).find((i) => i.level === 'error'); if (stop) throw new CommandError(`${stop.text.de} / ${stop.text.en}`); }
     if (this.config.aiCut === 'ask') {
-      if (!this.viewers) throw new Error('Kein Klinge-Fenster offen, das den Schnitt bestätigen könnte / no Klinge window is open to confirm the cut');
+      if (!this.viewers) throw new Error('Kein PlotStudio-Fenster offen, das den Schnitt bestätigen könnte / no PlotStudio window is open to confirm the cut');
       if (this.request) throw new Error('Es wartet bereits eine Anfrage / another request is pending');
       const revision = this.revision;
       this.request = { id: newId('r'), kind, by, at, layer, ids };

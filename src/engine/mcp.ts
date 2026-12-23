@@ -16,7 +16,7 @@ import { exportSvg } from '../core/svg-export';
 import type { Engine } from './engine';
 import { previewPng } from './render';
 
-const INSTRUCTIONS = `Klinge is a cutting studio for Silhouette plotters. You share one live document with the person at the screen: they see each of your changes immediately and can undo it.
+const INSTRUCTIONS = `PlotStudio is a cutting studio for Silhouette plotters. You share one live document with the person at the screen: they see each of your changes immediately and can undo it.
 Units are millimetres. The origin is the top left corner of the material, y points down. x/y arguments always mean the top left corner of an object's bounding box.
 Typical flow: get_document -> set_job (material, sheet size) -> add_text / add_shape / import_file -> arrange -> render_preview (look at it!) -> check_job -> test_cut -> start_cut.
 Layers decide what happens: "cut", "perforate", "pen" (draw) or "print" (never cut). Use one layer per vinyl colour.
@@ -28,7 +28,7 @@ const ids = z.array(z.string()).min(1).describe('Object ids; members of a group 
 const settings = z.object({ force: z.number().min(1).max(33), speed: z.number().min(1).max(30), passes: z.number().int().min(1).max(10), depth: z.number().int().min(0).max(10).nullable(), bladeOffset: z.number().min(0).max(2), overcut: z.number().min(0).max(5) }).partial();
 
 export function createMcpServer(engine: Engine): McpServer {
-  const server = new McpServer({ name: 'klinge', version: VERSION }, { instructions: INSTRUCTIONS });
+  const server = new McpServer({ name: 'plotstudio', version: VERSION }, { instructions: INSTRUCTIONS });
   const text = (v: unknown): CallToolResult => ({ content: [{ type: 'text', text: typeof v === 'string' ? v : JSON.stringify(v) }] });
   const describe = (o: DesignObject) => {
     const b = objectBox(o);
@@ -240,7 +240,7 @@ export function createMcpServer(engine: Engine): McpServer {
 
   const cut = async (kind: 'cut' | 'test' | 'matrix' | 'fine', at?: [number, number], layer?: string, ids?: string[]) => {
     const r = await engine.requestCut(kind, server.server.getClientVersion()?.name ?? 'KI', at, layer, ids);
-    return text({ started: 'Confirmed by the person, cutting has started. Follow it with machine_status.', denied: 'The person declined. Do not ask again unless they want you to.', timeout: 'Nobody confirmed within two minutes. Ask the person to look at the Klinge window.' }[r]);
+    return text({ started: 'Confirmed by the person, cutting has started. Follow it with machine_status.', denied: 'The person declined. Do not ask again unless they want you to.', timeout: 'Nobody confirmed within two minutes. Ask the person to look at the PlotStudio window.' }[r]);
   };
   tool('test_cut', 'Cut a small test figure (square with triangle, 10 mm). mode compare cuts a grid of force and speed combinations (56 x 42 mm), fine cuts six single steps of force around the current value (42 x 28 mm). x/y is the top left corner on the material, by default near the top left corner of the material; choose a spot the design does not need. The person confirms in the app. Afterwards ask what the cut looks like and call test_advice.', {
     mode: z.enum(['single', 'compare', 'fine']).optional(), matrix: z.boolean().optional().describe('Old name for mode compare'), x: z.number().min(0).optional(), y: z.number().min(0).optional(),
@@ -255,9 +255,9 @@ export function createMcpServer(engine: Engine): McpServer {
   tool('machine_status', 'Machine state, inserted tool and job progress.', {}, () => text({ machine: engine.machine.state, job: engine.machine.job, testCells: engine.testCells, finishedLayers: engine.cutLayers }), RO);
   tool('control_job', 'Pause or cancel the running job. Resuming is left to the person at the machine.', { action: z.enum(['pause', 'cancel']) }, async ({ action }) => { if (action === 'pause') engine.machine.pause(); else await engine.machine.cancel(); return text({ ok: true, job: engine.machine.job }); }, { destructiveHint: true });
 
-  tool('project_file', 'Save the design as a .klinge project, export it as .svg, or open a .klinge project. Existing files are only replaced with overwrite=true.', { action: z.enum(['save', 'export_svg', 'open']), path: z.string(), overwrite: z.boolean().optional() }, ({ action, path, overwrite }) => {
-    const ext = action === 'export_svg' ? '.svg' : '.klinge', file = userPath(path);
-    if (!file.endsWith(ext)) throw new Error(`The path has to end in ${ext}`);
+  tool('project_file', 'Save the design as a .plotstudio project, export it as .svg, or open a .plotstudio project. Existing files are only replaced with overwrite=true.', { action: z.enum(['save', 'export_svg', 'open']), path: z.string(), overwrite: z.boolean().optional() }, ({ action, path, overwrite }) => {
+    const ext = action === 'export_svg' ? '.svg' : '.plotstudio', file = userPath(path);
+    if (!file.endsWith(ext) && !(action === 'open' && file.endsWith('.klinge'))) throw new Error(`The path has to end in ${ext}`);
     if (action === 'open') { engine.openDoc(JSON.parse(readFileSync(file, 'utf8'))); return text({ ok: true, name: engine.doc.name }); }
     writeFileSync(file, action === 'save' ? JSON.stringify(engine.doc) : exportSvg(engine.doc), { flag: overwrite ? 'w' : 'wx' });
     if (action === 'save') engine.markSaved();

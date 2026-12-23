@@ -19,7 +19,7 @@ function Loupe({ url, W, H, at: [x, y], view: v }: { url: string; W: number; H: 
     <path d={`M${x - r} ${y}H${x + r}M${x} ${y - r}V${y + r}`} vectorEffect="non-scaling-stroke" /><rect x={x - r} y={y - r} width={2 * r} height={2 * r} className="edge" vectorEffect="non-scaling-stroke" />
   </svg>;
 }
-/** The person marks the corners of the printed grid; from there on Klinge knows where everything on the mat is. */
+/** The person marks the corners of the printed grid; from there on PlotStudio knows where everything on the mat is. */
 export function PhotoDialog({ file }: { file: File }) {
   const mat = MATS[app.use().doc!.job.mat], [img, setImg] = useState<{ r: Raster; url: string } | null>(null), [at, setAt] = useState<Pt[]>([]), [drag, setDrag] = useState<number | null>(null), [view, setView] = useState<Box | null>(null), [busy, setBusy] = useState(false), ref = useRef<SVGSVGElement>(null);
   const close = () => ui.set({ dialog: null });

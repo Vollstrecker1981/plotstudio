@@ -7,8 +7,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
-const shots = process.argv[2], home = mkdtempSync(join(tmpdir(), 'klinge-e2e-')), port = 4900 + (process.pid % 90);
-const server = spawn('node', ['dist/engine/cli.js', '--no-open', '--simulator', '--port', String(port)], { env: { ...process.env, KLINGE_HOME: home }, stdio: 'inherit' });
+const shots = process.argv[2], home = mkdtempSync(join(tmpdir(), 'plotstudio-e2e-')), port = 4900 + (process.pid % 90);
+const server = spawn('node', ['dist/engine/cli.js', '--no-open', '--simulator', '--port', String(port)], { env: { ...process.env, PLOTSTUDIO_HOME: home }, stdio: 'inherit' });
 const url = `http://127.0.0.1:${port}`;
 for (let i = 0; i < 100; i++) { try { await fetch(`${url}/health`); break; } catch { await new Promise((r) => setTimeout(r, 100)); } }
 const browser = await chromium.launch();
@@ -193,7 +193,7 @@ try {
   await left.waitFor({ timeout: 30000 });
   await left.fill(String(Number((await left.inputValue()).replace(',', '.')) + 1.5).replace('.', ','));
   await left.press('Enter');
-  await page.getByText('Klinge schneidet künftig 1,5 mm nach links.').waitFor();
+  await page.getByText('PlotStudio schneidet künftig 1,5 mm nach links.').waitFor();
   await shot('16-position');
   await btn('Korrektur übernehmen').click();
   await calibrate();
@@ -218,7 +218,7 @@ try {
   await until(had + 1);
 
   await btn('Einstellungen').click();
-  await page.getByText(`Klinge ${createRequire(import.meta.url)('../package.json').version}`, { exact: true }).waitFor();
+  await page.getByText(`PlotStudio ${createRequire(import.meta.url)('../package.json').version}`, { exact: true }).waitFor();
   await shot('8-einstellungen');
   await page.getByRole('tab', { name: 'Darstellung' }).click();
   await page.getByLabel('Farbschema').selectOption('dark');
@@ -228,7 +228,7 @@ try {
   assert.deepEqual(errors, []);
   console.log('e2e ok');
 } catch (e) {
-  for (const p of browser.contexts().flatMap((c) => c.pages())) await p.screenshot({ path: join(shots ?? tmpdir(), 'klinge-e2e-fail.png') });
+  for (const p of browser.contexts().flatMap((c) => c.pages())) await p.screenshot({ path: join(shots ?? tmpdir(), 'plotstudio-e2e-fail.png') });
   throw e;
 } finally {
   await browser.close();

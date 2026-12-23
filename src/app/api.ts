@@ -78,7 +78,7 @@ export function connect() {
 }
 export function call<T = unknown>(method: string, params?: unknown): Promise<T> {
   return new Promise<T>((ok, fail) => {
-    if (ws?.readyState !== 1) { fail(new Error('Klinge ist nicht erreichbar / connection lost')); return; }
+    if (ws?.readyState !== 1) { fail(new Error('PlotStudio ist nicht erreichbar / connection lost')); return; }
     const id = ++seq;
     waiting.set(id, { ok: ok as never, fail });
     ws.send(JSON.stringify({ id, method, params }));

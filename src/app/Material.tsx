@@ -22,7 +22,7 @@ export function Scrap() {
   const pick = () => { const i = document.createElement('input'); i.type = 'file'; i.accept = 'image/jpeg,image/png,image/webp'; i.onchange = () => { if (i.files?.[0]) ui.set({ dialog: { photo: i.files[0] } }); }; i.click(); };
   const num = (label: string, k: keyof Box, min: number) => <Num label={label} value={s![k]} min={min} max={k === 'x' || k === 'w' ? job.media.w : job.media.h} onChange={(v) => void setScrap({ ...s!, shape: undefined, [k]: v })} />;
   return <>
-    <Toggle label={t('Folienrest verwenden', 'Use a leftover piece')} hint={t('Zeig Klinge, wo das Stück auf der Matte liegt', 'Show Klinge where the piece lies on the mat')} checked={!!s}
+    <Toggle label={t('Folienrest verwenden', 'Use a leftover piece')} hint={t('Zeig PlotStudio, wo das Stück auf der Matte liegt', 'Show PlotStudio where the piece lies on the mat')} checked={!!s}
       onChange={(on) => { void setScrap(on ? { x: 0, y: 0, w: Math.min(150, job.media.w), h: 100 } : null); ui.set({ placing: on ? 'scrap' : null }); }} />
     {s && <div className="sub scrap">
       {job.mat !== 'none' && <button type="button" onClick={pick}><Camera />{photo ? t('Neues Foto der Matte', 'New photo of the mat') : t('Aus Foto erkennen', 'Find it in a photo')}</button>}
@@ -33,7 +33,7 @@ export function Scrap() {
       </>}
       <button type="button" className={placing === 'scrap' ? 'on' : ''} aria-pressed={placing === 'scrap'} onClick={() => ui.set({ placing: placing === 'scrap' ? null : 'scrap' })}><Crop />{t('Auf der Matte aufziehen', 'Draw it on the mat')}</button>
       {placing === 'scrap' && <p className="note">{t('Lies an den Zahlen der Matte ab, wo die Folie liegt, und zieh dort ein Rechteck auf. Bleib bei schiefen Kanten innerhalb der Folie.', 'Read the numbers on your mat to see where the piece lies and draw a rectangle there. Stay inside crooked edges.')}</p>}
-      {s.shape && placing !== 'scrap' ? <p className="note">{t('Klinge nutzt die ganze Form des Stücks. Passt das Motiv nicht gerade hinein, dreht „Motiv hineinsetzen“ es passend.', 'Klinge uses the whole shape of the piece. If the design does not fit upright, “Place the design on it” turns it.')}</p> : <><div className="row2">{num(t('Von links', 'From left'), 'x', 0)}{num(t('Von oben', 'From top'), 'y', 0)}</div>
+      {s.shape && placing !== 'scrap' ? <p className="note">{t('PlotStudio nutzt die ganze Form des Stücks. Passt das Motiv nicht gerade hinein, dreht „Motiv hineinsetzen“ es passend.', 'PlotStudio uses the whole shape of the piece. If the design does not fit upright, “Place the design on it” turns it.')}</p> : <><div className="row2">{num(t('Von links', 'From left'), 'x', 0)}{num(t('Von oben', 'From top'), 'y', 0)}</div>
       <div className="row2">{num(t('Breite', 'Width'), 'w', 10)}{num(t('Länge', 'Length'), 'h', 10)}</div></>}
     </div>}
   </>;
