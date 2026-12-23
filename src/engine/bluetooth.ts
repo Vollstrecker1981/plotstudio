@@ -1,7 +1,7 @@
 import { execFile, spawn } from 'node:child_process';
+import type { BluetoothDevice } from '../core/bluetooth';
 import type { Transport } from './transport';
 
-export interface BluetoothDevice { address: string; name: string }
 export const isAddress = (s: unknown): s is string => typeof s === 'string' && /^([0-9A-F]{2}:){5}[0-9A-F]{2}$/i.test(s);
 
 /**
@@ -35,10 +35,19 @@ os._exit(0)
 export function parseDevices(text: string): BluetoothDevice[] {
   return [...text.matchAll(/^Device ((?:[0-9A-F]{2}:){5}[0-9A-F]{2}) (.+)$/gim)].map((m) => ({ address: m[1].toUpperCase(), name: m[2].trim() })).filter((d) => /cameo|portrait|curio|silhouette/i.test(d.name));
 }
-/** Cutters that Linux already knows, which means paired or seen lately */
-export const listBluetooth = () => new Promise<BluetoothDevice[]>((res, rej) => {
-  execFile('bluetoothctl', ['devices'], { timeout: 6000 }, (e, out) => ((e as NodeJS.ErrnoException | null)?.code === 'ENOENT' ? rej(new Error('Auf diesem Rechner fehlt bluetoothctl (Paket bluez) / bluetoothctl is missing')) : res(parseDevices(out ?? ''))));
+/**
+ * The cutter shows up twice: with its classic address, which can cut, and with a random one for Bluetooth LE,
+ * which cannot. Desktop settings often pair the second one.
+ */
+export const isLowEnergy = (info: string) => /^Device \S+ \(random\)/m.test(info);
+const ctl = (...args: string[]) => new Promise<string>((res, rej) => {
+  execFile('bluetoothctl', args, { timeout: 6000 }, (e, out) => ((e as NodeJS.ErrnoException | null)?.code === 'ENOENT' ? rej(new Error('Auf diesem Rechner fehlt bluetoothctl (Paket bluez) / bluetoothctl is missing')) : res(out ?? '')));
 });
+/** Paired cutters; `le` marks those that are paired the wrong way */
+export async function listBluetooth(run = ctl): Promise<(BluetoothDevice & { le: boolean })[]> {
+  const all = await Promise.all(parseDevices(await run('devices')).map(async (d) => ({ d, info: await run('info', d.address) })));
+  return all.filter((x) => /^\s*Paired: yes/m.test(x.info)).map((x) => ({ ...x.d, le: isLowEnergy(x.info) }));
+}
 
 export async function openBluetooth({ address, name }: BluetoothDevice, helper = HELPER): Promise<Transport> {
   if (!isAddress(address)) throw new Error('Ungültige Bluetooth-Adresse / invalid Bluetooth address');
@@ -61,7 +70,7 @@ export async function openBluetooth({ address, name }: BluetoothDevice, helper =
   p.stdout.on('data', (d: Buffer) => { inbox += d.toString('latin1'); wake(); });
   p.stdin.on('error', () => {});
   p.on('error', (e) => { over = new Error((e as NodeJS.ErrnoException).code === 'ENOENT' ? 'Bluetooth braucht Python 3 / Bluetooth needs Python 3' : e.message); wake(); });
-  p.on('close', () => { over ??= new Error(`Bluetooth-Verbindung getrennt${log ? ` (${log})` : ''} / Bluetooth connection lost`); wake(); });
+  p.on('close', () => { over ??= !connected && /Errno 13\b/.test(log) ? new Error('Die Cameo ist nicht für klassisches Bluetooth gekoppelt. Wähle sie in den Einstellungen neu aus. / The Cameo is not paired for classic Bluetooth. Pick it again in the settings.') : new Error(`Bluetooth-Verbindung getrennt${log ? ` (${log})` : ''} / Bluetooth connection lost`); wake(); });
   try { if (!(await until(() => connected, 12000))) throw new Error('Die Cameo antwortet nicht über Bluetooth / no answer over Bluetooth'); } catch (e) { p.kill(); throw e; }
   return {
     kind: 'bluetooth', model: `Silhouette ${name.replace(/^silhouette\s*/i, '')}`,

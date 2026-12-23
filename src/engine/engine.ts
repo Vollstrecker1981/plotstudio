@@ -1,4 +1,5 @@
-import { isAddress, openBluetooth, type BluetoothDevice } from './bluetooth';
+import type { BluetoothDevice } from '../core/bluetooth';
+import { isAddress, openBluetooth } from './bluetooth';
 import { offsetContours } from '../core/boolean';
 import { EventEmitter } from 'node:events';
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';

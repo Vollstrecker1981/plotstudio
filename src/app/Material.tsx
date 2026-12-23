@@ -2,6 +2,7 @@ import { Camera, Check, Crop, RotateCcw } from 'lucide-react';
 import { MATS } from '../core/plan';
 import type { Box, Layer } from '../core/types';
 import { act, app, dispatch, t } from './api';
+import { findMaterial } from '../core/materials';
 import { cuttableIds, ui } from './ui';
 import { Num, Toggle } from './controls';
 import { ACTIONS } from './DesignPanel';
@@ -51,7 +52,7 @@ export function Colours({ runs, current, busy }: { runs: Layer[]; current: Layer
         <div className="colours" role="radiogroup" aria-label={t('Farbe wählen', 'Choose a colour')}>{runs.map((l) => { const done = cutLayers.includes(l.id); return (
           <button type="button" key={l.id} role="radio" aria-checked={l.id === current?.id} disabled={busy} className={l.id === current?.id ? 'on' : ''} onClick={() => ui.set({ colour: l.id })}><i style={{ background: l.color }} /><b>{l.name}</b><small>{done ? <><Check size={14} /> {t('geschnitten', 'cut')}</> : l.id === current?.id ? t('jetzt', 'now') : ACTIONS[l.action]()}</small></button>); })}</div>
         {!job.regmarks && <Toggle label={t('Passkreuze', 'Alignment crosses')} hint={t('Gleiche Kreuze auf jeder Farbe zum Ausrichten', 'The same crosses on every colour for lining up')} checked={!!job.colorMarks} onChange={(colorMarks) => setJob({ colorMarks })} />}
-        <p className="note">{finished ? job.colorMarks ? t('Alle Farben sind geschnitten. Bring die erste Farbe samt Kreuzen auf, lege die Kreuze der nächsten genau darüber und zieh die Kreuze zum Schluss ab.', 'All colours are cut. Apply the first colour with its crosses, line up the crosses of the next one on top, and peel the crosses off at the end.') : t('Alle Farben sind geschnitten.', 'All colours are cut.')
+        <p className="note">{finished ? job.colorMarks ? findMaterial(job.materialId, app.get().config?.custom).group === 'htv' ? t('Alle Farben sind geschnitten. Klebe vor dem Pressen Hitzeklebeband auf den Stoff, wo die Kreuze liegen, sonst bleiben sie auf dem Shirt. Presse jede Farbe nur kurz an, zieh das Band samt Kreuzen ab und presse dann einmal mit voller Zeit.', 'All colours are cut. Before pressing, put heat tape on the fabric where the crosses go, or they will stay on the shirt. Press each colour only briefly, peel off the tape with the crosses, then press once for the full time.') : t('Alle Farben sind geschnitten. Bring die erste Farbe samt Kreuzen auf, lege die Kreuze der nächsten genau darüber und zieh die Kreuze zum Schluss ab.', 'All colours are cut. Apply the first colour with its crosses, line up the crosses of the next one on top, and peel the crosses off at the end.') : t('Alle Farben sind geschnitten.', 'All colours are cut.')
           : current && t(`Lege die Folie für „${current.name}“ ein. Ändere Größe und Form des Motivs erst wieder, wenn alle Farben geschnitten sind.`, `Load the material for “${current.name}”. Leave the size and shape of the design alone until all colours are cut.`)}</p>
       </> : <>
         <p className="note">{t('Haken weg heißt: Diese Ebene bleibt in diesem Durchgang aus.', 'Unticked layers are left out of this run.')}</p>

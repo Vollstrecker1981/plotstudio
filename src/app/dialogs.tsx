@@ -1,4 +1,4 @@
-import type { BluetoothDevice } from '../engine/bluetooth';
+import { classicAddress, type BluetoothDevice } from '../core/bluetooth';
 import { offsetContours } from '../core/boolean';
 import { VERSION } from '../version';
 import { useEffect, useMemo, useState } from 'react';
@@ -58,8 +58,20 @@ export function ImportDialog({ file }: { file: File }) {
   );
 }
 
+type PairedCutter = BluetoothDevice & { le: boolean };
+/** Desktop settings cannot choose the kind of Bluetooth, so this one needs the terminal. */
+function PairClassic({ cutter }: { cutter: PairedCutter }) {
+  const to = classicAddress(cutter.address) ?? '00:1B:41:…';
+  return <>
+    <p className="note warn">{t('Linux hat die Cameo über Bluetooth LE gekoppelt. Zum Schneiden braucht Klinge klassisches Bluetooth.', 'Linux paired the Cameo over Bluetooth LE. Klinge needs classic Bluetooth to cut.')}</p>
+    <p className="note">{t('Entferne die Kopplung im Terminal, schalte die Cameo aus und wieder ein und öffne das Bluetooth-Programm:', 'Remove the pairing in a terminal, turn the Cameo off and on again and open the Bluetooth tool:')}</p>
+    <pre className="code" style={{ whiteSpace: 'pre-wrap', margin: 0 }}>{`bluetoothctl remove ${cutter.address}\nbluetoothctl`}</pre>
+    <p className="note">{t('Gib darin die Suche ein, warte auf die Cameo und kopple sie dann:', 'In there start the search, wait for the Cameo, then pair it:')}</p>
+    <pre className="code" style={{ whiteSpace: 'pre-wrap', margin: 0 }}>{`scan bredr\npair ${to}`}</pre>
+  </>;
+}
 export function SettingsDialog() {
-  const [cutters, setCutters] = useState<BluetoothDevice[] | null>(null);
+  const [cutters, setCutters] = useState<PairedCutter[] | null>(null);
   const { config, machine } = app.use();
   if (!config) return null;
   const set = (p: Partial<Config>) => void act('config', { simulator: config.simulator, aiCut: config.aiCut, lang: config.lang, theme: config.theme, ...p });
@@ -75,8 +87,8 @@ export function SettingsDialog() {
       <h4>{t('Bluetooth (Versuch)', 'Bluetooth (experimental)')}</h4>
       {config.bluetooth ? <><p className="note">{t(`Ohne USB-Kabel verbindet sich Klinge mit „${config.bluetooth.name}“.`, `Without a USB cable Klinge connects to “${config.bluetooth.name}”.`)}{machine.problem && !machine.kind ? ` ${pickLang(machine.problem)}` : ''}</p><button type="button" onClick={() => void act('config', { bluetooth: null })}>{t('Bluetooth nicht mehr verwenden', 'Stop using Bluetooth')}</button></>
         : <><p className="note">{t('Schalte Bluetooth an der Cameo ein und koppele sie zuerst in den Einstellungen von Linux.', 'Turn on Bluetooth on the Cameo and pair it in the Linux settings first.')}</p>
-          <button type="button" onClick={() => void act<BluetoothDevice[]>('bluetooth.list').then((l) => l && setCutters(l))}>{t('Gekoppelte Cameo suchen', 'Find a paired Cameo')}</button>
-          {cutters && (cutters.length ? <div className="chips">{cutters.map((c) => <button type="button" key={c.address} onClick={() => { setCutters(null); void act('config', { bluetooth: c }); }}>{c.name}</button>)}</div> : <p className="note warn">{t('Keine gekoppelte Cameo gefunden.', 'No paired Cameo found.')}</p>)}</>}
+          <button type="button" onClick={() => void act<PairedCutter[]>('bluetooth.list').then((l) => l && setCutters(l))}>{t('Gekoppelte Cameo suchen', 'Find a paired Cameo')}</button>
+          {cutters && (cutters.some((c) => !c.le) ? <div className="chips">{cutters.filter((c) => !c.le).map(({ le: _, ...c }) => <button type="button" key={c.address} onClick={() => { setCutters(null); void act('config', { bluetooth: c }); }}>{c.name}</button>)}</div> : cutters.length ? <PairClassic cutter={cutters[0]} /> : <p className="note warn">{t('Keine gekoppelte Cameo gefunden.', 'No paired Cameo found.')}</p>)}</>}
       <h3>{t('KI-Assistent (MCP)', 'AI assistant (MCP)')}</h3>
       <p className="note">{t('Assistenten wie Claude können hier mitgestalten. Du siehst jede Änderung sofort und kannst sie rückgängig machen. In Claude Code verbindest du Klinge so:', 'Assistants such as Claude can work on the design with you. You see and can undo every change. Connect it in Claude Code with:')}</p>
       <button type="button" className="code" onClick={() => copy(mcp)}>{mcp}</button>

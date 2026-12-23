@@ -73,7 +73,7 @@ Danach zum Beispiel: *„Mach mir 12 runde Aufkleber mit 4 cm Durchmesser und �
 
 ## Maschinen
 
-Ziel ist die **Cameo 4**. Cameo 4 Plus/Pro, Cameo 5 (Plus) und Portrait 3/4 sprechen dasselbe Protokoll und werden erkannt, Klinge rechnet bei ihnen aber noch mit der Breite der Cameo 4. Bluetooth fehlt noch.
+Ziel ist die **Cameo 4**. Cameo 4 Plus/Pro, Cameo 5 (Plus) und Portrait 3/4 sprechen dasselbe Protokoll und werden erkannt, Klinge rechnet bei ihnen aber noch mit der Breite der Cameo 4. Bluetooth ist ein Versuch: Die Cameo muss über klassisches Bluetooth gekoppelt sein, nicht über Bluetooth LE. Klinge erkennt das und zeigt die Schritte.
 
 ## Mehr
 
