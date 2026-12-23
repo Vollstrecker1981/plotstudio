@@ -12,7 +12,7 @@ import type { Config, CutRequest, Engine, ImportOptions } from './engine';
 import { createMcpServer } from './mcp';
 import { DATA_DIR, ROOT } from './paths';
 import { listBluetooth } from './bluetooth';
-import { printSvg } from './render';
+import { printSvg, testSheetSvg } from './render';
 
 export const DEFAULT_PORT = 4747;
 const RUNTIME = join(DATA_DIR, 'runtime.json');
@@ -48,9 +48,10 @@ export async function startServer(engine: Engine, wanted = DEFAULT_PORT): Promis
     if (path === '/mcp') return mcp(req, res);
     if (req.method !== 'GET') { res.writeHead(405).end(); return; }
     if (path === '/print') {
-      const { w, h } = engine.doc.job.media;
+      // ?test=210x297 prints a sheet for measuring instead of the design
+      const test = /^(\d{2,4}(?:\.\d+)?)x(\d{2,4}(?:\.\d+)?)$/.exec(new URL(req.url!, 'http://x').searchParams.get('test') ?? ''), { w, h } = test ? { w: Number(test[1]), h: Number(test[2]) } : engine.doc.job.media;
       res.setHeader('content-type', MIME['.html']);
-      res.end(`<!doctype html><meta charset="utf-8"><title>Klinge</title><style>@page{size:${w}mm ${h}mm;margin:0}body{margin:0}svg{display:block}</style>${printSvg(engine.doc)}<script>onload=()=>print()</script>`);
+      res.end(`<!doctype html><meta charset="utf-8"><title>Klinge</title><style>@page{size:${w}mm ${h}mm;margin:0}body{margin:0}svg{display:block}</style>${test ? testSheetSvg(w, h, engine.doc.job.regInset) : printSvg(engine.doc)}<script>onload=()=>print()</script>`);
       return;
     }
     const base = path.startsWith('/fonts/') ? join(ROOT, 'assets') : ui;
@@ -124,7 +125,7 @@ export async function startServer(engine: Engine, wanted = DEFAULT_PORT): Promis
       case 'resume': return engine.machine.resume();
       case 'dismiss': engine.testCells = []; return engine.machine.dismiss();
       case 'answer': { const { id, ok } = p as { id: string; ok: boolean }; return engine.answerRequest(id, ok); }
-      case 'config': { const { simulator, aiCut, lang, theme, matUnit, offset, search, bluetooth } = p as Partial<Config>; return engine.setConfig(JSON.parse(JSON.stringify({ simulator, aiCut, lang, theme, matUnit, offset, search, bluetooth }))); }
+      case 'config': { const { simulator, aiCut, lang, theme, matUnit, offset, search, printer, bluetooth } = p as Partial<Config>; return engine.setConfig(JSON.parse(JSON.stringify({ simulator, aiCut, lang, theme, matUnit, offset, search, printer, bluetooth }))); }
       case 'material.save': { const m = p as Material; return engine.setConfig({ custom: [...engine.config.custom.filter((x) => x.id !== m.id), m] }); }
       case 'material.delete': return engine.setConfig({ custom: engine.config.custom.filter((x) => x.id !== (p as { id: string }).id) });
       default: throw new Error(`Unknown method ${method}`);

@@ -1,13 +1,14 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { CircleAlert, CircleCheck, Info, Pause, Play, Printer, Scissors, Square, TriangleAlert, X } from 'lucide-react';
 import type { CutSettings, Layer } from '../core/types';
 import { findMaterial, MATERIALS, type Material } from '../core/materials';
-import { regSize, type Plan } from '../core/plan';
+import { measuredOn, type Plan } from '../core/plan';
 import type { Issue } from '../core/preflight';
 import { newId } from '../core/commands';
 import { act, app, dispatch, pickLang, say, t, toast } from './api';
 import { select, ui } from './ui';
 import { Position } from './Position';
+import { percent, size } from './Calibrate';
 import { SheetSize } from './DesignPanel';
 import { runLayers } from '../core/region';
 import { Colours, Parts, Scrap } from './Material';
@@ -17,26 +18,13 @@ import { TestCut } from './TestCut';
 const GROUPS: Record<Material['group'], () => string> = { custom: () => t('Eigene', 'Custom'), vinyl: () => t('Klebefolien', 'Adhesive vinyl'), htv: () => t('Textilfolien', 'Heat transfer'), paper: () => t('Papier und Karton', 'Paper and card'), special: () => t('Sonstiges', 'Other'), pen: () => t('Zeichnen', 'Drawing') };
 export const duration = (s: number) => (s < 60 ? t(`${Math.max(5, Math.round(s / 5) * 5)} s`, `${Math.max(5, Math.round(s / 5) * 5)} s`) : `${Math.round(s / 60)} min`);
 
-/** Many printers shrink a page without saying so. Measuring the print tells, and the cut can follow it. */
-function Printed() {
-  const { job } = app.use().doc!, size = regSize(job), p = job.printed ?? size, want = useRef(p);
-  // The second value may be entered before the first one has come back from the engine.
-  useEffect(() => { want.current = job.printed ?? size; }, [job.printed, size.w, size.h]);
-  const set = (q: Partial<typeof p>) => { want.current = { ...want.current, ...q }; void dispatch({ type: 'job', patch: { printed: { ...want.current } } }).then(() => { want.current = app.get().doc!.job.printed ?? size; }); };
-  const n = (v: number) => (Math.round(v * 10) / 10).toString().replace('.', t(',', '.')), pc = n(((p.w / size.w + p.h / size.h) / 2) * 100);
-  return <>
-    <p className="note">{t(`Miss nach: Von der Oberkante des Quadrats bis zur Linie unten links sind es ${n(size.h)} mm, von seiner linken Kante bis zur Linie rechts ${n(size.w)} mm. Weicht dein Ausdruck ab, trag ein, was du misst.`, `Check with a ruler: from the top of the square to the line at the bottom left it is ${n(size.h)} mm, from its left edge to the line on the right ${n(size.w)} mm. If your print differs, enter what you measure.`)}</p>
-    <div className="row2"><Num label={t('Nach unten gemessen', 'Measured downwards')} value={p.h} min={20} max={1000} step={0.5} onChange={(h) => set({ h })} /><Num label={t('Nach rechts gemessen', 'Measured to the right')} value={p.w} min={20} max={1000} step={0.5} onChange={(w) => set({ w })} /></div>
-    {job.printed && <p className="note warn" role="status">{t(`Der Drucker hat auf ${pc} % verändert. Klinge sucht und schneidet passend dazu.`, `The printer scaled the sheet to ${pc}%. Klinge searches and cuts to match.`)} <button type="button" className="link" onClick={() => void dispatch({ type: 'job', patch: { printed: null } })}>{t('Zurücksetzen', 'Reset')}</button></p>}
-  </>;
-}
-/** Mats and printers differ, so the start of the mark search can be moved by hand. */
-function Search() {
-  const s = app.use().config?.search ?? { x: 0, y: 0 }, set = (p: Partial<typeof s>) => void act('config', { search: { ...s, ...p } });
-  return <details open={!!(s.x || s.y)}><summary>{t('Marken werden nicht gefunden?', 'Marks not found?')}</summary>
-    <p className="note">{t('Beobachte den Lichtpunkt am Anfang der Suche. Er soll knapp links über dem schwarzen Quadrat starten, auf dem Papier. Liegt er zu weit links, erhöhe „Nach rechts“.', 'Watch the light spot when the search begins. It should start just above and left of the black square, on the paper. If it is too far left, raise “To the right”.')}</p>
-    <div className="row2"><Num label={t('Nach rechts', 'To the right')} value={s.x} min={-20} max={20} onChange={(x) => set({ x })} /><Num label={t('Nach unten', 'Down')} value={s.y} min={-20} max={20} onChange={(y) => set({ y })} /></div>
-  </details>;
+/** One line about the printer; the measuring itself is done once in the settings. */
+function PrinterLine() {
+  const { doc, config } = app.use(), p = config?.printer, job = doc!.job, other = !!p && !measuredOn(job.media, p);
+  return <p className={other ? 'note warn' : 'note'}>
+    {!p ? t('Sitzt der Schnitt nicht genau?', 'Is the cut not quite on the print?') : other ? t(`Der Drucker ist für ${size(p.sheet)} kalibriert. Miss ihn für diese Blattgröße neu.`, `The printer is calibrated for ${size(p.sheet)}. Measure it again for this sheet size.`) : t(`Drucker kalibriert: ${percent(p)}.`, `Printer calibrated: ${percent(p)}.`)}{' '}
+    <button type="button" className="link" onClick={() => ui.set({ dialog: 'calibrate' })}>{p && !other ? t('Ändern', 'Change') : t('Drucker kalibrieren', 'Calibrate the printer')}</button>
+  </p>;
 }
 /** Where the cut lies, so that a scrap of foil can be put in the right spot. Rounded outwards. */
 const position = (b: NonNullable<Plan['bounds']>) => {
@@ -97,7 +85,7 @@ export function CutPanel({ plan, issues, colour }: { plan: Plan; issues: Issue[]
           <Toggle label={t('Entgitterrahmen', 'Weeding box')} hint={t('Rahmen um das Motiv, erleichtert das Abziehen', 'A frame that makes peeling easier')} checked={job.weedBox} onChange={(weedBox) => setJob({ weedBox })} />
           {job.weedBox && <div className="row2 sub"><Num label={t('Rand', 'Margin')} value={job.weedMargin} min={0} max={100} onChange={(weedMargin) => setJob({ weedMargin })} /><Num label={t('Hilfsschnitte alle', 'Helper cuts every')} value={job.weedLines} min={0} max={500} step={5} onChange={(weedLines) => setJob({ weedLines })} /></div>}
           <Toggle label={t('Passermarken', 'Registration marks')} hint={t('Erst drucken, dann entlang des Drucks schneiden', 'Print first, then cut along the print')} checked={job.regmarks} onChange={(regmarks) => setJob({ regmarks })} />
-          {job.regmarks && <div className="sub"><button type="button" onClick={() => open('/print')}><Printer />{t('Druckbogen drucken', 'Print the sheet')}</button><p className="note">{t('Wähle im Druckdialog unter „Seite einrichten“ die richtige Papiergröße. Das schwarze Quadrat gehört auf der Matte nach oben links.', 'Pick the right paper size under “Page Setup” in the print dialog. The black square goes to the top left of the mat.')}</p>{job.mirror && <p className="note">{t('Der Druck ist schon gespiegelt. Schalte das Spiegeln im Druckertreiber aus.', 'The print is already mirrored. Turn mirroring off in the printer driver.')}</p>}<Printed /><Search /></div>}
+          {job.regmarks && <div className="sub"><button type="button" onClick={() => open('/print')}><Printer />{t('Druckbogen drucken', 'Print the sheet')}</button><p className="note">{t('Das schwarze Quadrat gehört auf der Matte nach oben links.', 'The black square goes to the top left of the mat.')}</p>{job.mirror && <p className="note">{t('Der Druck ist schon gespiegelt. Schalte das Spiegeln im Druckertreiber aus.', 'The print is already mirrored. Turn mirroring off in the printer driver.')}</p>}<PrinterLine /></div>}
         </section>
         <section>
           <header><h3>{t('Prüfung', 'Check')}</h3></header>
@@ -107,7 +95,7 @@ export function CutPanel({ plan, issues, colour }: { plan: Plan; issues: Issue[]
           </ul>
         </section>
         <TestCut busy={busy} cur={cur} over={over} material={mat} onSave={askName} />
-        <Position busy={busy} />
+        <Position />
       </fieldset>
       <CutBar plan={plan} block={block} colour={colour} />
     </aside>
@@ -147,7 +135,7 @@ function CutBar({ plan, block, colour }: { plan: Plan; block: Issue | null; colo
       <div className={`cutbar ${job.phase}`} role="status">
         <div className="job-head"><b>{title}</b>{!finished && job.phase !== 'registering' && <span>{pct} %{left !== null && job.phase === 'running' ? ` · ${t('noch', 'about')} ${duration(left)}` : ''}</span>}</div>
         {!finished && <progress max={1} value={job.phase === 'registering' ? undefined : job.progress} />}
-        {job.error && <p className="note">{pickLang(job.error)}</p>}
+        {job.error && <p className="note">{pickLang(job.error)}{job.error.startsWith('Passermarken nicht gefunden') && <> <button type="button" className="link" onClick={() => ui.set({ dialog: 'calibrate' })}>{t('Zur Kalibrierung', 'Open calibration')}</button></>}</p>}
         {job.phase === 'done' && <p className="note">{virtual ? t('Es wurde nichts geschnitten: Die virtuelle Cameo ist aktiv.', 'Nothing was cut: the virtual Cameo is active.') : running === 'position' ? t('Du kannst die Matte zum Messen herausnehmen. Trag die Werte oben ein.', 'You can take the mat out to measure. Enter the values above.') : running !== 'cut' ? t('Lass das Material eingelegt und beurteile oben den Test.', 'Leave the material loaded and judge the test above.') : t('Prüfe den Schnitt, bevor du das Material auswirfst.', 'Check the cut before you unload the material.')}</p>}
         <div className="acts">
           {job.phase === 'running' && <button type="button" onClick={() => void act('pause')} disabled={pausing}><Pause />{t('Anhalten', 'Pause')}</button>}

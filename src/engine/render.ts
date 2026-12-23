@@ -2,7 +2,7 @@ import { Resvg } from '@resvg/resvg-js';
 import type { Doc } from '../core/types';
 import { contoursToPath } from '../core/geometry';
 import { objectBox } from '../core/commands';
-import { buildPlan, MATS, REG } from '../core/plan';
+import { buildPlan, MATS, REG, type Printer } from '../core/plan';
 import { markPaths, regionInDesign, shapeInDesign } from '../core/region';
 import { findMaterial, type Material } from '../core/materials';
 
@@ -23,6 +23,14 @@ function objects(doc: Doc, only: (action: string) => boolean): string {
   }).join('')).join('');
 }
 
+/** Sheet for measuring the printer: the marks plus arrows A (down) and B (across) that end exactly level with them. */
+export function testSheetSvg(w: number, h: number, i: number): string {
+  const x = w * 0.35, y = h * 0.55, line = 'fill="none" stroke="#000" stroke-width=".4"', text = 'font-family="sans-serif" font-weight="700" font-size="9"';
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}mm" height="${h}mm" viewBox="0 0 ${w} ${h}">${regmarkSvg(w, h, i)}`
+    + `<path ${line} d="M${x} ${i}V${h - i}M${x - 8} ${i}h16M${x - 8} ${h - i}h16M${x - 2} ${i + 5}l2-5l2 5M${x - 2} ${h - i - 5}l2 5l2-5"/><text x="${x + 5}" y="${h * 0.35}" ${text}>A</text>`
+    + `<path ${line} d="M${i} ${y}H${w - i}M${i} ${y - 8}v16M${w - i} ${y - 8}v16M${i + 5} ${y - 2}l-5 2l5 2M${w - i - 5} ${y - 2}l5 2l-5 2"/><text x="${w * 0.6}" y="${y - 5}" ${text}>B</text></svg>`;
+}
+
 /** Print sheet at true size: print layers plus registration marks. The picture is mirrored with the cut, the marks never are. */
 export function printSvg(doc: Doc): string {
   const { w, h } = doc.job.media;
@@ -30,7 +38,7 @@ export function printSvg(doc: Doc): string {
 }
 
 /** What an assistant sees: the mat with rulers, the design, and optionally object ids and the real tool path. */
-export function previewPng(doc: Doc, custom: Material[], o: { labels?: boolean; toolpath?: boolean; width?: number }): Buffer {
+export function previewPng(doc: Doc, custom: Material[], printer: Printer | null, o: { labels?: boolean; toolpath?: boolean; width?: number }): Buffer {
   const { media } = doc.job, mat = MATS[doc.job.mat], W = Math.max(media.w, mat.w), H = doc.job.mat === 'none' ? media.h : Math.max(media.h, mat.h), p = 12;
   let g = '';
   for (let x = 0; x <= W; x += 10) g += `<path d="M${x} 0V${H}" stroke="#fff" stroke-opacity="${x % 50 ? 0.12 : 0.35}" stroke-width=".25"/>${x % 50 ? '' : `<text x="${x}" y="-3" font-size="5" text-anchor="middle" fill="#334">${x}</text>`}`;
@@ -38,7 +46,7 @@ export function previewPng(doc: Doc, custom: Material[], o: { labels?: boolean; 
   const seen = o.toolpath ? { ...doc.job, mirror: false } : doc.job, r = regionInDesign(seen), shape = shapeInDesign(seen), crosses = markPaths(doc).map((q) => `<path d="M${q.map((v) => v.join(' ')).join('L')}Z" fill="none" stroke="#111" stroke-width=".4"/>`).join('');
   let body = objects(doc, () => true) + crosses;
   if (o.toolpath) {
-    const plan = buildPlan(doc, custom);
+    const plan = buildPlan(doc, custom, printer);
     body = plan.steps.map((s) => s.paths.map((q, i) => `<path d="M${q.map((v) => v.map((n) => n.toFixed(2)).join(' ')).join('L')}" fill="none" stroke="${s.color}" stroke-width=".5"/>${i < 300 ? `<circle cx="${q[0][0]}" cy="${q[0][1]}" r=".9" fill="#111"/>` : ''}`).join('')).join('');
   }
   const labels = o.labels === false ? '' : doc.objects.slice(0, 200).map((x) => { const b = objectBox(x); return b ? `<text x="${b.x}" y="${b.y - 1}" font-size="3.6" fill="#111">${esc(x.id)}${x.name ? ` ${esc(x.name.slice(0, 24))}` : ''}</text>` : ''; }).join('');

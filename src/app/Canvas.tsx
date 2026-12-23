@@ -3,7 +3,7 @@ import type { Box, Contour, DesignObject, Doc, JobSetup, Layer, Matrix, PathNode
 import { applyPt, contoursToPath, IDENTITY, mul, rotateAbout, scaleAbout, transformContours, translate } from '../core/geometry';
 import { objectBox, selectionBox } from '../core/commands';
 import { shapeContours, objectContours } from '../core/shapes';
-import { MATS, REG, regSize, type Plan } from '../core/plan';
+import { MATS, REG, printScale, type Plan } from '../core/plan';
 import { markPaths, region, regionInDesign, shapeInDesign } from '../core/region';
 import { setScrap } from './Material';
 import { app, dispatch, t } from './api';
@@ -59,10 +59,10 @@ const Rim = memo(function Rim({ w, h, dense, inch }: { w: number; h: number; den
 
 const ringsPath = (rings: Pt[][]) => rings.map((r) => `M${r.map((p) => p.join(' ')).join('L')}Z`).join('');
 /** The sheet as the printer really made it, seen from the first registration mark */
-const asPrinted = (job: JobSetup) => { const p = job.regmarks && job.printed, s = regSize(job), i = job.regInset; return p ? `translate(${i} ${i}) scale(${p.w / s.w} ${p.h / s.h}) translate(${-i} ${-i})` : undefined; };
+const asPrinted = (job: JobSetup) => { const p = printScale(job, app.get().config?.printer), i = job.regInset; return p ? `translate(${i} ${i}) scale(${p.x} ${p.y}) translate(${-i} ${-i})` : undefined; };
 const rectOf = (b: Box) => ({ x: b.x, y: b.y, width: b.w, height: b.h });
 
-const Mat = memo(function Mat({ doc, design, dense, cut, inch }: { doc: Doc; design: boolean; dense: boolean; cut: Plan['bounds']; inch: boolean }) {
+const Mat = memo(function Mat({ doc, design, dense, cut, inch, print }: { doc: Doc; design: boolean; dense: boolean; cut: Plan['bounds']; inch: boolean; print?: string }) {
   const [fine, bold] = inch ? [6.35, 25.4] : [10, 50];
   const { mat, media, regmarks, regInset: i } = doc.job, m = MATS[mat], H = mat === 'none' ? media.h : m.h, a = REG.arm, W = media.w, h = media.h, scrap = doc.job.scrap && !regmarks, r = design ? regionInDesign(doc.job) : region(doc.job), shape = design ? shapeInDesign(doc.job) : scrap ? doc.job.scrap!.shape : null;
   const crosses = useMemo(() => (design ? markPaths(doc) : []), [doc, design]);
@@ -82,7 +82,7 @@ const Mat = memo(function Mat({ doc, design, dense, cut, inch }: { doc: Doc; des
       {shape ? <><path d={ringsPath(shape)} className="sheet" fillRule="evenodd" /><path d={ringsPath(shape)} fill="url(#paper-grid)" fillRule="evenodd" /></> : <><rect {...rectOf(r)} className="sheet" /><rect {...rectOf(r)} fill="url(#paper-grid)" /></>}
       {crosses.map((p, i) => <path key={i} className="cross" d={`M${p.map((q) => q.join(' ')).join('L')}Z`} />)}
       {cut && <path className="extent" d={`M${cut.x} -.6h${cut.w}M-.6 ${cut.y}v${cut.h}`} />}
-      {regmarks && <g className="regs" transform={design ? undefined : asPrinted(doc.job)}><rect x={i} y={i} width={REG.square} height={REG.square} /><path fill="none" stroke="#000" strokeWidth={REG.line} d={`M${W - i - a} ${i}H${W - i}V${i + a}M${i} ${h - i - a}V${h - i}H${i + a}`} />
+      {regmarks && <g className="regs" transform={print}><rect x={i} y={i} width={REG.square} height={REG.square} /><path fill="none" stroke="#000" strokeWidth={REG.line} d={`M${W - i - a} ${i}H${W - i}V${i + a}M${i} ${h - i - a}V${h - i}H${i + a}`} />
         <path className="reg-zone" d={`M${i} ${i}h${a}v${a}h${-a}ZM${W - i} ${i}h${-a}v${a}h${a}ZM${i} ${h - i}h${a}v${-a}h${-a}Z`} /></g>}
     </g>
   );
@@ -393,7 +393,7 @@ export function Canvas({ plan }: { plan: Plan | null }) {
     <svg ref={ref} className={`canvas tool-${!design && u.placing && !space ? 'draw' : !design && u.parts && !space ? 'select' : space || !design ? 'pan' : tool === 'select' || tool === 'nodes' ? 'select' : 'draw'}`} role="application" aria-label={t('Arbeitsfläche', 'Canvas')}
       onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={() => setDrag(null)}>
       <g transform={`scale(${view.k}) translate(${-view.x} ${-view.y})`}>
-        <Mat inch={app.get().config?.matUnit !== 'cm'} doc={doc} design={design} dense={view.k >= 2} cut={design ? null : plan?.bounds ?? null} />
+        <Mat print={design ? undefined : asPrinted(doc.job)} inch={app.get().config?.matUnit !== 'cm'} doc={doc} design={design} dense={view.k >= 2} cut={design ? null : plan?.bounds ?? null} />
         {!design && u.photo && u.photo.h === MATS[doc.job.mat].h && !doc.job.regmarks && doc.job.scrap && <g className="mat-photo">
           <image href={u.photo.url} width={u.photo.w} height={u.photo.h} preserveAspectRatio="none" />
           {u.photo.pieces.map((b, i) => <g key={i}>{b.shape ? <path d={ringsPath(b.shape)} vectorEffect="non-scaling-stroke" /> : <rect {...rectOf(b)} vectorEffect="non-scaling-stroke" />}<text x={b.x + 3} y={b.y + 18 * px} fontSize={16 * px}>{i + 1}</text></g>)}

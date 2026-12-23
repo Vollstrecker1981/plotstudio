@@ -270,13 +270,6 @@ export function applyCommand(doc: Doc, cmd: Command, ctx: CommandContext): Comma
       const job = { ...doc.job, ...cmd.patch };
       const { w, h } = job.media;
       if (!(w >= 10 && h >= 10 && w <= 700 && h <= 10000)) throw new CommandError('Ungültige Materialgröße / invalid material size');
-      // A measured print belongs to one sheet size.
-      if (cmd.patch.media || cmd.patch.regInset !== undefined || cmd.patch.regmarks === false) job.printed = null;
-      if (job.printed) {
-        const size = { w: w - 2 * job.regInset, h: h - 2 * job.regInset }, off = [job.printed.w / size.w, job.printed.h / size.h];
-        if (!off.every((v) => v >= 0.8 && v <= 1.2)) throw new CommandError('Der gemessene Abstand weicht zu stark ab. Drucke das Blatt neu mit 100 %. / the measured distance is too far off, print the sheet again at 100%');
-        if (off.every((v) => Math.abs(v - 1) < 0.0005)) job.printed = null;
-      }
       if (job.scrap) {
         const s = job.scrap, x = Math.max(0, s.x), y = Math.max(0, s.y), box = { x, y, w: Math.min(w, s.x + s.w) - x, h: Math.min(h, s.y + s.h) - y };
         if (box.w >= 10 && box.h >= 10) { const b = s.shape && boxOfPts(s.shape); job.scrap = b && b.x >= 0 && b.y >= 0 && b.x + b.w <= w + 0.5 && b.y + b.h <= h + 0.5 ? { ...box, shape: s.shape } : box; }

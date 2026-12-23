@@ -8,6 +8,13 @@ import { findMaterial, PEN_SETTINGS, type Material } from './materials';
 export const MACHINE_WIDTH = 304.8;
 export const MATS = { '12x12': { w: 304.8, h: 304.8 }, '12x24': { w: 304.8, h: 609.6 }, none: { w: 304.8, h: 3000 } } as const;
 /** True distance between the registration marks */
+/** How far the person's printer is off the true size (1 = exact), and the sheet that this was measured on. */
+export interface Printer { x: number; y: number; sheet: { w: number; h: number } }
+const upright = (s: { w: number; h: number }) => s.w <= s.h;
+/** The scale of a printed sheet. It belongs to the paper, so it turns with it. */
+export const printScale = (job: JobSetup, p?: Printer | null) => (!job.regmarks || !p ? null : upright(job.media) === upright(p.sheet) ? { x: p.x, y: p.y } : { x: p.y, y: p.x });
+/** Printers shrink by a fixed margin, so another paper size means another scale. */
+export const measuredOn = (s: { w: number; h: number }, p: Printer) => Math.abs(Math.min(s.w, s.h) - Math.min(p.sheet.w, p.sheet.h)) < 1 && Math.abs(Math.max(s.w, s.h) - Math.max(p.sheet.w, p.sheet.h)) < 1;
 export const regSize = (job: JobSetup) => ({ w: job.media.w - 2 * job.regInset, h: job.media.h - 2 * job.regInset });
 export const REG = { arm: 20, line: 0.5, square: 5 } as const;
 
@@ -35,7 +42,7 @@ export function layerSettings(doc: Doc, layer: Layer, custom: Material[] = []): 
 
 const ORDER = { pen: 0, perforate: 1, cut: 2, print: 9 } as const;
 
-export function buildPlan(doc: Doc, custom: Material[] = []): Plan {
+export function buildPlan(doc: Doc, custom: Material[] = [], printer?: Printer | null): Plan {
   const { job } = doc;
   const mx = (p: Pt[]): Pt[] => (job.mirror ? p.map(([x, y]) => [job.media.w - x, y] as Pt) : p);
   const steps: Step[] = [];
@@ -65,11 +72,11 @@ export function buildPlan(doc: Doc, custom: Material[] = []): Plan {
   // Weeding cuts come last: they release the tension in the sheet.
   if (weed.length && lastCut) lastCut.paths.push(...weed.map(mx).map((p) => repeat(p, lastCut.settings.passes, lastCut.settings.overcut)));
 
-  const size = regSize(job), regmarks = job.regmarks ? { inset: job.regInset, ...(job.printed ?? size) } : null;
-  if (regmarks && job.printed) {
+  const size = regSize(job), scale = printScale(job, printer), regmarks = job.regmarks ? { inset: job.regInset, w: size.w * (scale?.x ?? 1), h: size.h * (scale?.y ?? 1) } : null;
+  if (scale) {
     // The printer scaled the sheet, so the cut is scaled the same way, seen from the first mark.
-    const i = job.regInset, sx = regmarks.w / size.w, sy = regmarks.h / size.h;
-    for (const s of steps) s.paths = s.paths.map((p) => p.map(([x, y]) => [i + (x - i) * sx, i + (y - i) * sy] as Pt));
+    const i = job.regInset;
+    for (const s of steps) s.paths = s.paths.map((p) => p.map(([x, y]) => [i + (x - i) * scale.x, i + (y - i) * scale.y] as Pt));
   }
   return { steps, mat: job.mat, regmarks, stats: planStats(steps), bounds: boxOfPts(steps.flatMap((s) => s.paths)) };
 }

@@ -72,15 +72,25 @@ try {
   await page.getByRole('tab', { name: 'Schneiden' }).click();
   await page.getByLabel('Material', { exact: true }).selectOption('sublimation');
   await page.getByText('Der Druck ist schon gespiegelt.').waitFor();
-  // A printer that shrinks the page: the cut follows what was measured
-  await page.getByLabel('Nach unten gemessen').fill('266,4');
-  await page.getByLabel('Nach unten gemessen').press('Enter');
-  await page.getByLabel('Nach rechts gemessen').fill('182,9');
-  await page.getByLabel('Nach rechts gemessen').press('Enter');
-  await page.getByText('Der Drucker hat auf 96,2 % verändert.').scrollIntoViewIfNeeded();
+  // A printer that shrinks the page: measured once in the settings, every cut follows
+  await btn('Drucker kalibrieren').click();
+  await btn('Messblatt drucken (A4)').waitFor();
+  await page.getByLabel('A, nach unten').fill('266,4');
+  await page.getByLabel('A, nach unten').press('Enter');
+  await page.getByLabel('B, nach rechts').fill('182,9');
+  await page.getByLabel('B, nach rechts').press('Enter');
+  await btn('96,2 % übernehmen').click();
+  await page.getByText('Kalibriert auf A4: 96,2 %.').waitFor();
+  await shot('25-kalibrieren');
+  await btn('Fertig').click();
+  await page.getByText('Drucker kalibriert: 96,2 %.').scrollIntoViewIfNeeded();
   await shot('24-ausdruck');
+  await page.getByRole('button', { name: 'Ändern' }).first().click();
   await btn('Zurücksetzen').click();
-  await page.getByText('Der Drucker hat auf').waitFor({ state: 'detached' });
+  await btn('Fertig').click();
+  await page.getByText('Drucker kalibriert').waitFor({ state: 'detached' });
+  const sheet = await (await fetch(`${url}/print?test=210x297`)).text();
+  assert.match(sheet, /V287/, 'arrow A ends level with the lower mark');
   await page.waitForTimeout(300);
   await shot('23-sublimation');
   const print = await (await fetch(`${url}/print`)).text();

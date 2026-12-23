@@ -56,6 +56,21 @@ describe('engine', () => {
     expect(new Engine({ machine: new Machine(async () => null) }).doc).toEqual(e.doc);
   });
 
+  it('takes over the printer measured with 0.1.6 and refuses nonsense', () => {
+    const e = offline(), fresh = () => new Engine({ machine: new Machine(async () => null) });
+    e.dispatch({ type: 'job', patch: { regmarks: true, media: { w: 210, h: 297 }, regInset: 10 } });
+    e.doc = { ...e.doc, job: { ...e.doc.job, printed: { w: 182, h: 266 } } as typeof e.doc.job };
+    e.flush();
+    const n = fresh();
+    expect(n.config.printer!.x).toBeCloseTo(182 / 190);
+    expect(n.doc.job).not.toHaveProperty('printed');
+    const m = n.plan().regmarks!;
+    expect([m.w, m.h].map((v) => Math.round(v * 10) / 10)).toEqual([182, 266]);
+    n.setConfig({ printer: null });
+    expect(() => n.setConfig({ printer: { x: 0.5, y: 1, sheet: { w: 210, h: 297 } } })).toThrow(/too far off/);
+    e.newDoc(); e.flush();
+  });
+
   it('imports SVG with colour layers and scales it to fit', () => {
     const e = offline();
     const r = e.importFile('big.svg', Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="1000mm" height="500mm" viewBox="0 0 1000 500"><rect width="500" height="500" fill="#ff0000"/><rect x="500" width="500" height="500" fill="#0000ff"/></svg>'));

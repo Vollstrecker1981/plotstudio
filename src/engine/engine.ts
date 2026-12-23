@@ -9,7 +9,7 @@ import { PNG } from 'pngjs';
 import type { Doc, Pt } from '../core/types';
 import { applyCommand, emptyDoc, newId, CommandError, type Command, type NewObject } from '../core/commands';
 import { boxOfContours, mul, translate, unionBox } from '../core/geometry';
-import { buildPlan, buildTestPlan, MATS, shiftPlan, type TestCell, type TestKind } from '../core/plan';
+import { buildPlan, buildTestPlan, MATS, regSize, shiftPlan, type Printer, type TestCell, type TestKind } from '../core/plan';
 import { forRun, region, runLayers, within } from '../core/region';
 import { planToGpgl } from '../core/gpgl';
 import { preflight } from '../core/preflight';
@@ -35,6 +35,8 @@ export interface Config {
   offset: { x: number; y: number };
   /** Where the search for registration marks starts, relative to the usual spot */
   search: { x: number; y: number };
+  /** How the printer scales print and cut sheets, null = true size */
+  printer: Printer | null;
   /** Paired cutter to use while none is connected by USB */
   bluetooth: BluetoothDevice | null;
 }
@@ -42,7 +44,7 @@ export const MAX_OFFSET = 20;
 export interface CutRequest { id: string; kind: 'cut' | TestKind; by: string; at?: Pt; layer?: string; ids?: string[] }
 export interface ImportOptions { layerMode?: 'single' | 'colors'; trace?: Omit<TraceOptions, 'width'>; asImage?: boolean; width?: number; /** With asImage: cut line around the picture at this distance in mm */ border?: number }
 
-const DEFAULTS: Config = { custom: [], simulator: false, aiCut: 'ask', lang: null, theme: null, matUnit: 'in', offset: { x: 0, y: 0 }, search: { x: 0, y: 0 }, bluetooth: null };
+const DEFAULTS: Config = { custom: [], simulator: false, aiCut: 'ask', lang: null, theme: null, matUnit: 'in', offset: { x: 0, y: 0 }, search: { x: 0, y: 0 }, printer: null, bluetooth: null };
 const readJson = <T,>(f: string): T | null => { try { return JSON.parse(readFileSync(f, 'utf8')) as T; } catch { return null; } };
 function writeJson(dir: string, name: string, data: unknown) {
   mkdirSync(dir, { recursive: true, mode: 0o700 });
@@ -51,6 +53,7 @@ function writeJson(dir: string, name: string, data: unknown) {
   renameSync(join(dir, `${name}.tmp`), join(dir, name));
 }
 
+const isPrinter = (p: Printer) => [p.x, p.y].every((v) => v >= 0.8 && v <= 1.2) && p.sheet?.w > 0 && p.sheet?.h > 0;
 /** The one owner of the document. Windows and AI clients are equal guests that send commands. */
 export class Engine extends EventEmitter {
   doc: Doc;
@@ -80,6 +83,13 @@ export class Engine extends EventEmitter {
     this.config = { ...DEFAULTS, ...readJson<Partial<Config>>(join(CONFIG_DIR, 'config.json')) };
     const saved = opts.restore === false ? null : readJson<Doc>(join(DATA_DIR, 'autosave.json'));
     this.doc = saved && isDoc(saved) ? saved : emptyDoc();
+    // Klinge 0.1.6 kept the measured print in the project.
+    const { printed, ...job } = this.doc.job as Doc['job'] & { printed?: { w: number; h: number } | null };
+    if (printed) {
+      const size = regSize(job), printer = { x: printed.w / size.w, y: printed.h / size.h, sheet: job.media };
+      this.doc = { ...this.doc, job };
+      if (!this.config.printer && isPrinter(printer)) { this.config.printer = printer; writeJson(CONFIG_DIR, 'config.json', this.config); }
+    }
     this.machine = opts.machine ?? new Machine(this.source());
     this.machine.on('change', () => this.emit('machine'));
   }
@@ -115,7 +125,7 @@ export class Engine extends EventEmitter {
   redo() { const d = this.future.pop(); if (d) { this.past.push(this.doc); this.set(d); } return !!d; }
   get history() { return { undo: this.past.length > 0, redo: this.future.length > 0 }; }
 
-  newDoc(name?: string) { this.commit({ ...emptyDoc(name), job: { ...this.doc.job, overrides: undefined, printed: null, scrap: null, separate: false, colorMarks: false } }); this.dirty = false; this.resetColours(); }
+  newDoc(name?: string) { this.commit({ ...emptyDoc(name), job: { ...this.doc.job, overrides: undefined, scrap: null, separate: false, colorMarks: false } }); this.dirty = false; this.resetColours(); }
   /** Starts the colour by colour job over. */
   resetColours() { this.cutLayers = []; this.runLayer = null; this.emit('machine'); }
   openDoc(data: unknown) {
@@ -129,6 +139,7 @@ export class Engine extends EventEmitter {
   setConfig(p: Partial<Config>) {
     const sim = this.config.simulator;
     for (const o of [p.offset, p.search]) if (o && ![o.x, o.y].every((v) => Number.isFinite(v) && Math.abs(v) <= MAX_OFFSET)) throw new CommandError('Ungültige Korrektur / invalid correction');
+    if (p.printer && !isPrinter(p.printer)) throw new CommandError('Der gemessene Abstand weicht zu stark ab. Prüfe die Papiergröße im Druckdialog und drucke noch einmal. / the measured distance is too far off, check the paper size in the print dialog and print again');
     if (p.simulator !== undefined && p.simulator !== sim && this.machine.busy) throw new Error('Während des Schneidens nicht möglich / not possible while cutting');
     const bt = p.bluetooth !== undefined && p.bluetooth?.address !== this.config.bluetooth?.address;
     if (p.bluetooth && !(isAddress(p.bluetooth.address) && typeof p.bluetooth.name === 'string')) throw new CommandError('Ungültige Bluetooth-Adresse / invalid Bluetooth address');
@@ -212,8 +223,8 @@ export class Engine extends EventEmitter {
     if (layer && !runs.some((l) => l.id === layer)) throw new CommandError('Diese Ebene hat nichts zu schneiden oder ist ausgeblendet / this layer has nothing to cut or is hidden');
     if (!layer && this.doc.job.separate && runs.length > 1) throw new CommandError(`Farbe für Farbe: Wähle eine Ebene (${runs.map((l) => `${l.id} = ${l.name}`).join(', ')}) / colour by colour job: choose one of these layers`);
   }
-  check(layer?: string, ids?: string[]) { return preflight(forRun(this.doc, layer, ids), this.config.custom, this.machine.state.tool, this.config.offset); }
-  plan(layer?: string, ids?: string[]) { return buildPlan(forRun(this.doc, layer, ids), this.config.custom); }
+  check(layer?: string, ids?: string[]) { return preflight(forRun(this.doc, layer, ids), this.config.custom, this.machine.state.tool, this.config.offset, this.config.printer); }
+  plan(layer?: string, ids?: string[]) { return buildPlan(forRun(this.doc, layer, ids), this.config.custom, this.config.printer); }
   /** The sensor sits on the same carriage as the blade, so the position correction holds for it as well. */
   private get search() { const { offset: o, search: s } = this.config; return { x: o.x + s.x, y: o.y + s.y }; }
   gpgl() { return planToGpgl(shiftPlan(this.plan(), this.config.offset), this.search); }
@@ -280,7 +291,6 @@ export function isDoc(d: unknown): d is Doc {
   const x = d as Doc;
   return !!x && x.version === 1 && Array.isArray(x.layers) && x.layers.length > 0 && Array.isArray(x.objects) && !!x.job?.media
     && (!x.job.scrap || [x.job.scrap.x, x.job.scrap.y, x.job.scrap.w, x.job.scrap.h].every((v) => Number.isFinite(v) && v >= 0) && (x.job.scrap.shape === undefined || isShape(x.job.scrap.shape)))
-    && (!x.job.printed || [x.job.printed.w, x.job.printed.h].every((v) => Number.isFinite(v) && v > 0))
     && x.objects.every((o) => Array.isArray(o.matrix) && o.matrix.length === 6 && o.matrix.every(Number.isFinite) && Array.isArray(o.contours)
       // Pictures must travel inside the file; links could make the app fetch or read something else.
       && (o.type !== 'image' || /^data:image\/(png|jpeg);base64,/.test(o.image?.href)));

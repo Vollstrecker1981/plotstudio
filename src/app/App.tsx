@@ -40,8 +40,8 @@ export function App() {
   // While a colour is being cut the canvas keeps showing that one.
   const only = live && s.doc?.job.separate && s.runLayer ? s.runLayer : colour?.id;
   const runDoc = useMemo(() => s.doc && forRun(s.doc, only, parts), [s.doc, only, parts]);
-  const plan = useMemo(() => (runDoc && u.mode === 'cut' ? buildPlan(runDoc, s.config?.custom) : null), [runDoc, s.config?.custom, u.mode]);
-  const issues = useMemo(() => (!runDoc || u.mode !== 'cut' ? [] : parts && !parts.length ? [PICK] : preflight(runDoc, s.config?.custom, s.machine.tool, s.config?.offset)), [runDoc, parts, s.config, s.machine.tool, u.mode]);
+  const plan = useMemo(() => (runDoc && u.mode === 'cut' ? buildPlan(runDoc, s.config?.custom, s.config?.printer) : null), [runDoc, s.config?.custom, s.config?.printer, u.mode]);
+  const issues = useMemo(() => (!runDoc || u.mode !== 'cut' ? [] : parts && !parts.length ? [PICK] : preflight(runDoc, s.config?.custom, s.machine.tool, s.config?.offset, s.config?.printer)), [runDoc, parts, s.config, s.machine.tool, u.mode]);
   useShortcuts();
   useEffect(() => { document.documentElement.lang = lang(); document.documentElement.dataset.theme = s.config?.theme ?? ''; }, [s.config]);
   // Objects can vanish through undo or through an assistant; the selection must follow.
@@ -73,7 +73,7 @@ export function App() {
       </div>
       <div className="toasts" role="status">{list.map((x) => <p key={x.id} className={x.kind}>{x.text}</p>)}</div>
       {!s.online && <div className="offline" role="alert">{t('Verbindung zu Klinge unterbrochen. Ich versuche es weiter …', 'Connection to Klinge lost. Retrying …')}</div>}
-      {u.dialog === 'settings' && <SettingsDialog />}
+      {(u.dialog === 'settings' || u.dialog === 'calibrate') && <SettingsDialog start={u.dialog === 'calibrate' ? 'calibrate' : 'machine'} />}
       {u.dialog === 'qr' && <QrDialog />}
       {u.dialog && typeof u.dialog === 'object' && 'photo' in u.dialog && <PhotoDialog file={u.dialog.photo} />}
       {u.dialog && typeof u.dialog === 'object' && 'file' in u.dialog && <ImportDialog file={u.dialog.file} />}

@@ -17,9 +17,9 @@
 | **Mehrere Farben** | Farbe für Farbe schneiden, mit gleichen Passkreuzen auf jeder Folie zum genauen Übereinanderkleben |
 | **Material sparen** | Folienreste: Stück auf der Matte aufziehen, Klinge setzt das Motiv hinein. Oder ein Foto der Matte laden, Klinge findet die Stücke und nutzt auch krumme ganz aus. Dazu Raster, Material füllen, platzsparendes Anordnen nach echter Form |
 | **Schneiden** | 17 Materialien mit Startwerten, eigene Materialien, Entgitterrahmen und Hilfsschnitte, Perforieren, Zeichnen mit Stift, mehrere Durchgänge, Passermarken für Print & Cut |
-| **Bedruckte Aufkleber** | Bild laden, Klinge zieht die Schnittlinie darum, druckt Passermarken mit und schneidet danach. Verkleinert der Drucker das Blatt, passt sich der Schnitt an. Für Sublimation werden Druck und Schnitt gemeinsam gespiegelt |
+| **Bedruckte Aufkleber** | Bild laden, Klinge zieht die Schnittlinie darum, druckt Passermarken mit und schneidet danach. Verkleinert dein Drucker das Blatt, misst du ihn einmal in den Einstellungen, und jeder Schnitt passt dazu. Für Sublimation werden Druck und Schnitt gemeinsam gespiegelt |
 | **QR-Codes** | Für Links oder das WLAN, direkt als Schnittmotiv |
-| **Nachbessern** | Einzelne Teile noch einmal schneiden, Position mit einem Messkreuz prüfen und korrigieren |
+| **Nachbessern** | Einzelne Teile noch einmal schneiden, Position auf der Matte und Drucker einmal kalibrieren |
 | **Fehler vermeiden** | Prüfung vor jedem Schnitt mit Reparatur per Klick: Spiegeln vergessen, Motiv neben dem Material, Überschneidungen, doppelte Linien, zu kleine Teile |
 | **Testschnitt** | Ein Kästchen oder ein Vergleich vieler Einstellungen. Du tippst das beste Kästchen an, Klinge übernimmt die Werte |
 | **Vorschau** | Der echte Messerweg als Animation, mit geschätzter Dauer |

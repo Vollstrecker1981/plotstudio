@@ -3,7 +3,7 @@ import { boxOfContours, boxOfPts, flatten, insideRings, polyArea, polyLength, tr
 import { booleanRings, closedRings, ringsArea } from './boolean';
 import { objectContours } from './shapes';
 import { findMaterial, type Material } from './materials';
-import { buildPlan, layerSettings, MACHINE_WIDTH, MATS, REG, shiftPlan } from './plan';
+import { buildPlan, layerSettings, MACHINE_WIDTH, MATS, REG, shiftPlan, type Printer } from './plan';
 import type { Command } from './commands';
 import { onShape, placeOnMaterial, region, runLayers, within } from './region';
 
@@ -18,9 +18,9 @@ export interface Issue {
 }
 
 /** `offset`: position correction of the machine. `tool`: what the machine reports for holder 1, if a machine is connected */
-export function preflight(doc: Doc, custom: Material[] = [], tool: string | null = null, offset: { x: number; y: number } = { x: 0, y: 0 }): Issue[] {
+export function preflight(doc: Doc, custom: Material[] = [], tool: string | null = null, offset: { x: number; y: number } = { x: 0, y: 0 }, printer?: Printer | null): Issue[] {
   const out: Issue[] = [], { job } = doc, mat = findMaterial(job.materialId, custom);
-  const plan = buildPlan(doc, custom);
+  const plan = buildPlan(doc, custom, printer);
   const active = new Map(doc.layers.filter((l) => l.visible && l.action !== 'print').map((l) => [l.id, l]));
   const objs = doc.objects.filter((o) => active.has(o.layerId) && o.type !== 'image' && o.contours.length);
 

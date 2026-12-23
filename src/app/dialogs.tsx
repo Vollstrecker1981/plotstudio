@@ -7,6 +7,7 @@ import { contoursToPath } from '../core/geometry';
 import type { Config, CutRequest } from '../engine/engine';
 import { act, app, importFile, t, toast, pickLang } from './api';
 import { select, ui } from './ui';
+import { Calibrate } from './Calibrate';
 import { Dialog, Num, Slider, Toggle } from './controls';
 
 const close = () => ui.set({ dialog: null });
@@ -70,7 +71,9 @@ function PairClassic({ cutter }: { cutter: PairedCutter }) {
     <pre className="code" style={{ whiteSpace: 'pre-wrap', margin: 0 }}>{`scan bredr\npair ${to}`}</pre>
   </>;
 }
-export function SettingsDialog() {
+export type SettingsTab = 'machine' | 'calibrate' | 'ai' | 'look';
+export function SettingsDialog({ start }: { start: SettingsTab }) {
+  const [tab, setTab] = useState(start);
   const [cutters, setCutters] = useState<PairedCutter[] | null>(null);
   const { config, machine } = app.use();
   if (!config) return null;
@@ -80,23 +83,28 @@ export function SettingsDialog() {
   const mcp = `claude mcp add --transport http klinge ${location.origin}/mcp`;
   return (
     <Dialog title={t('Einstellungen', 'Settings')} onClose={close} actions={<button type="button" className="primary" onClick={close}>{t('Fertig', 'Done')}</button>}>
-      <h3>{t('Maschine', 'Machine')}</h3>
+      <div className="tabs" role="tablist">{([['machine', 'Cameo'], ['calibrate', t('Kalibrieren', 'Calibrate')], ['ai', t('KI', 'AI')], ['look', t('Darstellung', 'Appearance')]] as const).map(([k, n]) => <button type="button" role="tab" key={k} aria-selected={tab === k} onClick={() => setTab(k)}>{n}</button>)}</div>
+      {tab === 'machine' && <>
       <p className="note">{machine.kind ? `${machine.model}${machine.version ? ` · ${machine.version}` : ''}${machine.tool ? ` · ${t('Halter 1', 'Holder 1')}: ${{ empty: t('leer', 'empty'), autoblade: 'AutoBlade', ratchet: t('Ratschenmesser', 'ratchet blade'), pen: t('Stift', 'pen'), deepcut: t('Tiefschnittmesser', 'deep cut blade'), kraft: t('Kraftmesser', 'kraft blade'), rotary: t('Rollmesser', 'rotary blade') }[machine.tool] ?? machine.tool}` : ''}` : t('Keine Cameo gefunden. Ist sie eingeschaltet und per USB verbunden?', 'No Cameo found. Is it on and connected by USB?')}{machine.problem ? ` (${machine.problem})` : ''}</p>
       {machine.status !== 'ready' && <details open={machine.status === 'no-permission'}><summary>{t('Zugriff unter Linux einrichten', 'Set up access on Linux')}</summary><p className="note">{t('Führe das einmal im Terminal aus und stecke danach das USB-Kabel neu ein:', 'Run this once in a terminal, then replug the USB cable:')}</p><button type="button" className="code" onClick={() => copy(udev)}>{udev}</button></details>}
       <Toggle label={t('Virtuelle Cameo', 'Virtual Cameo')} hint={t('Zum Ausprobieren ohne Maschine', 'Try everything without a machine')} checked={config.simulator} onChange={(simulator) => set({ simulator })} />
-      <h4>{t('Bluetooth (Versuch)', 'Bluetooth (experimental)')}</h4>
+      <h3>Bluetooth</h3>
       {config.bluetooth ? <><p className="note">{t(`Ohne USB-Kabel verbindet sich Klinge mit „${config.bluetooth.name}“.`, `Without a USB cable Klinge connects to “${config.bluetooth.name}”.`)}{machine.problem && !machine.kind ? ` ${pickLang(machine.problem)}` : ''}</p><button type="button" onClick={() => void act('config', { bluetooth: null })}>{t('Bluetooth nicht mehr verwenden', 'Stop using Bluetooth')}</button></>
         : <><p className="note">{t('Schalte Bluetooth an der Cameo ein und koppele sie zuerst in den Einstellungen von Linux.', 'Turn on Bluetooth on the Cameo and pair it in the Linux settings first.')}</p>
           <button type="button" onClick={() => void act<PairedCutter[]>('bluetooth.list').then((l) => l && setCutters(l))}>{t('Gekoppelte Cameo suchen', 'Find a paired Cameo')}</button>
           {cutters && (cutters.some((c) => !c.le) ? <div className="chips">{cutters.filter((c) => !c.le).map(({ le: _, ...c }) => <button type="button" key={c.address} onClick={() => { setCutters(null); void act('config', { bluetooth: c }); }}>{c.name}</button>)}</div> : cutters.length ? <PairClassic cutter={cutters[0]} /> : <p className="note warn">{t('Keine gekoppelte Cameo gefunden.', 'No paired Cameo found.')}</p>)}</>}
-      <h3>{t('KI-Assistent (MCP)', 'AI assistant (MCP)')}</h3>
+      </>}
+      {tab === 'calibrate' && <Calibrate close={close} />}
+      {tab === 'ai' && <>
       <p className="note">{t('Assistenten wie Claude können hier mitgestalten. Du siehst jede Änderung sofort und kannst sie rückgängig machen. In Claude Code verbindest du Klinge so:', 'Assistants such as Claude can work on the design with you. You see and can undo every change. Connect it in Claude Code with:')}</p>
       <button type="button" className="code" onClick={() => copy(mcp)}>{mcp}</button>
       <label className="field"><span>{t('Darf die KI schneiden?', 'May the AI cut?')}</span><select value={config.aiCut} onChange={(e) => set({ aiCut: e.target.value as Config['aiCut'] })}><option value="ask">{t('Jedes Mal nachfragen', 'Ask every time')}</option><option value="never">{t('Nie', 'Never')}</option><option value="allow">{t('Ohne Nachfrage', 'Without asking')}</option></select></label>
-      <h3>{t('Darstellung', 'Appearance')}</h3>
+      </>}
+      {tab === 'look' && <>
       <label className="field"><span>{t('Sprache', 'Language')}</span><select value={config.lang ?? ''} onChange={(e) => set({ lang: (e.target.value || null) as Config['lang'] })}><option value="">{t('Wie das System', 'System')}</option><option value="de">Deutsch</option><option value="en">English</option></select></label>
       <label className="field"><span>{t('Farbschema', 'Theme')}</span><select value={config.theme ?? ''} onChange={(e) => set({ theme: (e.target.value || null) as Config['theme'] })}><option value="">{t('Wie das System', 'System')}</option><option value="light">{t('Hell', 'Light')}</option><option value="dark">{t('Dunkel', 'Dark')}</option></select></label>
       <label className="field"><span>{t('Zahlen auf deiner Matte', 'Numbers on your mat')}</span><select value={config.matUnit} onChange={(e) => set({ matUnit: e.target.value as Config['matUnit'] })}><option value="in">{t('Zoll', 'Inches')}</option><option value="cm">{t('Zentimeter', 'Centimetres')}</option></select></label>
+      </>}
       <p className="note version">Klinge {VERSION}</p>
     </Dialog>
   );

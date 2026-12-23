@@ -83,7 +83,7 @@ export function createMcpServer(engine: Engine): McpServer {
   }, RO);
 
   tool('render_preview', 'Look at the design as a picture: mat, rulers in mm, colours, object ids. Use it after changes to verify placement. toolpath=true shows the real blade path with start points.', { labels: z.boolean().optional(), toolpath: z.boolean().optional(), width: z.number().int().min(300).max(2400).optional() },
-    (a) => ({ content: [{ type: 'image', mimeType: 'image/png', data: previewPng(engine.doc, engine.config.custom, a).toString('base64') }] }), RO);
+    (a) => ({ content: [{ type: 'image', mimeType: 'image/png', data: previewPng(engine.doc, engine.config.custom, engine.config.printer, a).toString('base64') }] }), RO);
 
   tool('list_materials', 'All materials with their cut settings and hints.', {}, () => text([...engine.config.custom, ...MATERIALS].map((m) => ({ id: m.id, name: m.name.en, group: m.group, mirrored: m.mirrored, needsMat: m.needsMat, ...m.settings }))), RO);
 
@@ -101,7 +101,6 @@ export function createMcpServer(engine: Engine): McpServer {
     regmarks: z.boolean().optional().describe('Print and cut with registration marks'),
     separate: z.boolean().optional().describe('Colour by colour: every layer is cut on its own from its own vinyl, see start_cut'),
     colorMarks: z.boolean().optional().describe('Alignment crosses at the same place on every cut layer, for layering vinyl colours'),
-    printed: z.object({ w: z.number().positive(), h: z.number().positive() }).nullable().optional().describe('Measured distance in mm between the printed registration marks (w: left edge of the square to the right line, h: top of the square to the lower line) if the printer changed the scale; null = true size'),
     scrap: z.object({ x: z.number().min(0), y: z.number().min(0), w: z.number().min(10), h: z.number().min(10) }).nullable().optional().describe('Leftover piece of material on the mat in mm from the top left corner of the mat; null = whole sheet. check_job then reports "place" if the cut misses it, and its repair moves the design onto it'), overrides: settings.nullable().optional().describe('Settings that replace those of the material; null clears them'),
   }, ({ material, sheet, overrides, ...rest }) => {
     if (material && ![...MATERIALS, ...engine.config.custom].some((m) => m.id === material)) throw new Error('Unknown material, see list_materials');

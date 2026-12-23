@@ -186,6 +186,8 @@ try {
   await page.getByText('Nur einzelne Teile schneiden').click();
 
   // Position: the cross was measured 1.5 mm too far right
+  const calibrate = async () => { await btn('Einstellungen').click(); await page.getByRole('tab', { name: 'Kalibrieren' }).click(); };
+  await calibrate();
   await btn('Messkreuz schneiden').click();
   const left = page.getByLabel('Gemessen von links');
   await left.waitFor({ timeout: 30000 });
@@ -194,9 +196,11 @@ try {
   await page.getByText('Klinge schneidet künftig 1,5 mm nach links.').waitFor();
   await shot('16-position');
   await btn('Korrektur übernehmen').click();
+  await calibrate();
   await page.getByText(/^Korrektur aktiv: 1,5 mm nach links/).waitFor();
   await btn('Korrektur entfernen').click();
   await page.getByText(/^Schneide ein Kreuz/).waitFor();
+  await btn('Fertig').click();
 
   await page.getByRole('tab', { name: 'Gestalten' }).click();
   await page.waitForTimeout(300);
@@ -216,6 +220,7 @@ try {
   await btn('Einstellungen').click();
   await page.getByText(`Klinge ${createRequire(import.meta.url)('../package.json').version}`, { exact: true }).waitFor();
   await shot('8-einstellungen');
+  await page.getByRole('tab', { name: 'Darstellung' }).click();
   await page.getByLabel('Farbschema').selectOption('dark');
   await btn('Fertig').click();
   await page.waitForTimeout(300);

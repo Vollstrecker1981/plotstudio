@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { applyCommand, emptyDoc, type NewObject } from '../src/core/commands';
 import { cutLength, encode, homeCommands, INIT, packets, pathCommands, planToGpgl, regmarkCommands, setupCommands, toolCommands } from '../src/core/gpgl';
 import { findMaterial, PEN_SETTINGS } from '../src/core/materials';
-import { buildPlan, type Plan } from '../src/core/plan';
+import { buildPlan, measuredOn, printScale, type Plan } from '../src/core/plan';
 import { translate } from '../src/core/geometry';
 import type { Doc, JobSetup } from '../src/core/types';
 import { Machine, type JobPhase } from '../src/engine/machine';
@@ -56,13 +56,17 @@ describe('gpgl', () => {
   });
   it('follows a print that the printer has shrunk', () => {
     const at = { type: 'shape', shape: { kind: 'rect', w: 10, h: 10, radius: 0 }, matrix: translate(105, 105) } as NewObject, job = { regmarks: true, regInset: 10, media: { w: 210, h: 297 } };
-    const d = applyCommand(doc([at], job), { type: 'job', patch: { printed: { w: 180.5, h: 263.15 } } }, ctx).doc, g = planToGpgl(buildPlan(d));
+    const p = { x: 0.95, y: 0.95, sheet: { w: 210, h: 297 } }, g = planToGpgl(buildPlan(doc([at], job), [], p));
     // marks 95 % apart; the corner 90 mm from the first mark is 85.5 mm away on paper
     expect(g).toContain('TB123,5263,3610,118,118');
     expect(g).toContain('\x03M1710,1710\x03');
-    expect(applyCommand(d, { type: 'job', patch: { media: { w: 297, h: 210 } } }, ctx).doc.job.printed).toBeNull();
-    expect(applyCommand(d, { type: 'job', patch: { printed: { w: 190, h: 277 } } }, ctx).doc.job.printed).toBeNull();
-    expect(() => applyCommand(d, { type: 'job', patch: { printed: { w: 100, h: 277 } } }, ctx)).toThrow(/100/);
+    // without marks nothing was printed, so nothing is scaled
+    expect(buildPlan(doc([at], { ...job, regmarks: false }), [], p).bounds).toEqual(buildPlan(doc([at], { ...job, regmarks: false })).bounds);
+    // the scale turns with the paper
+    const q = { ...p, x: 0.9 };
+    expect(printScale(doc([at], job).job, q)).toEqual({ x: 0.9, y: 0.95 });
+    expect(printScale(doc([at], { ...job, media: { w: 297, h: 210 } }).job, q)).toEqual({ x: 0.95, y: 0.9 });
+    expect([measuredOn({ w: 297, h: 210 }, p), measuredOn({ w: 297, h: 420 }, p)]).toEqual([true, false]);
   });
   it('packets never split a command and stay within 3 kB', () => {
     const cmds = ['M0,0', ...Array.from({ length: 1700 }, (_, i) => `D${i * 13},${i}`)], p = packets(cmds);
