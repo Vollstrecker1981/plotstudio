@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { CircleAlert, CircleCheck, Info, Pause, Play, Printer, Scissors, Square, TriangleAlert, X } from 'lucide-react';
 import type { CutSettings, Layer } from '../core/types';
 import { findMaterial, MATERIALS, type Material } from '../core/materials';
@@ -19,7 +19,10 @@ export const duration = (s: number) => (s < 60 ? t(`${Math.max(5, Math.round(s /
 
 /** Many printers shrink a page without saying so. Measuring the print tells, and the cut can follow it. */
 function Printed() {
-  const { job } = app.use().doc!, size = regSize(job), p = job.printed ?? size, set = (q: Partial<typeof p>) => void dispatch({ type: 'job', patch: { printed: { ...p, ...q } } });
+  const { job } = app.use().doc!, size = regSize(job), p = job.printed ?? size, want = useRef(p);
+  // The second value may be entered before the first one has come back from the engine.
+  useEffect(() => { want.current = job.printed ?? size; }, [job.printed, size.w, size.h]);
+  const set = (q: Partial<typeof p>) => { want.current = { ...want.current, ...q }; void dispatch({ type: 'job', patch: { printed: { ...want.current } } }).then(() => { want.current = app.get().doc!.job.printed ?? size; }); };
   const n = (v: number) => (Math.round(v * 10) / 10).toString().replace('.', t(',', '.')), pc = n(((p.w / size.w + p.h / size.h) / 2) * 100);
   return <>
     <p className="note">{t(`Miss nach: Von der Oberkante des Quadrats bis zur Linie unten links sind es ${n(size.h)} mm, von seiner linken Kante bis zur Linie rechts ${n(size.w)} mm. Weicht dein Ausdruck ab, trag ein, was du misst.`, `Check with a ruler: from the top of the square to the line at the bottom left it is ${n(size.h)} mm, from its left edge to the line on the right ${n(size.w)} mm. If your print differs, enter what you measure.`)}</p>
