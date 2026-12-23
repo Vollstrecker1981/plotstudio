@@ -1,9 +1,9 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as PE } from 'react';
-import type { Box, Contour, DesignObject, Doc, Layer, Matrix, PathNode, Pt, ShapeParams } from '../core/types';
+import type { Box, Contour, DesignObject, Doc, JobSetup, Layer, Matrix, PathNode, Pt, ShapeParams } from '../core/types';
 import { applyPt, contoursToPath, IDENTITY, mul, rotateAbout, scaleAbout, transformContours, translate } from '../core/geometry';
 import { objectBox, selectionBox } from '../core/commands';
 import { shapeContours, objectContours } from '../core/shapes';
-import { MATS, REG, type Plan } from '../core/plan';
+import { MATS, REG, regSize, type Plan } from '../core/plan';
 import { markPaths, region, regionInDesign, shapeInDesign } from '../core/region';
 import { setScrap } from './Material';
 import { app, dispatch, t } from './api';
@@ -59,6 +59,8 @@ const Rim = memo(function Rim({ w, h, dense }: { w: number; h: number; dense: bo
 });
 
 const ringsPath = (rings: Pt[][]) => rings.map((r) => `M${r.map((p) => p.join(' ')).join('L')}Z`).join('');
+/** The sheet as the printer really made it, seen from the first registration mark */
+const asPrinted = (job: JobSetup) => { const p = job.regmarks && job.printed, s = regSize(job), i = job.regInset; return p ? `translate(${i} ${i}) scale(${p.w / s.w} ${p.h / s.h}) translate(${-i} ${-i})` : undefined; };
 const rectOf = (b: Box) => ({ x: b.x, y: b.y, width: b.w, height: b.h });
 
 const Mat = memo(function Mat({ doc, design, dense, cut }: { doc: Doc; design: boolean; dense: boolean; cut: Plan['bounds'] }) {
@@ -80,7 +82,7 @@ const Mat = memo(function Mat({ doc, design, dense, cut }: { doc: Doc; design: b
       {shape ? <><path d={ringsPath(shape)} className="sheet" fillRule="evenodd" /><path d={ringsPath(shape)} fill="url(#s50)" fillRule="evenodd" /></> : <><rect {...rectOf(r)} className="sheet" /><rect {...rectOf(r)} fill="url(#s50)" /></>}
       {crosses.map((p, i) => <path key={i} className="cross" d={`M${p.map((q) => q.join(' ')).join('L')}Z`} />)}
       {cut && <path className="extent" d={`M${cut.x} -.6h${cut.w}M-.6 ${cut.y}v${cut.h}`} />}
-      {regmarks && <g className="regs"><rect x={i} y={i} width={REG.square} height={REG.square} /><path fill="none" stroke="#000" strokeWidth={REG.line} d={`M${W - i - a} ${i}H${W - i}V${i + a}M${i} ${h - i - a}V${h - i}H${i + a}`} />
+      {regmarks && <g className="regs" transform={design ? undefined : asPrinted(doc.job)}><rect x={i} y={i} width={REG.square} height={REG.square} /><path fill="none" stroke="#000" strokeWidth={REG.line} d={`M${W - i - a} ${i}H${W - i}V${i + a}M${i} ${h - i - a}V${h - i}H${i + a}`} />
         <path className="reg-zone" d={`M${i} ${i}h${a}v${a}h${-a}ZM${W - i} ${i}h${-a}v${a}h${a}ZM${i} ${h - i}h${a}v${-a}h${-a}Z`} /></g>}
     </g>
   );
@@ -398,7 +400,7 @@ export function Canvas({ plan }: { plan: Plan | null }) {
           {doc.job.scrap.shape ? <path d={ringsPath(doc.job.scrap.shape)} className="on" vectorEffect="non-scaling-stroke" /> : <rect {...rectOf(doc.job.scrap)} className="on" vectorEffect="non-scaling-stroke" />}
         </g>}
         {design ? sorted.map(({ l, objs }) => objs.map((o) => <g key={o.id} transform={live && selSet.has(o.id) ? `matrix(${live.join(' ')})` : undefined}><Obj o={o} layer={l} k={view.k} dim={!!nodeObj && nodeObj.id !== o.id} /></g>))
-          : <><g transform={doc.job.mirror ? `matrix(-1 0 0 1 ${doc.job.media.w} 0)` : undefined}>{sorted.filter(({ l }) => l.action === 'print').map(({ l, objs }) => objs.map((o) => <Obj key={o.id} o={o} layer={l} k={view.k} dim />))}</g>{parts && doc.objects.filter((o) => !parts.includes(o.id) && cuttableIds(doc).includes(o.id)).map((o) => <path key={o.id} className="left-out" transform={doc.job.mirror ? `matrix(-1 0 0 1 ${doc.job.media.w} 0)` : undefined} d={contoursToPath(objectContours(o))} vectorEffect="non-scaling-stroke" />)}{plan && <Toolpath plan={plan} sim={cutting ?? u.sim} k={view.k} />}{testing ? testCells.map((c) => <TestFigure key={`${c.row}-${c.col}`} x={c.x} y={c.y} cross={running === 'position'} label={testCells.length > 1 ? String(c.force) : ''} />) : u.placing === 'test' && <TestFigure x={u.testAt[0]} y={u.testAt[1]} area label="Test" />}</>}
+          : <><g transform={`${asPrinted(doc.job) ?? ''}${doc.job.mirror ? ` matrix(-1 0 0 1 ${doc.job.media.w} 0)` : ''}`}>{sorted.filter(({ l }) => l.action === 'print').map(({ l, objs }) => objs.map((o) => <Obj key={o.id} o={o} layer={l} k={view.k} dim />))}</g>{parts && doc.objects.filter((o) => !parts.includes(o.id) && cuttableIds(doc).includes(o.id)).map((o) => <path key={o.id} className="left-out" transform={doc.job.mirror ? `matrix(-1 0 0 1 ${doc.job.media.w} 0)` : undefined} d={contoursToPath(objectContours(o))} vectorEffect="non-scaling-stroke" />)}{plan && <Toolpath plan={plan} sim={cutting ?? u.sim} k={view.k} />}{testing ? testCells.map((c) => <TestFigure key={`${c.row}-${c.col}`} x={c.x} y={c.y} cross={running === 'position'} label={testCells.length > 1 ? String(c.force) : ''} />) : u.placing === 'test' && <TestFigure x={u.testAt[0]} y={u.testAt[1]} area label="Test" />}</>}
         {drag?.kind === 'shape' && drag.shape && <path d={contoursToPath(shapeContours(drag.shape))} transform={`matrix(${drag.m.join(' ')})`} className="preview" vectorEffect="non-scaling-stroke" />}
         {drag?.kind === 'scrap' && drag.box && <g className="scrap-box"><rect {...rectOf(drag.box)} vectorEffect="non-scaling-stroke" /><text x={drag.box.x + drag.box.w / 2} y={drag.box.y + drag.box.h / 2} textAnchor="middle" fontSize={14 * px}>{`${(drag.box.w / 10).toFixed(1)} × ${(drag.box.h / 10).toFixed(1)} cm`}</text></g>}
         {drag?.kind === 'marquee' && <rect className="marquee" x={Math.min(drag.from[0], drag.to[0])} y={Math.min(drag.from[1], drag.to[1])} width={Math.abs(drag.to[0] - drag.from[0])} height={Math.abs(drag.to[1] - drag.from[1])} vectorEffect="non-scaling-stroke" />}

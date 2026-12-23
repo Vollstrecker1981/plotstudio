@@ -93,6 +93,8 @@ export interface JobSetup {
   regmarks: boolean;
   /** Distance of the registration marks from the page edge */
   regInset: number;
+  /** Measured distances between the printed marks, if the printer did not keep the true size */
+  printed?: { w: number; h: number } | null;
   perforation: { cut: number; gap: number };
   /** Cut one colour after the other, each on its own piece of material */
   separate?: boolean;

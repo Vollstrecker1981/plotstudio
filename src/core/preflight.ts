@@ -75,6 +75,7 @@ export function preflight(doc: Doc, custom: Material[] = [], tool: string | null
   if (mat.needsMat && job.mat === 'none') out.push({ id: 'mat', level: 'warning', text: { de: 'Dieses Material braucht eine Schneidematte, ohne sie wird die Maschine selbst angeschnitten.', en: 'This material needs a cutting mat. Without it the blade cuts into the machine.' }, fix: { label: { de: 'Matte 12×12 verwenden', en: 'Use the 12×12 mat' }, commands: [{ type: 'job', patch: { mat: '12x12' } }] } });
 
   if (plan.regmarks) {
+    if (Math.min(job.media.w, job.media.h) > 297 || Math.max(job.media.w, job.media.h) > 420) out.push({ id: 'reg-paper', level: 'warning', text: { de: 'Das Blatt ist größer als A3. Ein normaler Drucker verkleinert es, und die Passermarken liegen dann falsch.', en: 'The sheet is larger than A3. A normal printer shrinks it, which puts the registration marks in the wrong place.' }, fix: { label: { de: 'Blattgröße A4 verwenden', en: 'Use an A4 sheet' }, commands: [{ type: 'job', patch: { media: { w: 210, h: 297 } } }] } });
     const i = job.regInset, a = REG.arm + 1, W = job.media.w, H = job.media.h;
     if (plan.regmarks.w < 60 || plan.regmarks.h < 60) out.push({ id: 'reg-size', level: 'error', text: { de: 'Das Blatt ist für Passermarken zu klein.', en: 'The sheet is too small for registration marks.' } });
     const zones = [[i, i], [W - i - a, i], [i, H - i - a]];

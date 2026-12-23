@@ -54,6 +54,16 @@ describe('gpgl', () => {
     // the corner (40, 50) becomes (25, 35) relative to the marks → y,x = 700,500
     expect(planToGpgl(plan)).toContain('\x03M700,500\x03');
   });
+  it('follows a print that the printer has shrunk', () => {
+    const at = { type: 'shape', shape: { kind: 'rect', w: 10, h: 10, radius: 0 }, matrix: translate(105, 105) } as NewObject, job = { regmarks: true, regInset: 10, media: { w: 210, h: 297 } };
+    const d = applyCommand(doc([at], job), { type: 'job', patch: { printed: { w: 180.5, h: 263.15 } } }, ctx).doc, g = planToGpgl(buildPlan(d));
+    // marks 95 % apart; the corner 90 mm from the first mark is 85.5 mm away on paper
+    expect(g).toContain('TB123,5263,3610,118,118');
+    expect(g).toContain('\x03M1710,1710\x03');
+    expect(applyCommand(d, { type: 'job', patch: { media: { w: 297, h: 210 } } }, ctx).doc.job.printed).toBeNull();
+    expect(applyCommand(d, { type: 'job', patch: { printed: { w: 190, h: 277 } } }, ctx).doc.job.printed).toBeNull();
+    expect(() => applyCommand(d, { type: 'job', patch: { printed: { w: 100, h: 277 } } }, ctx)).toThrow(/100/);
+  });
   it('packets never split a command and stay within 3 kB', () => {
     const cmds = ['M0,0', ...Array.from({ length: 1700 }, (_, i) => `D${i * 13},${i}`)], p = packets(cmds);
     expect(p.length).toBeGreaterThan(4);

@@ -72,6 +72,15 @@ try {
   await page.getByRole('tab', { name: 'Schneiden' }).click();
   await page.getByLabel('Material', { exact: true }).selectOption('sublimation');
   await page.getByText('Der Druck ist schon gespiegelt.').waitFor();
+  // A printer that shrinks the page: the cut follows what was measured
+  await page.getByLabel('Nach unten gemessen').fill('266,4');
+  await page.getByLabel('Nach unten gemessen').press('Enter');
+  await page.getByLabel('Nach rechts gemessen').fill('182,9');
+  await page.getByLabel('Nach rechts gemessen').press('Enter');
+  await page.getByText('Der Drucker hat auf 96,2 % verändert.').scrollIntoViewIfNeeded();
+  await shot('24-ausdruck');
+  await btn('Zurücksetzen').click();
+  await page.getByText('Der Drucker hat auf').waitFor({ state: 'detached' });
   await page.waitForTimeout(300);
   await shot('23-sublimation');
   const print = await (await fetch(`${url}/print`)).text();

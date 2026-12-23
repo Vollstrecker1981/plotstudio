@@ -7,6 +7,8 @@ import { findMaterial, PEN_SETTINGS, type Material } from './materials';
 
 export const MACHINE_WIDTH = 304.8;
 export const MATS = { '12x12': { w: 304.8, h: 304.8 }, '12x24': { w: 304.8, h: 609.6 }, none: { w: 304.8, h: 3000 } } as const;
+/** True distance between the registration marks */
+export const regSize = (job: JobSetup) => ({ w: job.media.w - 2 * job.regInset, h: job.media.h - 2 * job.regInset });
 export const REG = { arm: 20, line: 0.5, square: 5 } as const;
 
 /** One uninterrupted run of the machine with constant settings. */
@@ -63,7 +65,12 @@ export function buildPlan(doc: Doc, custom: Material[] = []): Plan {
   // Weeding cuts come last: they release the tension in the sheet.
   if (weed.length && lastCut) lastCut.paths.push(...weed.map(mx).map((p) => repeat(p, lastCut.settings.passes, lastCut.settings.overcut)));
 
-  const regmarks = job.regmarks ? { inset: job.regInset, w: job.media.w - 2 * job.regInset, h: job.media.h - 2 * job.regInset } : null;
+  const size = regSize(job), regmarks = job.regmarks ? { inset: job.regInset, ...(job.printed ?? size) } : null;
+  if (regmarks && job.printed) {
+    // The printer scaled the sheet, so the cut is scaled the same way, seen from the first mark.
+    const i = job.regInset, sx = regmarks.w / size.w, sy = regmarks.h / size.h;
+    for (const s of steps) s.paths = s.paths.map((p) => p.map(([x, y]) => [i + (x - i) * sx, i + (y - i) * sy] as Pt));
+  }
   return { steps, mat: job.mat, regmarks, stats: planStats(steps), bounds: boxOfPts(steps.flatMap((s) => s.paths)) };
 }
 

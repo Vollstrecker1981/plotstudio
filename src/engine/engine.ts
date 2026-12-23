@@ -113,7 +113,7 @@ export class Engine extends EventEmitter {
   redo() { const d = this.future.pop(); if (d) { this.past.push(this.doc); this.set(d); } return !!d; }
   get history() { return { undo: this.past.length > 0, redo: this.future.length > 0 }; }
 
-  newDoc(name?: string) { this.commit({ ...emptyDoc(name), job: { ...this.doc.job, overrides: undefined, scrap: null, separate: false, colorMarks: false } }); this.dirty = false; this.resetColours(); }
+  newDoc(name?: string) { this.commit({ ...emptyDoc(name), job: { ...this.doc.job, overrides: undefined, printed: null, scrap: null, separate: false, colorMarks: false } }); this.dirty = false; this.resetColours(); }
   /** Starts the colour by colour job over. */
   resetColours() { this.cutLayers = []; this.runLayer = null; this.emit('machine'); }
   openDoc(data: unknown) {
@@ -278,6 +278,7 @@ export function isDoc(d: unknown): d is Doc {
   const x = d as Doc;
   return !!x && x.version === 1 && Array.isArray(x.layers) && x.layers.length > 0 && Array.isArray(x.objects) && !!x.job?.media
     && (!x.job.scrap || [x.job.scrap.x, x.job.scrap.y, x.job.scrap.w, x.job.scrap.h].every((v) => Number.isFinite(v) && v >= 0) && (x.job.scrap.shape === undefined || isShape(x.job.scrap.shape)))
+    && (!x.job.printed || [x.job.printed.w, x.job.printed.h].every((v) => Number.isFinite(v) && v > 0))
     && x.objects.every((o) => Array.isArray(o.matrix) && o.matrix.length === 6 && o.matrix.every(Number.isFinite) && Array.isArray(o.contours)
       // Pictures must travel inside the file; links could make the app fetch or read something else.
       && (o.type !== 'image' || /^data:image\/(png|jpeg);base64,/.test(o.image?.href)));
