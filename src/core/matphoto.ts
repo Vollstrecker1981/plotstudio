@@ -1,4 +1,5 @@
-import type { Box, Pt } from './types';
+import type { Box, Pt, Scrap } from './types';
+import { simplify } from './geometry';
 import type { Raster } from './trace';
 
 /** Matrix that takes points of a w × h rectangle to four corners in a picture (top left, top right, bottom right, bottom left). */
@@ -64,12 +65,34 @@ function largestRect(has: (i: number) => boolean, W: number, b: { x0: number; y0
   return best;
 }
 
+/** Runs along the pixel edges of a mask, outer borders and holes alike. */
+function outline(has: (i: number) => boolean, cells: number[], W: number, ppm: number): Pt[][] {
+  const next = new Map<number, number[]>(), V = W + 1, id = (x: number, y: number) => y * V + x, rings: Pt[][] = [];
+  const edge = (a: number, b: number) => { const l = next.get(a); if (l) l.push(b); else next.set(a, [b]); };
+  for (const p of cells) {
+    const x = p % W, y = (p - x) / W;
+    if (!has(p - W)) edge(id(x, y), id(x + 1, y));
+    if (x === W - 1 || !has(p + 1)) edge(id(x + 1, y), id(x + 1, y + 1));
+    if (!has(p + W)) edge(id(x + 1, y + 1), id(x, y + 1));
+    if (x === 0 || !has(p - 1)) edge(id(x, y + 1), id(x, y));
+  }
+  for (const [start, l] of next) while (l.length) {
+    const ring: Pt[] = [];
+    let at = start;
+    do { ring.push([(at % V) / ppm, Math.floor(at / V) / ppm]); at = next.get(at)!.pop()!; } while (at !== start);
+    ring.push(ring[0]);
+    const s = simplify(ring, 0.6).slice(0, -1).map(([x, y]) => [Math.round(x * 100) / 100, Math.round(y * 100) / 100] as Pt);
+    if (s.length > 2) rings.push(s);
+  }
+  return rings;
+}
+
 /**
- * Finds pieces of material on a flattened photo and returns for each the largest upright rectangle inside it, in mm.
+ * Finds pieces of material on a flattened photo: for each its outline and the largest upright rectangle inside, in mm.
  * The mat is taken to be the most common colour; its brightness may drift across the picture.
  * `inset` keeps clear of the edge, because a phone picture is only accurate to a few millimetres.
  */
-export function findPieces(img: Raster, ppm: number, inset = 3): Box[] {
+export function findPieces(img: Raster, ppm: number, inset = 3): Scrap[] {
   const { width: W, height: H } = img, n = W * H, c = colours(img), bins = new Map<number, number>();
   const key = (i: number) => Math.round(c[i * 3] / 7) * 10000 + Math.round((c[i * 3 + 1] + 128) / 7) * 100 + Math.round((c[i * 3 + 2] + 128) / 7);
   for (let i = 0; i < n; i += 3) bins.set(key(i), (bins.get(key(i)) ?? 0) + 1);
@@ -96,7 +119,7 @@ export function findPieces(img: Raster, ppm: number, inset = 3): Box[] {
   const thin = Math.max(1, Math.round(1.5 * ppm)), gap = Math.round(2 * ppm);
   m = spread(spread(m, W, H, thin, 0), W, H, thin, 1);
   m = spread(spread(m, W, H, gap, 1), W, H, gap, 0);
-  const seen = new Uint8Array(n), out: (Box & { area: number })[] = [], edge = Math.round(inset * ppm);
+  const seen = new Uint8Array(n), out: (Scrap & { area: number })[] = [], edge = Math.round(inset * ppm);
   const inner = spread(m, W, H, edge, 0);
   for (let i = 0; i < n; i++) {
     if (!inner[i] || seen[i]) continue;
@@ -109,7 +132,7 @@ export function findPieces(img: Raster, ppm: number, inset = 3): Box[] {
     }
     const own = new Set(mine), r = largestRect((p) => own.has(p), W, b), mm = { x: Math.ceil(r.x / ppm), y: Math.ceil(r.y / ppm), w: 0, h: 0 };
     mm.w = Math.floor((r.x + r.w) / ppm) - mm.x; mm.h = Math.floor((r.y + r.h) / ppm) - mm.y;
-    if (mm.w >= 15 && mm.h >= 15) out.push({ ...mm, area: mm.w * mm.h });
+    if (mm.w >= 10 && mm.h >= 10) out.push({ ...mm, shape: outline((p) => own.has(p), mine, W, ppm), area: mine.length });
   }
   return out.sort((a, b) => b.area - a.area).slice(0, 12).map(({ area: _, ...b }) => b);
 }

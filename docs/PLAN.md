@@ -41,7 +41,9 @@ Ein kleiner Dienst auf dem eigenen Rechner besitzt das Dokument und die Maschine
 - [x] Passkreuze für mehrfarbige Folien, Schnitt Farbe für Farbe
 - [x] Folienreste: Stück auf der Matte aufziehen, Motiv hineinsetzen
 - [x] Bluetooth: Verbindung mit einer echten Cameo 4
-- [ ] Bluetooth: Schnitt an der echten Cameo 4 prüfen
+- [x] Bluetooth: Schnitt an der echten Cameo 4
+- [x] Krumme Folienreste mit ihrer ganzen Form nutzen, Motiv passend drehen
+- [ ] Anhalten, ruhigeres Bedienfeld und Suche der Passermarken an der echten Cameo 4 prüfen
 - [x] Einzelne Teile schneiden, Messkreuz mit Positionskorrektur, QR-Codes
 - [x] Folienreste auf einem Foto der Matte erkennen
 - [x] Aufkleber mit Schnittlinie und gespiegelter Druck für Sublimation

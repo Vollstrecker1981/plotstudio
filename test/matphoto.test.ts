@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { convex, findPieces, flattenPhoto, perspective } from '../src/core/matphoto';
-import { insideRings } from '../src/core/geometry';
+import { boxOfPts, insideRings } from '../src/core/geometry';
 import type { Pt } from '../src/core/types';
 
 const MAT = 304.8, CORNERS: Pt[] = [[212, 150], [1010, 118], [1120, 930], [90, 960]];
@@ -45,6 +45,19 @@ describe('photo of the mat', () => {
     const a = 0.3, ring = box(0, 0, 100, 70).map(([x, y]): Pt => [120 + x * Math.cos(a) - y * Math.sin(a), 90 + x * Math.sin(a) + y * Math.cos(a)]), [g] = find([{ ring, rgb: [190, 40, 120] }]);
     for (const [x, y] of box(g.x, g.y, g.w, g.h)) expect(insideRings(x, y, [ring])).toBe(true);
     expect(g.w * g.h).toBeGreaterThan(2000);
+  });
+  it('follows the outline of an odd piece and keeps its distance', () => {
+    const ring: Pt[] = [[60, 60], [150, 95], [95, 120], [70, 170], [60, 60]], [g] = find([{ ring, rgb: [220, 225, 230] }], [170, 140, 110]);
+    expect(g.shape).toHaveLength(1);
+    for (const [x, y] of g.shape![0]) expect(insideRings(x, y, [ring])).toBe(true);
+    const all = boxOfPts(g.shape!)!;
+    expect(all.w * all.h).toBeGreaterThan(g.w * g.h * 1.5);
+  });
+  it('leaves out a hole from an earlier cut', () => {
+    const [g] = find([{ ring: box(130, 80, 30, 30), rgb: [150, 196, 190] }, { ring: box(80, 40, 130, 110), rgb: [200, 30, 40] }]);
+    expect(g.shape).toHaveLength(2);
+    expect(insideRings(145, 95, g.shape!)).toBe(false);
+    expect(insideRings(90, 60, g.shape!)).toBe(true);
   });
   it('finds white material on a coloured mat and nothing on an empty one', () => {
     expect(find([{ ring: box(60, 60, 120, 100), rgb: [250, 250, 248] }], [90, 160, 150])).toHaveLength(1);

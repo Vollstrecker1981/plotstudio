@@ -3,7 +3,7 @@ import { applyCommand, emptyDoc, type Command } from '../src/core/commands';
 import { buildPlan } from '../src/core/plan';
 import { preflight } from '../src/core/preflight';
 import { boxOfPts } from '../src/core/geometry';
-import { forRun, markPaths, placeOnMaterial, region, within } from '../src/core/region';
+import { forRun, markPaths, onShape, placeOnMaterial, region, within } from '../src/core/region';
 import type { Doc } from '../src/core/types';
 
 const run = (d: Doc, ...c: Command[]) => c.reduce((x, y) => applyCommand(x, y, {} as never).doc, d);
@@ -90,5 +90,36 @@ describe('correction at the edge', () => {
       expect([g.x, g.y]).toEqual([expect.closeTo(3), expect.closeTo(1)]);
       expect(preflight(f).some((q) => q.id === 'reach')).toBe(false);
     }
+  });
+});
+
+describe('pieces of any shape', () => {
+  // A triangle whose largest rectangle is much smaller than what it can hold
+  const shape: [number, number][][] = [[[20, 60], [140, 60], [20, 160]]], scrap = { x: 22, y: 62, w: 50, h: 45, shape };
+  const wide = () => run(emptyDoc(), rect(emptyDoc().layers[0].id, 200, 200, 84, 20));
+  for (const mirror of [false, true]) for (const weedBox of [false, true]) it(`uses all of it (mirror ${mirror}, weed box ${weedBox})`, () => {
+    const d = job(wide(), { scrap, mirror, weedBox }), i = preflight(d).find((q) => q.id === 'place')!, e = run(d, ...i.fix!.commands);
+    expect(preflight(e).filter((q) => q.level === 'error')).toEqual([]);
+    expect(onShape(buildPlan(e).steps.flatMap((s) => s.paths), shape)).toBe(true);
+  });
+  it('leaves the design upright if the shape allows it', () => {
+    const d = job(run(emptyDoc(), rect('', 200, 200, 48, 20)), { scrap }), m = (placeOnMaterial(d)!.commands![0] as { matrix: number[] }).matrix;
+    expect(m.slice(0, 4)).toEqual([1, 0, 0, 1]);
+  });
+  it('turns the design if it only fits at an angle', () => {
+    const d = job(run(emptyDoc(), rect('', 200, 200, 118, 9)), { scrap: { x: 60, y: 60, w: 12, h: 12, shape: [[[20, 40], [35, 25], [140, 130], [125, 145]]] } }), p = placeOnMaterial(d)!, e = run(d, ...p.commands!);
+    const m = (p.commands![0] as { matrix: number[] }).matrix;
+    expect(Math.abs(m[1])).toBeGreaterThan(0.5);
+    expect(preflight(e).some((q) => q.id === 'place')).toBe(false);
+  });
+  it('keeps clear of holes and notices lines that leave a hollow piece', () => {
+    const ring: [number, number][][] = [[[10, 10], [110, 10], [110, 110], [10, 110]], [[40, 40], [80, 40], [80, 80], [40, 80]]];
+    expect(onShape([[[20, 60], [100, 60]]], ring)).toBe(false);
+    expect(onShape([[[20, 20], [100, 20]]], ring)).toBe(true);
+    expect(placeOnMaterial(job(run(emptyDoc(), rect('', 200, 200, 60, 60)), { scrap: { x: 11, y: 11, w: 90, h: 25, shape: ring } }))!.commands).toBeNull();
+  });
+  it('forgets the outline when the sheet gets too small for it', () => {
+    expect(job(emptyDoc(), { scrap }).job.scrap!.shape).toBeTruthy();
+    expect(job(job(emptyDoc(), { scrap }), { media: { w: 100, h: 200 } }).job.scrap!.shape).toBeUndefined();
   });
 });

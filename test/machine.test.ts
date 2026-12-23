@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { applyCommand, emptyDoc, type NewObject } from '../src/core/commands';
-import { encode, homeCommands, INIT, packets, pathCommands, planToGpgl, regmarkCommands, setupCommands, toolCommands } from '../src/core/gpgl';
+import { cutLength, encode, homeCommands, INIT, packets, pathCommands, planToGpgl, regmarkCommands, setupCommands, toolCommands } from '../src/core/gpgl';
 import { findMaterial, PEN_SETTINGS } from '../src/core/materials';
 import { buildPlan, type Plan } from '../src/core/plan';
 import { translate } from '../src/core/geometry';
@@ -47,8 +47,9 @@ describe('gpgl', () => {
     expect(setupCommands('12x12')).toEqual(['TG1', 'FN0', 'TB50,0', '\\0,0', 'Z6096,6096']);
   });
   it('registration marks and their origin', () => {
-    // sheet 200 × 100, inset 15: area 170 × 70 mm = 3400 × 1400 units, search starts 5 mm from the edge
-    expect(regmarkCommands({ inset: 15, w: 170, h: 70 })).toEqual(['TB50,0', 'TB99', 'TB52,2', 'TB51,400', 'TB53,10', 'TB55,1', 'TB123,1400,3400,100,100']);
+    // sheet 200 × 100, inset 15: area 170 × 70 mm = 3400 × 1400 units, search starts 4.1 mm before the marks
+    expect(regmarkCommands({ inset: 15, w: 170, h: 70 })).toEqual(['TB50,0', 'TB99', 'TB52,2', 'TB51,400', 'TB53,10', 'TB55,1', 'TB123,1400,3400,218,218']);
+    expect(regmarkCommands({ inset: 10, w: 190, h: 277 }, { x: 3, y: -20 }).at(-1)).toBe('TB123,5540,3800,0,178');
     const plan = buildPlan(doc([{ type: 'shape', shape: { kind: 'rect', w: 10, h: 10, radius: 0 }, matrix: translate(45, 55) }], { regmarks: true, regInset: 15 }));
     // the corner (40, 50) becomes (25, 35) relative to the marks → y,x = 700,500
     expect(planToGpgl(plan)).toContain('\x03M700,500\x03');
@@ -58,6 +59,14 @@ describe('gpgl', () => {
     expect(p.length).toBeGreaterThan(4);
     for (const x of p) { expect(x.length).toBeLessThanOrEqual(3072); expect(x.endsWith('\x03')).toBe(true); }
     expect(p.join('')).toBe(encode(cmds));
+  });
+  it('packets end after a set distance, at a lift or a sharp corner', () => {
+    const box = ['M0,0', 'D2000,0', 'D2000,2000', 'D0,2000', 'D0,0'], curve = ['M0,0', ...Array.from({ length: 200 }, (_, i) => `D${Math.round(1000 * Math.sin(i / 60))},${Math.round(1000 * (1 - Math.cos(i / 60)))}`)];
+    expect(packets([...box, ...box], 3072, 50).length).toBe(8);
+    expect(packets(curve, 3072, 50).length).toBe(1);
+    expect(packets([...curve, ...curve], 3072, 50).length).toBe(2);
+    expect(packets([...box, ...curve], 3072, 50).join('')).toBe(encode([...box, ...curve]));
+    expect(cutLength(encode(box))).toBe(400);
   });
   it('the machine only stops between lines unless a single line is too long', () => {
     const line = (n: number) => ['M0,0', ...Array.from({ length: n }, (_, i) => `D1000,${1000 + i}`)], cmds = [...toolCommands(vinyl, 'blade'), ...Array.from({ length: 9 }, () => line(150)).flat()], p = packets(cmds);
@@ -98,6 +107,24 @@ describe('machine with simulator', () => {
     expect(before.length).toBeLessThan(planToGpgl(plan).length / 2);
     expect(INIT + sent(sim.log)).toBe(planToGpgl(plan));
     expect(m.job.phase).toBe('done');
+  });
+
+  it('pauses soon inside one long line and goes on from the same spot', async () => {
+    const { m, sim } = await setup(), plan = buildPlan(doc([{ type: 'shape', shape: { kind: 'rect', w: 200, h: 200, radius: 0 }, matrix: translate(130, 130) }]));
+    let asked = false;
+    m.on('change', () => { if (!asked && m.job.progress > 0) { asked = true; m.pause(); } });
+    const run = m.run(plan);
+    await phase(m, 'paused');
+    const cmds = sent(sim.log).split('\x03').filter(Boolean), stop = cmds.at(-1)!, before = cmds.at(-2)!;
+    expect(stop).toBe(`M${before.slice(1)}`);
+    m.resume();
+    await run;
+    expect(INIT + sent(sim.log).replace(`${stop}\x03`, '')).toBe(planToGpgl(plan));
+  });
+  it('leaves the machine alone while a packet is being cut', async () => {
+    const { m, sim } = await setup(new Simulator(0.2));
+    await m.run(many());
+    expect(sim.log.split('\x1b\x05').length).toBeLessThan(100);
   });
 
   const penJob = (): Plan => buildPlan(doc([ellipse(50, 50), ellipse(120, 50, 'pen')], {}, true));

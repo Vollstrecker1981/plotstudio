@@ -1,8 +1,8 @@
 import type { Box, CutSettings, Doc, JobSetup, Layer, Pt } from './types';
-import { boxOfPts, flatten, insideRings, polyArea, polyLength } from './geometry';
-import { clipLinesOutside, closedRings, offsetRings } from './boolean';
+import { boxOfPts, flatten, insideRings, polyArea, polyLength, polyToContour } from './geometry';
+import { booleanRings, clipLinesOutside, closedRings, offsetRings } from './boolean';
 import { objectContours } from './shapes';
-import { markPaths, regionInDesign } from './region';
+import { markPaths, regionInDesign, shapeInDesign, within } from './region';
 import { findMaterial, PEN_SETTINGS, type Material } from './materials';
 
 export const MACHINE_WIDTH = 304.8;
@@ -70,7 +70,13 @@ export function buildPlan(doc: Doc, custom: Material[] = []): Plan {
 export function weedPaths(job: JobSetup, rings: Pt[][]): Pt[][] {
   const b = boxOfPts(rings);
   if (!b || (!job.weedBox && !job.weedLines)) return [];
-  const r = regionInDesign(job), x0 = Math.max(r.x, b.x - job.weedMargin), y0 = Math.max(r.y, b.y - job.weedMargin);
+  const r = regionInDesign(job), shape = shapeInDesign(job), d = job.weedMargin;
+  if (shape && !within({ x: b.x - d, y: b.y - d, w: b.w + 2 * d, h: b.h + 2 * d }, r)) {
+    // On an odd piece the frame follows the edge of the material; helper cuts would be left hanging, so there are none.
+    const frame: Pt[] = [[b.x - d, b.y - d], [b.x + b.w + d, b.y - d], [b.x + b.w + d, b.y + b.h + d], [b.x - d, b.y + b.h + d]];
+    return job.weedBox ? booleanRings('intersect', [polyToContour(frame, true)], [shape.map((p) => polyToContour(p, true))]).map((p) => [...p, p[0]]) : [];
+  }
+  const x0 = Math.max(r.x, b.x - job.weedMargin), y0 = Math.max(r.y, b.y - job.weedMargin);
   const x1 = Math.min(r.x + r.w, b.x + b.w + job.weedMargin), y1 = Math.min(r.y + r.h, b.y + b.h + job.weedMargin);
   const out: Pt[][] = [];
   if (job.weedLines > 0) {

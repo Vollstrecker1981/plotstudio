@@ -2,7 +2,7 @@ import { EventEmitter } from 'node:events';
 import { setTimeout as sleep } from 'node:timers/promises';
 import type { Plan } from '../core/plan';
 import type { Pt } from '../core/types';
-import { encode, homeCommands, INIT, packets, pathCommands, REG_FOUND, regmarkCommands, setupCommands, STATUS, toolCommands, TOOLS, VERSION } from '../core/gpgl';
+import { cutLength, encode, homeCommands, INIT, packets, pathCommands, REG_FOUND, regmarkCommands, setupCommands, STATUS, toolCommands, TOOLS, VERSION } from '../core/gpgl';
 import { findDevice, PermissionError, Simulator, type Transport } from './transport';
 
 export type MachineStatus = 'offline' | 'no-permission' | 'ready' | 'moving' | 'unloaded' | 'paused' | 'cancelled';
@@ -80,7 +80,7 @@ export class Machine extends EventEmitter {
     this.setState({ tool: first !== undefined ? TOOL_NAMES[first] ?? null : null });
   }
 
-  async run(plan: Plan): Promise<void> {
+  async run(plan: Plan, search = { x: 0, y: 0 }): Promise<void> {
     if (this.busy) throw new Error('Es läuft bereits ein Auftrag / a job is already running');
     if (!this.link) throw new Error('Keine Maschine verbunden / no machine connected');
     if (!plan.steps.length) throw new Error('Nichts zu schneiden / nothing to cut');
@@ -96,11 +96,14 @@ export class Machine extends EventEmitter {
       await link.write(encode(setupCommands(plan.mat)));
       let origin: Pt = [0, 0];
       if (plan.regmarks) {
-        await link.write(encode(regmarkCommands(plan.regmarks)));
+        await link.write(encode(regmarkCommands(plan.regmarks, search)));
         // Status queries would mix with the search result, so this waits for the reply alone.
-        let reply: string | null = null;
-        for (const end = Date.now() + 40000; !reply && Date.now() < end;) { this.check(); reply = await link.read(1000); }
-        if (reply !== REG_FOUND) throw new Error('Passermarken nicht gefunden. Prüfe Druckgröße (100 %), Position auf der Matte und Licht. / Registration marks not found. Check print scale (100%), position on the mat and lighting.');
+        let reply = '';
+        for (const end = Date.now() + 40000; !reply.includes('\x03') && Date.now() < end;) { this.check(); reply += (await link.read(1000)) ?? ''; }
+        if (!reply.startsWith(REG_FOUND)) {
+          const code = reply.replace(/\x03/g, '').trim() || '–';
+          throw new Error(`Passermarken nicht gefunden (Antwort der Maschine: ${code}). Prüfe Druckgröße (100 %), Lage auf der Matte und Licht, oder verschiebe die Suche. / Registration marks not found (machine replied: ${code}). Check print scale (100%), position on the mat and lighting, or shift the search.`);
+        }
         origin = [plan.regmarks.inset, plan.regmarks.inset];
         this.setJob({ phase: 'running' });
       }
@@ -120,22 +123,24 @@ export class Machine extends EventEmitter {
         const send = async (p: string) => {
           await link.write(p);
           sent += (p.match(/M/g) ?? []).length;
+          // Asking all the time makes the panel flicker, so ask only once the packet can be done.
+          await this.rest((cutLength(p) / (Math.min(30, Math.max(1, step.settings.speed)) * 10)) * 800 * (link.pace ?? 1));
           await this.ready();
           this.setJob({ progress: Math.min(1, sent / total) });
         };
-        for (let p of packets(cmds)) {
+        let last = '';
+        // About a second and a half of cutting at a time
+        for (const p of packets(cmds, 3072, Math.max(20, step.settings.speed * 15))) {
           this.check();
-          // The tool is only up before a move or a tool selection, so a pause splits the packet there.
-          const at = this.wantPause ? /(?<=^|\x03)[MJ]/.exec(p)?.index : undefined;
-          if (at !== undefined) {
-            if (at) await send(p.slice(0, at));
-            p = p.slice(at);
-            await this.ready();
+          if (this.wantPause) {
+            // In the middle of a line a move to the same spot lifts the tool; the next stroke puts it down again.
+            if (p[0] === 'D' && last) { await link.write(encode([`M${last}`])); await this.ready(); }
             await this.hold({ phase: 'paused' });
             this.wantPause = false;
             this.setJob({ phase: 'running' });
           }
           await send(p);
+          last = /[MD]([-\d]+,[-\d]+)\x03$/.exec(p)?.[1] ?? '';
         }
       }
       await link.write(encode(homeCommands()));
@@ -157,6 +162,8 @@ export class Machine extends EventEmitter {
     await resumed;
     this.check();
   }
+  /** Sleeps in small steps so that a cancel gets through at once. */
+  private async rest(ms: number) { for (const end = Date.now() + ms; Date.now() < end;) { this.check(); await sleep(Math.min(50, end - Date.now())); } }
   private check() { if (this.wantCancel) throw new Cancelled(); }
   /** `fresh`: a cancel state left over from the previous job must not abort the new one. */
   private async ready(fresh = false) {
@@ -166,7 +173,7 @@ export class Machine extends EventEmitter {
       this.setState({ status: s });
       if (s === 'ready' || (fresh && s === 'cancelled')) return;
       if (s === 'cancelled') throw new Cancelled();
-      await sleep(40);
+      await sleep(60);
     }
   }
   pause() { if (this.job.phase === 'running') { this.wantPause = true; this.emit('change'); } }

@@ -1,6 +1,6 @@
 import { regionInDesign } from './region';
 import type { Box, Contour, DesignObject, Doc, JobSetup, Layer, Matrix, Pt, ShapeParams, TextParams } from './types';
-import { applyPt, boxOfContours, flatten, IDENTITY, insideRings, mul, rotateAbout, translate, unionBox } from './geometry';
+import { boxOfPts, applyPt, boxOfContours, flatten, IDENTITY, insideRings, mul, rotateAbout, translate, unionBox } from './geometry';
 import { booleanOp, offsetContours, type BooleanOp } from './boolean';
 import { objectContours, shapeContours } from './shapes';
 import { nest } from './nest';
@@ -272,7 +272,7 @@ export function applyCommand(doc: Doc, cmd: Command, ctx: CommandContext): Comma
       if (!(w >= 10 && h >= 10 && w <= 700 && h <= 10000)) throw new CommandError('Ungültige Materialgröße / invalid material size');
       if (job.scrap) {
         const s = job.scrap, x = Math.max(0, s.x), y = Math.max(0, s.y), box = { x, y, w: Math.min(w, s.x + s.w) - x, h: Math.min(h, s.y + s.h) - y };
-        if (box.w >= 10 && box.h >= 10) job.scrap = box;
+        if (box.w >= 10 && box.h >= 10) { const b = s.shape && boxOfPts(s.shape); job.scrap = b && b.x >= 0 && b.y >= 0 && b.x + b.w <= w + 0.5 && b.y + b.h <= h + 0.5 ? { ...box, shape: s.shape } : box; }
         else if (cmd.patch.scrap) throw new CommandError('Das Reststück liegt nicht auf dem Material oder ist kleiner als 10 mm / the scrap is not on the sheet or smaller than 10 mm');
         else job.scrap = null;
       }

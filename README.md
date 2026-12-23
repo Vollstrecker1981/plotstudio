@@ -15,7 +15,7 @@
 | **Gestalten** | Text mit allen installierten Schriften (Schreibschrift wird automatisch verschweißt, Text im Bogen), Formen, Zeichenfeder, Punktbearbeitung, Verschmelzen, Abziehen, Konturen mit Abstand, Ausrichten, magnetische Hilfslinien |
 | **Importieren** | SVG, DXF, PNG und JPG. Bilder werden nachgezeichnet: als Form, als Außenkontur oder mit einer Ebene je Folienfarbe |
 | **Mehrere Farben** | Farbe für Farbe schneiden, mit gleichen Passkreuzen auf jeder Folie zum genauen Übereinanderkleben |
-| **Material sparen** | Folienreste: Stück auf der Matte aufziehen, Klinge setzt das Motiv hinein. Oder ein Foto der Matte laden, Klinge findet die Stücke. Dazu Raster, Material füllen, platzsparendes Anordnen nach echter Form |
+| **Material sparen** | Folienreste: Stück auf der Matte aufziehen, Klinge setzt das Motiv hinein. Oder ein Foto der Matte laden, Klinge findet die Stücke und nutzt auch krumme ganz aus. Dazu Raster, Material füllen, platzsparendes Anordnen nach echter Form |
 | **Schneiden** | 17 Materialien mit Startwerten, eigene Materialien, Entgitterrahmen und Hilfsschnitte, Perforieren, Zeichnen mit Stift, mehrere Durchgänge, Passermarken für Print & Cut |
 | **Bedruckte Aufkleber** | Bild laden, Klinge zieht die Schnittlinie darum, druckt Passermarken mit und schneidet danach. Für Sublimation werden Druck und Schnitt gemeinsam gespiegelt |
 | **QR-Codes** | Für Links oder das WLAN, direkt als Schnittmotiv |

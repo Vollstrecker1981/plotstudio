@@ -6,6 +6,8 @@ import { setTimeout as sleep } from 'node:timers/promises';
 export interface Transport {
   kind: 'usb' | 'lp' | 'bluetooth' | 'simulator';
   model: string;
+  /** The simulator may run faster than a real machine */
+  pace?: number;
   write(data: string): Promise<void>;
   /** Resolves with null after the timeout */
   read(timeoutMs: number): Promise<string | null>;
@@ -97,6 +99,7 @@ async function openLp(model: string): Promise<Transport | null> {
 export class Simulator implements Transport {
   kind = 'simulator' as const;
   model = 'Virtuelle Cameo 4';
+  pace: number;
   log = '';
   loaded = true;
   regmarksVisible = true;
@@ -106,7 +109,7 @@ export class Simulator implements Transport {
   private busyUntil = 0;
   private pos = [0, 0];
   private speed = 5;
-  constructor(private timeScale = 1) {}
+  constructor(private timeScale = 1) { this.pace = timeScale; }
 
   async write(data: string) {
     this.log += data;

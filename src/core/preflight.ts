@@ -5,7 +5,7 @@ import { objectContours } from './shapes';
 import { findMaterial, type Material } from './materials';
 import { buildPlan, layerSettings, MACHINE_WIDTH, MATS, REG, shiftPlan } from './plan';
 import type { Command } from './commands';
-import { placeOnMaterial, region, runLayers, within } from './region';
+import { onShape, placeOnMaterial, region, runLayers, within } from './region';
 
 export interface Issue {
   id: string;
@@ -35,9 +35,10 @@ export function preflight(doc: Doc, custom: Material[] = [], tool: string | null
   });
   const cm = (v: number) => (v / 10).toFixed(1), dc = (v: number) => cm(v).replace('.', ',');
   if (job.scrap && !job.regmarks || (job.colorMarks && !outside.length)) {
-    if (plan.bounds && !within(plan.bounds, region(job))) {
+    const shape = !job.regmarks && job.scrap?.shape;
+    if (plan.bounds && !within(plan.bounds, region(job)) && !(shape && onShape(plan.steps.flatMap((s) => s.paths), shape))) {
       const p = placeOnMaterial(doc), r = region(job), what = job.scrap ? { de: 'Der Schnitt liegt nicht ganz auf dem Folienrest.', en: 'The cut is not entirely on the scrap.' } : { de: 'Die Passkreuze liegen neben dem Material.', en: 'The alignment crosses are off the material.' };
-      const need = p && !p.commands ? { de: ` Das Motiv braucht ${dc(p.need.w)} × ${dc(p.need.h)} cm${job.colorMarks ? ' mit Passkreuzen' : ''}, da sind nur ${dc(r.w)} × ${dc(r.h)} cm.`, en: ` The design needs ${cm(p.need.w)} × ${cm(p.need.h)} cm${job.colorMarks ? ' with its crosses' : ''}, there are only ${cm(r.w)} × ${cm(r.h)} cm.` } : { de: '', en: '' };
+      const need = p && !p.commands ? shape ? { de: ' Es passt auch gedreht nicht auf die Form des Stücks. Verkleinere das Motiv.', en: ' It does not fit the shape of the piece, not even turned. Make the design smaller.' } : { de: ` Das Motiv braucht ${dc(p.need.w)} × ${dc(p.need.h)} cm${job.colorMarks ? ' mit Passkreuzen' : ''}, da sind nur ${dc(r.w)} × ${dc(r.h)} cm.`, en: ` The design needs ${cm(p.need.w)} × ${cm(p.need.h)} cm${job.colorMarks ? ' with its crosses' : ''}, there are only ${cm(r.w)} × ${cm(r.h)} cm.` } : { de: '', en: '' };
       out.push({ id: 'place', level: 'error', text: { de: what.de + need.de, en: what.en + need.en }, fix: p?.commands ? { label: job.scrap ? { de: 'Motiv hineinsetzen', en: 'Place the design on it' } : { de: 'Motiv verschieben', en: 'Move the design' }, commands: p.commands } : undefined });
     }
   } else if (outside.length) {

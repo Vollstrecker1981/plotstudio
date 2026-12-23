@@ -4,7 +4,7 @@ import { applyPt, contoursToPath, IDENTITY, mul, rotateAbout, scaleAbout, transf
 import { objectBox, selectionBox } from '../core/commands';
 import { shapeContours, objectContours } from '../core/shapes';
 import { MATS, REG, type Plan } from '../core/plan';
-import { markPaths, region, regionInDesign } from '../core/region';
+import { markPaths, region, regionInDesign, shapeInDesign } from '../core/region';
 import { setScrap } from './Material';
 import { app, dispatch, t } from './api';
 import { activeLayer, expandGroups, run, select, ui, cuttableIds } from './ui';
@@ -58,10 +58,11 @@ const Rim = memo(function Rim({ w, h, dense }: { w: number; h: number; dense: bo
   );
 });
 
+const ringsPath = (rings: Pt[][]) => rings.map((r) => `M${r.map((p) => p.join(' ')).join('L')}Z`).join('');
 const rectOf = (b: Box) => ({ x: b.x, y: b.y, width: b.w, height: b.h });
 
 const Mat = memo(function Mat({ doc, design, dense, cut }: { doc: Doc; design: boolean; dense: boolean; cut: Plan['bounds'] }) {
-  const { mat, media, regmarks, regInset: i } = doc.job, m = MATS[mat], H = mat === 'none' ? media.h : m.h, a = REG.arm, W = media.w, h = media.h, scrap = doc.job.scrap && !regmarks, r = design ? regionInDesign(doc.job) : region(doc.job);
+  const { mat, media, regmarks, regInset: i } = doc.job, m = MATS[mat], H = mat === 'none' ? media.h : m.h, a = REG.arm, W = media.w, h = media.h, scrap = doc.job.scrap && !regmarks, r = design ? regionInDesign(doc.job) : region(doc.job), shape = design ? shapeInDesign(doc.job) : scrap ? doc.job.scrap!.shape : null;
   const crosses = useMemo(() => (design ? markPaths(doc) : []), [doc, design]);
   return (
     <g pointerEvents="none">
@@ -76,8 +77,7 @@ const Mat = memo(function Mat({ doc, design, dense, cut }: { doc: Doc; design: b
       {mat !== 'none' && dense && <path d={`M${m.w / 2 - 4} -7.6L${m.w / 2} -11L${m.w / 2 + 4} -7.6Z`} className="mat-arrow" />}
       {mat !== 'none' && <Rim w={m.w} h={H} dense={dense} />}
       {scrap && <rect width={W} height={h} className="no-sheet" />}
-      <rect {...rectOf(r)} className="sheet" />
-      <rect {...rectOf(r)} fill="url(#s50)" />
+      {shape ? <><path d={ringsPath(shape)} className="sheet" fillRule="evenodd" /><path d={ringsPath(shape)} fill="url(#s50)" fillRule="evenodd" /></> : <><rect {...rectOf(r)} className="sheet" /><rect {...rectOf(r)} fill="url(#s50)" /></>}
       {crosses.map((p, i) => <path key={i} className="cross" d={`M${p.map((q) => q.join(' ')).join('L')}Z`} />)}
       {cut && <path className="extent" d={`M${cut.x} -.6h${cut.w}M-.6 ${cut.y}v${cut.h}`} />}
       {regmarks && <g className="regs"><rect x={i} y={i} width={REG.square} height={REG.square} /><path fill="none" stroke="#000" strokeWidth={REG.line} d={`M${W - i - a} ${i}H${W - i}V${i + a}M${i} ${h - i - a}V${h - i}H${i + a}`} />
@@ -394,8 +394,8 @@ export function Canvas({ plan }: { plan: Plan | null }) {
         <Mat doc={doc} design={design} dense={view.k >= 2} cut={design ? null : plan?.bounds ?? null} />
         {!design && u.photo && u.photo.h === MATS[doc.job.mat].h && !doc.job.regmarks && doc.job.scrap && <g className="mat-photo">
           <image href={u.photo.url} width={u.photo.w} height={u.photo.h} preserveAspectRatio="none" />
-          {u.photo.pieces.map((b, i) => <g key={i}><rect {...rectOf(b)} vectorEffect="non-scaling-stroke" /><text x={b.x + 3} y={b.y + 18 * px} fontSize={16 * px}>{i + 1}</text></g>)}
-          <rect {...rectOf(doc.job.scrap)} className="on" vectorEffect="non-scaling-stroke" />
+          {u.photo.pieces.map((b, i) => <g key={i}>{b.shape ? <path d={ringsPath(b.shape)} vectorEffect="non-scaling-stroke" /> : <rect {...rectOf(b)} vectorEffect="non-scaling-stroke" />}<text x={b.x + 3} y={b.y + 18 * px} fontSize={16 * px}>{i + 1}</text></g>)}
+          {doc.job.scrap.shape ? <path d={ringsPath(doc.job.scrap.shape)} className="on" vectorEffect="non-scaling-stroke" /> : <rect {...rectOf(doc.job.scrap)} className="on" vectorEffect="non-scaling-stroke" />}
         </g>}
         {design ? sorted.map(({ l, objs }) => objs.map((o) => <g key={o.id} transform={live && selSet.has(o.id) ? `matrix(${live.join(' ')})` : undefined}><Obj o={o} layer={l} k={view.k} dim={!!nodeObj && nodeObj.id !== o.id} /></g>))
           : <><g transform={doc.job.mirror ? `matrix(-1 0 0 1 ${doc.job.media.w} 0)` : undefined}>{sorted.filter(({ l }) => l.action === 'print').map(({ l, objs }) => objs.map((o) => <Obj key={o.id} o={o} layer={l} k={view.k} dim />))}</g>{parts && doc.objects.filter((o) => !parts.includes(o.id) && cuttableIds(doc).includes(o.id)).map((o) => <path key={o.id} className="left-out" transform={doc.job.mirror ? `matrix(-1 0 0 1 ${doc.job.media.w} 0)` : undefined} d={contoursToPath(objectContours(o))} vectorEffect="non-scaling-stroke" />)}{plan && <Toolpath plan={plan} sim={cutting ?? u.sim} k={view.k} />}{testing ? testCells.map((c) => <TestFigure key={`${c.row}-${c.col}`} x={c.x} y={c.y} cross={running === 'position'} label={testCells.length > 1 ? String(c.force) : ''} />) : u.placing === 'test' && <TestFigure x={u.testAt[0]} y={u.testAt[1]} area label="Test" />}</>}

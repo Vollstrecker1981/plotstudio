@@ -49,8 +49,8 @@ try {
   await btn('Folie suchen').click();
   await page.getByText('Erkannte Stücke, wähle eines:').waitFor();
   assert.equal(await page.locator('.scrap .chips button').count(), 2);
-  const num = async (l) => Number((await page.getByLabel(l).inputValue()).replace(',', '.'));
-  assert.ok((await num('Von links')) >= 30 && (await num('Von links')) <= 35 && (await num('Von oben')) >= 40 && (await num('Von oben')) <= 45, 'the larger piece is chosen');
+  assert.match(await page.locator('.scrap .chips button.on').innerText(), /^1: 9,\d × 7,\d cm$/, 'the larger piece is chosen');
+  await page.getByText('Klinge nutzt die ganze Form des Stücks.').waitFor();
   await btn('Motiv hineinsetzen').click();
   await page.waitForTimeout(300);
   await shot('21-foto-matte');

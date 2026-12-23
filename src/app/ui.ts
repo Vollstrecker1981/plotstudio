@@ -1,4 +1,4 @@
-import type { Box, Doc, Layer, Pt, ShapeParams } from '../core/types';
+import type { Box, Doc, Layer, Pt, Scrap, ShapeParams } from '../core/types';
 import type { Tried } from '../core/advice';
 import { selectionBox } from '../core/commands';
 import { translate } from '../core/geometry';
@@ -25,7 +25,7 @@ export interface UiState {
   /** Layer picked for the next run of a colour by colour job */
   colour: string | null;
   /** Flattened photo of the mat and the pieces of material found on it */
-  photo: { url: string; w: number; h: number; pieces: Box[] } | null;
+  photo: { url: string; w: number; h: number; pieces: Scrap[] } | null;
   /** Objects picked for a run of their own, null = the whole design */
   parts: string[] | null;
   tried: (Tried & { key: string })[];

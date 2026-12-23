@@ -17,6 +17,14 @@ import { TestCut } from './TestCut';
 const GROUPS: Record<Material['group'], () => string> = { custom: () => t('Eigene', 'Custom'), vinyl: () => t('Klebefolien', 'Adhesive vinyl'), htv: () => t('Textilfolien', 'Heat transfer'), paper: () => t('Papier und Karton', 'Paper and card'), special: () => t('Sonstiges', 'Other'), pen: () => t('Zeichnen', 'Drawing') };
 export const duration = (s: number) => (s < 60 ? t(`${Math.max(5, Math.round(s / 5) * 5)} s`, `${Math.max(5, Math.round(s / 5) * 5)} s`) : `${Math.round(s / 60)} min`);
 
+/** Mats and printers differ, so the start of the mark search can be moved by hand. */
+function Search() {
+  const s = app.use().config?.search ?? { x: 0, y: 0 }, set = (p: Partial<typeof s>) => void act('config', { search: { ...s, ...p } });
+  return <details open={!!(s.x || s.y)}><summary>{t('Marken werden nicht gefunden?', 'Marks not found?')}</summary>
+    <p className="note">{t('Beobachte den Lichtpunkt am Anfang der Suche. Er soll knapp links über dem schwarzen Quadrat starten, auf dem Papier. Liegt er zu weit links, erhöhe „Nach rechts“.', 'Watch the light spot when the search begins. It should start just above and left of the black square, on the paper. If it is too far left, raise “To the right”.')}</p>
+    <div className="row2"><Num label={t('Nach rechts', 'To the right')} value={s.x} min={-20} max={20} onChange={(x) => set({ x })} /><Num label={t('Nach unten', 'Down')} value={s.y} min={-20} max={20} onChange={(y) => set({ y })} /></div>
+  </details>;
+}
 /** Where the cut lies, so that a scrap of foil can be put in the right spot. Rounded outwards. */
 const position = (b: NonNullable<Plan['bounds']>) => {
   const cm = (v: number) => (v / 10).toFixed(1).replace('.', t(',', '.')), lo = (v: number) => cm(Math.floor(v)), hi = (v: number) => cm(Math.ceil(v));
@@ -76,7 +84,7 @@ export function CutPanel({ plan, issues, colour }: { plan: Plan; issues: Issue[]
           <Toggle label={t('Entgitterrahmen', 'Weeding box')} hint={t('Rahmen um das Motiv, erleichtert das Abziehen', 'A frame that makes peeling easier')} checked={job.weedBox} onChange={(weedBox) => setJob({ weedBox })} />
           {job.weedBox && <div className="row2 sub"><Num label={t('Rand', 'Margin')} value={job.weedMargin} min={0} max={100} onChange={(weedMargin) => setJob({ weedMargin })} /><Num label={t('Hilfsschnitte alle', 'Helper cuts every')} value={job.weedLines} min={0} max={500} step={5} onChange={(weedLines) => setJob({ weedLines })} /></div>}
           <Toggle label={t('Passermarken', 'Registration marks')} hint={t('Erst drucken, dann entlang des Drucks schneiden', 'Print first, then cut along the print')} checked={job.regmarks} onChange={(regmarks) => setJob({ regmarks })} />
-          {job.regmarks && <div className="sub"><button type="button" onClick={() => open('/print')}><Printer />{t('Druckbogen drucken', 'Print the sheet')}</button><p className="note">{t('Drucke mit 100 % Größe, ohne „An Seite anpassen“. Das schwarze Quadrat gehört auf der Matte nach oben links.', 'Print at 100% scale without “fit to page”. The black square goes to the top left of the mat.')}</p>{job.mirror && <p className="note">{t('Der Druck ist schon gespiegelt. Schalte das Spiegeln im Druckertreiber aus.', 'The print is already mirrored. Turn mirroring off in the printer driver.')}</p>}</div>}
+          {job.regmarks && <div className="sub"><button type="button" onClick={() => open('/print')}><Printer />{t('Druckbogen drucken', 'Print the sheet')}</button><p className="note">{t('Drucke mit 100 % Größe, ohne „An Seite anpassen“. Das schwarze Quadrat gehört auf der Matte nach oben links.', 'Print at 100% scale without “fit to page”. The black square goes to the top left of the mat.')}</p>{job.mirror && <p className="note">{t('Der Druck ist schon gespiegelt. Schalte das Spiegeln im Druckertreiber aus.', 'The print is already mirrored. Turn mirroring off in the printer driver.')}</p>}<Search /></div>}
         </section>
         <section>
           <header><h3>{t('Prüfung', 'Check')}</h3></header>

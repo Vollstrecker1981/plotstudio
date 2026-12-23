@@ -31,6 +31,8 @@ export interface Config {
   theme: 'light' | 'dark' | null;
   /** Position correction in mm, found with the measuring cross */
   offset: { x: number; y: number };
+  /** Where the search for registration marks starts, relative to the usual spot */
+  search: { x: number; y: number };
   /** Paired cutter to use while none is connected by USB */
   bluetooth: BluetoothDevice | null;
 }
@@ -38,7 +40,7 @@ export const MAX_OFFSET = 20;
 export interface CutRequest { id: string; kind: 'cut' | TestKind; by: string; at?: Pt; layer?: string; ids?: string[] }
 export interface ImportOptions { layerMode?: 'single' | 'colors'; trace?: Omit<TraceOptions, 'width'>; asImage?: boolean; width?: number; /** With asImage: cut line around the picture at this distance in mm */ border?: number }
 
-const DEFAULTS: Config = { custom: [], simulator: false, aiCut: 'ask', lang: null, theme: null, offset: { x: 0, y: 0 }, bluetooth: null };
+const DEFAULTS: Config = { custom: [], simulator: false, aiCut: 'ask', lang: null, theme: null, offset: { x: 0, y: 0 }, search: { x: 0, y: 0 }, bluetooth: null };
 const readJson = <T,>(f: string): T | null => { try { return JSON.parse(readFileSync(f, 'utf8')) as T; } catch { return null; } };
 function writeJson(dir: string, name: string, data: unknown) {
   mkdirSync(dir, { recursive: true, mode: 0o700 });
@@ -123,8 +125,8 @@ export class Engine extends EventEmitter {
   /** USB comes first, Bluetooth only fills in. */
   private source = () => (this.config.simulator ? simulatorSource() : async () => (await findDevice()) ?? (this.config.bluetooth ? openBluetooth(this.config.bluetooth) : null));
   setConfig(p: Partial<Config>) {
-    const sim = this.config.simulator, o = p.offset;
-    if (o && ![o.x, o.y].every((v) => Number.isFinite(v) && Math.abs(v) <= MAX_OFFSET)) throw new CommandError('Ungültige Korrektur / invalid correction');
+    const sim = this.config.simulator;
+    for (const o of [p.offset, p.search]) if (o && ![o.x, o.y].every((v) => Number.isFinite(v) && Math.abs(v) <= MAX_OFFSET)) throw new CommandError('Ungültige Korrektur / invalid correction');
     if (p.simulator !== undefined && p.simulator !== sim && this.machine.busy) throw new Error('Während des Schneidens nicht möglich / not possible while cutting');
     const bt = p.bluetooth !== undefined && p.bluetooth?.address !== this.config.bluetooth?.address;
     if (p.bluetooth && !(isAddress(p.bluetooth.address) && typeof p.bluetooth.name === 'string')) throw new CommandError('Ungültige Bluetooth-Adresse / invalid Bluetooth address');
@@ -210,7 +212,9 @@ export class Engine extends EventEmitter {
   }
   check(layer?: string, ids?: string[]) { return preflight(forRun(this.doc, layer, ids), this.config.custom, this.machine.state.tool, this.config.offset); }
   plan(layer?: string, ids?: string[]) { return buildPlan(forRun(this.doc, layer, ids), this.config.custom); }
-  gpgl() { return planToGpgl(shiftPlan(this.plan(), this.config.offset)); }
+  /** The sensor sits on the same carriage as the blade, so the position correction holds for it as well. */
+  private get search() { const { offset: o, search: s } = this.config; return { x: o.x + s.x, y: o.y + s.y }; }
+  gpgl() { return planToGpgl(shiftPlan(this.plan(), this.config.offset), this.search); }
 
   /** Starts in the background; progress arrives through the machine state. */
   cut(kind: CutRequest['kind'] = 'cut', at?: Pt, layer?: string, ids?: string[]) {
@@ -235,7 +239,7 @@ export class Engine extends EventEmitter {
     if (state.kind === null) throw new Error('Keine Maschine verbunden / no machine connected');
     if (state.status === 'unloaded') throw new Error('Bitte erst Material einlegen / load material first');
     this.running = kind; this.runLayer = layer; this.runParts = ids;
-    this.machine.run(shiftPlan(plan, this.config.offset)).then(() => {
+    this.machine.run(shiftPlan(plan, this.config.offset), this.search).then(() => {
       if (layer && !ids && this.machine.job.phase === 'done' && !this.cutLayers.includes(layer)) { this.cutLayers = [...this.cutLayers, layer]; this.emit('machine'); }
     }).catch((e: Error) => console.error('cut:', e.message));
   }
@@ -269,10 +273,11 @@ export class Engine extends EventEmitter {
   async close() { this.flush(); this.answer?.(false); await this.machine.stop(); }
 }
 
+const isShape = (s: unknown) => Array.isArray(s) && s.length > 0 && s.length <= 200 && s.every((r) => Array.isArray(r) && r.length > 2 && r.length <= 5000 && r.every((p) => Array.isArray(p) && p.length === 2 && p.every(Number.isFinite)));
 export function isDoc(d: unknown): d is Doc {
   const x = d as Doc;
   return !!x && x.version === 1 && Array.isArray(x.layers) && x.layers.length > 0 && Array.isArray(x.objects) && !!x.job?.media
-    && (!x.job.scrap || [x.job.scrap.x, x.job.scrap.y, x.job.scrap.w, x.job.scrap.h].every((v) => Number.isFinite(v) && v >= 0))
+    && (!x.job.scrap || [x.job.scrap.x, x.job.scrap.y, x.job.scrap.w, x.job.scrap.h].every((v) => Number.isFinite(v) && v >= 0) && (x.job.scrap.shape === undefined || isShape(x.job.scrap.shape)))
     && x.objects.every((o) => Array.isArray(o.matrix) && o.matrix.length === 6 && o.matrix.every(Number.isFinite) && Array.isArray(o.contours)
       // Pictures must travel inside the file; links could make the app fetch or read something else.
       && (o.type !== 'image' || /^data:image\/(png|jpeg);base64,/.test(o.image?.href)));

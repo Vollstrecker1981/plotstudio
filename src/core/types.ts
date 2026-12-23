@@ -76,6 +76,9 @@ export type DesignObject =
 
 export type MatKind = '12x12' | '12x24' | 'none';
 
+/** The box is a rectangle that lies on the material for sure; `shape` is the full outline (even-odd) if it is known. */
+export interface Scrap extends Box { shape?: Pt[][] }
+
 export interface JobSetup {
   materialId: string;
   /** Mirrors at cut time only; the design on screen stays readable */
@@ -96,7 +99,7 @@ export interface JobSetup {
   /** Crosses next to the design that show how the colours belong on top of each other */
   colorMarks?: boolean;
   /** A leftover piece of material, by its place on the mat as the machine sees it */
-  scrap?: Box | null;
+  scrap?: Scrap | null;
   overrides?: Partial<CutSettings>;
 }
 
