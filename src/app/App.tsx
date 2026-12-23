@@ -31,7 +31,7 @@ export function App() {
   const s = app.use(), u = ui.use(), { list } = toasts.use();
   const [over, setOver] = useState(false);
   const plan = useMemo(() => (s.doc && u.mode === 'cut' ? buildPlan(s.doc, s.config?.custom) : null), [s.doc, s.config?.custom, u.mode]);
-  const issues = useMemo(() => (s.doc && u.mode === 'cut' ? preflight(s.doc, s.config?.custom) : []), [s.doc, s.config?.custom, u.mode]);
+  const issues = useMemo(() => (s.doc && u.mode === 'cut' ? preflight(s.doc, s.config?.custom, s.machine.tool) : []), [s.doc, s.config?.custom, s.machine.tool, u.mode]);
   useShortcuts();
   useEffect(() => { document.documentElement.lang = lang(); document.documentElement.dataset.theme = s.config?.theme ?? ''; }, [s.config]);
   // Objects can vanish through undo or through an assistant; the selection must follow.
@@ -87,7 +87,7 @@ function Header() {
       <IconBtn label={t('Rückgängig', 'Undo')} keys="Strg+Z" disabled={!s.history.undo} onClick={() => void act('undo')}><Undo2 /></IconBtn>
       <IconBtn label={t('Wiederholen', 'Redo')} keys="Strg+Umschalt+Z" disabled={!s.history.redo} onClick={() => void act('redo')}><Redo2 /></IconBtn>
       <div className="modes" role="tablist">
-        <button type="button" role="tab" aria-selected={mode === 'design'} onClick={() => ui.set({ mode: 'design', playing: false, sim: null })}>{t('Gestalten', 'Design')}</button>
+        <button type="button" role="tab" aria-selected={mode === 'design'} onClick={() => ui.set({ mode: 'design', playing: false, sim: null, placing: false })}>{t('Gestalten', 'Design')}</button>
         <button type="button" role="tab" aria-selected={mode === 'cut'} onClick={() => ui.set({ mode: 'cut', tool: 'select' })}>{t('Schneiden', 'Cut')}</button>
       </div>
       <span className="grow" />

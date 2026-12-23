@@ -115,7 +115,7 @@ export async function startServer(engine: Engine, wanted = DEFAULT_PORT): Promis
       case 'saved': return engine.markSaved();
       case 'import': { const { name, data, options } = p as { name: string; data: string; options?: ImportOptions }; return engine.importFile(name, Buffer.from(data, 'base64'), options); }
       case 'export': return (p as { format: string }).format === 'gpgl' ? engine.gpgl() : exportSvg(engine.doc);
-      case 'cut': return engine.cut((p as { kind: CutRequest['kind'] }).kind);
+      case 'cut': { const { kind, at } = p as { kind: CutRequest['kind']; at?: [number, number] }; return engine.cut(kind, at); }
       case 'cancel': return engine.machine.cancel();
       case 'pause': return engine.machine.pause();
       case 'resume': return engine.machine.resume();

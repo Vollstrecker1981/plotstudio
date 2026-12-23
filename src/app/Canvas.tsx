@@ -9,6 +9,7 @@ import { activeLayer, expandGroups, run, select, ui } from './ui';
 
 const RULER = 22;
 type Drag =
+  | { kind: 'test'; dx: number; dy: number }
   | { kind: 'pan'; px: number; py: number; vx: number; vy: number }
   | { kind: 'marquee'; from: Pt; to: Pt; add: string[] }
   | { kind: 'move'; from: Pt; m: Matrix; box: Box; moved: boolean; guides: { x?: number; y?: number }; clicked: string }
@@ -91,6 +92,17 @@ function Rulers({ w, h, view }: { w: number; h: number; view: { x: number; y: nu
   );
 }
 
+/** Where a test figure is or will be cut; the dashed area is what a comparison needs. */
+function TestFigure({ x, y, label, area }: { x: number; y: number; label: string; area?: boolean }) {
+  return (
+    <g className="test-figure" transform={`translate(${x} ${y})`}>
+      {area && <rect className="area" width={52} height={38} vectorEffect="non-scaling-stroke" />}
+      <path d="M0 0h10v10h-10ZM5 2.5 7.5 7.5H2.5Z" vectorEffect="non-scaling-stroke" />
+      {label && <text x={5} y={-1} textAnchor="middle">{label}</text>}
+    </g>
+  );
+}
+
 /** Tool path as the machine will drive it, revealed up to `sim`. */
 function Toolpath({ plan, sim, k }: { plan: Plan; sim: number | null; k: number }) {
   const list = useMemo(() => {
@@ -124,7 +136,8 @@ function Toolpath({ plan, sim, k }: { plan: Plan; sim: number | null; k: number 
 }
 
 export function Canvas({ plan }: { plan: Plan | null }) {
-  const { doc: d0, job, running } = app.use(), doc = d0!, u = ui.use(), { view, sel, tool, mode } = u;
+  const { doc: d0, job, running, testCells } = app.use(), doc = d0!, u = ui.use(), { view, sel, tool, mode } = u;
+  const testing = running !== 'cut' && job.phase !== 'idle' && testCells.length > 0;
   const cutting = running === 'cut' && ['running', 'paused', 'toolchange'].includes(job.phase) ? job.progress : null;
   const ref = useRef<SVGSVGElement>(null), [size, setSize] = useState({ w: 800, h: 600 });
   const [drag, setDrag] = useState<Drag | null>(null), [space, setSpace] = useState(false);
@@ -212,10 +225,16 @@ export function Canvas({ plan }: { plan: Plan | null }) {
     return { dx, dy, guides };
   };
 
+  const placeTest = (x: number, y: number) => { const { w, h } = doc.job.media, c = (v: number, hi: number) => Math.round(Math.max(0, Math.min(Math.max(0, hi - 10), v))); ui.set({ testAt: [c(x, w), c(y, h)] }); };
   const onDown = async (e: PE<SVGSVGElement>) => {
     if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
     const p = at(e), el = e.target as Element;
     pressed.current = el;
+    if (!design && u.placing && e.button === 0 && !space) {
+      const [x, y] = u.testAt, inside = p[0] >= x && p[0] <= x + 10 && p[1] >= y && p[1] <= y + 10, dx = inside ? p[0] - x : 5, dy = inside ? p[1] - y : 5;
+      grab(e); setDrag({ kind: 'test', dx, dy }); placeTest(p[0] - dx, p[1] - dy);
+      return;
+    }
     if (e.button === 1 || space || (!design && e.button === 0)) { grab(e); e.preventDefault(); setDrag({ kind: 'pan', px: e.clientX, py: e.clientY, vx: view.x, vy: view.y }); return; }
     if (e.button !== 0) return;
     const l = lastDown.current;
@@ -265,6 +284,7 @@ export function Canvas({ plan }: { plan: Plan | null }) {
     if (pen) setHover(p);
     if (!drag) return;
     switch (drag.kind) {
+      case 'test': placeTest(at(e)[0] - drag.dx, at(e)[1] - drag.dy); break;
       case 'pan': ui.set({ view: { ...view, x: drag.vx - (e.clientX - drag.px) / view.k, y: drag.vy - (e.clientY - drag.py) / view.k } }); break;
       case 'marquee': setDrag({ ...drag, to: p }); break;
       case 'move': {
@@ -347,12 +367,12 @@ export function Canvas({ plan }: { plan: Plan | null }) {
   const hud = drag?.kind === 'rotate' ? `${drag.deg.toFixed(1)}°` : drag?.kind === 'scale' ? `${(box!.w * drag.m[0]).toFixed(1)} × ${(box!.h * drag.m[3]).toFixed(1)} mm` : drag?.kind === 'move' && drag.moved ? `${(box!.x + drag.m[4]).toFixed(1)} · ${(box!.y + drag.m[5]).toFixed(1)} mm` : null;
 
   return (
-    <svg ref={ref} className={`canvas tool-${space || !design ? 'pan' : tool === 'select' || tool === 'nodes' ? 'select' : 'draw'}`} role="application" aria-label={t('Arbeitsfläche', 'Canvas')}
+    <svg ref={ref} className={`canvas tool-${!design && u.placing && !space ? 'draw' : space || !design ? 'pan' : tool === 'select' || tool === 'nodes' ? 'select' : 'draw'}`} role="application" aria-label={t('Arbeitsfläche', 'Canvas')}
       onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={() => setDrag(null)}>
       <g transform={`scale(${view.k}) translate(${-view.x} ${-view.y})`}>
         <Mat doc={doc} dense={view.k >= 2} cut={design ? null : plan?.bounds ?? null} />
         {design ? sorted.map(({ l, objs }) => objs.map((o) => <g key={o.id} transform={live && selSet.has(o.id) ? `matrix(${live.join(' ')})` : undefined}><Obj o={o} layer={l} k={view.k} dim={!!nodeObj && nodeObj.id !== o.id} /></g>))
-          : <>{sorted.filter(({ l }) => l.action === 'print').map(({ l, objs }) => objs.map((o) => <Obj key={o.id} o={o} layer={l} k={view.k} dim />))}{plan && <Toolpath plan={plan} sim={cutting ?? u.sim} k={view.k} />}</>}
+          : <>{sorted.filter(({ l }) => l.action === 'print').map(({ l, objs }) => objs.map((o) => <Obj key={o.id} o={o} layer={l} k={view.k} dim />))}{plan && <Toolpath plan={plan} sim={cutting ?? u.sim} k={view.k} />}{testing ? testCells.map((c) => <TestFigure key={`${c.row}-${c.col}`} x={c.x} y={c.y} label={testCells.length > 1 ? String(c.force) : ''} />) : u.placing && <TestFigure x={u.testAt[0]} y={u.testAt[1]} area label="Test" />}</>}
         {drag?.kind === 'shape' && drag.shape && <path d={contoursToPath(shapeContours(drag.shape))} transform={`matrix(${drag.m.join(' ')})`} className="preview" vectorEffect="non-scaling-stroke" />}
         {drag?.kind === 'marquee' && <rect className="marquee" x={Math.min(drag.from[0], drag.to[0])} y={Math.min(drag.from[1], drag.to[1])} width={Math.abs(drag.to[0] - drag.from[0])} height={Math.abs(drag.to[1] - drag.from[1])} vectorEffect="non-scaling-stroke" />}
         {drag?.kind === 'move' && drag.guides.x !== undefined && <path className="guide" d={`M${drag.guides.x} -2000V12000`} vectorEffect="non-scaling-stroke" />}

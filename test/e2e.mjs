@@ -77,10 +77,10 @@ try {
   await page.getByText(/Der Schnitt liegt [\d,]+ bis [\d,]+ cm von links/).waitFor();
   assert.ok((await page.locator('.rim text').count()) > 80, 'the mat rim is numbered');
   await shot('4-schneiden');
-  const go = btn('Jetzt schneiden');
+  const go = btn('Schnitt simulieren');
   await page.waitForFunction(() => !document.querySelector('.go')?.disabled);
   await go.click();
-  await page.getByText('Schneidet', { exact: true }).waitFor();
+  await page.getByText('Simuliert', { exact: true }).waitFor();
   await shot('5-laeuft');
   await btn('Anhalten').click();
   await btn('Weiter').waitFor();
@@ -89,12 +89,36 @@ try {
   await btn('Schließen').click();
 
   // Material comparison
-  await btn('Einstellungen vergleichen').click();
+  await btn('Grob vergleichen').click();
   await page.getByText('Welches Kästchen').waitFor({ timeout: 60000 });
   await page.locator('.matrix button').first().scrollIntoViewIfNeeded();
   await page.locator('.matrix button').nth(1).click();
   await shot('6-vergleich');
-  await btn('Schließen').click();
+  await btn('Weiter testen').click();
+
+  // A single test: choose a spot, judge it, take over the advice, save the result as a material
+  await btn('Stelle wählen').waitFor();
+  const field = await page.locator('.canvas').boundingBox();
+  await page.mouse.click(field.x + field.width / 2 + 40, field.y + field.height - 130);
+  const spot = await page.locator('.test-figure').getAttribute('transform');
+  assert.notEqual(spot, 'translate(5 5)');
+  await page.getByText(/^Schneidet bei [\d,]+ cm von links/).waitFor();
+  await shot('6b-stelle');
+  await btn('Ein Kästchen').click();
+  await page.getByRole('button', { name: /^Nicht ganz durch/ }).click({ timeout: 30000 });
+  const take = page.getByRole('button', { name: /^Kraft \d+ übernehmen/ }), force = Number(/\d+/.exec(await take.innerText())[0]);
+  await shot('6c-rat');
+  await take.click();
+  await page.waitForTimeout(400);
+  assert.equal(await page.getByRole('slider', { name: /^Kraft/ }).inputValue(), String(force));
+  assert.notEqual(await page.locator('.test-figure').getAttribute('transform'), spot, 'the next test goes to a fresh spot');
+  await btn('Ein Kästchen').click();
+  await page.getByRole('button', { name: /^Sauber/ }).click({ timeout: 30000 });
+  await btn('Als Material speichern').click();
+  await page.getByLabel('Name des Materials').fill('Meine Folie');
+  await btn('Speichern').click();
+  await page.getByText('„Meine Folie“ gespeichert').waitFor();
+  assert.equal(await page.getByLabel('Material', { exact: true }).locator('option:checked').innerText(), 'Meine Folie');
 
   // Tracing a picture
   await page.getByRole('tab', { name: 'Gestalten' }).click();

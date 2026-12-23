@@ -32,7 +32,8 @@ Aus dem Quellcode: `"command": "node", "args": ["/pfad/zu/klinge/dist/engine/mcp
 | `combine`, `offset_outline`, `arrange` | Verschmelzen, Konturen, Ausrichten, Raster, Platz sparen |
 | `set_layer` | Ebenen und ihre Aktion |
 | `check_job` | Prüfung samt Reparaturen und Zeitschätzung |
-| `test_cut`, `start_cut` | Schneiden, **nach Bestätigung im Fenster** |
+| `test_cut`, `start_cut` | Schneiden, **nach Bestätigung im Fenster**. Der Testschnitt geht einzeln, grob oder fein vergleichend und an jeder Stelle |
+| `test_advice` | Nächste Werte aus dem Ergebnis eines Testschnitts vorschlagen |
 | `machine_status`, `control_job` | Zustand, Anhalten, Abbrechen |
 | `project_file`, `undo` | Speichern, Exportieren, Öffnen, Rückgängig |
 

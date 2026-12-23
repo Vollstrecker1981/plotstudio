@@ -84,6 +84,7 @@ export function RequestDialog({ request }: { request: CutRequest }) {
   const { doc, machine } = app.use(), answer = (ok: boolean) => void act('answer', { id: request.id, ok });
   return (
     <Dialog tone="cut" title={request.kind === 'cut' ? t(`„${request.by}“ möchte jetzt schneiden`, `“${request.by}” wants to cut now`) : t(`„${request.by}“ möchte einen Testschnitt machen`, `“${request.by}” wants to make a test cut`)} onClose={() => answer(false)} actions={<><button type="button" onClick={() => answer(false)}>{t('Nicht schneiden', 'Do not cut')}</button><button type="button" className="go" onClick={() => answer(true)}>{t('Schneiden', 'Cut')}</button></>}>
+      {request.kind !== 'cut' && <p>{t(`Der Test beginnt ${((request.at?.[0] ?? 5) / 10).toLocaleString('de')} cm von links und ${((request.at?.[1] ?? 5) / 10).toLocaleString('de')} cm von oben und braucht ${{ test: '1 × 1', matrix: '5,2 × 3,8', fine: '3,8 × 2,4' }[request.kind]} cm.`, `The test starts ${(request.at?.[0] ?? 5) / 10} cm from the left and ${(request.at?.[1] ?? 5) / 10} cm from the top and needs ${{ test: '1 × 1', matrix: '5.2 × 3.8', fine: '3.8 × 2.4' }[request.kind]} cm.`)}</p>}
       <p>{t(`Projekt „${doc?.name}“ auf ${machine.model || 'der Cameo'}. Prüfe, ob das richtige Material eingelegt ist und nichts im Weg liegt.`, `Project “${doc?.name}” on ${machine.model || 'the Cameo'}. Make sure the right material is loaded and nothing is in the way.`)}</p>
     </Dialog>
   );

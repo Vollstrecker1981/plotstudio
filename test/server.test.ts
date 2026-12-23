@@ -264,6 +264,21 @@ describe('server and MCP', () => {
       await until(() => engine.machine.job.phase === 'done');
       expect(sim.log).toMatch(/\x03D\d/);
     });
+    it('a test cut goes to the chosen spot and leads to advice', async () => {
+      const r = call('test_cut', { mode: 'fine', x: 40, y: 50 });
+      await until(() => !!engine.request);
+      expect(engine.request).toMatchObject({ kind: 'fine', at: [40, 50] });
+      engine.answerRequest(engine.request!.id, true);
+      expect((await r).isError).toBeFalsy();
+      expect(engine.testCells.map((c) => c.force)).toHaveLength(6);
+      expect(engine.testCells[0]).toMatchObject({ x: 40, y: 50 });
+      await until(() => engine.machine.job.phase === 'done');
+      expect(() => engine.cut('matrix', [300, 300])).toThrow(/does not fit/);
+      expect(() => engine.cut('test', ['x', null] as never)).toThrow(/does not fit/);
+      const before = engine.revision, a = await ok('test_advice', { outcome: 'partial' });
+      expect(a.change.force).toBeGreaterThan(a.current.force);
+      expect(engine.revision).toBe(before);
+    });
     it('aiCut never blocks', async () => {
       send('config', { aiCut: 'never' });
       await until(() => engine.config.aiCut === 'never');

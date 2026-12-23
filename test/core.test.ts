@@ -1,3 +1,6 @@
+import { advise, type Outcome, type Tried } from '../src/core/advice';
+import { MATERIALS } from '../src/core/materials';
+import { preflight } from '../src/core/preflight';
 import { describe, expect, it } from 'vitest';
 import { fitContour, flatten, parsePath, polyArea, polyLength, polyToContour, simplify, insideRings } from '../src/core/geometry';
 import { booleanOp, booleanRings, offsetContours, ringsArea, weldNonZero } from '../src/core/boolean';
@@ -191,7 +194,7 @@ describe('plan', () => {
   });
   it('builds a force x speed test matrix with distinct cells', () => {
     for (const force of [1, 10, 33]) for (const speed of [1, 5, 30]) {
-      const { cells, plan } = buildTestPlan(doc([], { overrides: { force, speed } }), [], true);
+      const { cells, plan } = buildTestPlan(doc([], { overrides: { force, speed } }), [], 'matrix');
       expect(plan.steps).toHaveLength(cells.length);
       expect(new Set(cells.map((c) => `${c.force}/${c.speed}`)).size).toBe(cells.length);
       expect(new Set(cells.map((c) => `${c.x}/${c.y}`)).size).toBe(cells.length);
@@ -202,7 +205,51 @@ describe('plan', () => {
         expect(c.speed).toBeLessThanOrEqual(30);
       }
     }
-    expect(buildTestPlan(doc([]), [], false).cells).toHaveLength(1);
+    expect(buildTestPlan(doc([]), [], 'test').cells).toHaveLength(1);
+  });
+});
+
+describe('test cut help', () => {
+  const vinyl = MATERIALS.find((m) => m.id === 'vinyl-gloss')!.settings;
+  it('fine comparison steps by one and stays in range', () => {
+    for (const [force, want] of [[1, 1], [10, 8], [33, 28]]) {
+      const { cells } = buildTestPlan(doc([], { overrides: { force } }), [], 'fine', [20, 30]);
+      expect(cells.map((c) => c.force)).toEqual([0, 1, 2, 3, 4, 5].map((i) => want + i));
+      expect(cells.some((c) => c.force === force)).toBe(true);
+      expect([cells[0].x, cells[0].y]).toEqual([20, 30]);
+    }
+  });
+  it('narrows the force down between too little and too much', () => {
+    // What happened on the first real Cameo 4: 10 was too little, 13 scored the backing
+    expect(advise('deep', { ...vinyl, force: 13 }, [{ force: 10, outcome: 'partial' }]).change).toEqual({ force: 12 });
+    expect(advise('partial', { ...vinyl, force: 11 }, [{ force: 12, outcome: 'deep' }]).change).toMatchObject({ force: 11, speed: 3 });
+    expect(advise('clean', vinyl).change).toBeUndefined();
+    expect(advise('none', vinyl).change).toEqual({ force: 14, depth: 2 });
+    expect(advise('none', vinyl, [], true).change).toEqual({ force: 14 });
+    expect(advise('partial', { ...vinyl, force: 33 }).change).toEqual({ passes: 2 });
+    expect(advise('deep', { ...vinyl, force: 1 }).change).toEqual({ depth: 0 });
+    // Contradiction: the latest result wins
+    expect(advise('partial', { ...vinyl, force: 14 }, [{ force: 12, outcome: 'deep' }]).change).toEqual({ force: 16 });
+  });
+  it('finds every reachable force without repeating a failed one', () => {
+    for (let good = 1; good <= 33; good++) for (const start of [1, 5, 10, 20, 33]) {
+      const tried: Tried[] = [];
+      let force = start, n = 0;
+      while (force !== good) {
+        const o: Outcome = force < good ? 'partial' : 'deep', next = advise(o, { ...vinyl, force }, tried).change?.force;
+        tried.push({ force, outcome: o });
+        expect(next, `${start} -> ${good}, tried ${tried.map((x) => x.force)}`).toBeDefined();
+        expect(tried.some((x) => x.force === next)).toBe(false);
+        force = next!;
+        expect(++n).toBeLessThan(25);
+      }
+    }
+  });
+  it('warns about an empty holder and explains the ratchet blade', () => {
+    const o = obj('a', 'c', rectD(20, 20, 30, 30)), ids = (tool: string | null) => preflight(doc([o]), [], tool).map((i) => i.id);
+    expect(ids('empty')).toContain('holder-empty');
+    expect(ids('ratchet')).toContain('ratchet');
+    for (const tool of [null, 'autoblade']) expect(ids(tool)).not.toEqual(expect.arrayContaining(['holder-empty']));
   });
 });
 

@@ -30,7 +30,9 @@ Ein kleiner Dienst auf dem eigenen Rechner besitzt das Dokument und die Maschine
 **0.1 (jetzt):** alles aus dem README, geprüft mit der virtuellen Cameo.
 
 **0.2: Erprobung an der echten Cameo 4**
-- [ ] Verbindung, Laden, Testschnitt, Abbruch
+- [x] Verbindung, Laden, Testschnitt, Schnitt per KI
+- [x] Testschnitt-Hilfe: Ergebnis beurteilen, nächste Werte, feiner Vergleich, freie Stelle
+- [ ] Pause, Abbruch, Wechsel zwischen Stift und Messer
 - [ ] Maße und Überschnitt nachmessen, Materialwerte berichtigen
 - [ ] Passermarken an einem Druck prüfen, Feinversatz einstellbar machen
 

@@ -16,7 +16,8 @@ export interface Issue {
   fix?: { label: { de: string; en: string }; commands: Command[] };
 }
 
-export function preflight(doc: Doc, custom: Material[] = []): Issue[] {
+/** `tool`: what the machine reports for holder 1, if a machine is connected */
+export function preflight(doc: Doc, custom: Material[] = [], tool: string | null = null): Issue[] {
   const out: Issue[] = [], { job } = doc, mat = findMaterial(job.materialId, custom);
   const plan = buildPlan(doc, custom);
   const active = new Map(doc.layers.filter((l) => l.visible && l.action !== 'print').map((l) => [l.id, l]));
@@ -98,6 +99,8 @@ export function preflight(doc: Doc, custom: Material[] = []): Issue[] {
     const s = layerSettings(doc, l, custom);
     if (s.force > 33 || s.force < 1 || s.speed < 1 || s.speed > 30 || (s.depth !== null && (s.depth < 0 || s.depth > 10))) out.push({ id: `range-${l.id}`, level: 'error', text: { de: `Ebene „${l.name}“: Kraft 1–33, Tempo 1–30 und Tiefe 0–10 sind erlaubt.`, en: `Layer “${l.name}”: force must be 1–33, speed 1–30 and depth 0–10.` } });
   }
+  if (plan.steps[0].kind === 'blade' && tool === 'empty') out.push({ id: 'holder-empty', level: 'warning', text: { de: 'Die Cameo meldet, dass Halter 1 leer ist. Setz das Messer links bis zum Anschlag ein und verriegle es.', en: 'The Cameo reports that holder 1 is empty. Push the blade all the way into the left holder and lock it.' } });
+  if (plan.steps.some((s) => s.kind === 'blade') && tool === 'ratchet') out.push({ id: 'ratchet', level: 'info', text: { de: 'Ratschenmesser erkannt: Stell die Tiefe am Messer selbst ein, der Regler für die Messertiefe wirkt hier nicht.', en: 'Ratchet blade detected: set the depth on the blade itself, the blade depth slider has no effect.' } });
   if (new Set(plan.steps.map((s) => s.kind)).size > 1) out.push({ id: 'toolchange', level: 'info', text: { de: 'Der Auftrag nutzt Stift und Messer. Klinge hält zwischendurch an, damit du wechseln kannst.', en: 'This job uses pen and blade. Klinge pauses in between so you can swap them.' } });
   if (job.mat === 'none' && job.media.w < MACHINE_WIDTH - 60) out.push({ id: 'narrow', level: 'info', text: { de: 'Schmales Material ohne Matte: Prüfe, ob beide Andruckrollen das Material greifen.', en: 'Narrow material without a mat: make sure both pinch rollers grip it.' } });
   return out.sort((a, b) => 'ewi'.indexOf(a.level[0]) - 'ewi'.indexOf(b.level[0]));

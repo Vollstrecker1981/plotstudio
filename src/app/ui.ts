@@ -1,4 +1,5 @@
-import type { ShapeParams } from '../core/types';
+import type { Pt, ShapeParams } from '../core/types';
+import type { Tried } from '../core/advice';
 import { selectionBox } from '../core/commands';
 import { translate } from '../core/geometry';
 import { app, createStore, dispatch, download } from './api';
@@ -16,8 +17,13 @@ export interface UiState {
   playing: boolean;
   dialog: null | 'settings' | { file: File };
   focusText: number;
+  /** Top left corner of the next test cut */
+  testAt: Pt;
+  /** The spot for the test cut is being chosen on the canvas */
+  placing: boolean;
+  tried: (Tried & { key: string })[];
 }
-export const ui = createStore<UiState>({ mode: 'design', tool: 'select', sel: [], layer: null, view: { x: -20, y: -20, k: 2 }, fit: 0, sim: null, playing: false, dialog: null, focusText: 0 });
+export const ui = createStore<UiState>({ mode: 'design', tool: 'select', sel: [], layer: null, view: { x: -20, y: -20, k: 2 }, fit: 0, sim: null, playing: false, dialog: null, focusText: 0, testAt: [5, 5], placing: false, tried: [] });
 
 /** Selecting one member of a group selects all of it. */
 export function expandGroups(ids: string[]): string[] {

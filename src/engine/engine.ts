@@ -3,10 +3,10 @@ import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import jpeg from 'jpeg-js';
 import { PNG } from 'pngjs';
-import type { Doc } from '../core/types';
+import type { Doc, Pt } from '../core/types';
 import { applyCommand, emptyDoc, newId, CommandError, type Command, type NewObject } from '../core/commands';
 import { boxOfContours, mul, translate, unionBox } from '../core/geometry';
-import { buildPlan, buildTestPlan, type TestCell } from '../core/plan';
+import { buildPlan, buildTestPlan, type TestCell, type TestKind } from '../core/plan';
 import { planToGpgl } from '../core/gpgl';
 import { preflight } from '../core/preflight';
 import type { Material } from '../core/materials';
@@ -26,7 +26,7 @@ export interface Config {
   lang: 'de' | 'en' | null;
   theme: 'light' | 'dark' | null;
 }
-export interface CutRequest { id: string; kind: 'cut' | 'test' | 'matrix'; by: string }
+export interface CutRequest { id: string; kind: 'cut' | TestKind; by: string; at?: Pt }
 export interface ImportOptions { layerMode?: 'single' | 'colors'; trace?: Omit<TraceOptions, 'width'>; asImage?: boolean; width?: number }
 
 const DEFAULTS: Config = { custom: [], simulator: false, aiCut: 'ask', lang: null, theme: null };
@@ -161,21 +161,23 @@ export class Engine extends EventEmitter {
     return r.created;
   }
 
-  check() { return preflight(this.doc, this.config.custom); }
+  check() { return preflight(this.doc, this.config.custom, this.machine.state.tool); }
   plan() { return buildPlan(this.doc, this.config.custom); }
   gpgl() { return planToGpgl(this.plan()); }
 
   /** Starts in the background; progress arrives through the machine state. */
-  cut(kind: CutRequest['kind'] = 'cut') {
+  cut(kind: CutRequest['kind'] = 'cut', at: Pt = [5, 5]) {
     if (kind === 'cut') {
       const stop = this.check().find((i) => i.level === 'error');
       if (stop) throw new CommandError(`${stop.text.de} / ${stop.text.en}`);
       this.launch(this.plan(), kind);
       return;
     }
-    const { w, h } = this.doc.job.media, t = buildTestPlan(this.doc, this.config.custom, kind === 'matrix', [5, 5]);
+    const misfit = new CommandError('Der Test passt an dieser Stelle nicht auf das Material. Wähle eine andere Stelle. / the test does not fit on the material here, choose another spot');
+    if (at.length !== 2 || !at.every((v) => Number.isFinite(v) && v >= 0)) throw misfit;
+    const { w, h } = this.doc.job.media, t = buildTestPlan(this.doc, this.config.custom, kind, at);
     const b = t.plan.bounds!;
-    if (b.x + b.w > w || b.y + b.h > h) throw new CommandError('Das Material ist zu klein für den Test / the material is too small for the test');
+    if (b.x + b.w > w || b.y + b.h > h) throw misfit;
     this.testCells = t.cells;
     this.launch(t.plan, kind);
   }
@@ -189,14 +191,14 @@ export class Engine extends EventEmitter {
   }
 
   /** An AI client never moves the blade without a person saying yes, unless that person changed the setting. */
-  async requestCut(kind: CutRequest['kind'], by: string, timeoutMs = 120000): Promise<'started' | 'denied' | 'timeout'> {
+  async requestCut(kind: CutRequest['kind'], by: string, at?: Pt, timeoutMs = 120000): Promise<'started' | 'denied' | 'timeout'> {
     if (this.config.aiCut === 'never') throw new Error('Schneiden per KI ist in den Einstellungen gesperrt / cutting by AI is disabled in the settings');
     if (kind === 'cut') { const stop = this.check().find((i) => i.level === 'error'); if (stop) throw new CommandError(`${stop.text.de} / ${stop.text.en}`); }
     if (this.config.aiCut === 'ask') {
       if (!this.viewers) throw new Error('Kein Klinge-Fenster offen, das den Schnitt bestätigen könnte / no Klinge window is open to confirm the cut');
       if (this.request) throw new Error('Es wartet bereits eine Anfrage / another request is pending');
       const revision = this.revision;
-      this.request = { id: newId('r'), kind, by };
+      this.request = { id: newId('r'), kind, by, at };
       this.emit('machine');
       const r = await new Promise<boolean | null>((res) => {
         const t = setTimeout(() => res(null), timeoutMs);
@@ -209,7 +211,7 @@ export class Engine extends EventEmitter {
       // The person approved what was on screen, not whatever was changed since.
       if (revision !== this.revision) throw new Error('Der Entwurf wurde nach der Anfrage geändert / the design changed after the request');
     }
-    this.cut(kind);
+    this.cut(kind, at);
     return 'started';
   }
   answerRequest(id: string, ok: boolean) { if (this.request?.id === id) this.answer?.(ok); }

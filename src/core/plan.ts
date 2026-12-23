@@ -188,13 +188,17 @@ function testFigure(x: number, y: number, size = 10): Pt[][] {
   ];
 }
 export interface TestCell { row: number; col: number; force: number; speed: number; x: number; y: number; size: number }
-/** One figure, or a force × speed grid from which the best combination can be picked. */
-export function buildTestPlan(doc: Doc, custom: Material[], matrix: boolean, at: Pt = [10, 10]): { plan: Plan; cells: TestCell[] } {
+export type TestKind = 'test' | 'matrix' | 'fine';
+/** One figure, a coarse force × speed grid, or single steps of force around the current value. */
+export function buildTestPlan(doc: Doc, custom: Material[], kind: TestKind, at: Pt = [10, 10]): { plan: Plan; cells: TestCell[] } {
   const layer = doc.layers.find((l) => l.action === 'cut') ?? doc.layers[0];
   const base = layerSettings(doc, layer, custom), cells: TestCell[] = [];
   const clamp = (v: number, hi: number) => Math.max(1, Math.min(hi, Math.round(v)));
-  if (!matrix) cells.push({ row: 0, col: 0, force: base.force, speed: base.speed, x: at[0], y: at[1], size: 10 });
-  else {
+  if (kind === 'test') cells.push({ row: 0, col: 0, force: base.force, speed: base.speed, x: at[0], y: at[1], size: 10 });
+  else if (kind === 'fine') {
+    const from = Math.max(1, Math.min(28, base.force - 2));
+    for (let i = 0; i < 6; i++) cells.push({ row: Math.floor(i / 3), col: i % 3, force: from + i, speed: base.speed, x: at[0] + (i % 3) * 14, y: at[1] + Math.floor(i / 3) * 14, size: 10 });
+  } else {
     const df = Math.max(2, Math.round(base.force * 0.25)), sp = [...new Set([clamp(base.speed * 0.6, 30), base.speed, clamp(base.speed * 1.6, 30)])];
     const fo = [...new Set([-1, 0, 1, 2].map((k) => clamp(base.force + k * df, 33)))];
     sp.forEach((speed, row) => fo.forEach((force, col) => cells.push({ row, col, force, speed, x: at[0] + col * 14, y: at[1] + row * 14, size: 10 })));

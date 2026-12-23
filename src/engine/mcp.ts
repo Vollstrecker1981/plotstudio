@@ -1,3 +1,4 @@
+import { advise } from '../core/advice';
 import { VERSION } from '../version';
 import { readFileSync, statSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -8,7 +9,7 @@ import { z } from 'zod';
 import type { DesignObject, Layer, ShapeParams } from '../core/types';
 import { applyCommand, objectBox, selectionBox, type Command } from '../core/commands';
 import { rotateAbout, scaleAbout, translate, mul, parsePath, boxOfContours, IDENTITY } from '../core/geometry';
-import { MATERIALS } from '../core/materials';
+import { findMaterial, MATERIALS } from '../core/materials';
 import { MATS, layerSettings } from '../core/plan';
 import { exportSvg } from '../core/svg-export';
 import type { Engine } from './engine';
@@ -225,11 +226,19 @@ export function createMcpServer(engine: Engine): McpServer {
     });
   });
 
-  const cut = async (kind: 'cut' | 'test' | 'matrix') => {
-    const r = await engine.requestCut(kind, server.server.getClientVersion()?.name ?? 'KI');
+  const cut = async (kind: 'cut' | 'test' | 'matrix' | 'fine', at?: [number, number]) => {
+    const r = await engine.requestCut(kind, server.server.getClientVersion()?.name ?? 'KI', at);
     return text({ started: 'Confirmed by the person, cutting has started. Follow it with machine_status.', denied: 'The person declined. Do not ask again unless they want you to.', timeout: 'Nobody confirmed within two minutes. Ask the person to look at the Klinge window.' }[r]);
   };
-  tool('test_cut', 'Cut a small test figure (square with triangle, 10 mm) in the top left corner of the sheet; matrix=true cuts a grid of force and speed combinations. The person confirms in the app.', { matrix: z.boolean().optional() }, ({ matrix }) => cut(matrix ? 'matrix' : 'test'), { destructiveHint: true });
+  tool('test_cut', 'Cut a small test figure (square with triangle, 10 mm). mode compare cuts a grid of force and speed combinations (56 x 42 mm), fine cuts six single steps of force around the current value (42 x 28 mm). x/y is the top left corner on the material, default 5/5; choose a spot the design does not need. The person confirms in the app. Afterwards ask what the cut looks like and call test_advice.', {
+    mode: z.enum(['single', 'compare', 'fine']).optional(), matrix: z.boolean().optional().describe('Old name for mode compare'), x: z.number().min(0).optional(), y: z.number().min(0).optional(),
+  }, ({ mode, matrix, x, y }) => cut(mode === 'fine' ? 'fine' : mode === 'compare' || (matrix && !mode) ? 'matrix' : 'test', [x ?? 5, y ?? 5]), { destructiveHint: true });
+  tool('test_advice', 'Suggest the next settings from what the person saw after a test cut: none = no mark at all, partial = not cut through, clean = peels off and the backing is whole, deep = backing scored. Pass earlier results with the same speed, depth and passes in tried. Changes nothing; apply the suggestion with set_job.', {
+    outcome: z.enum(['none', 'partial', 'clean', 'deep']), tried: z.array(z.object({ force: z.number(), outcome: z.enum(['none', 'partial', 'clean', 'deep']) })).optional(),
+  }, ({ outcome, tried }) => {
+    const { job } = engine.doc, cur = { ...findMaterial(job.materialId, engine.config.custom).settings, ...job.overrides }, a = advise(outcome, cur, tried, engine.machine.state.tool === 'ratchet');
+    return text({ current: cur, advice: a.text.en, change: a.change });
+  }, RO);
   tool('start_cut', 'Cut the design on the real machine. The person confirms in the app. Run check_job first.', {}, () => cut('cut'), { destructiveHint: true });
   tool('machine_status', 'Machine state, inserted tool and job progress.', {}, () => text({ machine: engine.machine.state, job: engine.machine.job, testCells: engine.testCells }), RO);
   tool('control_job', 'Pause or cancel the running job. Resuming is left to the person at the machine.', { action: z.enum(['pause', 'cancel']) }, async ({ action }) => { if (action === 'pause') engine.machine.pause(); else await engine.machine.cancel(); return text({ ok: true, job: engine.machine.job }); }, { destructiveHint: true });

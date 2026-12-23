@@ -72,6 +72,10 @@ kbd { margin-left: auto; font: inherit; font-size: 12px; color: var(--muted); pa
 .mat { fill: var(--mat); } .mat-line { fill: none; stroke: #fff; stroke-opacity: .13; stroke-width: .3; } .mat-line.strong { stroke-opacity: .3; stroke-width: .45; } .mat-arrow { fill: #fff; fill-opacity: .55; }
 .sheet { fill: var(--sheet); stroke: rgb(0 0 0 / .18); stroke-width: .25; }
 .sheet-line { fill: none; stroke: #2f6b5e; stroke-opacity: .16; stroke-width: .25; } .sheet-line.strong { stroke-opacity: .32; stroke-width: .35; }
+.note.warn { background: var(--warn-bg); color: var(--ink); border-radius: 8px; padding: 7px 10px; } .naming { display: grid; gap: 8px; }
+.test.asking { background: var(--mat-soft); } .test .on { background: var(--mat); color: #fff; } .acts.one { grid-template-columns: 1fr; } .advice { margin: 0; font-size: 14px; }
+.outcomes { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; } .outcomes button { flex-direction: column; align-items: flex-start; gap: 1px; padding: 8px 10px; text-align: left; line-height: 1.25; } .outcomes b { font-size: 13px; } .outcomes small { font-size: 11.5px; opacity: .8; font-weight: 400; }
+.test-figure { pointer-events: none; } .test-figure path { fill: var(--sel); fill-opacity: .14; stroke: var(--sel); stroke-width: 1.8; } .test-figure .area { fill: none; stroke: var(--sel); stroke-width: 1; stroke-dasharray: 5 4; } .test-figure text { font-size: 4px; font-weight: 650; fill: var(--sel); }
 .version { user-select: text; text-align: center; }
 .rim text { fill: #fff; fill-opacity: .8; } .rim .main { fill-opacity: 1; font-weight: 650; } .extent { fill: none; stroke: var(--cut); stroke-width: 1.2; }
 .reg-zone { fill: #e79a1b; fill-opacity: .13; }
