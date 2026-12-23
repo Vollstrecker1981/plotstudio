@@ -96,6 +96,7 @@ export function SettingsDialog() {
       <h3>{t('Darstellung', 'Appearance')}</h3>
       <label className="field"><span>{t('Sprache', 'Language')}</span><select value={config.lang ?? ''} onChange={(e) => set({ lang: (e.target.value || null) as Config['lang'] })}><option value="">{t('Wie das System', 'System')}</option><option value="de">Deutsch</option><option value="en">English</option></select></label>
       <label className="field"><span>{t('Farbschema', 'Theme')}</span><select value={config.theme ?? ''} onChange={(e) => set({ theme: (e.target.value || null) as Config['theme'] })}><option value="">{t('Wie das System', 'System')}</option><option value="light">{t('Hell', 'Light')}</option><option value="dark">{t('Dunkel', 'Dark')}</option></select></label>
+      <label className="field"><span>{t('Zahlen auf deiner Matte', 'Numbers on your mat')}</span><select value={config.matUnit} onChange={(e) => set({ matUnit: e.target.value as Config['matUnit'] })}><option value="in">{t('Zoll', 'Inches')}</option><option value="cm">{t('Zentimeter', 'Centimetres')}</option></select></label>
       <p className="note version">Klinge {VERSION}</p>
     </Dialog>
   );

@@ -1,4 +1,4 @@
-import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as PE } from 'react';
+import { Fragment, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as PE } from 'react';
 import type { Box, Contour, DesignObject, Doc, JobSetup, Layer, Matrix, PathNode, Pt, ShapeParams } from '../core/types';
 import { applyPt, contoursToPath, IDENTITY, mul, rotateAbout, scaleAbout, transformContours, translate } from '../core/geometry';
 import { objectBox, selectionBox } from '../core/commands';
@@ -42,18 +42,17 @@ const Obj = memo(function Obj({ o, layer, k, dim }: { o: DesignObject; layer: La
   );
 });
 
-/** Numbers on the rim like on a real mat: centimetres on top and left, inches at the bottom and right. */
-const Rim = memo(function Rim({ w, h, dense }: { w: number; h: number; dense: boolean }) {
-  const row = (len: number, unit: number, step: number) => Array.from({ length: Math.floor(len / unit / step + 0.01) + 1 }, (_, i) => i * step);
-  const f = dense ? 4 : 7, cm = dense ? 1 : 5, inch = dense ? 1 : 3, up = f * 0.36;
-  const cls = (v: number) => (dense && v % 5 ? undefined : 'main');
+/** Numbers on the rim like on the person's mat: its unit on top and left, the other one at the bottom and right. */
+const Rim = memo(function Rim({ w, h, dense, inch }: { w: number; h: number; dense: boolean; inch: boolean }) {
+  const f = dense ? 4 : 7, up = f * 0.36, units = [{ mm: 25.4, step: dense ? 1 : 3, name: t('Zoll', 'inch') }, { mm: 10, step: dense ? 1 : 5, name: 'cm' }], [a, b] = inch ? units : [units[1], units[0]];
+  const row = (len: number, u: typeof a) => Array.from({ length: Math.floor(len / u.mm / u.step + 0.01) + 1 }, (_, i) => i * u.step), cls = (v: number) => (!inch && dense && v % 5 ? undefined : 'main');
   return (
     <g className="rim" fontSize={f}>
-      {row(w, 10, cm).map((v) => <text key={`t${v}`} className={cls(v)} x={v * 10} y={-2} textAnchor="middle">{v}</text>)}
-      {row(h, 10, cm).map((v) => <text key={`l${v}`} className={cls(v)} x={-2} y={v * 10 + up} textAnchor="end">{v}</text>)}
-      {row(w, 25.4, inch).map((v) => <text key={`b${v}`} x={v * 25.4} y={h + 2 + f * 0.75} textAnchor="middle">{v}</text>)}
-      {row(h, 25.4, inch).map((v) => <text key={`r${v}`} x={w + 2} y={v * 25.4 + up}>{v}</text>)}
-      {dense && <><text className="main" x={-10.5} y={-6.5} fontSize={4}>cm</text><text x={w + 10.5} y={h + 9.5} fontSize={4} textAnchor="end">{t('Zoll', 'inch')}</text></>}
+      {row(w, a).map((v) => <text key={`t${v}`} className={cls(v)} x={v * a.mm} y={-2} textAnchor="middle">{v}</text>)}
+      {row(h, a).map((v) => <text key={`l${v}`} className={cls(v)} x={-2} y={v * a.mm + up} textAnchor="end">{v}</text>)}
+      {row(w, b).map((v) => <text key={`b${v}`} x={v * b.mm} y={h + 2 + f * 0.75} textAnchor="middle">{v}</text>)}
+      {row(h, b).map((v) => <text key={`r${v}`} x={w + 2} y={v * b.mm + up}>{v}</text>)}
+      {dense && <><text className="main" x={-10.5} y={-6.5} fontSize={4}>{a.name}</text><text x={w + 10.5} y={h + 9.5} fontSize={4} textAnchor="end">{b.name}</text></>}
     </g>
   );
 });
@@ -63,23 +62,24 @@ const ringsPath = (rings: Pt[][]) => rings.map((r) => `M${r.map((p) => p.join(' 
 const asPrinted = (job: JobSetup) => { const p = job.regmarks && job.printed, s = regSize(job), i = job.regInset; return p ? `translate(${i} ${i}) scale(${p.w / s.w} ${p.h / s.h}) translate(${-i} ${-i})` : undefined; };
 const rectOf = (b: Box) => ({ x: b.x, y: b.y, width: b.w, height: b.h });
 
-const Mat = memo(function Mat({ doc, design, dense, cut }: { doc: Doc; design: boolean; dense: boolean; cut: Plan['bounds'] }) {
+const Mat = memo(function Mat({ doc, design, dense, cut, inch }: { doc: Doc; design: boolean; dense: boolean; cut: Plan['bounds']; inch: boolean }) {
+  const [fine, bold] = inch ? [6.35, 25.4] : [10, 50];
   const { mat, media, regmarks, regInset: i } = doc.job, m = MATS[mat], H = mat === 'none' ? media.h : m.h, a = REG.arm, W = media.w, h = media.h, scrap = doc.job.scrap && !regmarks, r = design ? regionInDesign(doc.job) : region(doc.job), shape = design ? shapeInDesign(doc.job) : scrap ? doc.job.scrap!.shape : null;
   const crosses = useMemo(() => (design ? markPaths(doc) : []), [doc, design]);
   return (
     <g pointerEvents="none">
       {mat !== 'none' && <rect x={-12} y={-12} width={m.w + 24} height={H + 24} rx={5} className="mat" />}
       <defs>
-        <pattern id="g10" width="10" height="10" patternUnits="userSpaceOnUse"><path d="M10 0H0V10" className="mat-line" /></pattern>
-        <pattern id="g50" width="50" height="50" patternUnits="userSpaceOnUse"><rect width="50" height="50" fill="url(#g10)" /><path d="M50 0H0V50" className="mat-line strong" /></pattern>
-        <pattern id="s10" width="10" height="10" patternUnits="userSpaceOnUse"><path d="M10 0H0V10" className="sheet-line" /></pattern>
-        <pattern id="s50" width="50" height="50" patternUnits="userSpaceOnUse"><rect width="50" height="50" fill="url(#s10)" /><path d="M50 0H0V50" className="sheet-line strong" /></pattern>
+        {([['mat', 'mat-line'], ['paper', 'sheet-line']] as const).map(([id, line]) => <Fragment key={id}>
+          <pattern id={`${id}-fine`} width={fine} height={fine} patternUnits="userSpaceOnUse"><path d={`M${fine} 0H0V${fine}`} className={line} /></pattern>
+          <pattern id={`${id}-grid`} width={bold} height={bold} patternUnits="userSpaceOnUse"><rect width={bold} height={bold} fill={`url(#${id}-fine)`} /><path d={`M${bold} 0H0V${bold}`} className={`${line} strong`} /></pattern>
+        </Fragment>)}
       </defs>
-      {mat !== 'none' && <rect width={m.w} height={H} fill="url(#g50)" />}
+      {mat !== 'none' && <rect width={m.w} height={H} fill="url(#mat-grid)" />}
       {mat !== 'none' && dense && <path d={`M${m.w / 2 - 4} -7.6L${m.w / 2} -11L${m.w / 2 + 4} -7.6Z`} className="mat-arrow" />}
-      {mat !== 'none' && <Rim w={m.w} h={H} dense={dense} />}
+      {mat !== 'none' && <Rim w={m.w} h={H} dense={dense} inch={inch} />}
       {scrap && <rect width={W} height={h} className="no-sheet" />}
-      {shape ? <><path d={ringsPath(shape)} className="sheet" fillRule="evenodd" /><path d={ringsPath(shape)} fill="url(#s50)" fillRule="evenodd" /></> : <><rect {...rectOf(r)} className="sheet" /><rect {...rectOf(r)} fill="url(#s50)" /></>}
+      {shape ? <><path d={ringsPath(shape)} className="sheet" fillRule="evenodd" /><path d={ringsPath(shape)} fill="url(#paper-grid)" fillRule="evenodd" /></> : <><rect {...rectOf(r)} className="sheet" /><rect {...rectOf(r)} fill="url(#paper-grid)" /></>}
       {crosses.map((p, i) => <path key={i} className="cross" d={`M${p.map((q) => q.join(' ')).join('L')}Z`} />)}
       {cut && <path className="extent" d={`M${cut.x} -.6h${cut.w}M-.6 ${cut.y}v${cut.h}`} />}
       {regmarks && <g className="regs" transform={design ? undefined : asPrinted(doc.job)}><rect x={i} y={i} width={REG.square} height={REG.square} /><path fill="none" stroke="#000" strokeWidth={REG.line} d={`M${W - i - a} ${i}H${W - i}V${i + a}M${i} ${h - i - a}V${h - i}H${i + a}`} />
@@ -393,7 +393,7 @@ export function Canvas({ plan }: { plan: Plan | null }) {
     <svg ref={ref} className={`canvas tool-${!design && u.placing && !space ? 'draw' : !design && u.parts && !space ? 'select' : space || !design ? 'pan' : tool === 'select' || tool === 'nodes' ? 'select' : 'draw'}`} role="application" aria-label={t('Arbeitsfläche', 'Canvas')}
       onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={() => setDrag(null)}>
       <g transform={`scale(${view.k}) translate(${-view.x} ${-view.y})`}>
-        <Mat doc={doc} design={design} dense={view.k >= 2} cut={design ? null : plan?.bounds ?? null} />
+        <Mat inch={app.get().config?.matUnit !== 'cm'} doc={doc} design={design} dense={view.k >= 2} cut={design ? null : plan?.bounds ?? null} />
         {!design && u.photo && u.photo.h === MATS[doc.job.mat].h && !doc.job.regmarks && doc.job.scrap && <g className="mat-photo">
           <image href={u.photo.url} width={u.photo.w} height={u.photo.h} preserveAspectRatio="none" />
           {u.photo.pieces.map((b, i) => <g key={i}>{b.shape ? <path d={ringsPath(b.shape)} vectorEffect="non-scaling-stroke" /> : <rect {...rectOf(b)} vectorEffect="non-scaling-stroke" />}<text x={b.x + 3} y={b.y + 18 * px} fontSize={16 * px}>{i + 1}</text></g>)}

@@ -74,7 +74,7 @@ try {
   await page.getByRole('switch', { name: /Entgitterrahmen/ }).click();
   await page.waitForTimeout(300);
   await page.getByLabel('Vorschau', { exact: true }).fill('550');
-  await page.getByText(/Der Schnitt liegt [\d,]+ bis [\d,]+ cm von links/).waitFor();
+  await page.getByText(/Der Schnitt liegt [\d,]+ bis [\d,]+ Zoll von links/).waitFor();
   assert.ok((await page.locator('.rim text').count()) > 80, 'the mat rim is numbered');
   await shot('4-schneiden');
   const go = btn('Schnitt simulieren');
@@ -102,7 +102,7 @@ try {
   await page.mouse.click(field.x + field.width / 2 + 40, field.y + field.height - 130);
   const spot = await page.locator('.test-figure').getAttribute('transform');
   assert.notEqual(spot, 'translate(5 5)');
-  await page.getByText(/^Schneidet bei [\d,]+ cm von links/).waitFor();
+  await page.getByText(/^Schneidet bei [\d,]+ Zoll von links/).waitFor();
   await shot('6b-stelle');
   await btn('Ein Kästchen').click();
   await page.getByRole('button', { name: /^Nicht ganz durch/ }).click({ timeout: 30000 });

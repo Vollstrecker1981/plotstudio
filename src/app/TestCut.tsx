@@ -6,10 +6,9 @@ import type { TestKind } from '../core/plan';
 import { region } from '../core/region';
 import { objectBox } from '../core/commands';
 import { advise, testKey, type Advice, type Outcome } from '../core/advice';
-import { act, app, say, t } from './api';
+import { act, app, say, t, place } from './api';
 import { ui } from './ui';
 
-const cm = (v: number) => (v / 10).toFixed(1).replace('.', t(',', '.'));
 const OUTCOMES: [Outcome, () => string, () => string][] = [
   ['none', () => t('Gar nicht geschnitten', 'Not cut at all'), () => t('Keine Spur auf der Folie', 'No mark on the material')],
   ['partial', () => t('Nicht ganz durch', 'Not all the way'), () => t('Folie hängt noch fest oder reißt', 'Material sticks or tears')],
@@ -69,7 +68,7 @@ export function TestCut({ busy, cur, over, material, onSave }: { busy: boolean; 
           <button type="button" className="link" onClick={() => setAdvice(null)}>{t('Anders beurteilen', 'Judge again')}</button>
         </div>
       </> : <>
-        <p className="note">{t(`Schneidet bei ${cm(testAt[0])} cm von links und ${cm(testAt[1])} cm von oben. Lohnt sich bei jeder neuen Rolle.`, `Cuts ${cm(testAt[0])} cm from the left and ${cm(testAt[1])} cm from the top. Worth it for every new roll.`)}</p>
+        <p className="note">{t(`Schneidet bei ${place(testAt[0])} von links und ${place(testAt[1])} von oben. Lohnt sich bei jeder neuen Rolle.`, `Cuts ${place(testAt[0])} from the left and ${place(testAt[1])} from the top. Worth it for every new roll.`)}</p>
         {taken && <p className="note warn">{t('An dieser Stelle liegt dein Motiv. Wähle für den Test eine freie Stelle.', 'Your design is in this spot. Choose a free one for the test.')}</p>}
         {machine.tool === 'empty' && <p className="note warn">{t('Die Cameo meldet, dass Halter 1 leer ist. Sitzt das Messer richtig?', 'The Cameo reports that holder 1 is empty. Is the blade seated?')}</p>}
         <div className="acts">

@@ -37,8 +37,8 @@ function Search() {
 }
 /** Where the cut lies, so that a scrap of foil can be put in the right spot. Rounded outwards. */
 const position = (b: NonNullable<Plan['bounds']>) => {
-  const cm = (v: number) => (v / 10).toFixed(1).replace('.', t(',', '.')), lo = (v: number) => cm(Math.floor(v)), hi = (v: number) => cm(Math.ceil(v));
-  return t(`Der Schnitt liegt ${lo(b.x)} bis ${hi(b.x + b.w)} cm von links und ${lo(b.y)} bis ${hi(b.y + b.h)} cm von oben. Dort muss Folie liegen.`, `The cut spans ${lo(b.x)} to ${hi(b.x + b.w)} cm from the left and ${lo(b.y)} to ${hi(b.y + b.h)} cm from the top. Cover that area with material.`);
+  const inch = app.get().config?.matUnit !== 'cm', u = inch ? t('Zoll', 'inches') : 'cm', cm = (v: number) => (v / (inch ? 25.4 : 10)).toFixed(1).replace('.', t(',', '.')), lo = (v: number) => cm(inch ? Math.floor(v / 2.54) * 2.54 : Math.floor(v)), hi = (v: number) => cm(inch ? Math.ceil(v / 2.54) * 2.54 : Math.ceil(v));
+  return t(`Der Schnitt liegt ${lo(b.x)} bis ${hi(b.x + b.w)} ${u} von links und ${lo(b.y)} bis ${hi(b.y + b.h)} ${u} von oben. Dort muss Folie liegen.`, `The cut spans ${lo(b.x)} to ${hi(b.x + b.w)} ${u} from the left and ${lo(b.y)} to ${hi(b.y + b.h)} ${u} from the top. Cover that area with material.`);
 };
 
 export function CutPanel({ plan, issues, colour }: { plan: Plan; issues: Issue[]; colour: Layer | null }) {

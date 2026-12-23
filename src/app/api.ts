@@ -121,3 +121,6 @@ export function download(name: string, data: string, type: string) {
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 }
+
+/** A spot on the mat in the unit that is printed on the person's mat */
+export const place = (mm: number) => { const inch = app.get().config?.matUnit !== 'cm'; return `${(mm / (inch ? 25.4 : 10)).toFixed(1).replace('.', t(',', '.'))} ${inch ? t('Zoll', 'inches') : 'cm'}`; };

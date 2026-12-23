@@ -29,6 +29,8 @@ export interface Config {
   aiCut: 'ask' | 'allow' | 'never';
   lang: 'de' | 'en' | null;
   theme: 'light' | 'dark' | null;
+  /** Unit printed at the top and left of the person's mat */
+  matUnit: 'in' | 'cm';
   /** Position correction in mm, found with the measuring cross */
   offset: { x: number; y: number };
   /** Where the search for registration marks starts, relative to the usual spot */
@@ -40,7 +42,7 @@ export const MAX_OFFSET = 20;
 export interface CutRequest { id: string; kind: 'cut' | TestKind; by: string; at?: Pt; layer?: string; ids?: string[] }
 export interface ImportOptions { layerMode?: 'single' | 'colors'; trace?: Omit<TraceOptions, 'width'>; asImage?: boolean; width?: number; /** With asImage: cut line around the picture at this distance in mm */ border?: number }
 
-const DEFAULTS: Config = { custom: [], simulator: false, aiCut: 'ask', lang: null, theme: null, offset: { x: 0, y: 0 }, search: { x: 0, y: 0 }, bluetooth: null };
+const DEFAULTS: Config = { custom: [], simulator: false, aiCut: 'ask', lang: null, theme: null, matUnit: 'in', offset: { x: 0, y: 0 }, search: { x: 0, y: 0 }, bluetooth: null };
 const readJson = <T,>(f: string): T | null => { try { return JSON.parse(readFileSync(f, 'utf8')) as T; } catch { return null; } };
 function writeJson(dir: string, name: string, data: unknown) {
   mkdirSync(dir, { recursive: true, mode: 0o700 });
