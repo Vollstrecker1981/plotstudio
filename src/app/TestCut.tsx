@@ -20,7 +20,7 @@ const OUTCOMES: [Outcome, () => string, () => string][] = [
 const words = (c: NonNullable<Advice['change']>) => [c.force && `${t('Kraft', 'Force')} ${c.force}`, c.speed && `${t('Tempo', 'Speed')} ${c.speed}`, c.depth !== undefined && c.depth !== null && `${t('Tiefe', 'Depth')} ${c.depth}`, c.passes && `${c.passes} ${t('Durchgänge', 'passes')}`].filter(Boolean).join(', ');
 
 /** The next figure goes beside the last one, or into a new row at the right edge. */
-function nextSpot([x, y]: Pt): Pt {
+export function nextSpot([x, y]: Pt): Pt {
   const r = region(app.get().doc!.job), edge = Math.min(5, x - r.x);
   return x + 24 <= r.x + r.w ? [x + 14, y] : y + 24 <= r.y + r.h ? [r.x + Math.max(edge, 3), y + 14] : [x, y];
 }
@@ -28,7 +28,7 @@ function nextSpot([x, y]: Pt): Pt {
 export function TestCut({ busy, cur, over, material, onSave }: { busy: boolean; cur: CutSettings; over: (p: Partial<CutSettings>) => void; material: Material; onSave: () => void }) {
   const { testCells, job, running, machine, doc } = app.use(), { testAt, placing, tried } = ui.use(), ref = useRef<HTMLElement>(null);
   const [advice, setAdvice] = useState<Advice | null>(null), clean = tried.at(-1)?.outcome === 'clean';
-  const done = job.phase === 'done' && running !== 'cut' && testCells.length > 0, grid = done && testCells.length > 1, cols = Math.max(0, ...testCells.map((c) => c.col)) + 1;
+  const done = job.phase === 'done' && running !== 'cut' && running !== 'position' && testCells.length > 0, grid = done && testCells.length > 1, cols = Math.max(0, ...testCells.map((c) => c.col)) + 1;
   // The question is the next thing to do, so it comes into view by itself.
   useEffect(() => { if (done) { setAdvice(null); ref.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }); } }, [done]);
 

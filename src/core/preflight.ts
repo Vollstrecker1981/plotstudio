@@ -1,9 +1,9 @@
 import type { Doc } from './types';
-import { boxOfContours, boxOfPts, flatten, insideRings, polyArea, polyLength } from './geometry';
+import { boxOfContours, boxOfPts, flatten, insideRings, polyArea, polyLength, translate } from './geometry';
 import { booleanRings, closedRings, ringsArea } from './boolean';
 import { objectContours } from './shapes';
 import { findMaterial, type Material } from './materials';
-import { buildPlan, layerSettings, MACHINE_WIDTH, MATS, REG } from './plan';
+import { buildPlan, layerSettings, MACHINE_WIDTH, MATS, REG, shiftPlan } from './plan';
 import type { Command } from './commands';
 import { placeOnMaterial, region, runLayers, within } from './region';
 
@@ -17,8 +17,8 @@ export interface Issue {
   fix?: { label: { de: string; en: string }; commands: Command[] };
 }
 
-/** `tool`: what the machine reports for holder 1, if a machine is connected */
-export function preflight(doc: Doc, custom: Material[] = [], tool: string | null = null): Issue[] {
+/** `offset`: position correction of the machine. `tool`: what the machine reports for holder 1, if a machine is connected */
+export function preflight(doc: Doc, custom: Material[] = [], tool: string | null = null, offset: { x: number; y: number } = { x: 0, y: 0 }): Issue[] {
   const out: Issue[] = [], { job } = doc, mat = findMaterial(job.materialId, custom);
   const plan = buildPlan(doc, custom);
   const active = new Map(doc.layers.filter((l) => l.visible && l.action !== 'print').map((l) => [l.id, l]));
@@ -57,12 +57,20 @@ export function preflight(doc: Doc, custom: Material[] = [], tool: string | null
       fix: { label: { de: 'Größe anpassen', en: 'Adjust size' }, commands: [{ type: 'job', patch: { media: { w: Math.min(job.media.w, m.w), h: Math.min(job.media.h, m.h) } } }] },
     });
   }
+  // The correction may push a cut at the very edge out of the reach of the machine.
+  const at = plan.regmarks ? null : shiftPlan(plan, offset).bounds;
+  if (at && !out.length && !within(at, { x: 0, y: 0, ...m }, 0.05)) {
+    const need = (lo: number, len: number, max: number) => (lo < 0 ? -lo : lo + len > max ? max - lo - len : 0), dx = need(at.x, at.w, m.w), dy = need(at.y, at.h, m.h);
+    out.push({
+      id: 'reach', level: 'error', text: { de: 'Mit der Positionskorrektur liegt der Schnitt zu nah am Rand, die Maschine kommt dort nicht hin.', en: 'With the position correction the cut is too close to the edge for the machine to reach.' },
+      fix: at.w <= m.w && at.h <= m.h ? { label: { de: 'Motiv verschieben', en: 'Move the design' }, commands: [{ type: 'transform', ids: doc.objects.map((o) => o.id), matrix: translate(job.mirror ? -dx : dx, dy) }] } : undefined,
+    });
+  }
   if (mat.mirrored && !job.mirror) {
     out.push({ id: 'mirror', level: 'error', text: { de: 'Flex- und Flockfolie muss gespiegelt geschnitten werden, sonst ist das Motiv auf dem Stoff verkehrt herum.', en: 'Heat transfer film has to be cut mirrored, otherwise the design ends up reversed on the fabric.' }, fix: { label: { de: 'Spiegeln einschalten', en: 'Turn on mirroring' }, commands: [{ type: 'job', patch: { mirror: true } }] } });
   } else if (!mat.mirrored && job.mirror && mat.group !== 'custom') {
     out.push({ id: 'mirror-off', level: 'warning', text: { de: 'Spiegeln ist an, für dieses Material aber unüblich.', en: 'Mirroring is on, which is unusual for this material.' }, fix: { label: { de: 'Spiegeln ausschalten', en: 'Turn off mirroring' }, commands: [{ type: 'job', patch: { mirror: false } }] } });
   }
-  if (job.regmarks && job.mirror) out.push({ id: 'reg-mirror', level: 'error', text: { de: 'Passermarken und Spiegeln schließen sich aus: Der Schnitt würde nicht zum Druck passen.', en: 'Registration marks and mirroring exclude each other: the cut would not match the print.' }, fix: mat.mirrored ? { label: { de: 'Passermarken ausschalten', en: 'Turn off registration marks' }, commands: [{ type: 'job', patch: { regmarks: false } }] } : { label: { de: 'Spiegeln ausschalten', en: 'Turn off mirroring' }, commands: [{ type: 'job', patch: { mirror: false } }] } });
   if (mat.needsMat && job.mat === 'none') out.push({ id: 'mat', level: 'warning', text: { de: 'Dieses Material braucht eine Schneidematte, ohne sie wird die Maschine selbst angeschnitten.', en: 'This material needs a cutting mat. Without it the blade cuts into the machine.' }, fix: { label: { de: 'Matte 12×12 verwenden', en: 'Use the 12×12 mat' }, commands: [{ type: 'job', patch: { mat: '12x12' } }] } });
 
   if (plan.regmarks) {
@@ -70,7 +78,7 @@ export function preflight(doc: Doc, custom: Material[] = [], tool: string | null
     if (plan.regmarks.w < 60 || plan.regmarks.h < 60) out.push({ id: 'reg-size', level: 'error', text: { de: 'Das Blatt ist für Passermarken zu klein.', en: 'The sheet is too small for registration marks.' } });
     const zones = [[i, i], [W - i - a, i], [i, H - i - a]];
     const hit = objs.filter((o) => {
-      const b = boxOfContours(objectContours(o))!;
+      const c = boxOfContours(objectContours(o))!, b = job.mirror ? { ...c, x: W - c.x - c.w } : c;
       return b.x < i || b.y < i || b.x + b.w > W - i || b.y + b.h > H - i || zones.some(([x, y]) => b.x < x + a && b.x + b.w > x && b.y < y + a && b.y + b.h > y);
     });
     if (hit.length) out.push({ id: 'reg-zone', level: 'error', objects: hit.map((o) => o.id), text: { de: 'Objekte liegen im Bereich der Passermarken. Der Sensor würde sie falsch lesen.', en: 'Objects overlap the registration mark area. The sensor would misread the marks.' } });

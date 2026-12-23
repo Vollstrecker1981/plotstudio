@@ -19,7 +19,7 @@
     "start": "node dist/engine/cli.js",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "test:e2e": "node test/e2e.mjs",
+    "test:e2e": "node test/e2e.mjs && node test/e2e-print.mjs",
     "app": "npm run build && electron .",
     "dist": "npm run build && electron-builder --linux --publish never"
   },
@@ -31,6 +31,7 @@
     "jpeg-js": "^0.4.4",
     "opentype.js": "^2.0.2",
     "pngjs": "^7.0.0",
+    "qrcode-generator": "^2.0.4",
     "usb": "^3.3.1",
     "ws": "^8.23.4",
     "zod": "^4.6.7"
@@ -53,6 +54,7 @@
     "electron": "^45.8.2",
     "electron-builder": "^26.18.0",
     "esbuild": "^0.28.2",
+    "jsqr": "^1.4.0",
     "lucide-react": "^1.95.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",

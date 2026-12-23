@@ -1,9 +1,11 @@
+import type { BluetoothDevice } from '../engine/bluetooth';
+import { offsetContours } from '../core/boolean';
 import { VERSION } from '../version';
 import { useEffect, useMemo, useState } from 'react';
 import { trace, type TraceOptions, type Raster } from '../core/trace';
 import { contoursToPath } from '../core/geometry';
 import type { Config, CutRequest } from '../engine/engine';
-import { act, app, importFile, t, toast } from './api';
+import { act, app, importFile, t, toast, pickLang } from './api';
 import { select, ui } from './ui';
 import { Dialog, Num, Slider, Toggle } from './controls';
 
@@ -13,7 +15,7 @@ const close = () => ui.set({ dialog: null });
 export function ImportDialog({ file }: { file: File }) {
   const [img, setImg] = useState<{ r: Raster; url: string; ratio: number; scale: number } | null>(null);
   const [mode, setMode] = useState<TraceOptions['mode'] | 'print'>('silhouette'), [threshold, setThreshold] = useState<number | null>(null);
-  const [colors, setColors] = useState(4), [smooth, setSmooth] = useState(1), [invert, setInvert] = useState(false), [width, setWidth] = useState(100), [busy, setBusy] = useState(false);
+  const [colors, setColors] = useState(4), [smooth, setSmooth] = useState(1), [invert, setInvert] = useState(false), [width, setWidth] = useState(80), [border, setBorder] = useState(2), [line, setLine] = useState(true), [busy, setBusy] = useState(false);
   useEffect(() => {
     const url = URL.createObjectURL(file), im = new Image();
     im.onload = () => {
@@ -27,12 +29,12 @@ export function ImportDialog({ file }: { file: File }) {
     im.src = url;
     return () => URL.revokeObjectURL(url);
   }, [file]);
-  const opts = { mode: mode === 'print' ? 'silhouette' as const : mode, colors, smooth, invert, ...(threshold !== null ? { threshold } : {}) };
-  const result = useMemo(() => (img && mode !== 'print' ? trace(img.r, { ...opts, smooth: smooth * img.scale, despeckle: 12 * img.scale ** 2, width: 100 }) : []), [img, mode, threshold, colors, smooth, invert]);
+  const opts = { mode: mode === 'print' ? 'outline' as const : mode, colors, smooth, invert, ...(threshold !== null ? { threshold } : {}) };
+  const result = useMemo(() => (img && (mode !== 'print' || line) ? trace(img.r, { ...opts, smooth: smooth * img.scale, despeckle: 12 * img.scale ** 2, width: 100 }) : []), [img, mode, line, threshold, colors, smooth, invert]);
   const nodes = result.reduce((s, x) => s + x.contours.length, 0);
   const add = async () => {
     setBusy(true);
-    const ids = await importFile(file, mode === 'print' ? { asImage: true, width } : { trace: opts, width });
+    const ids = await importFile(file, mode === 'print' ? { asImage: true, width, ...(line ? { border, trace: opts } : {}) } : { trace: opts, width });
     setBusy(false);
     if (ids.length) { ui.set({ dialog: null, mode: 'design', tool: 'select' }); select(ids); }
   };
@@ -40,13 +42,14 @@ export function ImportDialog({ file }: { file: File }) {
     <Dialog title={t('Bild einfügen', 'Add image')} onClose={close} actions={<><button type="button" onClick={close}>{t('Abbrechen', 'Cancel')}</button><button type="button" className="primary" disabled={busy || (mode !== 'print' && !nodes)} onClick={() => void add()}>{busy ? t('Einen Moment …', 'One moment …') : t('Einfügen', 'Add')}</button></>}>
       <div className="trace">
         <div className="trace-view">
-          {img && <svg viewBox={`-2 -2 104 ${100 * img.ratio + 4}`}><image href={img.url} width={100} height={100 * img.ratio} opacity={mode === 'print' ? 1 : 0.25} />{result.map((r, i) => <path key={i} d={contoursToPath(r.contours)} fill={mode === 'colors' ? r.color : 'var(--cut)'} fillOpacity={mode === 'colors' ? 0.85 : 0.2} fillRule="evenodd" stroke={mode === 'colors' ? 'none' : 'var(--cut)'} strokeWidth={1.5} vectorEffect="non-scaling-stroke" />)}</svg>}
+          {img && <svg viewBox={`-2 -2 104 ${100 * img.ratio + 4}`}><image href={img.url} width={100} height={100 * img.ratio} opacity={mode === 'print' ? 1 : 0.25} />{result.map((r, i) => <path key={i} d={contoursToPath(mode === 'print' && border > 0 ? offsetContours(r.contours, (border * 100) / width, 'round', true) : r.contours)} fill={mode === 'colors' ? r.color : 'var(--cut)'} fillOpacity={mode === 'colors' ? 0.85 : 0.2} fillRule="evenodd" stroke={mode === 'colors' ? 'none' : 'var(--cut)'} strokeWidth={1.5} vectorEffect="non-scaling-stroke" />)}</svg>}
         </div>
         <div className="trace-opts">
-          <div className="radios" role="radiogroup">{([['silhouette', t('Form', 'Shape'), t('Dunkle Flächen mit Löchern', 'Dark areas including holes')], ['outline', t('Außenkontur', 'Outer edge'), t('Nur der Umriss, gut für Sticker', 'Just the silhouette, good for stickers')], ['colors', t('Nach Farben', 'By colour'), t('Eine Ebene je Folienfarbe', 'One layer per vinyl colour')], ['print', t('Drucken und schneiden', 'Print and cut'), t('Bild bleibt Bild und wird gedruckt', 'Keeps the picture for printing')]] as const).map(([k, n, h]) => <label key={k} className={mode === k ? 'on' : ''}><input type="radio" name="mode" checked={mode === k} onChange={() => setMode(k)} /><b>{n}</b><small>{h}</small></label>)}</div>
+          <div className="radios" role="radiogroup">{([['silhouette', t('Form', 'Shape'), t('Dunkle Flächen mit Löchern', 'Dark areas including holes')], ['outline', t('Außenkontur', 'Outer edge'), t('Nur der Umriss, gut für Sticker', 'Just the silhouette, good for stickers')], ['colors', t('Nach Farben', 'By colour'), t('Eine Ebene je Folienfarbe', 'One layer per vinyl colour')], ['print', t('Drucken und schneiden', 'Print and cut'), t('Bedruckte Aufkleber und Sublimation', 'Printed stickers and sublimation')]] as const).map(([k, n, h]) => <label key={k} className={mode === k ? 'on' : ''}><input type="radio" name="mode" checked={mode === k} onChange={() => setMode(k)} /><b>{n}</b><small>{h}</small></label>)}</div>
           {(mode === 'silhouette' || mode === 'outline') && <><Slider label={t('Helligkeitsschwelle', 'Threshold')} min={1} max={254} value={threshold ?? 128} onChange={setThreshold} /><Toggle label={t('Umkehren', 'Invert')} checked={invert} onChange={setInvert} /></>}
           {mode === 'colors' && <Slider label={t('Farben mit Hintergrund', 'Colours incl. background')} min={2} max={8} value={colors} onChange={setColors} />}
           {mode !== 'print' && <Slider label={t('Glätten', 'Smoothing')} min={0} max={5} value={smooth} onChange={setSmooth} />}
+          {mode === 'print' && <><Toggle label={t('Schnittlinie um das Bild', 'Cut line around the picture')} hint={t('Klinge schaltet dazu die Passermarken ein', 'Klinge turns on the registration marks for this')} checked={line} onChange={setLine} />{line && <><Num label={t('Weißer Rand', 'White border')} value={border} min={0} max={50} step={0.5} onChange={setBorder} />{!nodes && <p className="note">{t('Kein freier Hintergrund erkannt. Geschnitten wird am Bildrand.', 'No clear background found. The cut follows the edge of the picture.')}</p>}</>}</>}
           <Num label={t('Breite', 'Width')} value={width} min={5} max={600} onChange={setWidth} />
           {mode !== 'print' && <p className="note">{nodes ? t(`${nodes} Konturen`, `${nodes} outlines`) : t('Keine Kontur gefunden. Verschiebe die Schwelle.', 'No outline found. Move the threshold.')}</p>}
         </div>
@@ -56,6 +59,7 @@ export function ImportDialog({ file }: { file: File }) {
 }
 
 export function SettingsDialog() {
+  const [cutters, setCutters] = useState<BluetoothDevice[] | null>(null);
   const { config, machine } = app.use();
   if (!config) return null;
   const set = (p: Partial<Config>) => void act('config', { simulator: config.simulator, aiCut: config.aiCut, lang: config.lang, theme: config.theme, ...p });
@@ -68,6 +72,11 @@ export function SettingsDialog() {
       <p className="note">{machine.kind ? `${machine.model}${machine.version ? ` · ${machine.version}` : ''}${machine.tool ? ` · ${t('Halter 1', 'Holder 1')}: ${{ empty: t('leer', 'empty'), autoblade: 'AutoBlade', ratchet: t('Ratschenmesser', 'ratchet blade'), pen: t('Stift', 'pen'), deepcut: t('Tiefschnittmesser', 'deep cut blade'), kraft: t('Kraftmesser', 'kraft blade'), rotary: t('Rollmesser', 'rotary blade') }[machine.tool] ?? machine.tool}` : ''}` : t('Keine Cameo gefunden. Ist sie eingeschaltet und per USB verbunden?', 'No Cameo found. Is it on and connected by USB?')}{machine.problem ? ` (${machine.problem})` : ''}</p>
       {machine.status !== 'ready' && <details open={machine.status === 'no-permission'}><summary>{t('Zugriff unter Linux einrichten', 'Set up access on Linux')}</summary><p className="note">{t('Führe das einmal im Terminal aus und stecke danach das USB-Kabel neu ein:', 'Run this once in a terminal, then replug the USB cable:')}</p><button type="button" className="code" onClick={() => copy(udev)}>{udev}</button></details>}
       <Toggle label={t('Virtuelle Cameo', 'Virtual Cameo')} hint={t('Zum Ausprobieren ohne Maschine', 'Try everything without a machine')} checked={config.simulator} onChange={(simulator) => set({ simulator })} />
+      <h4>{t('Bluetooth (Versuch)', 'Bluetooth (experimental)')}</h4>
+      {config.bluetooth ? <><p className="note">{t(`Ohne USB-Kabel verbindet sich Klinge mit „${config.bluetooth.name}“.`, `Without a USB cable Klinge connects to “${config.bluetooth.name}”.`)}{machine.problem && !machine.kind ? ` ${pickLang(machine.problem)}` : ''}</p><button type="button" onClick={() => void act('config', { bluetooth: null })}>{t('Bluetooth nicht mehr verwenden', 'Stop using Bluetooth')}</button></>
+        : <><p className="note">{t('Schalte Bluetooth an der Cameo ein und koppele sie zuerst in den Einstellungen von Linux.', 'Turn on Bluetooth on the Cameo and pair it in the Linux settings first.')}</p>
+          <button type="button" onClick={() => void act<BluetoothDevice[]>('bluetooth.list').then((l) => l && setCutters(l))}>{t('Gekoppelte Cameo suchen', 'Find a paired Cameo')}</button>
+          {cutters && (cutters.length ? <div className="chips">{cutters.map((c) => <button type="button" key={c.address} onClick={() => { setCutters(null); void act('config', { bluetooth: c }); }}>{c.name}</button>)}</div> : <p className="note warn">{t('Keine gekoppelte Cameo gefunden.', 'No paired Cameo found.')}</p>)}</>}
       <h3>{t('KI-Assistent (MCP)', 'AI assistant (MCP)')}</h3>
       <p className="note">{t('Assistenten wie Claude können hier mitgestalten. Du siehst jede Änderung sofort und kannst sie rückgängig machen. In Claude Code verbindest du Klinge so:', 'Assistants such as Claude can work on the design with you. You see and can undo every change. Connect it in Claude Code with:')}</p>
       <button type="button" className="code" onClick={() => copy(mcp)}>{mcp}</button>
@@ -84,7 +93,8 @@ export function RequestDialog({ request }: { request: CutRequest }) {
   const { doc, machine } = app.use(), answer = (ok: boolean) => void act('answer', { id: request.id, ok });
   return (
     <Dialog tone="cut" title={request.kind === 'cut' ? t(`„${request.by}“ möchte jetzt schneiden`, `“${request.by}” wants to cut now`) : t(`„${request.by}“ möchte einen Testschnitt machen`, `“${request.by}” wants to make a test cut`)} onClose={() => answer(false)} actions={<><button type="button" onClick={() => answer(false)}>{t('Nicht schneiden', 'Do not cut')}</button><button type="button" className="go" onClick={() => answer(true)}>{t('Schneiden', 'Cut')}</button></>}>
-      {request.kind !== 'cut' && <p>{t(`Der Test beginnt ${((request.at?.[0] ?? 5) / 10).toLocaleString('de')} cm von links und ${((request.at?.[1] ?? 5) / 10).toLocaleString('de')} cm von oben und braucht ${{ test: '1 × 1', matrix: '5,2 × 3,8', fine: '3,8 × 2,4' }[request.kind]} cm.`, `The test starts ${(request.at?.[0] ?? 5) / 10} cm from the left and ${(request.at?.[1] ?? 5) / 10} cm from the top and needs ${{ test: '1 × 1', matrix: '5.2 × 3.8', fine: '3.8 × 2.4' }[request.kind]} cm.`)}</p>}
+      {request.kind !== 'cut' && <p>{t(`Der Test beginnt ${((request.at?.[0] ?? 5) / 10).toLocaleString('de')} cm von links und ${((request.at?.[1] ?? 5) / 10).toLocaleString('de')} cm von oben und braucht ${{ test: '1 × 1', matrix: '5,2 × 3,8', fine: '3,8 × 2,4', position: '1 × 1' }[request.kind]} cm.`, `The test starts ${(request.at?.[0] ?? 5) / 10} cm from the left and ${(request.at?.[1] ?? 5) / 10} cm from the top and needs ${{ test: '1 × 1', matrix: '5.2 × 3.8', fine: '3.8 × 2.4', position: '1 × 1' }[request.kind]} cm.`)}</p>}
+      {request.ids && <p>{t(`Geschnitten werden nur ${request.ids.length} von ${doc?.objects.length} Objekten.`, `Only ${request.ids.length} of ${doc?.objects.length} objects will be cut.`)}</p>}
       {request.layer && <p>{t(`Geschnitten wird nur „${doc?.layers.find((l) => l.id === request.layer)?.name}“. Lege dafür die passende Folie ein.`, `Only “${doc?.layers.find((l) => l.id === request.layer)?.name}” will be cut. Load the matching material.`)}</p>}
       <p>{t(`Projekt „${doc?.name}“ auf ${machine.model || 'der Cameo'}. Prüfe, ob das richtige Material eingelegt ist und nichts im Weg liegt.`, `Project “${doc?.name}” on ${machine.model || 'the Cameo'}. Make sure the right material is loaded and nothing is in the way.`)}</p>
     </Dialog>

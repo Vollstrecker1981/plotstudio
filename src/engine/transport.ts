@@ -4,7 +4,7 @@ import { dirname, join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 
 export interface Transport {
-  kind: 'usb' | 'lp' | 'simulator';
+  kind: 'usb' | 'lp' | 'bluetooth' | 'simulator';
   model: string;
   write(data: string): Promise<void>;
   /** Resolves with null after the timeout */

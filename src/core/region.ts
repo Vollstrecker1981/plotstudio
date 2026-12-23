@@ -15,8 +15,12 @@ export const within = (b: Box, r: Box, e = 0.01) => b.x >= r.x - e && b.y >= r.y
 const hasLines = (doc: Doc, l: Layer) => doc.objects.some((o) => o.layerId === l.id && o.type !== 'image' && o.contours.length > 0);
 /** Layers that the machine works on, one run each when the job is cut colour by colour. */
 export const runLayers = (doc: Doc) => doc.layers.filter((l) => l.visible && l.action !== 'print' && hasLines(doc, l));
-/** The document reduced to one colour. Everything that has to stay in register still looks at all layers. */
-export const forRun = (doc: Doc, only?: string | null): Doc => (only ? { ...doc, layers: doc.layers.map((l) => (l.id === only || l.action === 'print' ? l : { ...l, visible: false })) } : doc);
+/**
+ * The document reduced to one colour and, if given, to single objects. Everything that has to stay in register
+ * still looks at all layers; single objects are repairs and get no crosses.
+ */
+export const forRun = (doc: Doc, only?: string | null, ids?: string[] | null): Doc => oneColour(ids ? { ...doc, objects: doc.objects.filter((o) => ids.includes(o.id)), job: { ...doc.job, colorMarks: false } } : doc, only);
+const oneColour = (doc: Doc, only?: string | null): Doc => (only ? { ...doc, layers: doc.layers.map((l) => (l.id === only || l.action === 'print' ? l : { ...l, visible: false })) } : doc);
 
 /** Box around everything the machine could cut or draw, hidden layers included. */
 function contentBox(doc: Doc, cutOnly: boolean): Box | null {

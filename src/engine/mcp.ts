@@ -1,3 +1,4 @@
+import { qrContours, wifiText } from '../core/qr';
 import { advise } from '../core/advice';
 import { VERSION } from '../version';
 import { readFileSync, statSync, writeFileSync } from 'node:fs';
@@ -130,6 +131,14 @@ export function createMcpServer(engine: Engine): McpServer {
     ]), x: z.number().optional(), y: z.number().optional(), layer: z.string().optional(), name: z.string().optional(),
   }, ({ shape, x, y, layer, name }) => add([{ type: 'shape', shape: shape as ShapeParams, layerId: layer, name }], x, y));
 
+  tool('add_qr', 'Add a QR code for a text, a link or a Wi-Fi network. Cut it from dark material on a light surface and keep a margin of four modules clear. Modules below 1.5 mm are hard to weed.', {
+    text: z.string().min(1).max(1500).optional(), wifi: z.object({ ssid: z.string().min(1).max(32), password: z.string().max(63).default('') }).optional(), size: z.number().min(10).max(600).default(60).describe('Width in mm'),
+    x: z.number().optional(), y: z.number().optional(), layer: z.string().optional(),
+  }, ({ text: content, wifi, size, x, y, layer }) => {
+    if (!content === !wifi) throw new Error('Pass either text or wifi');
+    return add([{ type: 'path', layerId: layer, name: 'QR-Code', contours: qrContours(wifi ? wifiText(wifi) : content!, size).contours }], x, y);
+  });
+
   tool('add_path', 'Draw your own artwork from SVG path data. Holes are subpaths (even-odd rule). width scales the result to that many mm.', {
     d: z.string().min(2).max(500000), width: z.number().positive().optional(), x: z.number().optional(), y: z.number().optional(), layer: z.string().optional(), name: z.string().optional(),
   }, ({ d, width, x, y, layer, name }) => {
@@ -141,8 +150,8 @@ export function createMcpServer(engine: Engine): McpServer {
   });
 
   tool('import_file', 'Import SVG, DXF, PNG or JPG, either from a path on this computer or from inline SVG source. Pixel images are traced: silhouette (shape with holes), outline (outer edge only) or colors (one layer per colour).', {
-    path: z.string().optional(), svg: z.string().optional(), traceMode: z.enum(['silhouette', 'outline', 'colors']).optional(), colors: z.number().int().min(2).max(8).optional(), threshold: z.number().min(0).max(255).optional(), invert: z.boolean().optional(), width: z.number().positive().optional().describe('Target width in mm for pixel images'), asPrintImage: z.boolean().optional().describe('Place the picture for print and cut instead of tracing it'),
-  }, ({ path, svg, traceMode, colors, threshold, invert, width, asPrintImage }) => {
+    path: z.string().optional(), svg: z.string().optional(), traceMode: z.enum(['silhouette', 'outline', 'colors']).optional(), colors: z.number().int().min(2).max(8).optional(), threshold: z.number().min(0).max(255).optional(), invert: z.boolean().optional(), width: z.number().positive().optional().describe('Target width in mm for pixel images'), asPrintImage: z.boolean().optional().describe('Place the picture for print and cut instead of tracing it'), border: z.number().min(0).max(50).optional().describe('Sticker: with asPrintImage, adds a cut line around the picture at this distance in mm and turns on registration marks'),
+  }, ({ path, svg, traceMode, colors, threshold, invert, width, asPrintImage, border }) => {
     let name = 'import.svg', data: Buffer;
     if (svg) data = Buffer.from(svg);
     else {
@@ -152,7 +161,7 @@ export function createMcpServer(engine: Engine): McpServer {
       if (statSync(name).size > 60e6) throw new Error('File is larger than 60 MB');
       data = readFileSync(name);
     }
-    const r = engine.importFile(name, data, { width, asImage: asPrintImage, trace: { mode: traceMode ?? 'silhouette', ...defined({ colors, threshold, invert }) } });
+    const r = engine.importFile(name, data, { width, asImage: asPrintImage || border !== undefined, border, trace: { mode: traceMode ?? 'silhouette', ...defined({ colors, threshold, invert }) } });
     return text({ ok: true, warnings: r.warnings, count: r.created.length, created: show(r.created) });
   });
 
@@ -229,8 +238,8 @@ export function createMcpServer(engine: Engine): McpServer {
     });
   });
 
-  const cut = async (kind: 'cut' | 'test' | 'matrix' | 'fine', at?: [number, number], layer?: string) => {
-    const r = await engine.requestCut(kind, server.server.getClientVersion()?.name ?? 'KI', at, layer);
+  const cut = async (kind: 'cut' | 'test' | 'matrix' | 'fine', at?: [number, number], layer?: string, ids?: string[]) => {
+    const r = await engine.requestCut(kind, server.server.getClientVersion()?.name ?? 'KI', at, layer, ids);
     return text({ started: 'Confirmed by the person, cutting has started. Follow it with machine_status.', denied: 'The person declined. Do not ask again unless they want you to.', timeout: 'Nobody confirmed within two minutes. Ask the person to look at the Klinge window.' }[r]);
   };
   tool('test_cut', 'Cut a small test figure (square with triangle, 10 mm). mode compare cuts a grid of force and speed combinations (56 x 42 mm), fine cuts six single steps of force around the current value (42 x 28 mm). x/y is the top left corner on the material, by default near the top left corner of the material; choose a spot the design does not need. The person confirms in the app. Afterwards ask what the cut looks like and call test_advice.', {
@@ -242,7 +251,7 @@ export function createMcpServer(engine: Engine): McpServer {
     const { job } = engine.doc, cur = { ...findMaterial(job.materialId, engine.config.custom).settings, ...job.overrides }, a = advise(outcome, cur, tried, engine.machine.state.tool === 'ratchet');
     return text({ current: cur, advice: a.text.en, change: a.change });
   }, RO);
-  tool('start_cut', 'Cut the design on the real machine. The person confirms in the app. Run check_job first. In a colour by colour job (set_job separate) pass the layer id: one run per colour, and the person changes the vinyl in between.', { layer: z.string().optional() }, ({ layer }) => cut('cut', undefined, layer), { destructiveHint: true });
+  tool('start_cut', 'Cut the design on the real machine. The person confirms in the app. Run check_job first. In a colour by colour job (set_job separate) pass the layer id: one run per colour, and the person changes the vinyl in between.', { layer: z.string().optional(), objects: z.array(z.string()).min(1).optional().describe('Cut only these objects, for example to repeat a part that went wrong') }, ({ layer, objects }) => cut('cut', undefined, layer, objects), { destructiveHint: true });
   tool('machine_status', 'Machine state, inserted tool and job progress.', {}, () => text({ machine: engine.machine.state, job: engine.machine.job, testCells: engine.testCells, finishedLayers: engine.cutLayers }), RO);
   tool('control_job', 'Pause or cancel the running job. Resuming is left to the person at the machine.', { action: z.enum(['pause', 'cancel']) }, async ({ action }) => { if (action === 'pause') engine.machine.pause(); else await engine.machine.cancel(); return text({ ok: true, job: engine.machine.job }); }, { destructiveHint: true });
 

@@ -7,9 +7,10 @@ import type { Issue } from '../core/preflight';
 import { newId } from '../core/commands';
 import { act, app, dispatch, pickLang, say, t, toast } from './api';
 import { select, ui } from './ui';
+import { Position } from './Position';
 import { SheetSize } from './DesignPanel';
 import { runLayers } from '../core/region';
-import { Colours, Scrap } from './Material';
+import { Colours, Parts, Scrap } from './Material';
 import { Num, Slider, Toggle } from './controls';
 import { TestCut } from './TestCut';
 
@@ -56,6 +57,7 @@ export function CutPanel({ plan, issues, colour }: { plan: Plan; issues: Issue[]
           {plan.bounds && <p className="note where">{position(plan.bounds)}</p>}
         </section>
         <Colours runs={runLayers(s.doc!)} current={colour} busy={busy} />
+        <Parts busy={busy} />
         <section>
           <header><h3>{t('Messer', 'Blade')}</h3>{changed && <button type="button" className="link" onClick={() => setJob({ overrides: undefined })}>{t('Zurücksetzen', 'Reset')}</button>}</header>
           <div className="sliders">
@@ -70,11 +72,11 @@ export function CutPanel({ plan, issues, colour }: { plan: Plan; issues: Issue[]
           </form> : changed && <button type="button" className="link" onClick={askName}>{t('Als eigenes Material speichern', 'Save as custom material')}</button>}
         </section>
         <section>
-          <Toggle label={t('Gespiegelt schneiden', 'Cut mirrored')} hint={t('Nötig bei Flex- und Flockfolie', 'Needed for heat transfer film')} checked={job.mirror} onChange={(mirror) => setJob({ mirror })} />
+          <Toggle label={t('Gespiegelt schneiden', 'Cut mirrored')} hint={t('Nötig bei Flex, Flock und Sublimation', 'Needed for heat transfer and sublimation')} checked={job.mirror} onChange={(mirror) => setJob({ mirror })} />
           <Toggle label={t('Entgitterrahmen', 'Weeding box')} hint={t('Rahmen um das Motiv, erleichtert das Abziehen', 'A frame that makes peeling easier')} checked={job.weedBox} onChange={(weedBox) => setJob({ weedBox })} />
           {job.weedBox && <div className="row2 sub"><Num label={t('Rand', 'Margin')} value={job.weedMargin} min={0} max={100} onChange={(weedMargin) => setJob({ weedMargin })} /><Num label={t('Hilfsschnitte alle', 'Helper cuts every')} value={job.weedLines} min={0} max={500} step={5} onChange={(weedLines) => setJob({ weedLines })} /></div>}
           <Toggle label={t('Passermarken', 'Registration marks')} hint={t('Erst drucken, dann entlang des Drucks schneiden', 'Print first, then cut along the print')} checked={job.regmarks} onChange={(regmarks) => setJob({ regmarks })} />
-          {job.regmarks && <div className="sub"><button type="button" onClick={() => open('/print')}><Printer />{t('Druckbogen drucken', 'Print the sheet')}</button><p className="note">{t('Drucke mit 100 % Größe, ohne „An Seite anpassen“.', 'Print at 100% scale without “fit to page”.')}</p></div>}
+          {job.regmarks && <div className="sub"><button type="button" onClick={() => open('/print')}><Printer />{t('Druckbogen drucken', 'Print the sheet')}</button><p className="note">{t('Drucke mit 100 % Größe, ohne „An Seite anpassen“. Das schwarze Quadrat gehört auf der Matte nach oben links.', 'Print at 100% scale without “fit to page”. The black square goes to the top left of the mat.')}</p>{job.mirror && <p className="note">{t('Der Druck ist schon gespiegelt. Schalte das Spiegeln im Druckertreiber aus.', 'The print is already mirrored. Turn mirroring off in the printer driver.')}</p>}</div>}
         </section>
         <section>
           <header><h3>{t('Prüfung', 'Check')}</h3></header>
@@ -84,6 +86,7 @@ export function CutPanel({ plan, issues, colour }: { plan: Plan; issues: Issue[]
           </ul>
         </section>
         <TestCut busy={busy} cur={cur} over={over} material={mat} onSave={askName} />
+        <Position busy={busy} />
       </fieldset>
       <CutBar plan={plan} block={block} colour={colour} />
     </aside>
@@ -100,7 +103,7 @@ function IssueItem({ i }: { i: Issue }) {
 }
 
 function CutBar({ plan, block, colour }: { plan: Plan; block: Issue | null; colour: Layer | null }) {
-  const { machine: m, job, pausing, config, running, runLayer, cutLayers, doc } = app.use(), { sim, playing } = ui.use(), virtual = m.kind === 'simulator';
+  const { machine: m, job, pausing, config, running, runLayer, runParts, cutLayers, doc } = app.use(), { sim, playing, parts } = ui.use(), virtual = m.kind === 'simulator';
   const [now, setNow] = useState(Date.now());
   useEffect(() => { if (job.phase !== 'running') return; const i = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(i); }, [job.phase]);
   // Play the simulation at about ten times real speed
@@ -114,7 +117,7 @@ function CutBar({ plan, block, colour }: { plan: Plan; block: Issue | null; colo
   }, [playing, plan]);
 
   // After a finished colour, offer the next one that is still missing.
-  const runs = doc!.job.separate && runLayer && running === 'cut' ? runLayers(doc!) : [], next = job.phase === 'done' && runs.length > 1 ? runs.find((l) => l.id !== runLayer && !cutLayers.includes(l.id)) : undefined;
+  const runs = doc!.job.separate && runLayer && !runParts && running === 'cut' ? runLayers(doc!) : [], next = job.phase === 'done' && runs.length > 1 ? runs.find((l) => l.id !== runLayer && !cutLayers.includes(l.id)) : undefined;
   if (job.phase !== 'idle') {
     const pct = Math.round(job.progress * 100), finished = ['done', 'cancelled', 'error'].includes(job.phase);
     const el = job.startedAt ? (now - job.startedAt) / 1000 : 0, left = job.progress > 0.08 ? (el / job.progress) * (1 - job.progress) : null;
@@ -124,7 +127,7 @@ function CutBar({ plan, block, colour }: { plan: Plan; block: Issue | null; colo
         <div className="job-head"><b>{title}</b>{!finished && job.phase !== 'registering' && <span>{pct} %{left !== null && job.phase === 'running' ? ` · ${t('noch', 'about')} ${duration(left)}` : ''}</span>}</div>
         {!finished && <progress max={1} value={job.phase === 'registering' ? undefined : job.progress} />}
         {job.error && <p className="note">{pickLang(job.error)}</p>}
-        {job.phase === 'done' && <p className="note">{virtual ? t('Es wurde nichts geschnitten: Die virtuelle Cameo ist aktiv.', 'Nothing was cut: the virtual Cameo is active.') : running !== 'cut' ? t('Lass das Material eingelegt und beurteile oben den Test.', 'Leave the material loaded and judge the test above.') : t('Prüfe den Schnitt, bevor du das Material auswirfst.', 'Check the cut before you unload the material.')}</p>}
+        {job.phase === 'done' && <p className="note">{virtual ? t('Es wurde nichts geschnitten: Die virtuelle Cameo ist aktiv.', 'Nothing was cut: the virtual Cameo is active.') : running === 'position' ? t('Du kannst die Matte zum Messen herausnehmen. Trag die Werte oben ein.', 'You can take the mat out to measure. Enter the values above.') : running !== 'cut' ? t('Lass das Material eingelegt und beurteile oben den Test.', 'Leave the material loaded and judge the test above.') : t('Prüfe den Schnitt, bevor du das Material auswirfst.', 'Check the cut before you unload the material.')}</p>}
         <div className="acts">
           {job.phase === 'running' && <button type="button" onClick={() => void act('pause')} disabled={pausing}><Pause />{t('Anhalten', 'Pause')}</button>}
           {(job.phase === 'paused' || job.phase === 'toolchange') && <button type="button" className="primary" onClick={() => void act('resume')}><Play />{t('Weiter', 'Continue')}</button>}
@@ -145,7 +148,7 @@ function CutBar({ plan, block, colour }: { plan: Plan; block: Issue | null; colo
       {block && <ul className="issues"><IssueItem i={block} /></ul>}
       {why && <p className="note">{why}{(m.status === 'offline' || m.status === 'no-permission') && !config?.simulator && <> <button type="button" className="link" onClick={() => ui.set({ dialog: 'settings' })}>{t('Hilfe', 'Help')}</button></>}</p>}
       {virtual && !why && <p className="note warn">{t('Virtuelle Cameo aktiv: Es wird nichts wirklich geschnitten.', 'Virtual Cameo active: nothing will really be cut.')} <button type="button" className="link" onClick={() => ui.set({ dialog: 'settings' })}>{t('Ändern', 'Change')}</button></p>}
-      <button type="button" className="go" disabled={!!block || !!why} onClick={() => { ui.set({ sim: null, playing: false, placing: null }); void act('cut', { kind: 'cut', layer: colour?.id }); }}><Scissors />{colour ? virtual ? t(`${colour.name} simulieren`, `Simulate ${colour.name}`) : t(`${colour.name} schneiden`, `Cut ${colour.name}`) : virtual ? t('Schnitt simulieren', 'Simulate the cut') : t('Jetzt schneiden', 'Cut now')}</button>
+      <button type="button" className="go" disabled={!!block || !!why} onClick={() => { ui.set({ sim: null, playing: false, placing: null }); void act('cut', { kind: 'cut', layer: colour?.id, ids: parts ?? undefined }); }}><Scissors />{parts ? virtual ? t('Teile simulieren', 'Simulate the parts') : t('Teile schneiden', 'Cut the parts') : colour ? virtual ? t(`${colour.name} simulieren`, `Simulate ${colour.name}`) : t(`${colour.name} schneiden`, `Cut ${colour.name}`) : virtual ? t('Schnitt simulieren', 'Simulate the cut') : t('Jetzt schneiden', 'Cut now')}</button>
     </div>
   );
 }

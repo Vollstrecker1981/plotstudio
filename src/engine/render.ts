@@ -23,10 +23,10 @@ function objects(doc: Doc, only: (action: string) => boolean): string {
   }).join('')).join('');
 }
 
-/** Print sheet at true size: print layers plus registration marks. */
+/** Print sheet at true size: print layers plus registration marks. The picture is mirrored with the cut, the marks never are. */
 export function printSvg(doc: Doc): string {
   const { w, h } = doc.job.media;
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}mm" height="${h}mm" viewBox="0 0 ${w} ${h}">${objects(doc, (a) => a === 'print')}${doc.job.regmarks ? regmarkSvg(w, h, doc.job.regInset) : ''}</svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}mm" height="${h}mm" viewBox="0 0 ${w} ${h}"><g${doc.job.mirror ? ` transform="matrix(-1 0 0 1 ${w} 0)"` : ''}>${objects(doc, (a) => a === 'print')}</g>${doc.job.regmarks ? regmarkSvg(w, h, doc.job.regInset) : ''}</svg>`;
 }
 
 /** What an assistant sees: the mat with rulers, the design, and optionally object ids and the real tool path. */

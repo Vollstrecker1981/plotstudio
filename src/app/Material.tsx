@@ -1,8 +1,8 @@
-import { Check, Crop, RotateCcw } from 'lucide-react';
+import { Camera, Check, Crop, RotateCcw } from 'lucide-react';
 import { MATS } from '../core/plan';
 import type { Box, Layer } from '../core/types';
 import { act, app, dispatch, t } from './api';
-import { ui } from './ui';
+import { cuttableIds, ui } from './ui';
 import { Num, Toggle } from './controls';
 import { ACTIONS } from './DesignPanel';
 
@@ -16,12 +16,19 @@ export async function setScrap(scrap: Box | null) {
 }
 
 export function Scrap() {
-  const { job } = app.use().doc!, { placing } = ui.use(), s = job.scrap;
+  const { job } = app.use().doc!, { placing, photo } = ui.use(), s = job.scrap;
+  const pick = () => { const i = document.createElement('input'); i.type = 'file'; i.accept = 'image/jpeg,image/png,image/webp'; i.onchange = () => { if (i.files?.[0]) ui.set({ dialog: { photo: i.files[0] } }); }; i.click(); };
   const num = (label: string, k: keyof Box, min: number) => <Num label={label} value={s![k]} min={min} max={k === 'x' || k === 'w' ? job.media.w : job.media.h} onChange={(v) => void setScrap({ ...s!, [k]: v })} />;
   return <>
     <Toggle label={t('Folienrest verwenden', 'Use a leftover piece')} hint={t('Zeig Klinge, wo das Stück auf der Matte liegt', 'Show Klinge where the piece lies on the mat')} checked={!!s}
       onChange={(on) => { void setScrap(on ? { x: 0, y: 0, w: Math.min(150, job.media.w), h: 100 } : null); ui.set({ placing: on ? 'scrap' : null }); }} />
     {s && <div className="sub scrap">
+      {job.mat !== 'none' && <button type="button" onClick={pick}><Camera />{photo ? t('Neues Foto der Matte', 'New photo of the mat') : t('Aus Foto erkennen', 'Find it in a photo')}</button>}
+      {photo && <>
+        <p className="note">{photo.pieces.length ? t('Erkannte Stücke, wähle eines:', 'Pieces found, choose one:') : t('Kein Stück sicher erkannt. Zieh es auf dem Foto selbst auf.', 'No piece found for sure. Draw it on the photo yourself.')}</p>
+        <div className="chips">{photo.pieces.map((p, i) => <button type="button" key={i} className={p.x === s.x && p.y === s.y && p.w === s.w && p.h === s.h ? 'on' : ''} onClick={() => { ui.set({ placing: null }); void setScrap(p); }}>{i + 1}: {(p.w / 10).toFixed(1).replace('.', t(',', '.'))} × {(p.h / 10).toFixed(1).replace('.', t(',', '.'))} cm</button>)}</div>
+        <button type="button" className="link" onClick={() => ui.set({ photo: null })}>{t('Foto ausblenden', 'Hide the photo')}</button>
+      </>}
       <button type="button" className={placing === 'scrap' ? 'on' : ''} aria-pressed={placing === 'scrap'} onClick={() => ui.set({ placing: placing === 'scrap' ? null : 'scrap' })}><Crop />{t('Auf der Matte aufziehen', 'Draw it on the mat')}</button>
       {placing === 'scrap' && <p className="note">{t('Lies an den Zahlen der Matte ab, wo die Folie liegt, und zieh dort ein Rechteck auf. Bleib bei schiefen Kanten innerhalb der Folie.', 'Read the numbers on your mat to see where the piece lies and draw a rectangle there. Stay inside crooked edges.')}</p>}
       <div className="row2">{num(t('Von links', 'From left'), 'x', 0)}{num(t('Von oben', 'From top'), 'y', 0)}</div>
@@ -50,6 +57,18 @@ export function Colours({ runs, current, busy }: { runs: Layer[]; current: Layer
         <p className="note">{t('Haken weg heißt: Diese Ebene bleibt in diesem Durchgang aus.', 'Unticked layers are left out of this run.')}</p>
         <div className="job-layers">{all.map((l) => <label key={l.id} className="check"><input type="checkbox" checked={l.visible} onChange={(e) => void dispatch({ type: 'layer.update', id: l.id, patch: { visible: e.target.checked } })} /><i style={{ background: l.color }} />{l.name}<small>{ACTIONS[l.action]()}</small></label>)}</div>
       </>}
+    </section>
+  );
+}
+
+/** Cutting single parts again, or some of them for now. */
+export function Parts({ busy }: { busy: boolean }) {
+  const doc = app.use().doc!, { parts, sel } = ui.use(), cuttable = cuttableIds(doc);
+  if (cuttable.length < 2) return null;
+  return (
+    <section>
+      <Toggle label={t('Nur einzelne Teile schneiden', 'Cut single parts only')} hint={t('Zum Nachschneiden, wenn etwas misslungen ist', 'To repeat what went wrong')} checked={!!parts} onChange={(on) => { if (!busy) ui.set({ parts: on ? sel.filter((i) => cuttable.includes(i)) : null, placing: null }); }} />
+      {parts && <p className="note">{t(`${parts.length} von ${cuttable.length} Objekten gewählt. Ein Klick auf der Matte nimmt ein Teil dazu oder wieder heraus. Passkreuze werden nicht mitgeschnitten.`, `${parts.length} of ${cuttable.length} objects picked. Click on the mat to add or remove a part. Alignment crosses are left out.`)}</p>}
     </section>
   );
 }

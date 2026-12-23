@@ -181,7 +181,6 @@ describe('preflight', () => {
     ['media', () => doc({ media: { w: 304.8, h: 400 } }), true],
     ['mirror', () => doc({ materialId: 'htv-smooth' }), true],
     ['mirror-off', () => doc({ mirror: true }), true],
-    ['reg-mirror', () => doc({ regmarks: true, mirror: true }), true],
     ['mat', () => doc({ materialId: 'cardstock', mat: 'none' }), true],
     ['reg-size', () => doc({ regmarks: true, media: { w: 70, h: 70 } }, rect(31, 31, 4))],
     ['reg-zone', () => doc({ regmarks: true }, rect(12, 12))],

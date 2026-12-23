@@ -172,9 +172,46 @@ try {
   await btn('Rot simulieren').click();
   await page.getByText(/^Alle Farben sind geschnitten/).waitFor({ timeout: 60000 });
   await shot('13-fertig');
+  // One part again: click it on the mat, everything else stays out
+  await btn('Schließen').click();
+  await page.getByText('Nur einzelne Teile schneiden').click();
+  await page.getByText('Klicke auf der Matte die Teile an').waitFor();
+  const part = await page.locator('.left-out').last().boundingBox();
+  await page.mouse.click(part.x + part.width / 2, part.y + part.height / 2);
+  await page.getByText(/^1 von 2 Objekten gewählt/).waitFor();
+  await shot('15-teile');
+  await btn('Teile simulieren').click();
+  await page.getByText('Simulation fertig').waitFor({ timeout: 30000 });
+  await btn('Schließen').click();
+  await page.getByText('Nur einzelne Teile schneiden').click();
+
+  // Position: the cross was measured 1.5 mm too far right
+  await btn('Messkreuz schneiden').click();
+  const left = page.getByLabel('Gemessen von links');
+  await left.waitFor({ timeout: 30000 });
+  await left.fill(String(Number((await left.inputValue()).replace(',', '.')) + 1.5).replace('.', ','));
+  await left.press('Enter');
+  await page.getByText('Klinge schneidet künftig 1,5 mm nach links.').waitFor();
+  await shot('16-position');
+  await btn('Korrektur übernehmen').click();
+  await page.getByText(/^Korrektur aktiv: 1,5 mm nach links/).waitFor();
+  await btn('Korrektur entfernen').click();
+  await page.getByText(/^Schneide ein Kreuz/).waitFor();
+
   await page.getByRole('tab', { name: 'Gestalten' }).click();
   await page.waitForTimeout(300);
   await shot('14-gestalten-rest');
+
+  // QR code for a Wi-Fi network
+  await btn('Weitere Formen').click();
+  await page.getByRole('menuitem', { name: 'QR-Code' }).click();
+  await btn('WLAN').click();
+  await page.getByLabel('Name des WLANs').fill('Gäste');
+  await page.getByLabel('Passwort').fill('geheim;123');
+  await shot('17-qr');
+  const had = await objects();
+  await btn('Einfügen').click();
+  await until(had + 1);
 
   await btn('Einstellungen').click();
   await page.getByText(`Klinge ${createRequire(import.meta.url)('../package.json').version}`, { exact: true }).waitFor();

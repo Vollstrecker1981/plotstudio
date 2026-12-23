@@ -1,8 +1,8 @@
 import { forRun } from '../core/region';
 import { useEffect, useMemo, useRef, useState, type DragEvent } from 'react';
-import { ChevronDown, Circle, FilePlus2, FolderOpen, Heart, Hexagon, ImageDown, Maximize, Minus, MousePointer2, PenTool, Printer, Redo2, Save, Settings, Shapes, Spline, Square, Star, Type, Undo2, FileCode2 } from 'lucide-react';
+import { ChevronDown, Circle, FilePlus2, FolderOpen, Heart, Hexagon, ImageDown, Maximize, Minus, MousePointer2, PenTool, Printer, QrCode, Redo2, Save, Settings, Shapes, Spline, Square, Star, Type, Undo2, FileCode2 } from 'lucide-react';
 import { buildPlan } from '../core/plan';
-import { preflight } from '../core/preflight';
+import { preflight, type Issue } from '../core/preflight';
 import { translate } from '../core/geometry';
 import { act, app, call, dispatch, download, importFile, lang, t, toast, toasts } from './api';
 import { run, saveProject, select, ui, nextColour, type Tool } from './ui';
@@ -10,6 +10,8 @@ import { Canvas } from './Canvas';
 import { DesignPanel } from './DesignPanel';
 import { CutPanel } from './CutPanel';
 import { ImportDialog, RequestDialog, SettingsDialog } from './dialogs';
+import { PhotoDialog } from './Photo';
+import { QrDialog } from './Qr';
 import { IconBtn, Menu } from './controls';
 
 const isPixel = (f: File) => /\.(png|jpe?g)$/i.test(f.name) || /^image\/(png|jpeg)$/.test(f.type);
@@ -28,19 +30,25 @@ export function pickFiles(accept: string) {
 }
 const IMPORT = '.svg,.dxf,.png,.jpg,.jpeg,.klinge';
 
+const PICK: Issue = { id: 'parts', level: 'error', text: { de: 'Klicke auf der Matte die Teile an, die geschnitten werden sollen.', en: 'Click the parts on the mat that should be cut.' } };
+
 export function App() {
   const s = app.use(), u = ui.use(), { list } = toasts.use();
   const [over, setOver] = useState(false);
-  const colour = useMemo(() => (s.doc ? nextColour(s.doc, u.colour, s.cutLayers) : null), [s.doc, u.colour, s.cutLayers]);
+  const live = s.job.phase !== 'idle' && s.running === 'cut', parts = live ? s.runParts : u.parts;
+  const colour = useMemo(() => (s.doc ? nextColour(forRun(s.doc, null, parts), u.colour, parts ? [] : s.cutLayers) : null), [s.doc, u.colour, s.cutLayers, parts]);
   // While a colour is being cut the canvas keeps showing that one.
-  const only = s.job.phase !== 'idle' && s.running === 'cut' && s.doc?.job.separate && s.runLayer ? s.runLayer : colour?.id;
-  const runDoc = useMemo(() => s.doc && forRun(s.doc, only), [s.doc, only]);
+  const only = live && s.doc?.job.separate && s.runLayer ? s.runLayer : colour?.id;
+  const runDoc = useMemo(() => s.doc && forRun(s.doc, only, parts), [s.doc, only, parts]);
   const plan = useMemo(() => (runDoc && u.mode === 'cut' ? buildPlan(runDoc, s.config?.custom) : null), [runDoc, s.config?.custom, u.mode]);
-  const issues = useMemo(() => (runDoc && u.mode === 'cut' ? preflight(runDoc, s.config?.custom, s.machine.tool) : []), [runDoc, s.config?.custom, s.machine.tool, u.mode]);
+  const issues = useMemo(() => (!runDoc || u.mode !== 'cut' ? [] : parts && !parts.length ? [PICK] : preflight(runDoc, s.config?.custom, s.machine.tool, s.config?.offset)), [runDoc, parts, s.config, s.machine.tool, u.mode]);
   useShortcuts();
   useEffect(() => { document.documentElement.lang = lang(); document.documentElement.dataset.theme = s.config?.theme ?? ''; }, [s.config]);
   // Objects can vanish through undo or through an assistant; the selection must follow.
   useEffect(() => { if (!s.doc) return; const have = new Set(s.doc.objects.map((o) => o.id)), sel = ui.get().sel.filter((i) => have.has(i)); if (sel.length !== ui.get().sel.length) ui.set({ sel }); }, [s.doc]);
+  useEffect(() => { const p = ui.get().parts; if (!p || !s.doc) return; const have = new Set(s.doc.objects.map((o) => o.id)), left = p.filter((i) => have.has(i)); if (left.length !== p.length) ui.set({ parts: left.length ? left : null }); }, [s.doc]);
+  // Leaving the cut view ends the partial cut, so that nobody cuts half a design later by accident.
+  useEffect(() => { if (u.mode === 'design') ui.set({ parts: null }); }, [u.mode]);
   useEffect(() => { if (s.doc) document.title = `${s.doc.name}${s.dirty ? ' •' : ''} · Klinge`; }, [s.doc, s.dirty]);
 
   if (!s.doc) return <main className="boot"><img src="./icon.svg" alt="" width={56} />{s.online ? '' : t('Verbinde mit Klinge …', 'Connecting to Klinge …')}</main>;
@@ -66,7 +74,9 @@ export function App() {
       <div className="toasts" role="status">{list.map((x) => <p key={x.id} className={x.kind}>{x.text}</p>)}</div>
       {!s.online && <div className="offline" role="alert">{t('Verbindung zu Klinge unterbrochen. Ich versuche es weiter …', 'Connection to Klinge lost. Retrying …')}</div>}
       {u.dialog === 'settings' && <SettingsDialog />}
-      {u.dialog && typeof u.dialog === 'object' && <ImportDialog file={u.dialog.file} />}
+      {u.dialog === 'qr' && <QrDialog />}
+      {u.dialog && typeof u.dialog === 'object' && 'photo' in u.dialog && <PhotoDialog file={u.dialog.photo} />}
+      {u.dialog && typeof u.dialog === 'object' && 'file' in u.dialog && <ImportDialog file={u.dialog.file} />}
       {s.request && <RequestDialog key={s.request.id} request={s.request} />}
     </div>
   );
@@ -119,7 +129,7 @@ function ToolRail() {
       {b('text', 'Text', 'T', <Type />)}
       {b('rect', t('Rechteck', 'Rectangle'), 'R', <Square />)}
       {b('ellipse', t('Kreis', 'Circle'), 'O', <Circle />)}
-      <Menu align="side" label={t('Weitere Formen', 'More shapes')} button={more.find(([x]) => x === tool)?.[2] ?? <Shapes />}>{more.map(([id, n, i]) => <button type="button" role="menuitem" key={id} onClick={() => ui.set({ tool: id })}>{i}{n}</button>)}</Menu>
+      <Menu align="side" label={t('Weitere Formen', 'More shapes')} button={more.find(([x]) => x === tool)?.[2] ?? <Shapes />}>{more.map(([id, n, i]) => <button type="button" role="menuitem" key={id} onClick={() => ui.set({ tool: id })}>{i}{n}</button>)}<button type="button" role="menuitem" onClick={() => ui.set({ dialog: 'qr' })}><QrCode />{t('QR-Code', 'QR code')}</button></Menu>
       {b('pen', t('Zeichenfeder', 'Pen'), 'P', <PenTool />)}
       <hr />
       <IconBtn label={t('Motiv importieren', 'Import artwork')} keys="Strg+I" onClick={() => pickFiles(IMPORT)}><ImageDown /></IconBtn>

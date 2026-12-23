@@ -9,6 +9,7 @@ import { PNG } from 'pngjs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { WebSocket } from 'ws';
 import { objectBox } from '../src/core/commands';
+import { printSvg } from '../src/engine/render';
 import type { Engine as EngineT } from '../src/engine/engine';
 
 const dir = () => mkdtempSync(join(tmpdir(), 'klinge-test-'));
@@ -66,6 +67,32 @@ describe('engine', () => {
     e.undo();
     expect(e.doc.layers).toHaveLength(1);
     expect(e.doc.objects).toHaveLength(0);
+  });
+
+  it('turns a picture into a sticker: print, cut line and registration marks in one step', () => {
+    const e = offline(), before = e.doc;
+    const { created } = e.importFile('bild.png', png([30, 30, [200, 20, 20]]), { asImage: true, border: 3, width: 50 });
+    const [img, line] = created.map((id) => e.doc.objects.find((o) => o.id === id)!), layer = (o: typeof img) => e.doc.layers.find((l) => l.id === o.layerId)!;
+    expect([img.type, layer(img).action, layer(line).action, img.groupId === line.groupId]).toEqual(['image', 'print', 'cut', true]);
+    // The square is 20 mm wide and starts at 15 mm in the picture; the line keeps 3 mm away from it.
+    const b = objectBox(line)!, p = objectBox(img)!;
+    expect([b.w, b.x - p.x]).toEqual([expect.closeTo(26, 0), expect.closeTo(12, 0)]);
+    expect(e.doc.job).toMatchObject({ regmarks: true, media: { w: 210, h: 297 } });
+    expect(e.check().filter((i) => i.level === 'error')).toEqual([]);
+    e.undo();
+    expect(e.doc).toEqual(before);
+  });
+
+  it('mirrors print and cut together but never the registration marks', () => {
+    const e = offline();
+    e.importFile('bild.png', png([0, 30, [200, 20, 20]]), { asImage: true, border: 0, width: 50 });
+    const plain = printSvg(e.doc), at = e.plan().bounds!;
+    e.dispatch({ type: 'job', patch: { mirror: true, materialId: 'sublimation' } });
+    const svg = printSvg(e.doc), marks = (s: string) => s.slice(s.indexOf('</g>'));
+    expect(svg).toContain('<g transform="matrix(-1 0 0 1 210 0)"><image');
+    expect(marks(svg)).toBe(marks(plain));
+    expect(e.plan().bounds!.x).toBeCloseTo(210 - at.x - at.w);
+    expect(e.check().filter((i) => i.level === 'error')).toEqual([]);
   });
 
   it('imports DXF', () => {
@@ -305,6 +332,36 @@ describe('server and MCP', () => {
       engine.newDoc();
       expect([engine.cutLayers, engine.doc.job.scrap, engine.doc.job.separate]).toEqual([[], null, false]);
       engine.openDoc(old);
+      engine.machine.dismiss();
+    }, 20000);
+    it('repeats single objects and leaves finished colours alone', async () => {
+      const [a, b] = engine.dispatch([rect(12), rect(20)]).created, done = engine.cutLayers;
+      engine.dispatch({ type: 'align', ids: [a, b], edge: 'inside', to: 'media' });
+      expect((await call('start_cut', { objects: ['weg'] })).isError).toBe(true);
+      expect(engine.plan(undefined, [a]).stats.shapes).toBeLessThan(engine.plan().stats.shapes);
+      expect(engine.check(undefined, [a]).filter((i) => i.level === 'error')).toEqual([]);
+      const r = call('start_cut', { objects: [a] });
+      await until(() => !!engine.request);
+      expect(engine.request).toMatchObject({ ids: [a] });
+      engine.answerRequest(engine.request!.id, true);
+      expect((await r).isError).toBeFalsy();
+      expect(engine.runParts).toEqual([a]);
+      await until(() => engine.machine.job.phase === 'done', 15000);
+      expect(engine.cutLayers).toEqual(done);
+      engine.machine.dismiss();
+      engine.dispatch({ type: 'delete', ids: [a, b] });
+    }, 20000);
+    it('the position correction reaches the machine', async () => {
+      engine.setConfig({ offset: { x: 1.5, y: -2 } });
+      sim.log = '';
+      engine.cut('position', [20, 30]);
+      await until(() => engine.machine.job.phase === 'done', 15000);
+      // y before x in twentieths of a millimetre; the upright line runs from 25/30 to 25/40
+      expect(sim.log).toMatch(/[MD]560,530\x03/);
+      expect(sim.log).toMatch(/[MD]760,530\x03/);
+      expect(() => engine.setConfig({ offset: { x: 50, y: 0 } })).toThrow();
+      expect(() => engine.setConfig({ offset: { x: NaN, y: 0 } })).toThrow();
+      engine.setConfig({ offset: { x: 0, y: 0 } });
       engine.machine.dismiss();
     }, 20000);
     it('aiCut never blocks', async () => {

@@ -192,13 +192,18 @@ function testFigure(x: number, y: number, size = 10): Pt[][] {
   ];
 }
 export interface TestCell { row: number; col: number; force: number; speed: number; x: number; y: number; size: number }
-export type TestKind = 'test' | 'matrix' | 'fine';
-/** One figure, a coarse force × speed grid, or single steps of force around the current value. */
+export type TestKind = 'test' | 'matrix' | 'fine' | 'position';
+/** Moves the whole cut. Registration marks carry their own position, so plans that use them stay as they are. */
+export function shiftPlan(plan: Plan, d: { x: number; y: number }): Plan {
+  if (plan.regmarks || (!d.x && !d.y)) return plan;
+  return { ...plan, steps: plan.steps.map((s) => ({ ...s, paths: s.paths.map((p) => p.map(([x, y]) => [x + d.x, y + d.y] as Pt)) })), bounds: plan.bounds && { ...plan.bounds, x: plan.bounds.x + d.x, y: plan.bounds.y + d.y } };
+}
+/** One figure, a coarse force × speed grid, single steps of force around the current value, or a cross for measuring the position. */
 export function buildTestPlan(doc: Doc, custom: Material[], kind: TestKind, at: Pt = [10, 10]): { plan: Plan; cells: TestCell[] } {
   const layer = doc.layers.find((l) => l.action === 'cut') ?? doc.layers[0];
   const base = layerSettings(doc, layer, custom), cells: TestCell[] = [];
   const clamp = (v: number, hi: number) => Math.max(1, Math.min(hi, Math.round(v)));
-  if (kind === 'test') cells.push({ row: 0, col: 0, force: base.force, speed: base.speed, x: at[0], y: at[1], size: 10 });
+  if (kind === 'test' || kind === 'position') cells.push({ row: 0, col: 0, force: base.force, speed: base.speed, x: at[0], y: at[1], size: 10 });
   else if (kind === 'fine') {
     const from = Math.max(1, Math.min(28, base.force - 2));
     for (let i = 0; i < 6; i++) cells.push({ row: Math.floor(i / 3), col: i % 3, force: from + i, speed: base.speed, x: at[0] + (i % 3) * 14, y: at[1] + Math.floor(i / 3) * 14, size: 10 });
@@ -209,7 +214,7 @@ export function buildTestPlan(doc: Doc, custom: Material[], kind: TestKind, at: 
   }
   const steps: Step[] = cells.map((c) => {
     const settings = { ...base, force: c.force, speed: c.speed };
-    return { layerId: layer.id, name: `Test ${c.force}/${c.speed}`, color: layer.color, kind: 'blade', settings, paths: testFigure(c.x, c.y).map((p) => repeat(p, settings.passes, settings.overcut)) };
+    return { layerId: layer.id, name: `Test ${c.force}/${c.speed}`, color: layer.color, kind: 'blade', settings, paths: (kind === 'position' ? [[[c.x + 5, c.y], [c.x + 5, c.y + 10]], [[c.x, c.y + 5], [c.x + 10, c.y + 5]]] as Pt[][] : testFigure(c.x, c.y)).map((p) => repeat(p, settings.passes, settings.overcut)) };
   });
   return { cells, plan: { steps, mat: doc.job.mat, regmarks: null, stats: planStats(steps), bounds: boxOfPts(steps.flatMap((s) => s.paths)) } };
 }

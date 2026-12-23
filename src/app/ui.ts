@@ -1,4 +1,4 @@
-import type { Doc, Layer, Pt, ShapeParams } from '../core/types';
+import type { Box, Doc, Layer, Pt, ShapeParams } from '../core/types';
 import type { Tried } from '../core/advice';
 import { selectionBox } from '../core/commands';
 import { translate } from '../core/geometry';
@@ -16,7 +16,7 @@ export interface UiState {
   /** 0..1 position of the cut simulation, null = everything */
   sim: number | null;
   playing: boolean;
-  dialog: null | 'settings' | { file: File };
+  dialog: null | 'settings' | 'qr' | { photo: File } | { file: File };
   focusText: number;
   /** Top left corner of the next test cut */
   testAt: Pt;
@@ -24,15 +24,22 @@ export interface UiState {
   placing: null | 'test' | 'scrap';
   /** Layer picked for the next run of a colour by colour job */
   colour: string | null;
+  /** Flattened photo of the mat and the pieces of material found on it */
+  photo: { url: string; w: number; h: number; pieces: Box[] } | null;
+  /** Objects picked for a run of their own, null = the whole design */
+  parts: string[] | null;
   tried: (Tried & { key: string })[];
 }
-export const ui = createStore<UiState>({ mode: 'design', tool: 'select', sel: [], layer: null, view: { x: -20, y: -20, k: 2 }, fit: 0, sim: null, playing: false, dialog: null, focusText: 0, testAt: [5, 5], placing: null, colour: null, tried: [] });
+export const ui = createStore<UiState>({ mode: 'design', tool: 'select', sel: [], layer: null, view: { x: -20, y: -20, k: 2 }, fit: 0, sim: null, playing: false, dialog: null, focusText: 0, testAt: [5, 5], placing: null, colour: null, parts: null, photo: null, tried: [] });
 
 /** The colour that is cut next: the picked one, else the first that is not done yet. */
 export function nextColour(doc: Doc, picked: string | null, done: string[]): Layer | null {
   const runs = runLayers(doc);
   return !doc.job.separate || runs.length < 2 ? null : runs.find((l) => l.id === picked) ?? runs.find((l) => !done.includes(l.id)) ?? runs[0];
 }
+
+/** Objects that the machine could cut or draw */
+export const cuttableIds = (doc: Doc) => { const l = new Set(runLayers(doc).map((x) => x.id)); return doc.objects.filter((o) => l.has(o.layerId) && o.type !== 'image' && o.contours.length).map((o) => o.id); };
 
 /** Selecting one member of a group selects all of it. */
 export function expandGroups(ids: string[]): string[] {

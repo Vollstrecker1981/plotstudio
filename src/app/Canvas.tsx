@@ -2,12 +2,12 @@ import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useStat
 import type { Box, Contour, DesignObject, Doc, Layer, Matrix, PathNode, Pt, ShapeParams } from '../core/types';
 import { applyPt, contoursToPath, IDENTITY, mul, rotateAbout, scaleAbout, transformContours, translate } from '../core/geometry';
 import { objectBox, selectionBox } from '../core/commands';
-import { shapeContours } from '../core/shapes';
+import { shapeContours, objectContours } from '../core/shapes';
 import { MATS, REG, type Plan } from '../core/plan';
 import { markPaths, region, regionInDesign } from '../core/region';
 import { setScrap } from './Material';
 import { app, dispatch, t } from './api';
-import { activeLayer, expandGroups, run, select, ui } from './ui';
+import { activeLayer, expandGroups, run, select, ui, cuttableIds } from './ui';
 
 const RULER = 22;
 type Drag =
@@ -101,11 +101,11 @@ function Rulers({ w, h, view }: { w: number; h: number; view: { x: number; y: nu
 }
 
 /** Where a test figure is or will be cut; the dashed area is what a comparison needs. */
-function TestFigure({ x, y, label, area }: { x: number; y: number; label: string; area?: boolean }) {
+function TestFigure({ x, y, label, area, cross }: { x: number; y: number; label: string; area?: boolean; cross?: boolean }) {
   return (
     <g className="test-figure" transform={`translate(${x} ${y})`}>
       {area && <rect className="area" width={52} height={38} vectorEffect="non-scaling-stroke" />}
-      <path d="M0 0h10v10h-10ZM5 2.5 7.5 7.5H2.5Z" vectorEffect="non-scaling-stroke" />
+      <path d={cross ? 'M5 0v10M0 5h10' : 'M0 0h10v10h-10ZM5 2.5 7.5 7.5H2.5Z'} vectorEffect="non-scaling-stroke" />
       {label && <text x={5} y={-1} textAnchor="middle">{label}</text>}
     </g>
   );
@@ -146,6 +146,7 @@ function Toolpath({ plan, sim, k }: { plan: Plan; sim: number | null; k: number 
 export function Canvas({ plan }: { plan: Plan | null }) {
   const { doc: d0, job, running, testCells } = app.use(), doc = d0!, u = ui.use(), { view, sel, tool, mode } = u;
   const testing = running !== 'cut' && job.phase !== 'idle' && testCells.length > 0;
+  const parts = job.phase !== 'idle' && running === 'cut' ? app.get().runParts : u.parts;
   const cutting = running === 'cut' && ['running', 'paused', 'toolchange'].includes(job.phase) ? job.progress : null;
   const ref = useRef<SVGSVGElement>(null), [size, setSize] = useState({ w: 800, h: 600 });
   const [drag, setDrag] = useState<Drag | null>(null), [space, setSpace] = useState(false);
@@ -245,6 +246,12 @@ export function Canvas({ plan }: { plan: Plan | null }) {
       const [x, y] = u.testAt, inside = p[0] >= x && p[0] <= x + 10 && p[1] >= y && p[1] <= y + 10, dx = inside ? p[0] - x : 5, dy = inside ? p[1] - y : 5;
       grab(e); setDrag({ kind: 'test', dx, dy }); placeTest(p[0] - dx, p[1] - dy);
       return;
+    }
+    if (!design && u.parts && job.phase === 'idle' && e.button === 0 && !space) {
+      const [x, y] = [doc.job.mirror ? doc.job.media.w - p[0] : p[0], p[1]], can = new Set(cuttableIds(doc));
+      // The smallest object under the pointer wins, otherwise parts inside a frame could not be reached.
+      const hit = doc.objects.filter((o) => can.has(o.id)).map((o) => ({ o, b: objectBox(o)! })).filter(({ b }) => x > b.x - 1 && x < b.x + b.w + 1 && y > b.y - 1 && y < b.y + b.h + 1).sort((a, b) => a.b.w * a.b.h - b.b.w * b.b.h)[0];
+      if (hit) { const ids = expandGroups([hit.o.id]).filter((i) => can.has(i)), on = u.parts.includes(hit.o.id); ui.set({ parts: on ? u.parts.filter((i) => !ids.includes(i)) : [...u.parts, ...ids.filter((i) => !u.parts!.includes(i))], sim: null, playing: false }); return; }
     }
     if (e.button === 1 || space || (!design && e.button === 0)) { grab(e); e.preventDefault(); setDrag({ kind: 'pan', px: e.clientX, py: e.clientY, vx: view.x, vy: view.y }); return; }
     if (e.button !== 0) return;
@@ -381,12 +388,17 @@ export function Canvas({ plan }: { plan: Plan | null }) {
   const hud = drag?.kind === 'rotate' ? `${drag.deg.toFixed(1)}°` : drag?.kind === 'scale' ? `${(box!.w * drag.m[0]).toFixed(1)} × ${(box!.h * drag.m[3]).toFixed(1)} mm` : drag?.kind === 'move' && drag.moved ? `${(box!.x + drag.m[4]).toFixed(1)} · ${(box!.y + drag.m[5]).toFixed(1)} mm` : null;
 
   return (
-    <svg ref={ref} className={`canvas tool-${!design && u.placing && !space ? 'draw' : space || !design ? 'pan' : tool === 'select' || tool === 'nodes' ? 'select' : 'draw'}`} role="application" aria-label={t('Arbeitsfläche', 'Canvas')}
+    <svg ref={ref} className={`canvas tool-${!design && u.placing && !space ? 'draw' : !design && u.parts && !space ? 'select' : space || !design ? 'pan' : tool === 'select' || tool === 'nodes' ? 'select' : 'draw'}`} role="application" aria-label={t('Arbeitsfläche', 'Canvas')}
       onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={() => setDrag(null)}>
       <g transform={`scale(${view.k}) translate(${-view.x} ${-view.y})`}>
         <Mat doc={doc} design={design} dense={view.k >= 2} cut={design ? null : plan?.bounds ?? null} />
+        {!design && u.photo && u.photo.h === MATS[doc.job.mat].h && !doc.job.regmarks && doc.job.scrap && <g className="mat-photo">
+          <image href={u.photo.url} width={u.photo.w} height={u.photo.h} preserveAspectRatio="none" />
+          {u.photo.pieces.map((b, i) => <g key={i}><rect {...rectOf(b)} vectorEffect="non-scaling-stroke" /><text x={b.x + 3} y={b.y + 18 * px} fontSize={16 * px}>{i + 1}</text></g>)}
+          <rect {...rectOf(doc.job.scrap)} className="on" vectorEffect="non-scaling-stroke" />
+        </g>}
         {design ? sorted.map(({ l, objs }) => objs.map((o) => <g key={o.id} transform={live && selSet.has(o.id) ? `matrix(${live.join(' ')})` : undefined}><Obj o={o} layer={l} k={view.k} dim={!!nodeObj && nodeObj.id !== o.id} /></g>))
-          : <>{sorted.filter(({ l }) => l.action === 'print').map(({ l, objs }) => objs.map((o) => <Obj key={o.id} o={o} layer={l} k={view.k} dim />))}{plan && <Toolpath plan={plan} sim={cutting ?? u.sim} k={view.k} />}{testing ? testCells.map((c) => <TestFigure key={`${c.row}-${c.col}`} x={c.x} y={c.y} label={testCells.length > 1 ? String(c.force) : ''} />) : u.placing === 'test' && <TestFigure x={u.testAt[0]} y={u.testAt[1]} area label="Test" />}</>}
+          : <><g transform={doc.job.mirror ? `matrix(-1 0 0 1 ${doc.job.media.w} 0)` : undefined}>{sorted.filter(({ l }) => l.action === 'print').map(({ l, objs }) => objs.map((o) => <Obj key={o.id} o={o} layer={l} k={view.k} dim />))}</g>{parts && doc.objects.filter((o) => !parts.includes(o.id) && cuttableIds(doc).includes(o.id)).map((o) => <path key={o.id} className="left-out" transform={doc.job.mirror ? `matrix(-1 0 0 1 ${doc.job.media.w} 0)` : undefined} d={contoursToPath(objectContours(o))} vectorEffect="non-scaling-stroke" />)}{plan && <Toolpath plan={plan} sim={cutting ?? u.sim} k={view.k} />}{testing ? testCells.map((c) => <TestFigure key={`${c.row}-${c.col}`} x={c.x} y={c.y} cross={running === 'position'} label={testCells.length > 1 ? String(c.force) : ''} />) : u.placing === 'test' && <TestFigure x={u.testAt[0]} y={u.testAt[1]} area label="Test" />}</>}
         {drag?.kind === 'shape' && drag.shape && <path d={contoursToPath(shapeContours(drag.shape))} transform={`matrix(${drag.m.join(' ')})`} className="preview" vectorEffect="non-scaling-stroke" />}
         {drag?.kind === 'scrap' && drag.box && <g className="scrap-box"><rect {...rectOf(drag.box)} vectorEffect="non-scaling-stroke" /><text x={drag.box.x + drag.box.w / 2} y={drag.box.y + drag.box.h / 2} textAnchor="middle" fontSize={14 * px}>{`${(drag.box.w / 10).toFixed(1)} × ${(drag.box.h / 10).toFixed(1)} cm`}</text></g>}
         {drag?.kind === 'marquee' && <rect className="marquee" x={Math.min(drag.from[0], drag.to[0])} y={Math.min(drag.from[1], drag.to[1])} width={Math.abs(drag.to[0] - drag.from[0])} height={Math.abs(drag.to[1] - drag.from[1])} vectorEffect="non-scaling-stroke" />}

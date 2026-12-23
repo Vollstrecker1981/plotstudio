@@ -78,3 +78,17 @@ describe('leftover piece', () => {
     expect(() => job(emptyDoc(), { scrap: { x: 400, y: 0, w: 50, h: 50 } })).toThrow();
   });
 });
+
+describe('correction at the edge', () => {
+  it('moves the design into reach, mirrored or not', () => {
+    for (const mirror of [false, true]) {
+      const d = emptyDoc(), e = job(run(d, rect(d.layers[0].id, 10, 10, 20, 20)), { mirror });
+      const b = buildPlan(e).bounds!, f = run(e, { type: 'transform', ids: e.objects.map((o) => o.id), matrix: [1, 0, 0, 1, mirror ? b.x : -b.x, -b.y] });
+      expect(buildPlan(f).bounds!.x).toBeCloseTo(0);
+      const i = preflight(f, [], null, { x: -3, y: -1 }).find((q) => q.id === 'reach')!;
+      const g = buildPlan(run(f, ...i.fix!.commands)).bounds!;
+      expect([g.x, g.y]).toEqual([expect.closeTo(3), expect.closeTo(1)]);
+      expect(preflight(f).some((q) => q.id === 'reach')).toBe(false);
+    }
+  });
+});
