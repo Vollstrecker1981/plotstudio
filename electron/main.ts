@@ -1,11 +1,13 @@
 import { join } from 'node:path';
 import { app, BrowserWindow, Menu, session, shell } from 'electron';
+import { VERSION } from '../src/version';
 
 /** The window is only a frame around the local server, so the app and `klinge` in a browser behave the same. */
 let win: BrowserWindow | null = null;
 // Klinge works offline: no dictionary or component downloads.
 app.commandLine.appendSwitch('disable-component-update');
-if (!app.requestSingleInstanceLock()) app.quit();
+if (process.argv.includes('--version')) { console.log(`Klinge ${VERSION}`); app.exit(0); }
+else if (!app.requestSingleInstanceLock()) app.quit();
 else {
   app.on('second-instance', () => { win?.restore(); win?.focus(); });
   void app.whenReady().then(start).catch((e) => { console.error(e); app.exit(1); });

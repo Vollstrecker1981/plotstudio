@@ -11,6 +11,7 @@ import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 import { CallToolRequestSchema, ListToolsRequestSchema } from '@modelcontextprotocol/sdk/types.js';
 import { Engine } from './engine';
 import { runningUrl, startServer } from './server';
+import { VERSION } from '../version';
 
 // stdout belongs to the protocol
 console.log = console.error;
@@ -23,12 +24,12 @@ async function connect(): Promise<Client> {
     url = own.url;
     if (!process.argv.includes('--no-open')) spawn('xdg-open', [url], { stdio: 'ignore', detached: true }).on('error', () => {}).unref();
   }
-  const c = new Client({ name: process.env.KLINGE_CLIENT ?? 'KI-Assistent', version: '0.1.1' });
+  const c = new Client({ name: process.env.KLINGE_CLIENT ?? 'KI-Assistent', version: VERSION });
   await c.connect(new StreamableHTTPClientTransport(new URL(`${url}/mcp`)));
   return c;
 }
 let client = await connect();
-const server = new Server({ name: 'klinge', version: '0.1.1' }, { capabilities: { tools: {} }, instructions: client.getInstructions() });
+const server = new Server({ name: 'klinge', version: VERSION }, { capabilities: { tools: {} }, instructions: client.getInstructions() });
 server.setRequestHandler(ListToolsRequestSchema, () => client.listTools());
 server.setRequestHandler(CallToolRequestSchema, async (r) => {
   const call = () => client.callTool(r.params, undefined, { timeout: 180000 });

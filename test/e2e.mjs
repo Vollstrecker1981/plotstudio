@@ -111,6 +111,7 @@ try {
   assert.ok((await objects()) >= n + 2, 'one object per colour');
 
   await btn('Einstellungen').click();
+  await page.getByText(`Klinge ${createRequire(import.meta.url)('../package.json').version}`, { exact: true }).waitFor();
   await shot('8-einstellungen');
   await page.getByLabel('Farbschema').selectOption('dark');
   await btn('Fertig').click();

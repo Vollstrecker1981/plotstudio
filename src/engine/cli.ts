@@ -2,12 +2,14 @@
 import { spawn } from 'node:child_process';
 import { Engine } from './engine';
 import { runningUrl, startServer } from './server';
+import { VERSION } from '../version';
 
 const args = process.argv.slice(2);
 if (args.includes('--help')) {
-  console.log('klinge [--no-open] [--simulator] [--port N]\n\nStarts the Klinge cutting studio and opens it in the browser.');
+  console.log('klinge [--no-open] [--simulator] [--port N] [--version]\n\nStarts the Klinge cutting studio and opens it in the browser.');
   process.exit(0);
 }
+if (args.includes('--version')) { console.log(`Klinge ${VERSION}`); process.exit(0); }
 const open = (url: string) => { if (!args.includes('--no-open')) spawn('xdg-open', [url], { stdio: 'ignore', detached: true }).on('error', () => {}).unref(); };
 
 const existing = await runningUrl();
