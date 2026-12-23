@@ -1,6 +1,6 @@
 import { Resvg } from '@resvg/resvg-js';
 import type { Doc } from '../core/types';
-import { contoursToPath } from '../core/geometry';
+import { contoursToPath, unionBox } from '../core/geometry';
 import { objectBox } from '../core/commands';
 import { buildPlan, MATS, REG, type Printer } from '../core/plan';
 import { markPaths, regionInDesign, shapeInDesign } from '../core/region';
@@ -21,6 +21,15 @@ function objects(doc: Doc, only: (action: string) => boolean): string {
     return l.action === 'print' ? `<path d="${d}" fill="${esc(l.color)}" fill-rule="evenodd" ${t}/>`
       : `<path d="${d}" fill="${l.action === 'cut' ? esc(l.color) : 'none'}" fill-opacity=".12" fill-rule="evenodd" stroke="${esc(l.color)}" stroke-width="1.6" vector-effect="non-scaling-stroke" ${l.action === 'perforate' ? 'stroke-dasharray="6 3"' : ''} ${t}/>`;
   }).join('')).join('');
+}
+
+/** Small picture of the artwork itself, without the empty sheet around it */
+export function thumbPng(doc: Doc): Buffer {
+  const b = unionBox(doc.objects.map((o) => objectBox(o)).filter((x) => x !== null)) ?? { x: 0, y: 0, w: doc.job.media.w, h: doc.job.media.h };
+  // 4 : 3 with some air; very flat artwork still gets a sensible frame
+  const w = Math.max(b.w * 1.16, b.h * 1.16 * 4 / 3, 4), h = w * 3 / 4;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${b.x + b.w / 2 - w / 2} ${b.y + b.h / 2 - h / 2} ${w} ${h}">${objects(doc, () => true).replaceAll('fill-opacity=".12"', 'fill-opacity=".22"')}</svg>`;
+  return Buffer.from(new Resvg(svg, { fitTo: { mode: 'width', value: 480 }, font: { loadSystemFonts: false } }).render().asPng());
 }
 
 /** Sheet for measuring the printer: the marks plus arrows A (down) and B (across) that end exactly level with them. */

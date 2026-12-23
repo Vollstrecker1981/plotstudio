@@ -6,12 +6,13 @@
 
 ![Gestalten](docs/img/gestalten.jpg)
 
-> **Stand: Version 0.2.** Bis 0.1.6 hieß das Programm „Klinge“. An einer echten Cameo 4 erprobt sind Schneiden per USB und Bluetooth, Testschnitt, mehrere Farben, Folienreste, gedruckte Aufkleber mit Passermarken und die Bedienung per KI. Anhalten, Sublimation und der Wechsel zwischen Stift und Messer sind dort noch nicht bestätigt. Mach bei jedem neuen Material einen Testschnitt auf einem Reststück und bleib daneben stehen. Rückmeldungen sind sehr willkommen.
+> **Stand: Version 0.3.** Bis 0.1.6 hieß das Programm „Klinge“. An einer echten Cameo 4 erprobt sind Schneiden per USB und Bluetooth, Testschnitt, mehrere Farben, Folienreste, gedruckte Aufkleber mit Passermarken und die Bedienung per KI. Anhalten, Sublimation und der Wechsel zwischen Stift und Messer sind dort noch nicht bestätigt. Mach bei jedem neuen Material einen Testschnitt auf einem Reststück und bleib daneben stehen. Rückmeldungen sind sehr willkommen.
 
 ## Was PlotStudio kann
 
 | | |
 |---|---|
+| **Projekte** | Startseite mit Vorschaubildern, mehrere Projekte in Tabs, jedes mit eigenem Rückgängig. Gespeichert wird von selbst |
 | **Gestalten** | Text mit allen installierten Schriften (Schreibschrift wird automatisch verschweißt, Text im Bogen), Formen, Zeichenfeder, Punktbearbeitung, Verschmelzen, Abziehen, Konturen mit Abstand, Ausrichten, magnetische Hilfslinien |
 | **Importieren** | SVG, DXF, PNG und JPG. Bilder werden nachgezeichnet: als Form, als Außenkontur oder mit einer Ebene je Folienfarbe |
 | **Mehrere Farben** | Farbe für Farbe schneiden, mit gleichen Passkreuzen auf jeder Folie zum genauen Übereinanderkleben |

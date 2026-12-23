@@ -1,4 +1,4 @@
-import { Fragment, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as PE } from 'react';
+import { Fragment, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent, type PointerEvent as PE } from 'react';
 import type { Box, Contour, DesignObject, Doc, JobSetup, Layer, Matrix, PathNode, Pt, ShapeParams } from '../core/types';
 import { applyPt, contoursToPath, IDENTITY, mul, rotateAbout, scaleAbout, transformContours, translate } from '../core/geometry';
 import { objectBox, selectionBox } from '../core/commands';
@@ -370,6 +370,15 @@ export function Canvas({ plan }: { plan: Plan | null }) {
     setDrag(null);
   };
 
+  const onMenu = (e: MouseEvent<SVGSVGElement>) => {
+    e.preventDefault();
+    if (!design || pen || drag) return;
+    const o = doc.objects.find((x) => x.id === (e.target as Element).getAttribute('data-id')), p = at(e);
+    // Right-clicking inside the frame of the selection means the selection, also between its lines.
+    const inside = box && p[0] >= box.x && p[0] <= box.x + box.w && p[1] >= box.y && p[1] <= box.y + box.h;
+    if (o && !layers.get(o.layerId)?.locked) { if (!sel.includes(o.id)) select([o.id]); } else if (!inside) select([]);
+    ui.set((s) => ({ menu: { x: e.clientX, y: e.clientY }, tool: s.tool === 'nodes' ? 'nodes' : 'select' }));
+  };
   const onDouble = (p: Pt) => {
     if (tool === 'nodes' && nodes) {
       const nd = pressed.current?.closest('[data-node]')?.getAttribute('data-node')?.split(',');
@@ -391,7 +400,7 @@ export function Canvas({ plan }: { plan: Plan | null }) {
 
   return (
     <svg ref={ref} className={`canvas tool-${!design && u.placing && !space ? 'draw' : !design && u.parts && !space ? 'select' : space || !design ? 'pan' : tool === 'select' || tool === 'nodes' ? 'select' : 'draw'}`} role="application" aria-label={t('Arbeitsfläche', 'Canvas')}
-      onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={() => setDrag(null)}>
+      onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={() => setDrag(null)} onContextMenu={onMenu}>
       <g transform={`scale(${view.k}) translate(${-view.x} ${-view.y})`}>
         <Mat print={design ? undefined : asPrinted(doc.job)} inch={app.get().config?.matUnit !== 'cm'} doc={doc} design={design} dense={view.k >= 2} cut={design ? null : plan?.bounds ?? null} />
         {!design && u.photo && u.photo.h === MATS[doc.job.mat].h && !doc.job.regmarks && doc.job.scrap && <g className="mat-photo">

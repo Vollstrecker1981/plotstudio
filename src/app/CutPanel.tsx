@@ -6,7 +6,7 @@ import { measuredOn, type Plan } from '../core/plan';
 import type { Issue } from '../core/preflight';
 import { newId } from '../core/commands';
 import { act, app, dispatch, pickLang, say, t, toast } from './api';
-import { select, ui } from './ui';
+import { select, ui, showTab } from './ui';
 import { Position } from './Position';
 import { percent, size } from './Calibrate';
 import { SheetSize } from './DesignPanel';
@@ -111,8 +111,23 @@ function IssueItem({ i }: { i: Issue }) {
               </div></li>;
 }
 
+/** The machine is busy with another tab, or that one waits for someone to look at the result. */
+function Elsewhere() {
+  const { anyJob: j, jobTab, tabs } = app.use(), name = tabs.find((x) => x.id === jobTab)?.name ?? '', over = ['done', 'cancelled', 'error'].includes(j.phase), waits = j.phase === 'paused' || j.phase === 'toolchange';
+  return (
+    <div className={`cutbar ${j.phase}`} role="status">
+      <div className="job-head"><b>{over ? j.phase === 'done' ? t(`„${name}“ ist fertig`, `“${name}” is done`) : t(`„${name}“ wurde nicht fertig`, `“${name}” was not finished`) : waits ? t(`„${name}“ wartet`, `“${name}” is waiting`) : t(`Schneidet „${name}“`, `Cutting “${name}”`)}</b>{!over && <span>{Math.round(j.progress * 100)} %</span>}</div>
+      {!over && <progress max={1} value={j.progress} />}
+      <div className="acts">
+        <button type="button" className="primary" onClick={() => void showTab(jobTab!)}>{t('Zum Projekt', 'Go to project')}</button>
+        {over ? <button type="button" onClick={() => void act('dismiss')}><X />{t('Schließen', 'Close')}</button> : <button type="button" className="danger" onClick={() => void act('cancel')}><Square />{t('Abbrechen', 'Cancel')}</button>}
+      </div>
+    </div>
+  );
+}
+
 function CutBar({ plan, block, colour }: { plan: Plan; block: Issue | null; colour: Layer | null }) {
-  const { machine: m, job, pausing, config, running, runLayer, runParts, cutLayers, doc } = app.use(), { sim, playing, parts } = ui.use(), virtual = m.kind === 'simulator';
+  const { machine: m, job, pausing, config, running, runLayer, runParts, cutLayers, doc, tab, jobTab, anyJob } = app.use(), { sim, playing, parts } = ui.use(), virtual = m.kind === 'simulator';
   const [now, setNow] = useState(Date.now());
   useEffect(() => { if (job.phase !== 'running') return; const i = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(i); }, [job.phase]);
   // Play the simulation at about ten times real speed
@@ -127,6 +142,7 @@ function CutBar({ plan, block, colour }: { plan: Plan; block: Issue | null; colo
 
   // After a finished colour, offer the next one that is still missing.
   const runs = doc!.job.separate && runLayer && !runParts && running === 'cut' ? runLayers(doc!) : [], next = job.phase === 'done' && runs.length > 1 ? runs.find((l) => l.id !== runLayer && !cutLayers.includes(l.id)) : undefined;
+  if (jobTab && jobTab !== tab && anyJob.phase !== 'idle') return <Elsewhere />;
   if (job.phase !== 'idle') {
     const pct = Math.round(job.progress * 100), finished = ['done', 'cancelled', 'error'].includes(job.phase);
     const el = job.startedAt ? (now - job.startedAt) / 1000 : 0, left = job.progress > 0.08 ? (el / job.progress) * (1 - job.progress) : null;

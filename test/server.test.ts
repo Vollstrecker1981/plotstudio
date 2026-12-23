@@ -58,10 +58,10 @@ describe('engine', () => {
   });
 
   it('takes over the printer measured with 0.1.6 and refuses nonsense', () => {
-    const e = offline(), fresh = () => new Engine({ machine: new Machine(async () => null) });
+    const e = offline(), old = () => { rmSync(join(home, 'session.json'), { force: true }); writeFileSync(join(home, 'autosave.json'), JSON.stringify(e.doc)); }, fresh = () => new Engine({ machine: new Machine(async () => null) });
     e.dispatch({ type: 'job', patch: { regmarks: true, media: { w: 210, h: 297 }, regInset: 10 } });
     e.doc = { ...e.doc, job: { ...e.doc.job, printed: { w: 182, h: 266 } } as typeof e.doc.job };
-    e.flush();
+    old();
     const n = fresh();
     expect(n.config.printer!.x).toBeCloseTo(182 / 190);
     expect(n.doc.job).not.toHaveProperty('printed');
@@ -69,7 +69,7 @@ describe('engine', () => {
     expect([m.w, m.h].map((v) => Math.round(v * 10) / 10)).toEqual([182, 266]);
     n.setConfig({ printer: null });
     expect(() => n.setConfig({ printer: { x: 0.5, y: 1, sheet: { w: 210, h: 297 } } })).toThrow(/too far off/);
-    e.newDoc(); e.flush();
+    rmSync(join(home, 'session.json'), { force: true });
   });
 
   it('takes over the files from when it was called Klinge, once and without touching them', () => {
@@ -156,6 +156,85 @@ describe('engine', () => {
   });
 });
 
+describe('projects and tabs', () => {
+  const rect = (w: number) => ({ type: 'add' as const, objects: [{ type: 'shape' as const, shape: { kind: 'rect' as const, w, h: w, radius: 0 } }] });
+  const start = () => new Engine({ machine: new Machine(async () => null) });
+  const clean = () => { for (const f of ['session.json', 'autosave.json', 'projects']) rmSync(join(home, f), { recursive: true, force: true }); };
+  it('keeps every project with its own history, over a restart', () => {
+    clean();
+    const e = start();
+    expect(e.projects()).toEqual([]); // an untouched project leaves nothing behind
+    e.dispatch(rect(10));
+    const a = e.tab;
+    e.newDoc('Zwei');
+    const b = e.tab;
+    expect(e.tabs.map((x) => x.id)).toEqual([a, b]);
+    expect(e.history.undo).toBe(false);
+    e.dispatch([rect(20), rect(30)]);
+    e.showTab(a);
+    expect([e.doc.objects.length, e.history.undo]).toEqual([1, true]);
+    e.undo();
+    expect(e.doc.objects).toHaveLength(0);
+    e.redo(); e.flush();
+    const f = start();
+    expect([f.tab, f.tabs.map((x) => x.id), f.doc.objects.length]).toEqual([a, [a, b], 1]);
+    f.closeTab(a);
+    expect([f.tab, f.projects().length]).toEqual([b, 2]);
+    f.openProject(a);
+    expect(f.doc.objects).toHaveLength(1);
+    f.renameProject(b, ' Anders ');
+    const c = f.copyProject(b, 'Anders Kopie');
+    f.renameProject(c, 'Dritte');
+    expect(f.projects().map((p) => p.name).sort()).toEqual(['Anders', 'Dritte', 'Unbenannt']);
+    f.deleteProject(b); f.deleteProject(a);
+    expect([f.projects().map((p) => p.id), f.tabs.length, f.doc.objects.length]).toEqual([[c], 1, 0]);
+    expect(() => f.openProject('../../etc/passwd')).toThrow();
+    expect(f.library.thumb('../index')).toBe(null);
+    expect(f.library.thumb(c)!.subarray(1, 4).toString()).toBe('PNG');
+  });
+  it('drops untouched tabs, opens the same file once and survives damaged files', () => {
+    clean();
+    const e = start();
+    e.newDoc(); e.newDoc();
+    expect(e.tabs).toHaveLength(1);
+    const file = { ...structuredClone(e.doc), name: 'Datei' };
+    e.openDoc(file); const id = e.tab;
+    e.newDoc(); e.dispatch(rect(5)); e.openDoc(structuredClone(file));
+    expect([e.tab, e.projects().length]).toEqual([id, 2]);
+    writeFileSync(join(home, 'projects/index.json'), '{kaputt');
+    writeFileSync(join(home, 'projects', `${id}.json`), '[]');
+    const f = start();
+    expect(f.projects()).toHaveLength(1);
+    expect(f.doc.objects).toHaveLength(1);
+  });
+  it('takes over the single project from before', () => {
+    clean();
+    const old = start();
+    old.dispatch(rect(10));
+    const d = structuredClone(old.doc);
+    clean();
+    writeFileSync(join(home, 'autosave.json'), JSON.stringify({ ...d, name: 'Alt' }));
+    const e = start();
+    expect([e.doc.name, e.projects().map((p) => p.name)]).toEqual(['Alt', ['Alt']]);
+    e.deleteProject(e.tab);
+    expect(start().projects()).toEqual([]); // and does not bring it back
+  });
+  it('pastes into another project with layers and groups, in one step', () => {
+    const e = offline();
+    const [red] = e.dispatch({ type: 'layer.add', layer: { name: 'Rot', color: '#ff0000' } }).created;
+    const ids = e.dispatch([rect(10), rect(20)]).created;
+    e.dispatch([{ type: 'update', ids, patch: { layerId: red } }, { type: 'group', ids }]);
+    const { objects, layers } = e.doc;
+    e.newDoc('Ziel');
+    for (let i = 0; i < 2; i++) e.dispatch({ type: 'add', objects, layers });
+    expect(e.doc.layers.map((l) => l.name)).toEqual(['Schneiden', 'Rot']);
+    expect(new Set(e.doc.objects.map((o) => o.layerId))).toEqual(new Set([e.doc.layers[1].id]));
+    expect(new Set(e.doc.objects.map((o) => o.groupId)).size).toBe(2);
+    e.undo(); e.undo();
+    expect(e.doc.layers).toHaveLength(1);
+  });
+});
+
 describe('server and MCP', () => {
   const sim = new Simulator(0.001);
   let engine: EngineT, url = '', port = 0, server: { url: string; close(): Promise<void> }, client: Client;
@@ -170,7 +249,9 @@ describe('server and MCP', () => {
   afterAll(async () => { await client.close(); await server.close(); });
 
   type Res = { isError?: boolean; content: { type: string; text?: string; data?: string; mimeType?: string }[] };
-  const call = async (name: string, args: Record<string, unknown> = {}) => (await client.callTool({ name, arguments: args })) as Res;
+  let seen = '';
+  /** Like an assistant that looks again whenever the project changed */
+  const call = async (name: string, args: Record<string, unknown> = {}) => { if (seen !== engine.tab) { seen = engine.tab; await client.callTool({ name: 'get_document', arguments: {} }); } const r = (await client.callTool({ name, arguments: args })) as Res; if (/^project/.test(name)) seen = engine.tab; return r; };
   const ok = async (name: string, args: Record<string, unknown> = {}) => { const r = await call(name, args); expect(r.isError, r.content[0].text).toBeFalsy(); return r.content[0].text ? JSON.parse(r.content[0].text) : r; };
   const fresh = () => engine.newDoc();
   const addRect = (x = 50, y = 50, w = 20, h = w) => ok('add_shape', { shape: { kind: 'rect', w, h }, x, y });
@@ -362,6 +443,30 @@ describe('server and MCP', () => {
       expect([engine.cutLayers, engine.doc.job.scrap, engine.doc.job.separate]).toEqual([[], null, false]);
       engine.openDoc(old);
       engine.machine.dismiss();
+    }, 20000);
+    it('keeps a running job with its project and assistants in theirs', async () => {
+      await engine.machine.cancel(); engine.machine.dismiss();
+      const before = engine.tab;
+      engine.newDoc('Erstes');
+      engine.dispatch(rect(60));
+      engine.dispatch({ type: 'align', ids: engine.doc.objects.map((o) => o.id), edge: 'inside', to: 'media' });
+      const first = engine.tab;
+      await ok('get_document');
+      engine.cut('cut');
+      expect(() => engine.closeTab(first)).toThrow();
+      engine.newDoc('Zweites'); // the person moves on while the machine works
+      expect(engine.jobTab).toBe(first);
+      const r = (await client.callTool({ name: 'add_shape', arguments: { shape: { kind: 'rect', w: 5, h: 5 } } })) as Res;
+      expect(r.isError).toBe(true);
+      expect(engine.doc.objects).toHaveLength(0);
+      expect((await ok('projects', { action: 'list' })).projects.some((p: { id: string }) => p.id === first)).toBe(true);
+      await until(() => !engine.machine.busy, 15000);
+      await ok('projects', { action: 'open', id: first });
+      await addRect();
+      expect(engine.doc.objects).toHaveLength(2);
+      engine.closeTab(first);
+      expect([engine.jobTab, engine.machine.job.phase]).toEqual([null, 'idle']);
+      engine.openProject(before);
     }, 20000);
     it('repeats single objects and leaves finished colours alone', async () => {
       const [a, b] = engine.dispatch([rect(12), rect(20)]).created, done = engine.cutLayers;

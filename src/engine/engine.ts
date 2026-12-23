@@ -2,7 +2,6 @@ import type { BluetoothDevice } from '../core/bluetooth';
 import { isAddress, openBluetooth } from './bluetooth';
 import { offsetContours } from '../core/boolean';
 import { EventEmitter } from 'node:events';
-import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import jpeg from 'jpeg-js';
 import { PNG } from 'pngjs';
@@ -18,6 +17,7 @@ import { importSvg, type ImportResult } from '../core/svg-import';
 import { importDxf } from '../core/dxf-import';
 import { trace, type TraceOptions, type Raster } from '../core/trace';
 import { FontLibrary } from './fonts';
+import { Library, readJson, writeText } from './library';
 import { Machine, simulatorSource } from './machine';
 import { findDevice } from './transport';
 import { CONFIG_DIR, DATA_DIR } from './paths';
@@ -45,20 +45,23 @@ export interface CutRequest { id: string; kind: 'cut' | TestKind; by: string; at
 export interface ImportOptions { layerMode?: 'single' | 'colors'; trace?: Omit<TraceOptions, 'width'>; asImage?: boolean; width?: number; /** With asImage: cut line around the picture at this distance in mm */ border?: number }
 
 const DEFAULTS: Config = { custom: [], simulator: false, aiCut: 'ask', lang: null, theme: null, matUnit: 'in', offset: { x: 0, y: 0 }, search: { x: 0, y: 0 }, printer: null, bluetooth: null };
-const readJson = <T,>(f: string): T | null => { try { return JSON.parse(readFileSync(f, 'utf8')) as T; } catch { return null; } };
-function writeJson(dir: string, name: string, data: unknown) {
-  mkdirSync(dir, { recursive: true, mode: 0o700 });
-  // Write then rename, so a crash can never leave half a file behind.
-  writeFileSync(join(dir, `${name}.tmp`), JSON.stringify(data));
-  renameSync(join(dir, `${name}.tmp`), join(dir, name));
-}
+const writeJson = (dir: string, name: string, data: unknown) => writeText(dir, name, JSON.stringify(data));
 
+/** An open project with its own undo history. `born`: its first name, to tell an untouched one */
+interface Tab { id: string; born: string; doc: Doc; past: Doc[]; future: Doc[]; cutLayers: string[]; /** changed since it was last written */ dirty: boolean }
+const tabOf = (doc: Doc, id = Library.id(), dirty = true): Tab => ({ id, born: doc.name, doc, past: [], future: [], cutLayers: [], dirty });
+interface Session { open: string[]; active: string }
 const isPrinter = (p: Printer) => [p.x, p.y].every((v) => v >= 0.8 && v <= 1.2) && p.sheet?.w > 0 && p.sheet?.h > 0;
 /** The one owner of the document. Windows and AI clients are equal guests that send commands. */
 export class Engine extends EventEmitter {
-  doc: Doc;
+  readonly library: Library;
+  private open: Tab[] = [];
+  private cur: Tab;
+  /** Project that the machine is or was working on; the others can be edited meanwhile */
+  jobTab: string | null = null;
+  /** The last attempt to save failed, for example because the disk is full */
+  unsaved = false;
   revision = 0;
-  dirty = false;
   config: Config;
   request: CutRequest | null = null;
   testCells: TestCell[] = [];
@@ -68,46 +71,124 @@ export class Engine extends EventEmitter {
   runLayer: string | null = null;
   /** Single objects that are or were cut on their own */
   runParts: string[] | null = null;
-  cutLayers: string[] = [];
+  get doc() { return this.cur.doc; }
+  set doc(d: Doc) { this.cur.doc = d; }
+  get cutLayers() { return this.cur.cutLayers; }
   /** Number of open windows that could show a confirmation */
   viewers = 0;
   readonly fonts = new FontLibrary();
   readonly machine: Machine;
-  private past: Doc[] = [];
-  private future: Doc[] = [];
   private saveTimer?: NodeJS.Timeout;
   private answer: ((ok: boolean) => void) | null = null;
 
   constructor(opts: { machine?: Machine; restore?: boolean } = {}) {
     super();
     this.config = { ...DEFAULTS, ...readJson<Partial<Config>>(join(CONFIG_DIR, 'config.json')) };
-    const saved = opts.restore === false ? null : readJson<Doc>(join(DATA_DIR, 'autosave.json'));
-    this.doc = saved && isDoc(saved) ? saved : emptyDoc();
-    // Version 0.1.6 kept the measured print in the project.
-    const { printed, ...job } = this.doc.job as Doc['job'] & { printed?: { w: number; h: number } | null };
-    if (printed) {
-      const size = regSize(job), printer = { x: printed.w / size.w, y: printed.h / size.h, sheet: job.media };
-      this.doc = { ...this.doc, job };
-      if (!this.config.printer && isPrinter(printer)) { this.config.printer = printer; writeJson(CONFIG_DIR, 'config.json', this.config); }
-    }
+    this.library = new Library(join(DATA_DIR, 'projects'), isDoc);
+    const session = opts.restore === false ? null : readJson<Session>(join(DATA_DIR, 'session.json'));
+    for (const id of Array.isArray(session?.open) ? session.open : []) { const doc = this.library.read(id); if (doc) this.open.push(tabOf(doc, id, false)); }
+    if (!session && opts.restore !== false) { const d = this.beforeTabs(); if (d) this.open.push(tabOf(d)); }
+    if (!this.open.length) this.open.push(tabOf(emptyDoc()));
+    this.cur = this.open.find((x) => x.id === session?.active) ?? this.open[0];
+    if (!session && opts.restore !== false) this.flush();
     this.machine = opts.machine ?? new Machine(this.source());
     this.machine.on('change', () => this.emit('machine'));
   }
 
+  /** Up to version 0.2.0 there was one project, kept in autosave.json. */
+  private beforeTabs(): Doc | null {
+    const saved = readJson<Doc>(join(DATA_DIR, 'autosave.json'));
+    if (!isDoc(saved)) return null;
+    // Version 0.1.6 kept the measured print in the project.
+    const { printed, ...job } = saved.job as Doc['job'] & { printed?: { w: number; h: number } | null };
+    if (printed) {
+      const size = regSize(job), printer = { x: printed.w / size.w, y: printed.h / size.h, sheet: job.media };
+      if (!this.config.printer && isPrinter(printer)) { this.config.printer = printer; writeJson(CONFIG_DIR, 'config.json', this.config); }
+    }
+    return { ...saved, job };
+  }
+
   private commit(doc: Doc) {
-    this.past.push(this.doc);
-    if (this.past.length > 200) this.past.shift();
-    this.future = [];
+    this.cur.past.push(this.doc);
+    if (this.cur.past.length > 200) this.cur.past.shift();
+    this.cur.future = [];
     this.set(doc);
   }
-  private set(doc: Doc, dirty = true) {
-    this.doc = doc; this.dirty = dirty; this.revision++;
+  private set(doc: Doc) {
+    this.doc = doc; this.cur.dirty = true; this.revision++;
     clearTimeout(this.saveTimer);
     this.saveTimer = setTimeout(() => this.flush(), 800);
     this.saveTimer.unref();
     this.emit('doc');
   }
-  flush() { clearTimeout(this.saveTimer); try { writeJson(DATA_DIR, 'autosave.json', this.doc); } catch (e) { console.error('autosave:', (e as Error).message); } }
+  /** Nothing was ever drawn in it, so it is not worth keeping. */
+  private blank = (x: Tab) => !this.library.has(x.id) && !x.doc.objects.length && x.doc.name === x.born;
+  flush() {
+    clearTimeout(this.saveTimer);
+    const before = this.unsaved;
+    try {
+      for (const x of this.open) if (x.dirty && !this.blank(x)) { this.library.save(x.id, x.doc); x.dirty = false; }
+      writeJson(DATA_DIR, 'session.json', { open: this.open.filter((x) => !this.blank(x)).map((x) => x.id), active: this.cur.id } satisfies Session);
+      this.unsaved = false;
+    } catch (e) { this.unsaved = true; console.error('save:', (e as Error).message); }
+    if (before !== this.unsaved) this.emit('doc');
+  }
+
+  get tab() { return this.cur.id; }
+  get tabs() { return this.open.map((x) => ({ id: x.id, name: x.doc.name, blank: this.blank(x) })); }
+  private activate(x: Tab) {
+    if (x !== this.cur) { this.flush(); if (this.blank(this.cur) && !this.cutting(this.cur.id)) { this.forget(this.cur.id); this.open = this.open.filter((y) => y !== this.cur); } }
+    if (!this.open.includes(x)) this.open = [...this.open, x];
+    this.cur = x; this.revision++;
+    this.flush();
+    this.emit('doc'); this.emit('machine');
+  }
+  showTab(id: string) { const x = this.open.find((y) => y.id === id); if (x) this.activate(x); }
+  closeTab(id: string) {
+    const i = this.open.findIndex((y) => y.id === id);
+    if (i < 0) return;
+    this.release(id);
+    this.forget(id);
+    const x = this.open[i], rest = this.open.filter((y) => y !== x);
+    this.flush();
+    if (x.dirty && !this.blank(x)) throw new Error('Das Projekt ließ sich nicht speichern und bleibt deshalb offen. Ist der Datenträger voll? / the project could not be saved and stays open, is the disk full?');
+    this.open = rest;
+    if (x !== this.cur) { this.flush(); this.emit('doc'); return; }
+    this.activate(rest[Math.min(i, rest.length - 1)] ?? tabOf(this.blankDoc()));
+  }
+  private cutting = (id: string) => this.jobTab === id && this.machine.busy;
+  /** The result of a finished job goes away together with its project. */
+  private forget(id: string) { if (this.jobTab !== id) return; this.jobTab = null; this.testCells = []; this.machine.dismiss(); }
+  private release(id: string) { if (this.cutting(id)) throw new Error('Dieses Projekt wird gerade geschnitten / this project is being cut right now'); }
+
+  projects() { this.flush(); return this.library.list(); }
+  openProject(id: string) {
+    if (this.open.some((x) => x.id === id)) { this.showTab(id); return; }
+    const doc = this.library.read(id);
+    if (!doc) throw new Error('Das Projekt lässt sich nicht lesen / the project cannot be read');
+    this.activate(tabOf(doc, id, false));
+  }
+  copyProject(id: string, name: string) {
+    this.flush();
+    const doc = this.library.read(id);
+    if (!doc) throw new Error('Das Projekt lässt sich nicht lesen / the project cannot be read');
+    const copy = Library.id();
+    this.library.save(copy, { ...doc, name: name.slice(0, 200) });
+    return copy;
+  }
+  renameProject(id: string, name: string) {
+    const x = this.open.find((y) => y.id === id), n = name.trim().slice(0, 200);
+    if (!n) return;
+    if (x) { x.doc = { ...x.doc, name: n }; x.dirty = true; this.flush(); this.emit('doc'); return; }
+    const doc = this.library.read(id);
+    if (doc) this.library.save(id, { ...doc, name: n });
+  }
+  deleteProject(id: string) {
+    this.release(id);
+    if (this.open.some((x) => x.id === id)) this.closeTab(id);
+    this.library.remove(id);
+    this.emit('doc');
+  }
 
   /** Several commands count as a single undo step and are applied all or nothing. */
   dispatch(cmds: Command | Command[]): { created: string[]; notes: string[] } {
@@ -121,18 +202,22 @@ export class Engine extends EventEmitter {
     this.commit(doc);
     return { created, notes };
   }
-  undo() { const d = this.past.pop(); if (d) { this.future.push(this.doc); this.set(d); } return !!d; }
-  redo() { const d = this.future.pop(); if (d) { this.past.push(this.doc); this.set(d); } return !!d; }
-  get history() { return { undo: this.past.length > 0, redo: this.future.length > 0 }; }
+  undo() { const d = this.cur.past.pop(); if (d) { this.cur.future.push(this.doc); this.set(d); } return !!d; }
+  redo() { const d = this.cur.future.pop(); if (d) { this.cur.past.push(this.doc); this.set(d); } return !!d; }
+  get history() { return { undo: this.cur.past.length > 0, redo: this.cur.future.length > 0 }; }
 
-  newDoc(name?: string) { this.commit({ ...emptyDoc(name), job: { ...this.doc.job, overrides: undefined, scrap: null, separate: false, colorMarks: false } }); this.dirty = false; this.resetColours(); }
+  /** Same material and sheet as before, everything else fresh */
+  private blankDoc = (name = this.config.lang === 'en' ? 'Untitled' : 'Unbenannt'): Doc => ({ ...emptyDoc(name), job: { ...this.doc.job, overrides: undefined, scrap: null, separate: false, colorMarks: false } });
+  newDoc(name?: string) { this.activate(tabOf(this.blankDoc(name))); }
   /** Starts the colour by colour job over. */
-  resetColours() { this.cutLayers = []; this.runLayer = null; this.emit('machine'); }
+  resetColours() { this.cur.cutLayers = []; this.runLayer = null; this.emit('machine'); }
+  /** Opens a file's content as a project of its own. */
   openDoc(data: unknown) {
     if (!isDoc(data)) throw new CommandError('Das ist keine PlotStudio-Datei / not a PlotStudio project');
-    this.commit(data); this.dirty = false; this.resetColours();
+    this.flush();
+    const same = this.library.find(data);
+    if (same) this.openProject(same); else this.activate({ ...tabOf(data), born: '' });
   }
-  markSaved() { this.dirty = false; this.emit('doc'); }
 
   /** USB comes first, Bluetooth only fills in. */
   private source = () => (this.config.simulator ? simulatorSource() : async () => (await findDevice()) ?? (this.config.bluetooth ? openBluetooth(this.config.bluetooth) : null));
@@ -251,9 +336,10 @@ export class Engine extends EventEmitter {
     if (this.machine.busy) throw new Error('Es läuft bereits ein Auftrag / a job is already running');
     if (state.kind === null) throw new Error('Keine Maschine verbunden / no machine connected');
     if (state.status === 'unloaded') throw new Error('Bitte erst Material einlegen / load material first');
-    this.running = kind; this.runLayer = layer; this.runParts = ids;
+    const tab = this.cur;
+    this.jobTab = tab.id; this.running = kind; this.runLayer = layer; this.runParts = ids;
     this.machine.run(shiftPlan(plan, this.config.offset), this.search).then(() => {
-      if (layer && !ids && this.machine.job.phase === 'done' && !this.cutLayers.includes(layer)) { this.cutLayers = [...this.cutLayers, layer]; this.emit('machine'); }
+      if (layer && !ids && this.machine.job.phase === 'done' && !tab.cutLayers.includes(layer)) { tab.cutLayers = [...tab.cutLayers, layer]; this.emit('machine'); }
     }).catch((e: Error) => console.error('cut:', e.message));
   }
 

@@ -10,7 +10,8 @@ export type NewObject = Partial<DesignObject> & { type: DesignObject['type'] };
 
 /** Every change to a document is one of these. The window, the undo history and the MCP server all speak this language. */
 export type Command =
-  | { type: 'add'; objects: NewObject[] }
+  /** `layers`: where the objects came from, when they are pasted from another project */
+  | { type: 'add'; objects: NewObject[]; layers?: Layer[] }
   | { type: 'update'; ids: string[]; patch: { name?: string; layerId?: string } }
   | { type: 'transform'; ids: string[]; matrix: Matrix }
   | { type: 'text'; id: string; patch: Partial<TextParams> }
@@ -90,9 +91,17 @@ export function applyCommand(doc: Doc, cmd: Command, ctx: CommandContext): Comma
 
   switch (cmd.type) {
     case 'add': {
+      const layers = [...doc.layers], from = new Map<string, string>(), groups = new Map<string, string>();
+      for (const l of cmd.layers ?? []) {
+        if (!cmd.objects.some((o) => o.layerId === l.id)) continue;
+        let to = layers.find((x) => x.id === l.id && x.action === l.action && x.color === l.color) ?? layers.find((x) => x.action === l.action && x.color === l.color);
+        if (!to || to.locked) { to = { ...l, id: newId('l'), visible: true, locked: false }; layers.push(to); }
+        from.set(l.id, to.id);
+      }
+      const group = (g?: string) => { if (!g || !cmd.layers) return g; if (!groups.has(g)) groups.set(g, newId('g')); return groups.get(g); };
       const add = cmd.objects.map((raw): DesignObject => {
-        const layerId = doc.layers.some((l) => l.id === raw.layerId) ? raw.layerId! : (doc.layers.find((l) => l.action !== 'print' && l.visible) ?? doc.layers[0]).id;
-        const base = { id: newId('o'), name: raw.name ?? '', layerId, groupId: raw.groupId, matrix: finite(raw.matrix ?? IDENTITY), contours: raw.contours ?? [] };
+        const known = from.get(raw.layerId ?? '') ?? raw.layerId, layerId = layers.some((l) => l.id === known) ? known! : (doc.layers.find((l) => l.action !== 'print' && l.visible) ?? doc.layers[0]).id;
+        const base = { id: newId('o'), name: raw.name ?? '', layerId, groupId: group(raw.groupId), matrix: finite(raw.matrix ?? IDENTITY), contours: raw.contours ?? [] };
         created.push(base.id);
         if (raw.type === 'text') { const text = { ...DEFAULT_TEXT, ...raw.text }; return { ...base, type: 'text', text, contours: ctx.layoutText(text) }; }
         if (raw.type === 'shape') return { ...base, type: 'shape', shape: raw.shape!, contours: shapeContours(raw.shape!) };
@@ -100,7 +109,7 @@ export function applyCommand(doc: Doc, cmd: Command, ctx: CommandContext): Comma
         return { ...base, type: 'path' };
       });
       objects = [...objects, ...add];
-      return done();
+      return done(layers.length > doc.layers.length ? { layers } : {});
     }
     case 'update': {
       pick(cmd.ids);

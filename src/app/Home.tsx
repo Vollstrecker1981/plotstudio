@@ -1,0 +1,57 @@
+import { useEffect, useState, type MouseEvent } from 'react';
+import { CopyPlus, Ellipsis, FilePlus2, FolderOpen, Pencil, Save, Search, Trash2 } from 'lucide-react';
+import type { Doc } from '../core/types';
+import type { ProjectInfo } from '../engine/library';
+import { act, app, lang, t } from './api';
+import { newProject, saveProject, ui } from './ui';
+import { Dialog, Popup, Rename } from './controls';
+
+const day = (ms: number) => {
+  const at = new Date(ms), now = new Date(), days = Math.round((new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime() - new Date(at.getFullYear(), at.getMonth(), at.getDate()).getTime()) / 864e5);
+  if (days <= 0) return t('Heute', 'Today') + at.toLocaleTimeString(lang(), { hour: '2-digit', minute: '2-digit' }).replace(/^/, ', ');
+  if (days === 1) return t('Gestern', 'Yesterday');
+  return at.toLocaleDateString(lang(), { day: 'numeric', month: 'long', ...(at.getFullYear() === now.getFullYear() ? {} : { year: 'numeric' }) });
+};
+
+export function Home({ onOpen }: { onOpen: () => void }) {
+  const { tabs, revision } = app.use();
+  const [list, setList] = useState<ProjectInfo[] | null>(null), [find, setFind] = useState('');
+  const [menu, setMenu] = useState<{ x: number; y: number; p: ProjectInfo } | null>(null), [naming, setNaming] = useState<string | null>(null), [gone, setGone] = useState<ProjectInfo | null>(null);
+  const load = async () => { const l = await act<ProjectInfo[]>('projects'); if (l) setList(l); };
+  useEffect(() => { void load(); }, [tabs, revision]);
+  const open = async (p: ProjectInfo) => { await act('project.open', { id: p.id }); ui.set({ home: false }); };
+  const more = (e: MouseEvent, p: ProjectInfo) => { e.preventDefault(); const r = e.currentTarget.getBoundingClientRect(); setMenu(e.type === 'contextmenu' ? { x: e.clientX, y: e.clientY, p } : { x: r.left, y: r.bottom + 4, p }); };
+  const q = find.trim().toLowerCase(), shown = list?.filter((p) => p.name.toLowerCase().includes(q)) ?? [];
+  return (
+    <main className="home">
+      <div className="home-in">
+        <h1>{t('Was möchtest du schneiden?', 'What would you like to cut?')}</h1>
+        <div className="home-start">
+          <button type="button" className="primary" onClick={() => void newProject()}><FilePlus2 />{t('Neues Projekt', 'New project')}</button>
+          <button type="button" onClick={onOpen}><FolderOpen />{t('Datei öffnen', 'Open file')}</button>
+        </div>
+        {list && list.length > 0 && <>
+          <header><h2>{t('Deine Projekte', 'Your projects')}</h2>{list.length > 8 && <label className="find"><Search /><input type="search" aria-label={t('Projekt suchen', 'Search projects')} placeholder={t('Suchen', 'Search')} value={find} onChange={(e) => setFind(e.target.value)} /></label>}</header>
+          {!shown.length && <p className="note">{t(`Kein Projekt heißt so ähnlich wie „${find.trim()}“.`, `No project is called anything like “${find.trim()}”.`)}</p>}
+          <ul className="projects">{shown.map((p) => (
+            <li key={p.id} onContextMenu={(e) => more(e, p)}>
+              <button type="button" className="project" aria-label={t(`${p.name} öffnen`, `Open ${p.name}`)} onClick={() => void open(p)}><img src={`/thumb/${p.id}?${Math.round(p.updated)}`} alt="" loading="lazy" /></button>
+              <div>{naming === p.id ? <Rename value={p.name} label={t('Projektname', 'Project name')} onDone={(name) => { setNaming(null); if (name) void act('project.rename', { id: p.id, name }).then(load); }} /> : <b title={p.name}>{p.name}</b>}<small>{day(p.updated)}</small></div>
+              <button type="button" className="icon-btn" aria-label={t(`Mehr zu ${p.name}`, `More for ${p.name}`)} aria-haspopup="menu" onClick={(e) => more(e, p)}><Ellipsis /></button>
+            </li>))}</ul>
+          <p className="note">{t('PlotStudio speichert jedes Projekt von selbst auf diesem Computer.', 'PlotStudio saves every project on this computer by itself.')}</p>
+        </>}
+      </div>
+      {menu && <Popup key={`${menu.x},${menu.y}`} x={menu.x} y={menu.y} label={menu.p.name} onClose={() => setMenu(null)}>
+        <button type="button" role="menuitem" onClick={() => setNaming(menu.p.id)}><Pencil />{t('Umbenennen', 'Rename')}</button>
+        <button type="button" role="menuitem" onClick={() => void act('project.copy', { id: menu.p.id, name: t(`${menu.p.name} Kopie`, `${menu.p.name} copy`) }).then(load)}><CopyPlus />{t('Duplizieren', 'Duplicate')}</button>
+        <button type="button" role="menuitem" onClick={() => void act<Doc>('project.read', { id: menu.p.id }).then((d) => { if (d) saveProject(d); })}><Save />{t('Als Datei speichern', 'Save as file')}</button>
+        <hr />
+        <button type="button" role="menuitem" onClick={() => setGone(menu.p)}><Trash2 />{t('Löschen', 'Delete')}</button>
+      </Popup>}
+      {gone && <Dialog title={t(`„${gone.name}“ löschen?`, `Delete “${gone.name}”?`)} onClose={() => setGone(null)} actions={<><button type="button" onClick={() => setGone(null)}>{t('Behalten', 'Keep')}</button><button type="button" className="danger" onClick={() => { const { id } = gone; setGone(null); void act('project.delete', { id }).then(load); }}><Trash2 />{t('Löschen', 'Delete')}</button></>}>
+        <p>{t('Das Projekt wird von diesem Computer entfernt. Das lässt sich nicht rückgängig machen.', 'The project will be removed from this computer. This cannot be undone.')}</p>
+      </Dialog>}
+    </main>
+  );
+}

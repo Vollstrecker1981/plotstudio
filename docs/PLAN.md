@@ -52,8 +52,9 @@ Ein kleiner Dienst auf dem eigenen Rechner besitzt das Dokument und die Maschine
 - [ ] PDF-Import
 
 **Übersicht geht vor Umfang**
-- [ ] Startseite mit den letzten Projekten und Vorschaubildern
-- [ ] Rechtsklick-Menü, das nur zeigt, was zur Auswahl passt
+- [x] Startseite mit den letzten Projekten und Vorschaubildern
+- [x] Rechtsklick-Menü, das nur zeigt, was zur Auswahl passt
+- [x] Mehrere Projekte in Tabs, jedes von selbst gespeichert
 - [ ] Einzelne Innenlinien eines Motivs vom Schnitt ausnehmen
 
 **Später**

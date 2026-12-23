@@ -54,6 +54,13 @@ export async function startServer(engine: Engine, wanted = DEFAULT_PORT): Promis
       res.end(`<!doctype html><meta charset="utf-8"><title>PlotStudio</title><style>@page{size:${w}mm ${h}mm;margin:0}body{margin:0}svg{display:block}</style>${test ? testSheetSvg(w, h, engine.doc.job.regInset) : printSvg(engine.doc)}<script>onload=()=>print()</script>`);
       return;
     }
+    if (path.startsWith('/thumb/')) {
+      const png = engine.library.thumb(path.slice(7));
+      if (!png) { res.writeHead(404).end('not found'); return; }
+      // The address carries the time of the last change.
+      res.writeHead(200, { 'content-type': 'image/png', 'cache-control': 'private, max-age=31536000, immutable' }).end(png);
+      return;
+    }
     const base = path.startsWith('/fonts/') ? join(ROOT, 'assets') : ui;
     const file = normalize(join(base, path === '/' ? 'index.html' : decodeURIComponent(path)));
     if (!file.startsWith(base + sep) || !existsSync(file)) { res.writeHead(404).end('not found'); return; }
@@ -86,8 +93,8 @@ export async function startServer(engine: Engine, wanted = DEFAULT_PORT): Promis
     if (!isLocal(req) || req.url !== '/ws') { sock.destroy(); return; }
     wss.handleUpgrade(req, sock, head, (ws) => wss.emit('connection', ws));
   });
-  const docMsg = () => JSON.stringify({ event: 'doc', doc: engine.doc, revision: engine.revision, dirty: engine.dirty, history: engine.history });
-  const machineMsg = () => JSON.stringify({ event: 'machine', machine: engine.machine.state, job: engine.machine.job, pausing: engine.machine.pausing, request: engine.request, testCells: engine.testCells, running: engine.running, runLayer: engine.runLayer, runParts: engine.runParts, cutLayers: engine.cutLayers, config: engine.config, mcpClients: sessions.size });
+  const docMsg = () => JSON.stringify({ event: 'doc', doc: engine.doc, revision: engine.revision, tab: engine.tab, tabs: engine.tabs, unsaved: engine.unsaved, history: engine.history });
+  const machineMsg = () => JSON.stringify({ event: 'machine', machine: engine.machine.state, job: engine.machine.job, pausing: engine.machine.pausing, request: engine.request, testCells: engine.testCells, running: engine.running, jobTab: engine.jobTab, runLayer: engine.runLayer, runParts: engine.runParts, cutLayers: engine.cutLayers, config: engine.config, mcpClients: sessions.size });
   const all = (m: string) => { for (const c of wss.clients) if (c.readyState === 1) c.send(m); };
   // Several changes within one tick become a single message.
   const batched = (make: () => string) => { let q = false; return () => { if (q) return; q = true; setImmediate(() => { q = false; all(make()); }); }; };
@@ -114,7 +121,14 @@ export async function startServer(engine: Engine, wanted = DEFAULT_PORT): Promis
       case 'redo': return engine.redo();
       case 'new': return engine.newDoc((p as { name?: string } | undefined)?.name);
       case 'open': return engine.openDoc(p);
-      case 'saved': return engine.markSaved();
+      case 'tab.show': return engine.showTab((p as { id: string }).id);
+      case 'tab.close': return engine.closeTab((p as { id: string }).id);
+      case 'projects': return engine.projects();
+      case 'project.open': return engine.openProject((p as { id: string }).id);
+      case 'project.read': engine.flush(); return engine.library.read((p as { id: string }).id);
+      case 'project.copy': return engine.copyProject((p as { id: string }).id, (p as { name: string }).name);
+      case 'project.rename': return engine.renameProject((p as { id: string }).id, String((p as { name: string }).name));
+      case 'project.delete': return engine.deleteProject((p as { id: string }).id);
       case 'import': { const { name, data, options } = p as { name: string; data: string; options?: ImportOptions }; return engine.importFile(name, Buffer.from(data, 'base64'), options); }
       case 'export': return (p as { format: string }).format === 'gpgl' ? engine.gpgl() : exportSvg(engine.doc);
       case 'cut': { const { kind, at, layer, ids } = p as { kind: CutRequest['kind']; at?: [number, number]; layer?: string; ids?: string[] }; return engine.cut(kind, at, layer, ids); }

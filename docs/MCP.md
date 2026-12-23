@@ -36,6 +36,7 @@ Aus dem Quellcode: `"command": "node", "args": ["/pfad/zu/plotstudio/dist/engine
 | `test_cut`, `start_cut` | Schneiden, **nach Bestätigung im Fenster**. Der Testschnitt geht einzeln, grob oder fein vergleichend und an jeder Stelle. Farbe für Farbe braucht `start_cut` die Ebene (`layer`), mit `objects` schneidet es nur einzelne Objekte |
 | `test_advice` | Nächste Werte aus dem Ergebnis eines Testschnitts vorschlagen |
 | `machine_status`, `control_job` | Zustand, Anhalten, Abbrechen |
+| `projects` | Projekte auflisten, öffnen, neu beginnen. Alle Werkzeuge arbeiten im vordersten Tab. Wechselst du ihn, ändert der Assistent erst wieder etwas, wenn er den neuen Entwurf gelesen hat |
 | `project_file`, `undo` | Speichern, Exportieren, Öffnen, Rückgängig |
 
 ## Sicherheit

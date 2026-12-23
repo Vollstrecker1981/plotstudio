@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { t } from './api';
 
 const fmt = (n: number, d: number) => (Math.round(n * 10 ** d) / 10 ** d).toString().replace('.', t(',', '.'));
@@ -78,6 +78,37 @@ export function Menu({ button, children, label, align = 'left' }: { button: Reac
       {open && <div className={`menu-pop ${align}`} role="menu" onClick={(e) => { if ((e.target as Element).closest('button')) setOpen(false); }}>{children}</div>}
     </div>
   );
+}
+
+/** Menu at the pointer; stays inside the window and can be used with the arrow keys */
+export function Popup({ x, y, label, onClose, children }: { x: number; y: number; label: string; onClose: () => void; children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null), [pos, setPos] = useState({ left: x, top: y });
+  const close = useRef(onClose);
+  close.current = onClose;
+  useLayoutEffect(() => { const r = ref.current!.getBoundingClientRect(); setPos({ left: Math.max(8, Math.min(x, innerWidth - r.width - 8)), top: Math.max(8, Math.min(y, innerHeight - r.height - 8)) }); ref.current!.focus({ preventScroll: true }); }, [x, y]);
+  useEffect(() => {
+    const out = (e: Event) => { if (!ref.current?.contains(e.target as Node)) close.current(); };
+    const key = (e: KeyboardEvent) => {
+      const l = [...ref.current!.querySelectorAll<HTMLButtonElement>('button:not(:disabled)')], i = l.indexOf(document.activeElement as HTMLButtonElement);
+      if (e.key === 'Escape' || e.key === 'Tab') close.current();
+      else if (e.key === 'ArrowDown') l[(i + 1) % l.length]?.focus();
+      else if (e.key === 'ArrowUp') l[(Math.max(i, 0) - 1 + l.length) % l.length]?.focus();
+      else if (!(i >= 0 && (e.key === 'Enter' || e.key === ' '))) { close.current(); return; }
+      else return;
+      e.preventDefault(); e.stopImmediatePropagation();
+    };
+    const gone = () => close.current();
+    addEventListener('pointerdown', out, true); addEventListener('wheel', out, true); addEventListener('keydown', key, true); addEventListener('resize', gone);
+    return () => { removeEventListener('pointerdown', out, true); removeEventListener('wheel', out, true); removeEventListener('keydown', key, true); removeEventListener('resize', gone); };
+  }, []);
+  return <div ref={ref} className="menu-pop at" role="menu" aria-label={label} tabIndex={-1} style={pos} onContextMenu={(e) => e.preventDefault()} onClick={(e) => { if ((e.target as Element).closest('button')) onClose(); }}>{children}</div>;
+}
+
+/** Text field for renaming in place; the desktop window has no prompt(). */
+export function Rename({ value, label, onDone }: { value: string; label: string; onDone: (v: string | null) => void }) {
+  const [v, setV] = useState(value), over = useRef(false);
+  const end = (ok: boolean) => { if (over.current) return; over.current = true; onDone(ok && v.trim() && v.trim() !== value ? v.trim() : null); };
+  return <input className="rename" autoFocus aria-label={label} value={v} maxLength={200} onFocus={(e) => e.target.select()} onChange={(e) => setV(e.target.value)} onBlur={() => end(true)} onClick={(e) => e.stopPropagation()} onKeyDown={(e) => { if (e.key === 'Enter') end(true); if (e.key === 'Escape') end(false); e.stopPropagation(); }} />;
 }
 
 export function Dialog({ title, onClose, children, actions, tone }: { title: string; onClose?: () => void; children: ReactNode; actions: ReactNode; tone?: 'cut' }) {

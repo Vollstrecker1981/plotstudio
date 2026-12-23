@@ -1,12 +1,16 @@
-import type { Box, Doc, Layer, Pt, Scrap, ShapeParams } from '../core/types';
+import type { Box, DesignObject, Doc, Layer, Pt, Scrap, ShapeParams } from '../core/types';
 import type { Tried } from '../core/advice';
 import { selectionBox } from '../core/commands';
-import { translate } from '../core/geometry';
+import { mul, translate } from '../core/geometry';
 import { runLayers } from '../core/region';
-import { app, createStore, dispatch, download } from './api';
+import { act, app, createStore, t, dispatch, download } from './api';
 
 export type Tool = 'select' | 'nodes' | 'text' | 'pen' | ShapeParams['kind'];
 export interface UiState {
+  /** The start page is in front of the project */
+  home: boolean;
+  /** Where the context menu is open */
+  menu: { x: number; y: number } | null;
   mode: 'design' | 'cut';
   tool: Tool;
   sel: string[];
@@ -30,7 +34,7 @@ export interface UiState {
   parts: string[] | null;
   tried: (Tried & { key: string })[];
 }
-export const ui = createStore<UiState>({ mode: 'design', tool: 'select', sel: [], layer: null, view: { x: -20, y: -20, k: 2 }, fit: 0, sim: null, playing: false, dialog: null, focusText: 0, testAt: [5, 5], placing: null, colour: null, parts: null, photo: null, tried: [] });
+export const ui = createStore<UiState>({ home: false, menu: null, mode: 'design', tool: 'select', sel: [], layer: null, view: { x: -20, y: -20, k: 2 }, fit: 0, sim: null, playing: false, dialog: null, focusText: 0, testAt: [5, 5], placing: null, colour: null, parts: null, photo: null, tried: [] });
 
 /** The colour that is cut next: the picked one, else the first that is not done yet. */
 export function nextColour(doc: Doc, picked: string | null, done: string[]): Layer | null {
@@ -59,7 +63,30 @@ export async function centreNew(ids: string[]) {
   const b = selectionBox(doc, ids);
   if (b) await dispatch({ type: 'transform', ids, matrix: translate((doc.job.media.w - b.w) / 2 - b.x, (doc.job.media.h - b.h) / 2 - b.y) });
 }
-export function saveProject() {
-  const { doc } = app.get();
+/** What was copied, together with the layers it lay on, so that it can go into another project */
+let clip: { objects: DesignObject[]; layers: Layer[]; tab: string; n: number } | null = null;
+export const canPaste = () => !!clip;
+export function copy(ids: string[]) { const { doc, tab } = app.get(), s = new Set(ids), objects = doc?.objects.filter((o) => s.has(o.id)) ?? []; if (objects.length) clip = { objects, layers: doc!.layers, tab, n: 0 }; }
+export async function paste() {
+  if (!clip) return;
+  // A copy on top of its original could not be seen.
+  const d = clip.tab === app.get().tab ? 5 * ++clip.n : 0;
+  await run({ type: 'add', objects: clip.objects.map((o) => ({ ...o, matrix: mul(translate(d, d), o.matrix) })), layers: clip.layers });
+}
+export function selectAll() { const { doc } = app.get(); if (!doc) return; const ok = new Set(doc.layers.filter((l) => l.visible && !l.locked).map((l) => l.id)); select(doc.objects.filter((o) => ok.has(o.layerId)).map((o) => o.id)); }
+export const removeSelected = () => { const ids = ui.get().sel; select([]); void dispatch({ type: 'delete', ids }); };
+
+const modes = new Map<string, UiState['mode']>();
+/** A different project came to the front: nothing that referred to the old one may stay. */
+export function resetFor(tab: string, before: string) {
+  modes.set(before, ui.get().mode);
+  ui.set({ mode: modes.get(tab) ?? 'design', tool: 'select', sel: [], layer: null, sim: null, playing: false, placing: null, colour: null, parts: null, photo: null, menu: null, focusText: 0 });
+}
+export async function showTab(id: string) { ui.set({ home: false }); if (id !== app.get().tab) await act('tab.show', { id }); }
+export async function closeTab(id: string) { const last = app.get().tabs.length < 2; await act('tab.close', { id }); if (last) ui.set({ home: true }); }
+export async function newProject(name = t('Unbenannt', 'Untitled')) { await act('new', { name }); ui.set({ home: false }); }
+
+export function saveProject(d?: Doc | null) {
+  const doc = d ?? app.get().doc;
   if (doc) download(`${doc.name.replace(/[^\p{L}\p{N} _-]/gu, '') || 'PlotStudio'}.plotstudio`, JSON.stringify(doc), 'application/json');
 }

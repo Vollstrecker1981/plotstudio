@@ -8,7 +8,7 @@ import { matrixAngle, mul, rotateAbout, scaleAbout, translate } from '../core/ge
 import { selectionBox, units, type Edge } from '../core/commands';
 import { app, dispatch, t } from './api';
 import { run, select, ui } from './ui';
-import { IconBtn, Num, Slider, Toggle } from './controls';
+import { IconBtn, Num, Rename, Slider, Toggle } from './controls';
 
 export const ACTIONS: Record<LayerAction, () => string> = { cut: () => t('Schneiden', 'Cut'), perforate: () => t('Perforieren', 'Perforate'), pen: () => t('Zeichnen', 'Draw'), print: () => t('Nur drucken', 'Print only') };
 
@@ -24,7 +24,7 @@ export function DesignPanel() {
 }
 
 function Layers() {
-  const { layers, objects } = app.use().doc!, u = ui.use();
+  const { layers, objects } = app.use().doc!, u = ui.use(), [naming, setNaming] = useState<string | null>(null);
   const current = layers.find((l) => l.id === u.layer) ?? layers[0];
   const pick = (l: Layer) => { ui.set({ layer: l.id }); if (u.sel.length) void dispatch({ type: 'update', ids: u.sel, patch: { layerId: l.id } }); };
   return (
@@ -36,7 +36,7 @@ function Layers() {
           return (
             <li key={l.id} className={`${l === current ? 'on' : ''}${l.visible ? '' : ' off'}`}>
               <input type="color" value={l.color} aria-label={t('Farbe', 'Colour')} onChange={(e) => void dispatch({ type: 'layer.update', id: l.id, patch: { color: e.target.value } })} />
-              <button type="button" className="layer-name" title={u.sel.length ? t('Auswahl auf diese Ebene legen', 'Move selection to this layer') : undefined} onClick={() => pick(l)} onDoubleClick={() => { const name = prompt(t('Name der Ebene', 'Layer name'), l.name); if (name) void dispatch({ type: 'layer.update', id: l.id, patch: { name } }); }}>{l.name}<small>{n}</small></button>
+              {naming === l.id ? <Rename value={l.name} label={t('Name der Ebene', 'Layer name')} onDone={(name) => { setNaming(null); if (name) void dispatch({ type: 'layer.update', id: l.id, patch: { name } }); }} /> : <button type="button" className="layer-name" title={u.sel.length ? t('Auswahl auf diese Ebene legen', 'Move selection to this layer') : undefined} onClick={() => pick(l)} onDoubleClick={() => setNaming(l.id)}>{l.name}<small>{n}</small></button>}
               <select aria-label={t('Aktion der Ebene', 'Layer action')} value={l.action} onChange={(e) => void dispatch({ type: 'layer.update', id: l.id, patch: { action: e.target.value as LayerAction } })}>{Object.entries(ACTIONS).map(([k, f]) => <option key={k} value={k}>{f()}</option>)}</select>
               <IconBtn label={l.locked ? t('Entsperren', 'Unlock') : t('Sperren', 'Lock')} onClick={() => void dispatch({ type: 'layer.update', id: l.id, patch: { locked: !l.locked } })}>{l.locked ? <Lock /> : <LockOpen className="faint" />}</IconBtn>
               <IconBtn label={l.visible ? t('Ausblenden', 'Hide') : t('Einblenden', 'Show')} onClick={() => void dispatch({ type: 'layer.update', id: l.id, patch: { visible: !l.visible } })}>{l.visible ? <Eye /> : <EyeOff />}</IconBtn>

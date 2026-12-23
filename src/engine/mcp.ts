@@ -21,6 +21,7 @@ Units are millimetres. The origin is the top left corner of the material, y poin
 Typical flow: get_document -> set_job (material, sheet size) -> add_text / add_shape / import_file -> arrange -> render_preview (look at it!) -> check_job -> test_cut -> start_cut.
 Layers decide what happens: "cut", "perforate", "pen" (draw) or "print" (never cut). Use one layer per vinyl colour.
 Heat transfer film (htv-*) must be mirrored: use set_job mirror=true, never mirror the design itself.
+Several projects can be open as tabs. All tools work on the one the person is looking at; use the projects tool to list, open or start one.
 start_cut and test_cut move a real blade. The person confirms them in the app; never retry after a refusal.`;
 
 const round = (n: number) => Math.round(n * 100) / 100;
@@ -53,10 +54,19 @@ export function createMcpServer(engine: Engine): McpServer {
     const r = engine.dispatch(c);
     return text({ ok: true, created: r.created.length ? show(r.created) : undefined, createdCount: r.created.length || undefined, notes: r.notes.length ? r.notes : undefined });
   };
+  /** Project this assistant last looked at. Without it, a change of tab would send its work into the wrong project. */
+  let seen: string | null = null;
+  const FREE = new Set(['machine_status', 'control_job', 'list_materials', 'list_fonts', 'projects']), OPENS = new Set(['projects', 'project_file']);
   type Schema = z.ZodRawShape;
   const tool = <S extends Schema>(name: string, description: string, input: S, fn: (a: z.infer<z.ZodObject<S>>) => CallToolResult | Promise<CallToolResult>, hints: { readOnlyHint?: boolean; destructiveHint?: boolean } = {}) => {
     const cb = async (a: unknown): Promise<CallToolResult> => {
-      try { return await fn(a as z.infer<z.ZodObject<S>>); } catch (e) { return { isError: true, content: [{ type: 'text', text: (e as Error).message }] }; }
+      try {
+        if (name === 'get_document') seen = engine.tab;
+        else if (!FREE.has(name) && seen && seen !== engine.tab) throw new Error(`The person switched to another project, "${engine.doc.name}". Nothing was changed. Call get_document to continue there, or projects to go back.`);
+        const r = await fn(a as z.infer<z.ZodObject<S>>);
+        seen = OPENS.has(name) || (!seen && !FREE.has(name)) ? engine.tab : seen;
+        return r;
+      } catch (e) { return { isError: true, content: [{ type: 'text', text: (e as Error).message }] }; }
     };
     server.registerTool(name, { description, inputSchema: input as Schema, annotations: { openWorldHint: false, destructiveHint: false, ...hints } }, cb as never);
   };
@@ -255,12 +265,17 @@ export function createMcpServer(engine: Engine): McpServer {
   tool('machine_status', 'Machine state, inserted tool and job progress.', {}, () => text({ machine: engine.machine.state, job: engine.machine.job, testCells: engine.testCells, finishedLayers: engine.cutLayers }), RO);
   tool('control_job', 'Pause or cancel the running job. Resuming is left to the person at the machine.', { action: z.enum(['pause', 'cancel']) }, async ({ action }) => { if (action === 'pause') engine.machine.pause(); else await engine.machine.cancel(); return text({ ok: true, job: engine.machine.job }); }, { destructiveHint: true });
 
+  tool('projects', 'Projects are kept automatically. list shows all of them, open brings one to the front, new starts an empty one in a new tab with the same material.', { action: z.enum(['list', 'open', 'new']), id: z.string().optional(), name: z.string().max(200).optional() }, ({ action, id, name }) => {
+    if (action === 'open') { if (!id) throw new Error('id is missing, see list'); engine.openProject(id); }
+    if (action === 'new') engine.newDoc(name);
+    return text(action === 'list' ? { active: engine.tab, open: engine.tabs.map((x) => x.id), projects: engine.projects().slice(0, 100).map((p) => ({ ...p, updated: new Date(p.updated).toISOString() })) } : { ok: true, id: engine.tab, name: engine.doc.name });
+  });
+
   tool('project_file', 'Save the design as a .plotstudio project, export it as .svg, or open a .plotstudio project. Existing files are only replaced with overwrite=true.', { action: z.enum(['save', 'export_svg', 'open']), path: z.string(), overwrite: z.boolean().optional() }, ({ action, path, overwrite }) => {
     const ext = action === 'export_svg' ? '.svg' : '.plotstudio', file = userPath(path);
     if (!file.endsWith(ext) && !(action === 'open' && file.endsWith('.klinge'))) throw new Error(`The path has to end in ${ext}`);
     if (action === 'open') { engine.openDoc(JSON.parse(readFileSync(file, 'utf8'))); return text({ ok: true, name: engine.doc.name }); }
     writeFileSync(file, action === 'save' ? JSON.stringify(engine.doc) : exportSvg(engine.doc), { flag: overwrite ? 'w' : 'wx' });
-    if (action === 'save') engine.markSaved();
     return text({ ok: true, path: file });
   }, { destructiveHint: true });
 

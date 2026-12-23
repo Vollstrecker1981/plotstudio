@@ -9,10 +9,17 @@ export interface AppState {
   online: boolean;
   doc: Doc | null;
   revision: number;
-  dirty: boolean;
+  /** Project in front, and all open ones */
+  tab: string;
+  tabs: { id: string; name: string; blank: boolean }[];
+  unsaved: boolean;
   history: { undo: boolean; redo: boolean };
   machine: MachineState;
+  /** Job of the project in front; idle while the machine works on another one */
   job: JobState;
+  /** What the machine really does, and for which project */
+  anyJob: JobState;
+  jobTab: string | null;
   pausing: boolean;
   request: CutRequest | null;
   testCells: TestCell[];
@@ -36,9 +43,10 @@ export function createStore<T extends object>(init: T) {
   };
 }
 
+const IDLE: JobState = { phase: 'idle', progress: 0, label: '', step: 0, steps: 0 };
 export const app = createStore<AppState>({
-  online: false, doc: null, revision: 0, dirty: false, history: { undo: false, redo: false },
-  machine: { status: 'offline', model: '', kind: null, version: '', tool: null }, job: { phase: 'idle', progress: 0, label: '', step: 0, steps: 0 },
+  online: false, doc: null, revision: 0, tab: '', tabs: [], unsaved: false, history: { undo: false, redo: false },
+  machine: { status: 'offline', model: '', kind: null, version: '', tool: null }, job: IDLE, anyJob: IDLE, jobTab: null,
   pausing: false, request: null, testCells: [], running: 'cut', runLayer: null, runParts: null, cutLayers: [], config: null, mcpClients: 0, fonts: [],
 });
 
@@ -67,7 +75,10 @@ export function connect() {
   ws.onmessage = (e) => {
     const { event, id, result, error, ...rest } = JSON.parse(e.data as string);
     if (event) {
-      app.set(rest);
+      app.set((s) => {
+        const n = { ...s, ...rest } as AppState, anyJob: JobState = rest.job ?? s.anyJob;
+        return { ...rest, anyJob, job: n.jobTab && n.jobTab !== n.tab ? IDLE : anyJob };
+      });
       if (event === 'doc') { docWaiters.forEach((f) => f()); docWaiters = []; }
       return;
     }
