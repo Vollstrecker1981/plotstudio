@@ -102,7 +102,7 @@ export class Machine extends EventEmitter {
         for (const end = Date.now() + 40000; !reply.includes('\x03') && Date.now() < end;) { this.check(); reply += (await link.read(1000)) ?? ''; }
         if (!reply.startsWith(REG_FOUND)) {
           const code = reply.replace(/\x03/g, '').trim() || '–';
-          throw new Error(`Passermarken nicht gefunden (Antwort der Maschine: ${code}). Prüfe Druckgröße (100 %), Lage auf der Matte und Licht, oder verschiebe die Suche. / Registration marks not found (machine replied: ${code}). Check print scale (100%), position on the mat and lighting, or shift the search.`);
+          throw new Error(`Passermarken nicht gefunden (Antwort der Maschine: ${code}). Miss den Abstand der gedruckten Marken nach, prüfe Lage auf der Matte und Licht, oder verschiebe die Suche. / Registration marks not found (machine replied: ${code}). Measure the distance between the printed marks, check position on the mat and lighting, or shift the search.`);
         }
         origin = [plan.regmarks.inset, plan.regmarks.inset];
         this.setJob({ phase: 'running' });
