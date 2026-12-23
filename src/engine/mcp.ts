@@ -97,7 +97,10 @@ export function createMcpServer(engine: Engine): McpServer {
     sheet: z.object({ w: z.number(), h: z.number() }).optional().describe('Size of the loaded material in mm'),
     mat: z.enum(['12x12', '12x24', 'none']).optional(), mirror: z.boolean().optional(),
     weedBox: z.boolean().optional(), weedMargin: z.number().min(0).optional(), weedLines: z.number().min(0).optional().describe('Spacing of helper cuts, 0 = off'),
-    regmarks: z.boolean().optional().describe('Print and cut with registration marks'), overrides: settings.nullable().optional().describe('Settings that replace those of the material; null clears them'),
+    regmarks: z.boolean().optional().describe('Print and cut with registration marks'),
+    separate: z.boolean().optional().describe('Colour by colour: every layer is cut on its own from its own vinyl, see start_cut'),
+    colorMarks: z.boolean().optional().describe('Alignment crosses at the same place on every cut layer, for layering vinyl colours'),
+    scrap: z.object({ x: z.number().min(0), y: z.number().min(0), w: z.number().min(10), h: z.number().min(10) }).nullable().optional().describe('Leftover piece of material on the mat in mm from the top left corner of the mat; null = whole sheet. check_job then reports "place" if the cut misses it, and its repair moves the design onto it'), overrides: settings.nullable().optional().describe('Settings that replace those of the material; null clears them'),
   }, ({ material, sheet, overrides, ...rest }) => {
     if (material && ![...MATERIALS, ...engine.config.custom].some((m) => m.id === material)) throw new Error('Unknown material, see list_materials');
     const patch = Object.fromEntries(Object.entries(rest).filter(([, v]) => v !== undefined));
@@ -216,31 +219,31 @@ export function createMcpServer(engine: Engine): McpServer {
 
   tool('undo', 'Undo or redo the last change.', { redo: z.boolean().optional() }, ({ redo }) => text({ ok: redo ? engine.redo() : engine.undo() }));
 
-  tool('check_job', 'Check the job before cutting: problems, warnings, one-click repairs, estimated time. fix applies all available repairs for the given issue ids.', { fix: z.array(z.string()).optional() }, ({ fix }) => {
-    for (const id of fix ?? []) { const i = engine.check().find((x) => x.id === id); if (i?.fix) engine.dispatch(i.fix.commands); }
-    const { stats, steps } = engine.plan();
+  tool('check_job', 'Check the job before cutting: problems, warnings, one-click repairs, estimated time. fix applies all available repairs for the given issue ids.', { fix: z.array(z.string()).optional(), layer: z.string().optional().describe('Check only this layer, for colour by colour jobs') }, ({ fix, layer }) => {
+    for (const id of fix ?? []) { const i = engine.check(layer).find((x) => x.id === id); if (i?.fix) engine.dispatch(i.fix.commands); }
+    const { stats, steps } = engine.plan(layer);
     return text({
-      issues: engine.check().map((i) => ({ id: i.id, level: i.level, text: i.text.en, objects: i.objects, repair: i.fix?.label.en })),
+      issues: engine.check(layer).map((i) => ({ id: i.id, level: i.level, text: i.text.en, objects: i.objects, repair: i.fix?.label.en })),
       steps: steps.map((s) => ({ layer: s.name, kind: s.kind, paths: s.paths.length, ...s.settings })),
       estimate: { seconds: Math.round(stats.seconds), cutLengthMm: Math.round(stats.cutLength) },
     });
   });
 
-  const cut = async (kind: 'cut' | 'test' | 'matrix' | 'fine', at?: [number, number]) => {
-    const r = await engine.requestCut(kind, server.server.getClientVersion()?.name ?? 'KI', at);
+  const cut = async (kind: 'cut' | 'test' | 'matrix' | 'fine', at?: [number, number], layer?: string) => {
+    const r = await engine.requestCut(kind, server.server.getClientVersion()?.name ?? 'KI', at, layer);
     return text({ started: 'Confirmed by the person, cutting has started. Follow it with machine_status.', denied: 'The person declined. Do not ask again unless they want you to.', timeout: 'Nobody confirmed within two minutes. Ask the person to look at the Klinge window.' }[r]);
   };
-  tool('test_cut', 'Cut a small test figure (square with triangle, 10 mm). mode compare cuts a grid of force and speed combinations (56 x 42 mm), fine cuts six single steps of force around the current value (42 x 28 mm). x/y is the top left corner on the material, default 5/5; choose a spot the design does not need. The person confirms in the app. Afterwards ask what the cut looks like and call test_advice.', {
+  tool('test_cut', 'Cut a small test figure (square with triangle, 10 mm). mode compare cuts a grid of force and speed combinations (56 x 42 mm), fine cuts six single steps of force around the current value (42 x 28 mm). x/y is the top left corner on the material, by default near the top left corner of the material; choose a spot the design does not need. The person confirms in the app. Afterwards ask what the cut looks like and call test_advice.', {
     mode: z.enum(['single', 'compare', 'fine']).optional(), matrix: z.boolean().optional().describe('Old name for mode compare'), x: z.number().min(0).optional(), y: z.number().min(0).optional(),
-  }, ({ mode, matrix, x, y }) => cut(mode === 'fine' ? 'fine' : mode === 'compare' || (matrix && !mode) ? 'matrix' : 'test', [x ?? 5, y ?? 5]), { destructiveHint: true });
+  }, ({ mode, matrix, x, y }) => cut(mode === 'fine' ? 'fine' : mode === 'compare' || (matrix && !mode) ? 'matrix' : 'test', x === undefined && y === undefined ? undefined : [x ?? 5, y ?? 5]), { destructiveHint: true });
   tool('test_advice', 'Suggest the next settings from what the person saw after a test cut: none = no mark at all, partial = not cut through, clean = peels off and the backing is whole, deep = backing scored. Pass earlier results with the same speed, depth and passes in tried. Changes nothing; apply the suggestion with set_job.', {
     outcome: z.enum(['none', 'partial', 'clean', 'deep']), tried: z.array(z.object({ force: z.number(), outcome: z.enum(['none', 'partial', 'clean', 'deep']) })).optional(),
   }, ({ outcome, tried }) => {
     const { job } = engine.doc, cur = { ...findMaterial(job.materialId, engine.config.custom).settings, ...job.overrides }, a = advise(outcome, cur, tried, engine.machine.state.tool === 'ratchet');
     return text({ current: cur, advice: a.text.en, change: a.change });
   }, RO);
-  tool('start_cut', 'Cut the design on the real machine. The person confirms in the app. Run check_job first.', {}, () => cut('cut'), { destructiveHint: true });
-  tool('machine_status', 'Machine state, inserted tool and job progress.', {}, () => text({ machine: engine.machine.state, job: engine.machine.job, testCells: engine.testCells }), RO);
+  tool('start_cut', 'Cut the design on the real machine. The person confirms in the app. Run check_job first. In a colour by colour job (set_job separate) pass the layer id: one run per colour, and the person changes the vinyl in between.', { layer: z.string().optional() }, ({ layer }) => cut('cut', undefined, layer), { destructiveHint: true });
+  tool('machine_status', 'Machine state, inserted tool and job progress.', {}, () => text({ machine: engine.machine.state, job: engine.machine.job, testCells: engine.testCells, finishedLayers: engine.cutLayers }), RO);
   tool('control_job', 'Pause or cancel the running job. Resuming is left to the person at the machine.', { action: z.enum(['pause', 'cancel']) }, async ({ action }) => { if (action === 'pause') engine.machine.pause(); else await engine.machine.cancel(); return text({ ok: true, job: engine.machine.job }); }, { destructiveHint: true });
 
   tool('project_file', 'Save the design as a .klinge project, export it as .svg, or open a .klinge project. Existing files are only replaced with overwrite=true.', { action: z.enum(['save', 'export_svg', 'open']), path: z.string(), overwrite: z.boolean().optional() }, ({ action, path, overwrite }) => {

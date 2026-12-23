@@ -1,0 +1,80 @@
+import { describe, expect, it } from 'vitest';
+import { applyCommand, emptyDoc, type Command } from '../src/core/commands';
+import { buildPlan } from '../src/core/plan';
+import { preflight } from '../src/core/preflight';
+import { boxOfPts } from '../src/core/geometry';
+import { forRun, markPaths, placeOnMaterial, region, within } from '../src/core/region';
+import type { Doc } from '../src/core/types';
+
+const run = (d: Doc, ...c: Command[]) => c.reduce((x, y) => applyCommand(x, y, {} as never).doc, d);
+const rect = (layerId: string, x: number, y: number, w: number, h: number): Command => ({ type: 'add', objects: [{ type: 'shape', layerId, shape: { kind: 'rect', w, h }, matrix: [1, 0, 0, 1, x, y] }] } as never);
+const two = () => run(emptyDoc(), { type: 'layer.add', layer: { name: 'Rot', color: '#ff0000' } } as Command);
+function design() { const d = two(); return run(d, rect(d.layers[0].id, 100, 100, 60, 30), rect(d.layers[1].id, 120, 105, 10, 10)); }
+const job = (d: Doc, patch: object) => run(d, { type: 'job', patch } as Command);
+
+describe('colour by colour', () => {
+  it('puts the crosses at the same place on every colour', () => {
+    const d = job(design(), { separate: true, colorMarks: true });
+    const [a, b] = d.layers.map((l) => buildPlan(forRun(d, l.id)));
+    const marks = markPaths(d).map((m) => JSON.stringify(boxOfPts([m])));
+    expect(marks).toHaveLength(2);
+    for (const p of [a, b]) {
+      expect(p.steps).toHaveLength(1);
+      const boxes = p.steps[0].paths.map((q) => boxOfPts([q])!);
+      for (const m of marks) { const w = JSON.parse(m); expect(boxes.some((q) => Math.abs(q.x - w.x) < 0.3 && Math.abs(q.y - w.y) < 0.3 && Math.abs(q.w - w.w) < 0.3)).toBe(true); }
+    }
+  });
+  it('keeps the crosses clear of the design', () => {
+    const d = job(design(), { colorMarks: true }), all = buildPlan(design()).bounds!;
+    for (const m of markPaths(d)) { const b = boxOfPts([m])!; expect(b.y + b.h <= all.y - 3 || b.y >= all.y + all.h + 3).toBe(true); }
+  });
+  it('cuts the crosses once if all colours share the material', () => {
+    const d = job(design(), { colorMarks: true }), plain = design();
+    const n = (x: Doc) => buildPlan(x).steps.reduce((s, q) => s + q.paths.length, 0);
+    expect(n(d) - n(plain)).toBe(2);
+  });
+  it('mentions several colours and offers separate runs', () => {
+    const i = preflight(design()).find((q) => q.id === 'colors')!;
+    const d = run(design(), ...i.fix!.commands);
+    expect(d.job.separate && d.job.colorMarks).toBe(true);
+    expect(preflight(d).some((q) => q.id === 'colors')).toBe(false);
+  });
+});
+
+describe('leftover piece', () => {
+  for (const mirror of [false, true]) for (const colorMarks of [false, true]) for (const weedBox of [false, true])
+    it(`the repair puts the cut on the scrap (mirror ${mirror}, crosses ${colorMarks}, weed box ${weedBox})`, () => {
+      const d = job(design(), { materialId: mirror ? 'htv-smooth' : 'vinyl-gloss', mirror, colorMarks, weedBox, scrap: { x: 20, y: 150, w: 75, h: 75 } });
+      const i = preflight(d).find((q) => q.id === 'place')!;
+      const e = run(d, ...i.fix!.commands), b = buildPlan(e).bounds!;
+      expect(within(b, region(e.job))).toBe(true);
+      expect(preflight(e).some((q) => q.id === 'place')).toBe(false);
+    });
+  it('turns the design if it only fits that way, crosses included', () => {
+    const d = job(design(), { colorMarks: true, scrap: { x: 10, y: 10, w: 62, h: 70 } });
+    const e = run(d, ...placeOnMaterial(d)!.commands!);
+    expect(within(buildPlan(e).bounds!, region(e.job))).toBe(true);
+  });
+  it('crosses follow a quarter turn, and a square is never turned', () => {
+    const rel = (d: Doc) => { const b = buildPlan({ ...d, job: { ...d.job, colorMarks: false } }).bounds!; return markPaths(d).map((m) => { const q = boxOfPts([m])!; return [q.x + q.w / 2 - b.x - b.w / 2, q.y + q.h / 2 - b.y - b.h / 2]; }); };
+    const d = job(design(), { colorMarks: true, scrap: { x: 10, y: 10, w: 62, h: 70 } }), e = run(d, ...placeOnMaterial(d)!.commands!);
+    rel(d).forEach(([x, y], i) => { expect(rel(e)[i][0]).toBeCloseTo(-y, 1); expect(rel(e)[i][1]).toBeCloseTo(x, 1); });
+    const s = emptyDoc(), sq = job(run(s, rect(s.layers[0].id, 100, 100, 40, 40)), { colorMarks: true, scrap: { x: 10, y: 10, w: 72, h: 50 } });
+    expect(placeOnMaterial(sq)!.commands).toBeNull();
+  });
+  it('says what is needed if it does not fit', () => {
+    const i = preflight(job(design(), { scrap: { x: 0, y: 0, w: 40, h: 40 } })).find((q) => q.id === 'place')!;
+    expect(i.fix).toBeUndefined();
+    expect(i.text.de).toContain('6,4 × 3,4 cm');
+  });
+  it('keeps the colours in register when they are moved', () => {
+    const d = job(design(), { separate: true, scrap: { x: 20, y: 150, w: 80, h: 60 } }), e = run(d, ...placeOnMaterial(d)!.commands!);
+    const o = (x: Doc) => x.layers.map((l) => buildPlan(forRun(x, l.id)).bounds!);
+    const [a0, b0] = o(d), [a1, b1] = o(e);
+    expect(b1.x - a1.x).toBeCloseTo(b0.x - a0.x, 3); expect(b1.y - a1.y).toBeCloseTo(b0.y - a0.y, 3);
+  });
+  it('clips to the sheet and refuses a piece beside it', () => {
+    expect(job(emptyDoc(), { scrap: { x: 280, y: 0, w: 100, h: 50 } }).job.scrap!.w).toBeCloseTo(24.8);
+    expect(() => job(emptyDoc(), { scrap: { x: 400, y: 0, w: 50, h: 50 } })).toThrow();
+  });
+});

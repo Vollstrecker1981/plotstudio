@@ -1,3 +1,4 @@
+import { regionInDesign } from './region';
 import type { Box, Contour, DesignObject, Doc, JobSetup, Layer, Matrix, Pt, ShapeParams, TextParams } from './types';
 import { applyPt, boxOfContours, flatten, IDENTITY, insideRings, mul, rotateAbout, translate, unionBox } from './geometry';
 import { booleanOp, offsetContours, type BooleanOp } from './boolean';
@@ -186,7 +187,7 @@ export function applyCommand(doc: Doc, cmd: Command, ctx: CommandContext): Comma
       return done();
     }
     case 'align': {
-      const us = units(pick(cmd.ids)), media: Box = { x: 0, y: 0, ...doc.job.media };
+      const us = units(pick(cmd.ids)), media: Box = regionInDesign(doc.job);
       const whole = unionBox(us.flat().map(objectBox))!, moves = new Map<string, Matrix>();
       // Against the sheet a multi-selection keeps its inner arrangement.
       const list = cmd.to === 'media' ? [us.flat()] : us, ref = cmd.to === 'media' ? media : whole;
@@ -234,10 +235,10 @@ export function applyCommand(doc: Doc, cmd: Command, ctx: CommandContext): Comma
       return done();
     }
     case 'nest': {
-      const us = units(pick(cmd.ids).filter((o) => o.type !== 'image')), { media, regmarks, regInset } = doc.job;
-      const res = nest(us.map((u) => u.flatMap((o) => objectContours(o).map((c) => flatten(c, 0.1)))), media, Math.max(0, cmd.gap), regmarks ? regInset + 21 : 5, cmd.rotate ? [0, 90, 180, 270] : [0]);
+      const us = units(pick(cmd.ids).filter((o) => o.type !== 'image')), { regmarks, regInset } = doc.job, area = regionInDesign(doc.job);
+      const res = nest(us.map((u) => u.flatMap((o) => objectContours(o).map((c) => flatten(c, 0.1)))), area, Math.max(0, cmd.gap), regmarks ? regInset + 21 : doc.job.scrap ? 2 : 5, cmd.rotate ? [0, 90, 180, 270] : [0]);
       const moves = new Map<string, Matrix>();
-      for (const p of res.placed) for (const o of us[p.index]) moves.set(o.id, mul(translate(p.dx, p.dy), rotateAbout(p.angle, 0, 0)));
+      for (const p of res.placed) for (const o of us[p.index]) moves.set(o.id, mul(translate(p.dx + area.x, p.dy + area.y), rotateAbout(p.angle, 0, 0)));
       moveMany(moves);
       if (res.failed.length) note = `${res.failed.length} Objekt(e) passen nicht auf das Material / ${res.failed.length} object(s) do not fit`;
       return done();
@@ -269,6 +270,12 @@ export function applyCommand(doc: Doc, cmd: Command, ctx: CommandContext): Comma
       const job = { ...doc.job, ...cmd.patch };
       const { w, h } = job.media;
       if (!(w >= 10 && h >= 10 && w <= 700 && h <= 10000)) throw new CommandError('Ungültige Materialgröße / invalid material size');
+      if (job.scrap) {
+        const s = job.scrap, x = Math.max(0, s.x), y = Math.max(0, s.y), box = { x, y, w: Math.min(w, s.x + s.w) - x, h: Math.min(h, s.y + s.h) - y };
+        if (box.w >= 10 && box.h >= 10) job.scrap = box;
+        else if (cmd.patch.scrap) throw new CommandError('Das Reststück liegt nicht auf dem Material oder ist kleiner als 10 mm / the scrap is not on the sheet or smaller than 10 mm');
+        else job.scrap = null;
+      }
       return done({ job });
     }
     case 'rename': return done({ name: cmd.name.slice(0, 200) });

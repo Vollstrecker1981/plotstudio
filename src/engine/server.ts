@@ -85,7 +85,7 @@ export async function startServer(engine: Engine, wanted = DEFAULT_PORT): Promis
     wss.handleUpgrade(req, sock, head, (ws) => wss.emit('connection', ws));
   });
   const docMsg = () => JSON.stringify({ event: 'doc', doc: engine.doc, revision: engine.revision, dirty: engine.dirty, history: engine.history });
-  const machineMsg = () => JSON.stringify({ event: 'machine', machine: engine.machine.state, job: engine.machine.job, pausing: engine.machine.pausing, request: engine.request, testCells: engine.testCells, running: engine.running, config: engine.config, mcpClients: sessions.size });
+  const machineMsg = () => JSON.stringify({ event: 'machine', machine: engine.machine.state, job: engine.machine.job, pausing: engine.machine.pausing, request: engine.request, testCells: engine.testCells, running: engine.running, runLayer: engine.runLayer, cutLayers: engine.cutLayers, config: engine.config, mcpClients: sessions.size });
   const all = (m: string) => { for (const c of wss.clients) if (c.readyState === 1) c.send(m); };
   // Several changes within one tick become a single message.
   const batched = (make: () => string) => { let q = false; return () => { if (q) return; q = true; setImmediate(() => { q = false; all(make()); }); }; };
@@ -115,7 +115,8 @@ export async function startServer(engine: Engine, wanted = DEFAULT_PORT): Promis
       case 'saved': return engine.markSaved();
       case 'import': { const { name, data, options } = p as { name: string; data: string; options?: ImportOptions }; return engine.importFile(name, Buffer.from(data, 'base64'), options); }
       case 'export': return (p as { format: string }).format === 'gpgl' ? engine.gpgl() : exportSvg(engine.doc);
-      case 'cut': { const { kind, at } = p as { kind: CutRequest['kind']; at?: [number, number] }; return engine.cut(kind, at); }
+      case 'cut': { const { kind, at, layer } = p as { kind: CutRequest['kind']; at?: [number, number]; layer?: string }; return engine.cut(kind, at, layer); }
+      case 'colours.reset': return engine.resetColours();
       case 'cancel': return engine.machine.cancel();
       case 'pause': return engine.machine.pause();
       case 'resume': return engine.machine.resume();

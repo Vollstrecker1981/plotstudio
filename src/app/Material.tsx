@@ -1,0 +1,55 @@
+import { Check, Crop, RotateCcw } from 'lucide-react';
+import { MATS } from '../core/plan';
+import type { Box, Layer } from '../core/types';
+import { act, app, dispatch, t } from './api';
+import { ui } from './ui';
+import { Num, Toggle } from './controls';
+import { ACTIONS } from './DesignPanel';
+
+/** Sets the leftover piece and moves the next test cut onto it. */
+export async function setScrap(scrap: Box | null) {
+  const { job } = app.get().doc!, m = MATS[job.mat];
+  // The place of a scrap refers to the whole mat, not to a smaller sheet that was loaded before.
+  await dispatch({ type: 'job', patch: { scrap, ...(scrap && !job.scrap && job.mat !== 'none' ? { media: { w: m.w, h: m.h } } : {}) } });
+  const now = app.get().doc!.job.scrap;
+  ui.set({ testAt: now ? [now.x + 3, now.y + 3] : [5, 5] });
+}
+
+export function Scrap() {
+  const { job } = app.use().doc!, { placing } = ui.use(), s = job.scrap;
+  const num = (label: string, k: keyof Box, min: number) => <Num label={label} value={s![k]} min={min} max={k === 'x' || k === 'w' ? job.media.w : job.media.h} onChange={(v) => void setScrap({ ...s!, [k]: v })} />;
+  return <>
+    <Toggle label={t('Folienrest verwenden', 'Use a leftover piece')} hint={t('Zeig Klinge, wo das Stück auf der Matte liegt', 'Show Klinge where the piece lies on the mat')} checked={!!s}
+      onChange={(on) => { void setScrap(on ? { x: 0, y: 0, w: Math.min(150, job.media.w), h: 100 } : null); ui.set({ placing: on ? 'scrap' : null }); }} />
+    {s && <div className="sub scrap">
+      <button type="button" className={placing === 'scrap' ? 'on' : ''} aria-pressed={placing === 'scrap'} onClick={() => ui.set({ placing: placing === 'scrap' ? null : 'scrap' })}><Crop />{t('Auf der Matte aufziehen', 'Draw it on the mat')}</button>
+      {placing === 'scrap' && <p className="note">{t('Lies an den Zahlen der Matte ab, wo die Folie liegt, und zieh dort ein Rechteck auf. Bleib bei schiefen Kanten innerhalb der Folie.', 'Read the numbers on your mat to see where the piece lies and draw a rectangle there. Stay inside crooked edges.')}</p>}
+      <div className="row2">{num(t('Von links', 'From left'), 'x', 0)}{num(t('Von oben', 'From top'), 'y', 0)}</div>
+      <div className="row2">{num(t('Breite', 'Width'), 'w', 10)}{num(t('Länge', 'Length'), 'h', 10)}</div>
+    </div>}
+  </>;
+}
+
+/** One colour after the other: which one is next, which ones are done. */
+export function Colours({ runs, current, busy }: { runs: Layer[]; current: Layer | null; busy: boolean }) {
+  const { doc, cutLayers } = app.use(), { job } = doc!, all = doc!.layers.filter((l) => l.action !== 'print' && doc!.objects.some((o) => o.layerId === l.id));
+  const setJob = (patch: Partial<typeof job>) => void dispatch({ type: 'job', patch });
+  if (all.length < 2) return null;
+  const finished = runs.length > 0 && runs.every((l) => cutLayers.includes(l.id));
+  return (
+    <section>
+      <header><h3>{t('Farben', 'Colours')}</h3>{job.separate && cutLayers.length > 0 && <button type="button" className="link" onClick={() => { void act('colours.reset'); ui.set({ colour: null }); }}><RotateCcw size={14} /> {t('Von vorn', 'Start over')}</button>}</header>
+      <Toggle label={t('Farbe für Farbe', 'Colour by colour')} hint={t('Jede Farbe aus ihrer eigenen Folie', 'Each colour from its own material')} checked={!!job.separate} onChange={(separate) => { setJob({ separate, colorMarks: separate && !job.regmarks }); void act('colours.reset'); }} />
+      {job.separate ? <>
+        <div className="colours" role="radiogroup" aria-label={t('Farbe wählen', 'Choose a colour')}>{runs.map((l) => { const done = cutLayers.includes(l.id); return (
+          <button type="button" key={l.id} role="radio" aria-checked={l.id === current?.id} disabled={busy} className={l.id === current?.id ? 'on' : ''} onClick={() => ui.set({ colour: l.id })}><i style={{ background: l.color }} /><b>{l.name}</b><small>{done ? <><Check size={14} /> {t('geschnitten', 'cut')}</> : l.id === current?.id ? t('jetzt', 'now') : ACTIONS[l.action]()}</small></button>); })}</div>
+        {!job.regmarks && <Toggle label={t('Passkreuze', 'Alignment crosses')} hint={t('Gleiche Kreuze auf jeder Farbe zum Ausrichten', 'The same crosses on every colour for lining up')} checked={!!job.colorMarks} onChange={(colorMarks) => setJob({ colorMarks })} />}
+        <p className="note">{finished ? job.colorMarks ? t('Alle Farben sind geschnitten. Bring die erste Farbe samt Kreuzen auf, lege die Kreuze der nächsten genau darüber und zieh die Kreuze zum Schluss ab.', 'All colours are cut. Apply the first colour with its crosses, line up the crosses of the next one on top, and peel the crosses off at the end.') : t('Alle Farben sind geschnitten.', 'All colours are cut.')
+          : current && t(`Lege die Folie für „${current.name}“ ein. Ändere Größe und Form des Motivs erst wieder, wenn alle Farben geschnitten sind.`, `Load the material for “${current.name}”. Leave the size and shape of the design alone until all colours are cut.`)}</p>
+      </> : <>
+        <p className="note">{t('Haken weg heißt: Diese Ebene bleibt in diesem Durchgang aus.', 'Unticked layers are left out of this run.')}</p>
+        <div className="job-layers">{all.map((l) => <label key={l.id} className="check"><input type="checkbox" checked={l.visible} onChange={(e) => void dispatch({ type: 'layer.update', id: l.id, patch: { visible: e.target.checked } })} /><i style={{ background: l.color }} />{l.name}<small>{ACTIONS[l.action]()}</small></label>)}</div>
+      </>}
+    </section>
+  );
+}

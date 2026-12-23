@@ -3,6 +3,7 @@ import { Check, CircleHelp, Crosshair, Grid2x2, Rows3, Square } from 'lucide-rea
 import type { CutSettings, Pt } from '../core/types';
 import type { Material } from '../core/materials';
 import type { TestKind } from '../core/plan';
+import { region } from '../core/region';
 import { objectBox } from '../core/commands';
 import { advise, testKey, type Advice, type Outcome } from '../core/advice';
 import { act, app, say, t } from './api';
@@ -20,8 +21,8 @@ const words = (c: NonNullable<Advice['change']>) => [c.force && `${t('Kraft', 'F
 
 /** The next figure goes beside the last one, or into a new row at the right edge. */
 function nextSpot([x, y]: Pt): Pt {
-  const { w, h } = app.get().doc!.job.media;
-  return x + 24 <= w ? [x + 14, y] : y + 24 <= h ? [5, y + 14] : [x, y];
+  const r = region(app.get().doc!.job), edge = Math.min(5, x - r.x);
+  return x + 24 <= r.x + r.w ? [x + 14, y] : y + 24 <= r.y + r.h ? [r.x + Math.max(edge, 3), y + 14] : [x, y];
 }
 
 export function TestCut({ busy, cur, over, material, onSave }: { busy: boolean; cur: CutSettings; over: (p: Partial<CutSettings>) => void; material: Material; onSave: () => void }) {
@@ -31,7 +32,7 @@ export function TestCut({ busy, cur, over, material, onSave }: { busy: boolean; 
   // The question is the next thing to do, so it comes into view by itself.
   useEffect(() => { if (done) { setAdvice(null); ref.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }); } }, [done]);
 
-  const cut = (kind: TestKind) => { setAdvice(null); ui.set({ placing: false }); void act('cut', { kind, at: testAt }); };
+  const cut = (kind: TestKind) => { setAdvice(null); ui.set({ placing: null }); void act('cut', { kind, at: testAt }); };
   const judge = (o: Outcome) => {
     const key = testKey(material.id, cur), force = testCells[0].force, before = tried.filter((x) => x.key === key);
     setAdvice(advise(o, { ...cur, force }, before, machine.tool === 'ratchet'));
@@ -40,7 +41,7 @@ export function TestCut({ busy, cur, over, material, onSave }: { busy: boolean; 
   const moveOn = () => {
     const low = Math.max(...testCells.map((c) => c.y)), last = testCells[0];
     // Below a grid, beside a single figure
-    ui.set({ testAt: grid && low + 24 <= doc!.job.media.h ? [last.x, low + 14] : nextSpot([last.x, last.y]), placing: true });
+    ui.set({ testAt: grid && low + 24 <= region(doc!.job).y + region(doc!.job).h ? [last.x, low + 14] : nextSpot([last.x, last.y]), placing: 'test' });
     void act('dismiss');
   };
   const taken = doc!.objects.some((o) => {
@@ -73,11 +74,11 @@ export function TestCut({ busy, cur, over, material, onSave }: { busy: boolean; 
         {machine.tool === 'empty' && <p className="note warn">{t('Die Cameo meldet, dass Halter 1 leer ist. Sitzt das Messer richtig?', 'The Cameo reports that holder 1 is empty. Is the blade seated?')}</p>}
         <div className="acts">
           <button type="button" disabled={busy} onClick={() => cut('test')}><Square />{t('Ein Kästchen', 'Single square')}</button>
-          <button type="button" aria-pressed={placing} className={placing ? 'on' : ''} onClick={() => ui.set({ placing: !placing })}><Crosshair />{t('Stelle wählen', 'Choose spot')}</button>
+          <button type="button" aria-pressed={placing === 'test'} className={placing === 'test' ? 'on' : ''} onClick={() => ui.set({ placing: placing === 'test' ? null : 'test' })}><Crosshair />{t('Stelle wählen', 'Choose spot')}</button>
           <button type="button" disabled={busy} onClick={() => cut('matrix')}><Grid2x2 />{t('Grob vergleichen', 'Compare widely')}</button>
           <button type="button" disabled={busy} onClick={() => cut('fine')}><Rows3 />{t('Fein vergleichen', 'Compare finely')}</button>
         </div>
-        {placing && <p className="note"><CircleHelp size={14} /> {t('Klicke auf die Matte oder zieh das Kästchen. Der gestrichelte Bereich ist der Platz für einen Vergleich.', 'Click the mat or drag the square. The dashed area is the space a comparison needs.')}</p>}
+        {placing === 'test' && <p className="note"><CircleHelp size={14} /> {t('Klicke auf die Matte oder zieh das Kästchen. Der gestrichelte Bereich ist der Platz für einen Vergleich.', 'Click the mat or drag the square. The dashed area is the space a comparison needs.')}</p>}
       </>}
     </section>
   );

@@ -1,10 +1,11 @@
+import { forRun } from '../core/region';
 import { useEffect, useMemo, useRef, useState, type DragEvent } from 'react';
 import { ChevronDown, Circle, FilePlus2, FolderOpen, Heart, Hexagon, ImageDown, Maximize, Minus, MousePointer2, PenTool, Printer, Redo2, Save, Settings, Shapes, Spline, Square, Star, Type, Undo2, FileCode2 } from 'lucide-react';
 import { buildPlan } from '../core/plan';
 import { preflight } from '../core/preflight';
 import { translate } from '../core/geometry';
 import { act, app, call, dispatch, download, importFile, lang, t, toast, toasts } from './api';
-import { run, saveProject, select, ui, type Tool } from './ui';
+import { run, saveProject, select, ui, nextColour, type Tool } from './ui';
 import { Canvas } from './Canvas';
 import { DesignPanel } from './DesignPanel';
 import { CutPanel } from './CutPanel';
@@ -30,8 +31,12 @@ const IMPORT = '.svg,.dxf,.png,.jpg,.jpeg,.klinge';
 export function App() {
   const s = app.use(), u = ui.use(), { list } = toasts.use();
   const [over, setOver] = useState(false);
-  const plan = useMemo(() => (s.doc && u.mode === 'cut' ? buildPlan(s.doc, s.config?.custom) : null), [s.doc, s.config?.custom, u.mode]);
-  const issues = useMemo(() => (s.doc && u.mode === 'cut' ? preflight(s.doc, s.config?.custom, s.machine.tool) : []), [s.doc, s.config?.custom, s.machine.tool, u.mode]);
+  const colour = useMemo(() => (s.doc ? nextColour(s.doc, u.colour, s.cutLayers) : null), [s.doc, u.colour, s.cutLayers]);
+  // While a colour is being cut the canvas keeps showing that one.
+  const only = s.job.phase !== 'idle' && s.running === 'cut' && s.doc?.job.separate && s.runLayer ? s.runLayer : colour?.id;
+  const runDoc = useMemo(() => s.doc && forRun(s.doc, only), [s.doc, only]);
+  const plan = useMemo(() => (runDoc && u.mode === 'cut' ? buildPlan(runDoc, s.config?.custom) : null), [runDoc, s.config?.custom, u.mode]);
+  const issues = useMemo(() => (runDoc && u.mode === 'cut' ? preflight(runDoc, s.config?.custom, s.machine.tool) : []), [runDoc, s.config?.custom, s.machine.tool, u.mode]);
   useShortcuts();
   useEffect(() => { document.documentElement.lang = lang(); document.documentElement.dataset.theme = s.config?.theme ?? ''; }, [s.config]);
   // Objects can vanish through undo or through an assistant; the selection must follow.
@@ -56,7 +61,7 @@ export function App() {
           <div className="zoom"><IconBtn label={t('Alles zeigen', 'Fit view')} keys="0" onClick={() => ui.set((x) => ({ fit: x.fit + 1 }))}><Maximize /></IconBtn></div>
           {over && <div className="dropzone">{t('Loslassen zum Einfügen', 'Drop to add')}</div>}
         </main>
-        {u.mode === 'design' ? <DesignPanel /> : plan && <CutPanel plan={plan} issues={issues} />}
+        {u.mode === 'design' ? <DesignPanel /> : plan && <CutPanel plan={plan} issues={issues} colour={colour} />}
       </div>
       <div className="toasts" role="status">{list.map((x) => <p key={x.id} className={x.kind}>{x.text}</p>)}</div>
       {!s.online && <div className="offline" role="alert">{t('Verbindung zu Klinge unterbrochen. Ich versuche es weiter …', 'Connection to Klinge lost. Retrying …')}</div>}
@@ -87,7 +92,7 @@ function Header() {
       <IconBtn label={t('Rückgängig', 'Undo')} keys="Strg+Z" disabled={!s.history.undo} onClick={() => void act('undo')}><Undo2 /></IconBtn>
       <IconBtn label={t('Wiederholen', 'Redo')} keys="Strg+Umschalt+Z" disabled={!s.history.redo} onClick={() => void act('redo')}><Redo2 /></IconBtn>
       <div className="modes" role="tablist">
-        <button type="button" role="tab" aria-selected={mode === 'design'} onClick={() => ui.set({ mode: 'design', playing: false, sim: null, placing: false })}>{t('Gestalten', 'Design')}</button>
+        <button type="button" role="tab" aria-selected={mode === 'design'} onClick={() => ui.set({ mode: 'design', playing: false, sim: null, placing: null })}>{t('Gestalten', 'Design')}</button>
         <button type="button" role="tab" aria-selected={mode === 'cut'} onClick={() => ui.set({ mode: 'cut', tool: 'select' })}>{t('Schneiden', 'Cut')}</button>
       </div>
       <span className="grow" />

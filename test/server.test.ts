@@ -279,6 +279,34 @@ describe('server and MCP', () => {
       expect(a.change.force).toBeGreaterThan(a.current.force);
       expect(engine.revision).toBe(before);
     });
+    it('cuts colour by colour, on a leftover piece', async () => {
+      await engine.machine.cancel();
+      engine.machine.dismiss();
+      const old = engine.doc;
+      engine.newDoc('farben');
+      const [id] = engine.dispatch({ type: 'layer.add', layer: { name: 'Rot', color: '#ff0000' } }).created, first = engine.doc.layers[0].id;
+      engine.dispatch([first, id].map((layerId) => ({ type: 'add' as const, objects: [{ type: 'shape' as const, layerId, shape: { kind: 'rect' as const, w: 20, h: 20, radius: 0 } }] })));
+      await call('set_job', { separate: true, colorMarks: true, scrap: { x: 30, y: 200, w: 90, h: 80 } });
+      expect(engine.doc.job.scrap).toEqual({ x: 30, y: 200, w: 90, h: 80 });
+      const missing = await call('start_cut');
+      expect(missing.isError).toBe(true);
+      expect(missing.content[0].text).toContain(`${id} = Rot`);
+      const wrong = await call('start_cut', { layer: 'gibtsnicht' });
+      expect(wrong.isError).toBe(true);
+      await call('check_job', { fix: ['place'] });
+      expect(engine.check(id).filter((i) => i.level === 'error')).toEqual([]);
+      const r = call('start_cut', { layer: id });
+      await until(() => !!engine.request);
+      expect(engine.request).toMatchObject({ kind: 'cut', layer: id });
+      engine.answerRequest(engine.request!.id, true);
+      expect((await r).isError).toBeFalsy();
+      await until(() => engine.cutLayers.length > 0, 15000);
+      expect(engine.cutLayers).toEqual([id]);
+      engine.newDoc();
+      expect([engine.cutLayers, engine.doc.job.scrap, engine.doc.job.separate]).toEqual([[], null, false]);
+      engine.openDoc(old);
+      engine.machine.dismiss();
+    }, 20000);
     it('aiCut never blocks', async () => {
       send('config', { aiCut: 'never' });
       await until(() => engine.config.aiCut === 'never');

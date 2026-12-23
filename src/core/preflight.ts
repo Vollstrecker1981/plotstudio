@@ -5,6 +5,7 @@ import { objectContours } from './shapes';
 import { findMaterial, type Material } from './materials';
 import { buildPlan, layerSettings, MACHINE_WIDTH, MATS, REG } from './plan';
 import type { Command } from './commands';
+import { placeOnMaterial, region, runLayers, within } from './region';
 
 export interface Issue {
   id: string;
@@ -32,9 +33,16 @@ export function preflight(doc: Doc, custom: Material[] = [], tool: string | null
     const b = boxOfContours(objectContours(o));
     return b && (b.x < -0.01 || b.y < -0.01 || b.x + b.w > job.media.w + 0.01 || b.y + b.h > job.media.h + 0.01);
   });
-  if (outside.length) {
+  const cm = (v: number) => (v / 10).toFixed(1), dc = (v: number) => cm(v).replace('.', ',');
+  if (job.scrap && !job.regmarks || (job.colorMarks && !outside.length)) {
+    if (plan.bounds && !within(plan.bounds, region(job))) {
+      const p = placeOnMaterial(doc), r = region(job), what = job.scrap ? { de: 'Der Schnitt liegt nicht ganz auf dem Folienrest.', en: 'The cut is not entirely on the scrap.' } : { de: 'Die Passkreuze liegen neben dem Material.', en: 'The alignment crosses are off the material.' };
+      const need = p && !p.commands ? { de: ` Das Motiv braucht ${dc(p.need.w)} × ${dc(p.need.h)} cm${job.colorMarks ? ' mit Passkreuzen' : ''}, da sind nur ${dc(r.w)} × ${dc(r.h)} cm.`, en: ` The design needs ${cm(p.need.w)} × ${cm(p.need.h)} cm${job.colorMarks ? ' with its crosses' : ''}, there are only ${cm(r.w)} × ${cm(r.h)} cm.` } : { de: '', en: '' };
+      out.push({ id: 'place', level: 'error', text: { de: what.de + need.de, en: what.en + need.en }, fix: p?.commands ? { label: job.scrap ? { de: 'Motiv hineinsetzen', en: 'Place the design on it' } : { de: 'Motiv verschieben', en: 'Move the design' }, commands: p.commands } : undefined });
+    }
+  } else if (outside.length) {
     // Printed parts move along, otherwise the cut would no longer match them.
-    const shown = new Set(doc.layers.filter((l) => l.visible).map((l) => l.id)), ids = doc.objects.filter((o) => shown.has(o.layerId)).map((o) => o.id), all = boxOfPts(objs.flatMap((o) => objectContours(o).map((c) => flatten(c, 0.05))))!;
+    const shown = new Set(doc.layers.filter((l) => l.visible || job.separate).map((l) => l.id)), ids = doc.objects.filter((o) => shown.has(o.layerId)).map((o) => o.id), all = boxOfPts(objs.flatMap((o) => objectContours(o).map((c) => flatten(c, 0.05))))!;
     const fits = all.w <= job.media.w && all.h <= job.media.h;
     out.push({
       id: 'outside', level: 'error', objects: outside.map((o) => o.id),
@@ -101,6 +109,8 @@ export function preflight(doc: Doc, custom: Material[] = [], tool: string | null
   }
   if (plan.steps[0].kind === 'blade' && tool === 'empty') out.push({ id: 'holder-empty', level: 'warning', text: { de: 'Die Cameo meldet, dass Halter 1 leer ist. Setz das Messer links bis zum Anschlag ein und verriegle es.', en: 'The Cameo reports that holder 1 is empty. Push the blade all the way into the left holder and lock it.' } });
   if (plan.steps.some((s) => s.kind === 'blade') && tool === 'ratchet') out.push({ id: 'ratchet', level: 'info', text: { de: 'Ratschenmesser erkannt: Stell die Tiefe am Messer selbst ein, der Regler für die Messertiefe wirkt hier nicht.', en: 'Ratchet blade detected: set the depth on the blade itself, the blade depth slider has no effect.' } });
+  const colours = runLayers(doc).filter((l) => l.action === 'cut');
+  if (!job.separate && !job.regmarks && new Set(colours.map((l) => l.color.toLowerCase())).size > 1) out.push({ id: 'colors', level: 'info', text: { de: `Das Motiv hat ${colours.length} Farben, sie würden alle aus derselben Folie geschnitten. Sollen es verschiedene Folien werden, schneide Farbe für Farbe.`, en: `The design has ${colours.length} colours, which would all be cut from the same material. For different materials, cut one colour at a time.` }, fix: { label: { de: 'Farbe für Farbe', en: 'Colour by colour' }, commands: [{ type: 'job', patch: { separate: true, colorMarks: true } }] } });
   if (new Set(plan.steps.map((s) => s.kind)).size > 1) out.push({ id: 'toolchange', level: 'info', text: { de: 'Der Auftrag nutzt Stift und Messer. Klinge hält zwischendurch an, damit du wechseln kannst.', en: 'This job uses pen and blade. Klinge pauses in between so you can swap them.' } });
   if (job.mat === 'none' && job.media.w < MACHINE_WIDTH - 60) out.push({ id: 'narrow', level: 'info', text: { de: 'Schmales Material ohne Matte: Prüfe, ob beide Andruckrollen das Material greifen.', en: 'Narrow material without a mat: make sure both pinch rollers grip it.' } });
   return out.sort((a, b) => 'ewi'.indexOf(a.level[0]) - 'ewi'.indexOf(b.level[0]));

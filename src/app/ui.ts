@@ -1,7 +1,8 @@
-import type { Pt, ShapeParams } from '../core/types';
+import type { Doc, Layer, Pt, ShapeParams } from '../core/types';
 import type { Tried } from '../core/advice';
 import { selectionBox } from '../core/commands';
 import { translate } from '../core/geometry';
+import { runLayers } from '../core/region';
 import { app, createStore, dispatch, download } from './api';
 
 export type Tool = 'select' | 'nodes' | 'text' | 'pen' | ShapeParams['kind'];
@@ -19,11 +20,19 @@ export interface UiState {
   focusText: number;
   /** Top left corner of the next test cut */
   testAt: Pt;
-  /** The spot for the test cut is being chosen on the canvas */
-  placing: boolean;
+  /** What is being placed on the mat with the mouse */
+  placing: null | 'test' | 'scrap';
+  /** Layer picked for the next run of a colour by colour job */
+  colour: string | null;
   tried: (Tried & { key: string })[];
 }
-export const ui = createStore<UiState>({ mode: 'design', tool: 'select', sel: [], layer: null, view: { x: -20, y: -20, k: 2 }, fit: 0, sim: null, playing: false, dialog: null, focusText: 0, testAt: [5, 5], placing: false, tried: [] });
+export const ui = createStore<UiState>({ mode: 'design', tool: 'select', sel: [], layer: null, view: { x: -20, y: -20, k: 2 }, fit: 0, sim: null, playing: false, dialog: null, focusText: 0, testAt: [5, 5], placing: null, colour: null, tried: [] });
+
+/** The colour that is cut next: the picked one, else the first that is not done yet. */
+export function nextColour(doc: Doc, picked: string | null, done: string[]): Layer | null {
+  const runs = runLayers(doc);
+  return !doc.job.separate || runs.length < 2 ? null : runs.find((l) => l.id === picked) ?? runs.find((l) => !done.includes(l.id)) ?? runs[0];
+}
 
 /** Selecting one member of a group selects all of it. */
 export function expandGroups(ids: string[]): string[] {

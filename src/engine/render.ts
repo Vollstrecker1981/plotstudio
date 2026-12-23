@@ -3,6 +3,7 @@ import type { Doc } from '../core/types';
 import { contoursToPath } from '../core/geometry';
 import { objectBox } from '../core/commands';
 import { buildPlan, MATS, REG } from '../core/plan';
+import { markPaths, regionInDesign } from '../core/region';
 import { findMaterial, type Material } from '../core/materials';
 
 const esc = (s: string) => s.replace(/[<>&"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -34,13 +35,14 @@ export function previewPng(doc: Doc, custom: Material[], o: { labels?: boolean; 
   let g = '';
   for (let x = 0; x <= W; x += 10) g += `<path d="M${x} 0V${H}" stroke="#fff" stroke-opacity="${x % 50 ? 0.12 : 0.35}" stroke-width=".25"/>${x % 50 ? '' : `<text x="${x}" y="-3" font-size="5" text-anchor="middle" fill="#334">${x}</text>`}`;
   for (let y = 0; y <= H; y += 10) g += `<path d="M0 ${y}H${W}" stroke="#fff" stroke-opacity="${y % 50 ? 0.12 : 0.35}" stroke-width=".25"/>${y % 50 ? '' : `<text x="-2" y="${y + 2}" font-size="5" text-anchor="end" fill="#334">${y}</text>`}`;
-  let body = objects(doc, () => true);
+  const r = regionInDesign(doc.job), crosses = markPaths(doc).map((q) => `<path d="M${q.map((v) => v.join(' ')).join('L')}Z" fill="none" stroke="#111" stroke-width=".4"/>`).join('');
+  let body = objects(doc, () => true) + crosses;
   if (o.toolpath) {
     const plan = buildPlan(doc, custom);
     body = plan.steps.map((s) => s.paths.map((q, i) => `<path d="M${q.map((v) => v.map((n) => n.toFixed(2)).join(' ')).join('L')}" fill="none" stroke="${s.color}" stroke-width=".5"/>${i < 300 ? `<circle cx="${q[0][0]}" cy="${q[0][1]}" r=".9" fill="#111"/>` : ''}`).join('')).join('');
   }
   const labels = o.labels === false ? '' : doc.objects.slice(0, 200).map((x) => { const b = objectBox(x); return b ? `<text x="${b.x}" y="${b.y - 1}" font-size="3.6" fill="#111">${esc(x.id)}${x.name ? ` ${esc(x.name.slice(0, 24))}` : ''}</text>` : ''; }).join('');
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${-p} ${-p} ${W + p + 4} ${H + p + 4}"><rect x="${-p}" y="${-p}" width="${W + p + 4}" height="${H + p + 4}" fill="#e8ebee"/><rect width="${W}" height="${H}" fill="#2f6b5e"/><rect width="${media.w}" height="${media.h}" fill="#fff"/>${g.replaceAll('#fff', '#8aa')}${doc.job.regmarks ? regmarkSvg(media.w, media.h, doc.job.regInset) : ''}${body}${labels}</svg>`;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${-p} ${-p} ${W + p + 4} ${H + p + 4}"><rect x="${-p}" y="${-p}" width="${W + p + 4}" height="${H + p + 4}" fill="#e8ebee"/><rect width="${W}" height="${H}" fill="#2f6b5e"/><rect x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}" fill="#fff"/>${g.replaceAll('#fff', '#8aa')}${doc.job.regmarks ? regmarkSvg(media.w, media.h, doc.job.regInset) : ''}${body}${labels}</svg>`;
   return Buffer.from(new Resvg(svg, { fitTo: { mode: 'width', value: Math.min(2400, o.width ?? 1200) }, font: { loadSystemFonts: true } }).render().asPng());
 }
 export const materialName = (id: string, custom: Material[], lang: 'de' | 'en') => findMaterial(id, custom).name[lang];

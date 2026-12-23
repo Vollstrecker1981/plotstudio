@@ -4,12 +4,15 @@ import { applyPt, contoursToPath, IDENTITY, mul, rotateAbout, scaleAbout, transf
 import { objectBox, selectionBox } from '../core/commands';
 import { shapeContours } from '../core/shapes';
 import { MATS, REG, type Plan } from '../core/plan';
+import { markPaths, region, regionInDesign } from '../core/region';
+import { setScrap } from './Material';
 import { app, dispatch, t } from './api';
 import { activeLayer, expandGroups, run, select, ui } from './ui';
 
 const RULER = 22;
 type Drag =
   | { kind: 'test'; dx: number; dy: number }
+  | { kind: 'scrap'; from: Pt; box: Box | null }
   | { kind: 'pan'; px: number; py: number; vx: number; vy: number }
   | { kind: 'marquee'; from: Pt; to: Pt; add: string[] }
   | { kind: 'move'; from: Pt; m: Matrix; box: Box; moved: boolean; guides: { x?: number; y?: number }; clicked: string }
@@ -55,8 +58,11 @@ const Rim = memo(function Rim({ w, h, dense }: { w: number; h: number; dense: bo
   );
 });
 
-const Mat = memo(function Mat({ doc, dense, cut }: { doc: Doc; dense: boolean; cut: Plan['bounds'] }) {
-  const { mat, media, regmarks, regInset: i } = doc.job, m = MATS[mat], H = mat === 'none' ? media.h : m.h, a = REG.arm, W = media.w, h = media.h;
+const rectOf = (b: Box) => ({ x: b.x, y: b.y, width: b.w, height: b.h });
+
+const Mat = memo(function Mat({ doc, design, dense, cut }: { doc: Doc; design: boolean; dense: boolean; cut: Plan['bounds'] }) {
+  const { mat, media, regmarks, regInset: i } = doc.job, m = MATS[mat], H = mat === 'none' ? media.h : m.h, a = REG.arm, W = media.w, h = media.h, scrap = doc.job.scrap && !regmarks, r = design ? regionInDesign(doc.job) : region(doc.job);
+  const crosses = useMemo(() => (design ? markPaths(doc) : []), [doc, design]);
   return (
     <g pointerEvents="none">
       {mat !== 'none' && <rect x={-12} y={-12} width={m.w + 24} height={H + 24} rx={5} className="mat" />}
@@ -69,8 +75,10 @@ const Mat = memo(function Mat({ doc, dense, cut }: { doc: Doc; dense: boolean; c
       {mat !== 'none' && <rect width={m.w} height={H} fill="url(#g50)" />}
       {mat !== 'none' && dense && <path d={`M${m.w / 2 - 4} -7.6L${m.w / 2} -11L${m.w / 2 + 4} -7.6Z`} className="mat-arrow" />}
       {mat !== 'none' && <Rim w={m.w} h={H} dense={dense} />}
-      <rect width={W} height={h} className="sheet" />
-      <rect width={W} height={h} fill="url(#s50)" />
+      {scrap && <rect width={W} height={h} className="no-sheet" />}
+      <rect {...rectOf(r)} className="sheet" />
+      <rect {...rectOf(r)} fill="url(#s50)" />
+      {crosses.map((p, i) => <path key={i} className="cross" d={`M${p.map((q) => q.join(' ')).join('L')}Z`} />)}
       {cut && <path className="extent" d={`M${cut.x} -.6h${cut.w}M-.6 ${cut.y}v${cut.h}`} />}
       {regmarks && <g className="regs"><rect x={i} y={i} width={REG.square} height={REG.square} /><path fill="none" stroke="#000" strokeWidth={REG.line} d={`M${W - i - a} ${i}H${W - i}V${i + a}M${i} ${h - i - a}V${h - i}H${i + a}`} />
         <path className="reg-zone" d={`M${i} ${i}h${a}v${a}h${-a}ZM${W - i} ${i}h${-a}v${a}h${a}ZM${i} ${h - i}h${a}v${-a}h${-a}Z`} /></g>}
@@ -225,12 +233,15 @@ export function Canvas({ plan }: { plan: Plan | null }) {
     return { dx, dy, guides };
   };
 
-  const placeTest = (x: number, y: number) => { const { w, h } = doc.job.media, c = (v: number, hi: number) => Math.round(Math.max(0, Math.min(Math.max(0, hi - 10), v))); ui.set({ testAt: [c(x, w), c(y, h)] }); };
+  const placeTest = (x: number, y: number) => { const r = region(doc.job), c = (v: number, lo: number, len: number) => Math.min(lo + Math.max(0, len - 10), Math.max(lo, Math.round(v))); ui.set({ testAt: [c(x, r.x, r.w), c(y, r.y, r.h)] }); };
+  /** Whole millimetres on the sheet, with its exact edges within reach */
+  const onMedia = ([x, y]: Pt): Pt => { const { w, h } = doc.job.media, c = (v: number, hi: number) => (v > hi - 1.5 ? hi : Math.max(0, Math.round(v))); return [c(x, w), c(y, h)]; };
   const onDown = async (e: PE<SVGSVGElement>) => {
     if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
     const p = at(e), el = e.target as Element;
     pressed.current = el;
-    if (!design && u.placing && e.button === 0 && !space) {
+    if (!design && u.placing === 'scrap' && e.button === 0 && !space) { grab(e); setDrag({ kind: 'scrap', from: onMedia(p), box: null }); return; }
+    if (!design && u.placing === 'test' && e.button === 0 && !space) {
       const [x, y] = u.testAt, inside = p[0] >= x && p[0] <= x + 10 && p[1] >= y && p[1] <= y + 10, dx = inside ? p[0] - x : 5, dy = inside ? p[1] - y : 5;
       grab(e); setDrag({ kind: 'test', dx, dy }); placeTest(p[0] - dx, p[1] - dy);
       return;
@@ -285,6 +296,7 @@ export function Canvas({ plan }: { plan: Plan | null }) {
     if (!drag) return;
     switch (drag.kind) {
       case 'test': placeTest(at(e)[0] - drag.dx, at(e)[1] - drag.dy); break;
+      case 'scrap': { const q = onMedia(at(e)), f = drag.from; setDrag({ ...drag, box: { x: Math.min(f[0], q[0]), y: Math.min(f[1], q[1]), w: Math.abs(q[0] - f[0]), h: Math.abs(q[1] - f[1]) } }); break; }
       case 'pan': ui.set({ view: { ...view, x: drag.vx - (e.clientX - drag.px) / view.k, y: drag.vy - (e.clientY - drag.py) / view.k } }); break;
       case 'marquee': setDrag({ ...drag, to: p }); break;
       case 'move': {
@@ -339,6 +351,8 @@ export function Canvas({ plan }: { plan: Plan | null }) {
     if (d.kind === 'move' && d.moved && e.ctrlKey) { await dispatch({ type: 'duplicate', ids: sel, dx: d.m[4], dy: d.m[5] }); }
     else if ((d.kind === 'move' && d.moved) || ((d.kind === 'scale' || d.kind === 'rotate') && d.m !== IDENTITY)) await dispatch({ type: 'transform', ids: sel, matrix: d.m });
     if (d.kind === 'node' && nodes) saveNodes(nodes);
+    // A mere click or a sliver is not a piece of foil.
+    if (d.kind === 'scrap' && d.box && d.box.w >= 10 && d.box.h >= 10) { await setScrap(d.box); ui.set({ placing: null }); }
     if (d.kind === 'shape') {
       const s = d.shape ? d : { ...d, ...makeShape(tool as ShapeParams['kind'], [d.from[0] - 20, d.from[1] - 20], [d.from[0] + 20, d.from[1] + 20], true) };
       ui.set({ tool: 'select' });
@@ -370,10 +384,11 @@ export function Canvas({ plan }: { plan: Plan | null }) {
     <svg ref={ref} className={`canvas tool-${!design && u.placing && !space ? 'draw' : space || !design ? 'pan' : tool === 'select' || tool === 'nodes' ? 'select' : 'draw'}`} role="application" aria-label={t('Arbeitsfläche', 'Canvas')}
       onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={() => setDrag(null)}>
       <g transform={`scale(${view.k}) translate(${-view.x} ${-view.y})`}>
-        <Mat doc={doc} dense={view.k >= 2} cut={design ? null : plan?.bounds ?? null} />
+        <Mat doc={doc} design={design} dense={view.k >= 2} cut={design ? null : plan?.bounds ?? null} />
         {design ? sorted.map(({ l, objs }) => objs.map((o) => <g key={o.id} transform={live && selSet.has(o.id) ? `matrix(${live.join(' ')})` : undefined}><Obj o={o} layer={l} k={view.k} dim={!!nodeObj && nodeObj.id !== o.id} /></g>))
-          : <>{sorted.filter(({ l }) => l.action === 'print').map(({ l, objs }) => objs.map((o) => <Obj key={o.id} o={o} layer={l} k={view.k} dim />))}{plan && <Toolpath plan={plan} sim={cutting ?? u.sim} k={view.k} />}{testing ? testCells.map((c) => <TestFigure key={`${c.row}-${c.col}`} x={c.x} y={c.y} label={testCells.length > 1 ? String(c.force) : ''} />) : u.placing && <TestFigure x={u.testAt[0]} y={u.testAt[1]} area label="Test" />}</>}
+          : <>{sorted.filter(({ l }) => l.action === 'print').map(({ l, objs }) => objs.map((o) => <Obj key={o.id} o={o} layer={l} k={view.k} dim />))}{plan && <Toolpath plan={plan} sim={cutting ?? u.sim} k={view.k} />}{testing ? testCells.map((c) => <TestFigure key={`${c.row}-${c.col}`} x={c.x} y={c.y} label={testCells.length > 1 ? String(c.force) : ''} />) : u.placing === 'test' && <TestFigure x={u.testAt[0]} y={u.testAt[1]} area label="Test" />}</>}
         {drag?.kind === 'shape' && drag.shape && <path d={contoursToPath(shapeContours(drag.shape))} transform={`matrix(${drag.m.join(' ')})`} className="preview" vectorEffect="non-scaling-stroke" />}
+        {drag?.kind === 'scrap' && drag.box && <g className="scrap-box"><rect {...rectOf(drag.box)} vectorEffect="non-scaling-stroke" /><text x={drag.box.x + drag.box.w / 2} y={drag.box.y + drag.box.h / 2} textAnchor="middle" fontSize={14 * px}>{`${(drag.box.w / 10).toFixed(1)} × ${(drag.box.h / 10).toFixed(1)} cm`}</text></g>}
         {drag?.kind === 'marquee' && <rect className="marquee" x={Math.min(drag.from[0], drag.to[0])} y={Math.min(drag.from[1], drag.to[1])} width={Math.abs(drag.to[0] - drag.from[0])} height={Math.abs(drag.to[1] - drag.from[1])} vectorEffect="non-scaling-stroke" />}
         {drag?.kind === 'move' && drag.guides.x !== undefined && <path className="guide" d={`M${drag.guides.x} -2000V12000`} vectorEffect="non-scaling-stroke" />}
         {drag?.kind === 'move' && drag.guides.y !== undefined && <path className="guide" d={`M-2000 ${drag.guides.y}H4000`} vectorEffect="non-scaling-stroke" />}

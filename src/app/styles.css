@@ -76,6 +76,10 @@ kbd { margin-left: auto; font: inherit; font-size: 12px; color: var(--muted); pa
 .test.asking { background: var(--mat-soft); } .test .on { background: var(--mat); color: #fff; } .acts.one { grid-template-columns: 1fr; } .advice { margin: 0; font-size: 14px; }
 .outcomes { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; } .outcomes button { flex-direction: column; align-items: flex-start; gap: 1px; padding: 8px 10px; text-align: left; line-height: 1.25; } .outcomes b { font-size: 13px; } .outcomes small { font-size: 11.5px; opacity: .8; font-weight: 400; }
 .test-figure { pointer-events: none; } .test-figure path { fill: var(--sel); fill-opacity: .14; stroke: var(--sel); stroke-width: 1.8; } .test-figure .area { fill: none; stroke: var(--sel); stroke-width: 1; stroke-dasharray: 5 4; } .test-figure text { font-size: 4px; font-weight: 650; fill: var(--sel); }
+.no-sheet { fill: #000; fill-opacity: .12; } .cross { fill: none; stroke: var(--ink); stroke-opacity: .55; stroke-width: .35; stroke-dasharray: 1.2 .8; }
+.scrap-box { pointer-events: none; } .scrap-box rect { fill: var(--sel); fill-opacity: .16; stroke: var(--sel); stroke-width: 1.8; } .scrap-box text { fill: var(--sel); font-weight: 650; paint-order: stroke; stroke: #fff; stroke-width: 3px; vector-effect: non-scaling-stroke; }
+.scrap { display: grid; gap: 8px; } .scrap .on { background: var(--mat); color: #fff; } .dot { width: 14px; height: 14px; border-radius: 5px; flex: none; }
+.colours { display: grid; gap: 5px; } .colours button { display: grid; grid-template-columns: auto 1fr auto; gap: 9px; text-align: left; align-items: center; } .colours i { width: 16px; height: 16px; border-radius: 5px; } .colours b { font-size: 13.5px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; } .colours small { display: flex; align-items: center; gap: 3px; opacity: .85; } .colours .on { background: var(--mat); color: #fff; }
 .version { user-select: text; text-align: center; }
 .rim text { fill: #fff; fill-opacity: .8; } .rim .main { fill-opacity: 1; font-weight: 650; } .extent { fill: none; stroke: var(--cut); stroke-width: 1.2; }
 .reg-zone { fill: #e79a1b; fill-opacity: .13; }

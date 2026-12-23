@@ -38,7 +38,8 @@ Ein kleiner Dienst auf dem eigenen Rechner besitzt das Dokument und die Maschine
 
 **0.3**
 - [ ] Große Motive in Bahnen teilen
-- [ ] Passkreuze für mehrfarbige Folien
+- [x] Passkreuze für mehrfarbige Folien, Schnitt Farbe für Farbe
+- [x] Folienreste: Stück auf der Matte aufziehen, Motiv hineinsetzen
 - [ ] Bluetooth
 - [ ] Breiten der Plus- und Pro-Modelle, Werkzeughalter 2
 - [ ] PDF-Import

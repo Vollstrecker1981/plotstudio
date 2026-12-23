@@ -5,6 +5,7 @@
 > **Version 0.1.** Cutting over USB and control by an AI assistant have worked on a real Cameo 4. Registration marks, pause, cancel and switching between pen and blade are only tested on the virtual Cameo so far. Start with a test cut on scrap material and stay with the machine.
 
 - Text with every installed font (script letters are welded automatically), shapes, pen tool, node editing, booleans, offsets, true shape nesting
+- Leftover pieces: draw the scrap on the mat and Klinge places the design on it; multi-colour vinyl cut one colour at a time with matching alignment crosses
 - SVG, DXF, PNG and JPG import, tracing by shape, outer edge or vinyl colour
 - Material presets, weeding box, perforation, pen, multiple passes, registration marks
 - A check before every cut with one-click repairs, a force and speed comparison cut, an animated tool path

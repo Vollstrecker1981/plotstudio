@@ -134,6 +134,48 @@ try {
   await page.locator('dialog').waitFor({ state: 'detached' });
   assert.ok((await objects()) >= n + 2, 'one object per colour');
 
+  // Two colours on a leftover piece, one run each
+  await page.evaluate(async () => {
+    const ws = new WebSocket(`ws://${location.host}/ws`);
+    await new Promise((r) => { ws.onopen = r; });
+    let id = 0;
+    const call = (method, params) => new Promise((ok, no) => { const n = ++id, on = (e) => { const m = JSON.parse(e.data); if (m.id !== n) return; ws.removeEventListener('message', on); m.error ? no(new Error(JSON.stringify(m.error))) : ok(m.result); }; ws.addEventListener('message', on); ws.send(JSON.stringify({ id: n, method, params })); });
+    await call('dismiss');
+    await call('new', { name: 'Zwei Farben' });
+    const { created: [red] } = await call('dispatch', [{ type: 'layer.add', layer: { name: 'Rot', color: '#d8342c' } }]);
+    await call('dispatch', [
+      { type: 'job', patch: { overrides: { speed: 30 } } },
+      { type: 'layer.update', id: 'cut', patch: { name: 'Blau', color: '#2456c7' } },
+      { type: 'add', objects: [{ type: 'shape', layerId: 'cut', shape: { kind: 'rect', w: 60, h: 40, radius: 6 }, matrix: [1, 0, 0, 1, 180, 120] }] },
+      { type: 'add', objects: [{ type: 'shape', layerId: red, shape: { kind: 'ellipse', w: 24, h: 24 }, matrix: [1, 0, 0, 1, 198, 128] }] },
+    ]);
+    ws.close();
+  });
+  await page.getByRole('tab', { name: 'Schneiden' }).click();
+  await btn('Farbe für Farbe').click();
+  await page.getByRole('radio', { name: /^Blau/ }).waitFor();
+  await page.getByText('Folienrest verwenden').click();
+  const mat = await page.locator('.canvas .no-sheet').boundingBox(), mm = mat.width / 304.8;
+  await page.mouse.move(mat.x + 30 * mm, mat.y + 40 * mm); await page.mouse.down(); await page.mouse.move(mat.x + 130 * mm, mat.y + 120 * mm, { steps: 6 });
+  await shot('10-rest-aufziehen');
+  await page.mouse.up();
+  await page.waitForTimeout(300);
+  assert.ok(Math.abs(Number((await page.getByLabel('Von links').inputValue()).replace(',', '.')) - 30) <= 1, 'the scrap starts where it was drawn');
+  await btn('Motiv hineinsetzen').click();
+  await page.waitForTimeout(400);
+  assert.equal(await btn('Motiv hineinsetzen').count(), 0);
+  await shot('11-farbe-1');
+  await btn('Blau simulieren').click();
+  await btn('Weiter: Rot').click({ timeout: 60000 });
+  await btn('Rot simulieren').waitFor();
+  await shot('12-farbe-2');
+  await btn('Rot simulieren').click();
+  await page.getByText(/^Alle Farben sind geschnitten/).waitFor({ timeout: 60000 });
+  await shot('13-fertig');
+  await page.getByRole('tab', { name: 'Gestalten' }).click();
+  await page.waitForTimeout(300);
+  await shot('14-gestalten-rest');
+
   await btn('Einstellungen').click();
   await page.getByText(`Klinge ${createRequire(import.meta.url)('../package.json').version}`, { exact: true }).waitFor();
   await shot('8-einstellungen');

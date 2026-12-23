@@ -17,6 +17,8 @@ export interface AppState {
   request: CutRequest | null;
   testCells: TestCell[];
   running: CutRequest['kind'];
+  runLayer: string | null;
+  cutLayers: string[];
   config: Config | null;
   mcpClients: number;
   fonts: { name: string; bundled?: string }[];
@@ -36,7 +38,7 @@ export function createStore<T extends object>(init: T) {
 export const app = createStore<AppState>({
   online: false, doc: null, revision: 0, dirty: false, history: { undo: false, redo: false },
   machine: { status: 'offline', model: '', kind: null, version: '', tool: null }, job: { phase: 'idle', progress: 0, label: '', step: 0, steps: 0 },
-  pausing: false, request: null, testCells: [], running: 'cut', config: null, mcpClients: 0, fonts: [],
+  pausing: false, request: null, testCells: [], running: 'cut', runLayer: null, cutLayers: [], config: null, mcpClients: 0, fonts: [],
 });
 
 export type ToastKind = 'info' | 'error';

@@ -2,6 +2,7 @@ import type { Box, CutSettings, Doc, JobSetup, Layer, Pt } from './types';
 import { boxOfPts, flatten, insideRings, polyArea, polyLength } from './geometry';
 import { clipLinesOutside, closedRings, offsetRings } from './boolean';
 import { objectContours } from './shapes';
+import { markPaths, regionInDesign } from './region';
 import { findMaterial, PEN_SETTINGS, type Material } from './materials';
 
 export const MACHINE_WIDTH = 304.8;
@@ -38,6 +39,7 @@ export function buildPlan(doc: Doc, custom: Material[] = []): Plan {
   const steps: Step[] = [];
   const layers = doc.layers.filter((l) => l.visible && l.action !== 'print').sort((a, b) => ORDER[a.action] - ORDER[b.action]);
   const cutRings: Pt[][] = [];
+  let marks = markPaths(doc);
   for (const layer of layers) {
     let lines: Pt[][] = [];
     for (const o of doc.objects) {
@@ -47,6 +49,8 @@ export function buildPlan(doc: Doc, custom: Material[] = []): Plan {
       if (layer.action === 'cut') cutRings.push(...closedRings(cs, 0.05));
     }
     if (!lines.length) continue;
+    // Colours cut in one go share the material and need the crosses only once.
+    if (layer.action === 'cut' && marks.length) { lines.push(...marks); cutRings.push(...marks); marks = []; }
     const settings = layerSettings(doc, layer, custom);
     const kind = layer.action === 'pen' || settings.bladeOffset === 0 ? 'pen' : 'blade';
     lines = orderPaths(lines.map(mx));
@@ -66,8 +70,8 @@ export function buildPlan(doc: Doc, custom: Material[] = []): Plan {
 export function weedPaths(job: JobSetup, rings: Pt[][]): Pt[][] {
   const b = boxOfPts(rings);
   if (!b || (!job.weedBox && !job.weedLines)) return [];
-  const x0 = Math.max(0, b.x - job.weedMargin), y0 = Math.max(0, b.y - job.weedMargin);
-  const x1 = Math.min(job.media.w, b.x + b.w + job.weedMargin), y1 = Math.min(job.media.h, b.y + b.h + job.weedMargin);
+  const r = regionInDesign(job), x0 = Math.max(r.x, b.x - job.weedMargin), y0 = Math.max(r.y, b.y - job.weedMargin);
+  const x1 = Math.min(r.x + r.w, b.x + b.w + job.weedMargin), y1 = Math.min(r.y + r.h, b.y + b.h + job.weedMargin);
   const out: Pt[][] = [];
   if (job.weedLines > 0) {
     const n = Math.floor((y1 - y0) / job.weedLines), lines: Pt[][] = [];

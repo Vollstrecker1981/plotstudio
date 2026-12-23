@@ -91,6 +91,12 @@ export interface JobSetup {
   /** Distance of the registration marks from the page edge */
   regInset: number;
   perforation: { cut: number; gap: number };
+  /** Cut one colour after the other, each on its own piece of material */
+  separate?: boolean;
+  /** Crosses next to the design that show how the colours belong on top of each other */
+  colorMarks?: boolean;
+  /** A leftover piece of material, by its place on the mat as the machine sees it */
+  scrap?: Box | null;
   overrides?: Partial<CutSettings>;
 }
 

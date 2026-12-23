@@ -1,13 +1,15 @@
 import { useEffect, useState } from 'react';
 import { CircleAlert, CircleCheck, Info, Pause, Play, Printer, Scissors, Square, TriangleAlert, X } from 'lucide-react';
-import type { CutSettings } from '../core/types';
+import type { CutSettings, Layer } from '../core/types';
 import { findMaterial, MATERIALS, type Material } from '../core/materials';
 import type { Plan } from '../core/plan';
 import type { Issue } from '../core/preflight';
 import { newId } from '../core/commands';
 import { act, app, dispatch, pickLang, say, t, toast } from './api';
 import { select, ui } from './ui';
-import { ACTIONS, SheetSize } from './DesignPanel';
+import { SheetSize } from './DesignPanel';
+import { runLayers } from '../core/region';
+import { Colours, Scrap } from './Material';
 import { Num, Slider, Toggle } from './controls';
 import { TestCut } from './TestCut';
 
@@ -20,15 +22,15 @@ const position = (b: NonNullable<Plan['bounds']>) => {
   return t(`Der Schnitt liegt ${lo(b.x)} bis ${hi(b.x + b.w)} cm von links und ${lo(b.y)} bis ${hi(b.y + b.h)} cm von oben. Dort muss Folie liegen.`, `The cut spans ${lo(b.x)} to ${hi(b.x + b.w)} cm from the left and ${lo(b.y)} to ${hi(b.y + b.h)} cm from the top. Cover that area with material.`);
 };
 
-export function CutPanel({ plan, issues }: { plan: Plan; issues: Issue[] }) {
+export function CutPanel({ plan, issues, colour }: { plan: Plan; issues: Issue[]; colour: Layer | null }) {
   const s = app.use(), { job } = s.doc!, custom = s.config?.custom ?? [], mat = findMaterial(job.materialId, custom);
   const cur: CutSettings = { ...mat.settings, ...job.overrides }, changed = !!job.overrides && Object.keys(job.overrides).length > 0;
-  const parts = s.doc!.layers.filter((l) => l.action !== 'print' && s.doc!.objects.some((o) => o.layerId === l.id));
   const setJob = (patch: Partial<typeof job>) => void dispatch({ type: 'job', patch });
   const over = (p: Partial<CutSettings>) => setJob({ overrides: { ...job.overrides, ...p } });
   const pickMaterial = (id: string) => { const m = findMaterial(id, custom); setJob({ materialId: id, overrides: undefined, mirror: !!m.mirrored, ...(m.needsMat && job.mat === 'none' ? { mat: '12x12' as const } : {}) }); };
   const all = [...custom, ...MATERIALS], busy = !['idle', 'done', 'cancelled', 'error'].includes(s.job.phase);
-  const blocked = issues.some((i) => i.level === 'error');
+  // What blocks the cut is shown right above the button that it blocks.
+  const block = issues.find((i) => i.level === 'error') ?? null;
   const [naming, setNaming] = useState<string | null>(null);
   // An inline field: the desktop window has no prompt().
   const saveOwn = () => {
@@ -48,15 +50,12 @@ export function CutPanel({ plan, issues }: { plan: Plan; issues: Issue[] }) {
             {(Object.keys(GROUPS) as Material['group'][]).map((g) => { const l = all.filter((m) => m.group === g); return l.length ? <optgroup key={g} label={GROUPS[g]()}>{l.map((m) => <option key={m.id} value={m.id}>{say(m.name)}</option>)}</optgroup> : null; })}
           </select>
           {mat.tip && <p className="note tip">{say(mat.tip)}</p>}
-          <SheetSize />
+          {(!job.scrap || job.regmarks) && <SheetSize />}
           <div className="chips" role="group" aria-label={t('Schneidematte', 'Cutting mat')}>{([['12x12', t('Matte 12×12', '12×12 mat')], ['12x24', t('Matte 12×24', '12×24 mat')], ['none', t('Ohne Matte', 'No mat')]] as const).map(([k, n]) => <button type="button" key={k} className={job.mat === k ? 'on' : ''} onClick={() => setJob({ mat: k })}>{n}</button>)}</div>
+          {!job.regmarks && <Scrap />}
           {plan.bounds && <p className="note where">{position(plan.bounds)}</p>}
         </section>
-        {parts.length > 1 && <section>
-          <header><h3>{t('In diesem Durchgang', 'In this run')}</h3></header>
-          <p className="note">{t('Schneide jede Folienfarbe einzeln und wechsle dazwischen das Material.', 'Cut each vinyl colour on its own and swap the material in between.')}</p>
-          <div className="job-layers">{parts.map((l) => <label key={l.id} className="check"><input type="checkbox" checked={l.visible} onChange={(e) => void dispatch({ type: 'layer.update', id: l.id, patch: { visible: e.target.checked } })} /><i style={{ background: l.color }} />{l.name}<small>{ACTIONS[l.action]()}</small></label>)}</div>
-        </section>}
+        <Colours runs={runLayers(s.doc!)} current={colour} busy={busy} />
         <section>
           <header><h3>{t('Messer', 'Blade')}</h3>{changed && <button type="button" className="link" onClick={() => setJob({ overrides: undefined })}>{t('Zurücksetzen', 'Reset')}</button>}</header>
           <div className="sliders">
@@ -80,24 +79,28 @@ export function CutPanel({ plan, issues }: { plan: Plan; issues: Issue[] }) {
         <section>
           <header><h3>{t('Prüfung', 'Check')}</h3></header>
           <ul className="issues">
-            {issues.map((i) => <li key={i.id} className={i.level}>
-              {i.level === 'error' ? <CircleAlert /> : i.level === 'warning' ? <TriangleAlert /> : <Info />}
-              <div><p>{say(i.text)}</p>
-                {i.fix && <button type="button" onClick={() => void dispatch(...i.fix!.commands)}>{say(i.fix.label)}</button>}
-                {i.objects?.length ? <button type="button" className="link" onClick={() => { ui.set({ mode: 'design', tool: 'select' }); select(i.objects!); }}>{t('Zeigen', 'Show')}</button> : null}
-              </div></li>)}
+            {issues.filter((i) => i !== block).map((i) => <IssueItem key={i.id} i={i} />)}
             {!issues.some((i) => i.level !== 'info') && <li className="good"><CircleCheck /><div><p>{t('Alles in Ordnung.', 'Everything looks good.')}</p></div></li>}
           </ul>
         </section>
         <TestCut busy={busy} cur={cur} over={over} material={mat} onSave={askName} />
       </fieldset>
-      <CutBar plan={plan} blocked={blocked} />
+      <CutBar plan={plan} block={block} colour={colour} />
     </aside>
   );
 }
 
-function CutBar({ plan, blocked }: { plan: Plan; blocked: boolean }) {
-  const { machine: m, job, pausing, config, running } = app.use(), { sim, playing } = ui.use(), virtual = m.kind === 'simulator';
+function IssueItem({ i }: { i: Issue }) {
+  return <li className={i.level}>
+              {i.level === 'error' ? <CircleAlert /> : i.level === 'warning' ? <TriangleAlert /> : <Info />}
+              <div><p>{say(i.text)}</p>
+                {i.fix && <button type="button" onClick={() => void dispatch(...i.fix!.commands)}>{say(i.fix.label)}</button>}
+                {i.objects?.length ? <button type="button" className="link" onClick={() => { ui.set({ mode: 'design', tool: 'select' }); select(i.objects!); }}>{t('Zeigen', 'Show')}</button> : null}
+              </div></li>;
+}
+
+function CutBar({ plan, block, colour }: { plan: Plan; block: Issue | null; colour: Layer | null }) {
+  const { machine: m, job, pausing, config, running, runLayer, cutLayers, doc } = app.use(), { sim, playing } = ui.use(), virtual = m.kind === 'simulator';
   const [now, setNow] = useState(Date.now());
   useEffect(() => { if (job.phase !== 'running') return; const i = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(i); }, [job.phase]);
   // Play the simulation at about ten times real speed
@@ -110,6 +113,8 @@ function CutBar({ plan, blocked }: { plan: Plan; blocked: boolean }) {
     return () => cancelAnimationFrame(raf);
   }, [playing, plan]);
 
+  // After a finished colour, offer the next one that is still missing.
+  const runs = doc!.job.separate && runLayer && running === 'cut' ? runLayers(doc!) : [], next = job.phase === 'done' && runs.length > 1 ? runs.find((l) => l.id !== runLayer && !cutLayers.includes(l.id)) : undefined;
   if (job.phase !== 'idle') {
     const pct = Math.round(job.progress * 100), finished = ['done', 'cancelled', 'error'].includes(job.phase);
     const el = job.startedAt ? (now - job.startedAt) / 1000 : 0, left = job.progress > 0.08 ? (el / job.progress) * (1 - job.progress) : null;
@@ -123,7 +128,8 @@ function CutBar({ plan, blocked }: { plan: Plan; blocked: boolean }) {
         <div className="acts">
           {job.phase === 'running' && <button type="button" onClick={() => void act('pause')} disabled={pausing}><Pause />{t('Anhalten', 'Pause')}</button>}
           {(job.phase === 'paused' || job.phase === 'toolchange') && <button type="button" className="primary" onClick={() => void act('resume')}><Play />{t('Weiter', 'Continue')}</button>}
-          {finished ? <button type="button" onClick={() => void act('dismiss')}><X />{t('Schließen', 'Close')}</button> : <button type="button" className="danger" onClick={() => void act('cancel')}><Square />{t('Abbrechen', 'Cancel')}</button>}
+          {next && <button type="button" className="primary" onClick={() => { ui.set({ colour: next.id }); void act('dismiss'); }}><i className="dot" style={{ background: next.color }} />{t(`Weiter: ${next.name}`, `Next: ${next.name}`)}</button>}
+          {finished ? <button type="button" onClick={() => { ui.set({ colour: null }); void act('dismiss'); }}><X />{t('Schließen', 'Close')}</button> : <button type="button" className="danger" onClick={() => void act('cancel')}><Square />{t('Abbrechen', 'Cancel')}</button>}
         </div>
       </div>
     );
@@ -136,9 +142,10 @@ function CutBar({ plan, blocked }: { plan: Plan; blocked: boolean }) {
         <input type="range" aria-label={t('Vorschau', 'Preview')} min={0} max={1000} value={(sim ?? 1) * 1000} onChange={(e) => { const v = Number(e.target.value) / 1000; ui.set({ sim: v >= 1 ? null : v, playing: false }); }} />
       </div>
       <p className="estimate">{t('etwa', 'about')} <b>{duration(plan.stats.seconds)}</b> · {(plan.stats.cutLength / 1000).toFixed(1).replace('.', t(',', '.'))} m · {plan.stats.shapes} {t('Linien', 'lines')}</p>
+      {block && <ul className="issues"><IssueItem i={block} /></ul>}
       {why && <p className="note">{why}{(m.status === 'offline' || m.status === 'no-permission') && !config?.simulator && <> <button type="button" className="link" onClick={() => ui.set({ dialog: 'settings' })}>{t('Hilfe', 'Help')}</button></>}</p>}
       {virtual && !why && <p className="note warn">{t('Virtuelle Cameo aktiv: Es wird nichts wirklich geschnitten.', 'Virtual Cameo active: nothing will really be cut.')} <button type="button" className="link" onClick={() => ui.set({ dialog: 'settings' })}>{t('Ändern', 'Change')}</button></p>}
-      <button type="button" className="go" disabled={blocked || !!why} onClick={() => { ui.set({ sim: null, playing: false }); void act('cut', { kind: 'cut' }); }}><Scissors />{virtual ? t('Schnitt simulieren', 'Simulate the cut') : t('Jetzt schneiden', 'Cut now')}</button>
+      <button type="button" className="go" disabled={!!block || !!why} onClick={() => { ui.set({ sim: null, playing: false, placing: null }); void act('cut', { kind: 'cut', layer: colour?.id }); }}><Scissors />{colour ? virtual ? t(`${colour.name} simulieren`, `Simulate ${colour.name}`) : t(`${colour.name} schneiden`, `Cut ${colour.name}`) : virtual ? t('Schnitt simulieren', 'Simulate the cut') : t('Jetzt schneiden', 'Cut now')}</button>
     </div>
   );
 }

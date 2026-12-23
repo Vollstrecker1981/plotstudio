@@ -7,6 +7,7 @@ import type { Doc, Pt } from '../core/types';
 import { applyCommand, emptyDoc, newId, CommandError, type Command, type NewObject } from '../core/commands';
 import { boxOfContours, mul, translate, unionBox } from '../core/geometry';
 import { buildPlan, buildTestPlan, type TestCell, type TestKind } from '../core/plan';
+import { forRun, region, runLayers, within } from '../core/region';
 import { planToGpgl } from '../core/gpgl';
 import { preflight } from '../core/preflight';
 import type { Material } from '../core/materials';
@@ -26,7 +27,7 @@ export interface Config {
   lang: 'de' | 'en' | null;
   theme: 'light' | 'dark' | null;
 }
-export interface CutRequest { id: string; kind: 'cut' | TestKind; by: string; at?: Pt }
+export interface CutRequest { id: string; kind: 'cut' | TestKind; by: string; at?: Pt; layer?: string }
 export interface ImportOptions { layerMode?: 'single' | 'colors'; trace?: Omit<TraceOptions, 'width'>; asImage?: boolean; width?: number }
 
 const DEFAULTS: Config = { custom: [], simulator: false, aiCut: 'ask', lang: null, theme: null };
@@ -48,6 +49,9 @@ export class Engine extends EventEmitter {
   testCells: TestCell[] = [];
   /** What the current or last job was, so that the window can follow a real cut on the canvas */
   running: CutRequest['kind'] = 'cut';
+  /** Colour that is or was cut on its own, and those already finished in this round */
+  runLayer: string | null = null;
+  cutLayers: string[] = [];
   /** Number of open windows that could show a confirmation */
   viewers = 0;
   readonly fonts = new FontLibrary();
@@ -97,10 +101,12 @@ export class Engine extends EventEmitter {
   redo() { const d = this.future.pop(); if (d) { this.past.push(this.doc); this.set(d); } return !!d; }
   get history() { return { undo: this.past.length > 0, redo: this.future.length > 0 }; }
 
-  newDoc(name?: string) { this.commit({ ...emptyDoc(name), job: { ...this.doc.job, overrides: undefined } }); this.dirty = false; }
+  newDoc(name?: string) { this.commit({ ...emptyDoc(name), job: { ...this.doc.job, overrides: undefined, scrap: null, separate: false, colorMarks: false } }); this.dirty = false; this.resetColours(); }
+  /** Starts the colour by colour job over. */
+  resetColours() { this.cutLayers = []; this.runLayer = null; this.emit('machine'); }
   openDoc(data: unknown) {
     if (!isDoc(data)) throw new CommandError('Das ist keine Klinge-Datei / not a Klinge project');
-    this.commit(data); this.dirty = false;
+    this.commit(data); this.dirty = false; this.resetColours();
   }
   markSaved() { this.dirty = false; this.emit('doc'); }
 
@@ -161,44 +167,54 @@ export class Engine extends EventEmitter {
     return r.created;
   }
 
-  check() { return preflight(this.doc, this.config.custom, this.machine.state.tool); }
-  plan() { return buildPlan(this.doc, this.config.custom); }
+  /** In a colour by colour job every run needs to say which colour it is. */
+  private runDoc(layer?: string) {
+    const runs = runLayers(this.doc);
+    if (layer && !runs.some((l) => l.id === layer)) throw new CommandError('Diese Ebene hat nichts zu schneiden oder ist ausgeblendet / this layer has nothing to cut or is hidden');
+    if (!layer && this.doc.job.separate && runs.length > 1) throw new CommandError(`Farbe für Farbe: Wähle eine Ebene (${runs.map((l) => `${l.id} = ${l.name}`).join(', ')}) / colour by colour job: choose one of these layers`);
+    return forRun(this.doc, layer);
+  }
+  check(layer?: string) { return preflight(forRun(this.doc, layer), this.config.custom, this.machine.state.tool); }
+  plan(layer?: string) { return buildPlan(forRun(this.doc, layer), this.config.custom); }
   gpgl() { return planToGpgl(this.plan()); }
 
   /** Starts in the background; progress arrives through the machine state. */
-  cut(kind: CutRequest['kind'] = 'cut', at: Pt = [5, 5]) {
+  cut(kind: CutRequest['kind'] = 'cut', at?: Pt, layer?: string) {
     if (kind === 'cut') {
-      const stop = this.check().find((i) => i.level === 'error');
+      this.runDoc(layer);
+      const stop = this.check(layer).find((i) => i.level === 'error');
       if (stop) throw new CommandError(`${stop.text.de} / ${stop.text.en}`);
-      this.launch(this.plan(), kind);
+      this.launch(this.plan(layer), kind, layer);
       return;
     }
     const misfit = new CommandError('Der Test passt an dieser Stelle nicht auf das Material. Wähle eine andere Stelle. / the test does not fit on the material here, choose another spot');
-    if (at.length !== 2 || !at.every((v) => Number.isFinite(v) && v >= 0)) throw misfit;
-    const { w, h } = this.doc.job.media, t = buildTestPlan(this.doc, this.config.custom, kind, at);
-    const b = t.plan.bounds!;
-    if (b.x + b.w > w || b.y + b.h > h) throw misfit;
+    const r = region(this.doc.job), spot = at ?? [r.x + (this.doc.job.scrap ? 3 : 5), r.y + (this.doc.job.scrap ? 3 : 5)] as Pt;
+    if (spot.length !== 2 || !spot.every((v) => Number.isFinite(v) && v >= 0)) throw misfit;
+    const t = buildTestPlan(this.doc, this.config.custom, kind, spot);
+    if (!within(t.plan.bounds!, r)) throw misfit;
     this.testCells = t.cells;
     this.launch(t.plan, kind);
   }
-  private launch(plan: ReturnType<Engine['plan']>, kind: CutRequest['kind']) {
+  private launch(plan: ReturnType<Engine['plan']>, kind: CutRequest['kind'], layer: string | null = null) {
     const { state } = this.machine;
     if (this.machine.busy) throw new Error('Es läuft bereits ein Auftrag / a job is already running');
     if (state.kind === null) throw new Error('Keine Maschine verbunden / no machine connected');
     if (state.status === 'unloaded') throw new Error('Bitte erst Material einlegen / load material first');
-    this.running = kind;
-    this.machine.run(plan).catch((e: Error) => console.error('cut:', e.message));
+    this.running = kind; this.runLayer = layer;
+    this.machine.run(plan).then(() => {
+      if (layer && this.machine.job.phase === 'done' && !this.cutLayers.includes(layer)) { this.cutLayers = [...this.cutLayers, layer]; this.emit('machine'); }
+    }).catch((e: Error) => console.error('cut:', e.message));
   }
 
   /** An AI client never moves the blade without a person saying yes, unless that person changed the setting. */
-  async requestCut(kind: CutRequest['kind'], by: string, at?: Pt, timeoutMs = 120000): Promise<'started' | 'denied' | 'timeout'> {
+  async requestCut(kind: CutRequest['kind'], by: string, at?: Pt, layer?: string, timeoutMs = 120000): Promise<'started' | 'denied' | 'timeout'> {
     if (this.config.aiCut === 'never') throw new Error('Schneiden per KI ist in den Einstellungen gesperrt / cutting by AI is disabled in the settings');
-    if (kind === 'cut') { const stop = this.check().find((i) => i.level === 'error'); if (stop) throw new CommandError(`${stop.text.de} / ${stop.text.en}`); }
+    if (kind === 'cut') { this.runDoc(layer); const stop = this.check(layer).find((i) => i.level === 'error'); if (stop) throw new CommandError(`${stop.text.de} / ${stop.text.en}`); }
     if (this.config.aiCut === 'ask') {
       if (!this.viewers) throw new Error('Kein Klinge-Fenster offen, das den Schnitt bestätigen könnte / no Klinge window is open to confirm the cut');
       if (this.request) throw new Error('Es wartet bereits eine Anfrage / another request is pending');
       const revision = this.revision;
-      this.request = { id: newId('r'), kind, by, at };
+      this.request = { id: newId('r'), kind, by, at, layer };
       this.emit('machine');
       const r = await new Promise<boolean | null>((res) => {
         const t = setTimeout(() => res(null), timeoutMs);
@@ -211,7 +227,7 @@ export class Engine extends EventEmitter {
       // The person approved what was on screen, not whatever was changed since.
       if (revision !== this.revision) throw new Error('Der Entwurf wurde nach der Anfrage geändert / the design changed after the request');
     }
-    this.cut(kind, at);
+    this.cut(kind, at, layer);
     return 'started';
   }
   answerRequest(id: string, ok: boolean) { if (this.request?.id === id) this.answer?.(ok); }
@@ -222,6 +238,7 @@ export class Engine extends EventEmitter {
 export function isDoc(d: unknown): d is Doc {
   const x = d as Doc;
   return !!x && x.version === 1 && Array.isArray(x.layers) && x.layers.length > 0 && Array.isArray(x.objects) && !!x.job?.media
+    && (!x.job.scrap || [x.job.scrap.x, x.job.scrap.y, x.job.scrap.w, x.job.scrap.h].every((v) => Number.isFinite(v) && v >= 0))
     && x.objects.every((o) => Array.isArray(o.matrix) && o.matrix.length === 6 && o.matrix.every(Number.isFinite) && Array.isArray(o.contours)
       // Pictures must travel inside the file; links could make the app fetch or read something else.
       && (o.type !== 'image' || /^data:image\/(png|jpeg);base64,/.test(o.image?.href)));
