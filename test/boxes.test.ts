@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BOXES, boxPieces, buildBox, checkBox, FOLD_DASH, layoutPieces, lidOf, PAPERS, sideOf, type BoxSpec, type Piece } from '../src/core/boxes';
+import { bagFlap, heartOutline, heartSide, BOXES, boxPieces, buildBox, checkBox, FOLD_DASH, layoutPieces, lidOf, PAPERS, sideOf, type BoxSpec, type Piece } from '../src/core/boxes';
 import { boxView } from '../src/core/boxview';
 import { emptyDoc } from '../src/core/commands';
 import { boxOfPts, insideRings, polyArea } from '../src/core/geometry';
@@ -19,7 +19,7 @@ const outer = (p: Piece) => p.cut.map((r) => Math.abs(polyArea(r))).sort((a, b) 
 describe('box templates', () => {
   const variants: [string, BoxSpec][] = BOXES.flatMap((k) => [
     [k.id, start(k)], [`${k.id} with heart`, { ...start(k), window: 'heart' as const }], [`${k.id} with square window`, { ...start(k), window: 'rect' as const }], [`${k.id} large`, { ...start(k), w: k.start.w * 2, d: k.start.d * 2, h: k.start.h * 2 }],
-    [`${k.id} flat`, { ...start(k), h: k.id === 'pyramid' ? 40 : ['pillow', 'purse', 'card'].includes(k.id) ? 45 : 16 }],
+    [`${k.id} flat`, { ...start(k), h: k.id === 'pyramid' ? 40 : k.id === 'bag' ? 65 : ['pillow', 'purse', 'card'].includes(k.id) ? 45 : 16 }],
     ...(k.id === 'polygon' ? [5, 6, 7, 8].map((sides): [string, BoxSpec] => [`${sides} corners`, { ...start(k), sides }]) : []),
     ...(k.id === 'explosion' ? [2, 3].map((layers): [string, BoxSpec] => [`${layers} layers`, { ...start(k), layers }]) : []),
   ]);
@@ -31,6 +31,9 @@ describe('box templates', () => {
       expect(Math.abs(sum)).toBeCloseTo(big - rest.reduce((a, v) => a + v, 0), 3);
       if (!/Scheibe|Henkel|Band/.test(p.name.de)) expect(p.folds.length).toBeGreaterThan(0);
       expect(onPaper(p)).toBe(true);
+      // A fold cut twice would fall apart.
+      const ends = p.folds.map((f) => [f[0], f[f.length - 1]].map((q) => q.map((v) => v.toFixed(2)).join()).sort().join('|'));
+      if (s.kind !== 'pillow') expect(new Set(ends).size).toBe(ends.length);
       const b = boxOfPts(p.cut)!;
       expect([b.x, b.y, b.w, b.h].map((v) => +v.toFixed(3))).toEqual([0, 0, +p.w.toFixed(3), +p.h.toFixed(3)]);
     }
@@ -81,6 +84,19 @@ describe('box templates', () => {
     const s = start(BOXES.find((b) => b.id === 'bow')!), [box, band] = boxPieces(s), waist = box.folds.filter((f) => Math.abs(f[0][1] - f[1][1]) < 1e-6 && Math.abs(len(f) - s.w * 0.2) < 1e-6);
     expect(waist).toHaveLength(2);
     expect(band.w).toBeGreaterThan(2 * len(waist[0]) + 8);
+  });
+  it('the heart box is as wide as asked, both hearts match and the wall is as long as its sides', () => {
+    const s = start(BOXES.find((b) => b.id === 'heart')!), a = heartSide(s.w), turned = heartOutline(a).map(([x, y]) => (x - y) * Math.SQRT1_2), p = boxPieces(s)[0];
+    expect(Math.max(...turned) - Math.min(...turned)).toBeCloseTo(s.w, 1);
+    expect(p.folds.filter((f) => Math.abs(len(f) - a) < 1e-6)).toHaveLength(4);
+    expect(p.w).toBeCloseTo(3 * a + s.d, 1);
+    expect(checkBox({ ...s, w: 40 })?.de).toContain('50');
+  });
+  it('the gift bag closes flat: its side folds are as long as half the depth needs, the flap covers no more than the front', () => {
+    const s = start(BOXES.find((b) => b.id === 'bag')!), p = boxPieces(s)[0], slant = p.folds.filter((f) => Math.abs(f[0][0] - f[1][0]) > 1 && Math.abs(f[0][1] - f[1][1]) > 1);
+    expect(slant).toHaveLength(4); for (const f of slant) expect(len(f)).toBeCloseTo((s.d / 2) * Math.SQRT2, 0);
+    expect(bagFlap(s.h) + 10).toBeLessThan(s.h / 2);
+    expect(checkBox({ ...s, d: 90 })?.de).toContain('tiefer'); expect(checkBox({ ...s, h: 50 })?.de).toContain('höher');
   });
   it('a card wallet may be thin, other boxes may not', () => {
     const c = start(BOXES.find((b) => b.id === 'card')!);

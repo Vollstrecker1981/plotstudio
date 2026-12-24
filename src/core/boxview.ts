@@ -1,5 +1,5 @@
 import type { Pt } from './types';
-import { bowEdge, bowSize, CARD_FLAP, GRIP, lidOf, purseEdge, purseGrip, purseHandle, sideOf, windowAt, type BoxSpec } from './boxes';
+import { bagFlap, heartOutline, heartSide, scallops, bowEdge, bowSize, CARD_FLAP, GRIP, lidOf, purseEdge, purseGrip, purseHandle, sideOf, windowAt, type BoxSpec } from './boxes';
 
 /** The finished box, seen from above at an angle. Drawn from the real sizes, back to front. */
 export interface Face { d: string; tone: 'top' | 'front' | 'side' | 'inside' | 'hole' }
@@ -75,6 +75,18 @@ export function boxView(s: BoxSpec): Face[] {
     prism(out, rect(0, 0, w, d), 0, h, 'inside');
     const b = Math.min(18, d * 0.4) / 2, arch = (y: number) => Array.from({ length: 33 }, (_, i): P3 => [w / 2 - (w / 2) * Math.cos((i * Math.PI) / 32), y, h + (w / 2) * Math.sin((i * Math.PI) / 32)]);
     out.push({ d: path([...arch(d / 2 - b).slice(0, 25), ...arch(d / 2 + b).slice(0, 25).reverse()]), tone: 'inside' }, { d: path([...arch(d / 2 - b).slice(8), ...arch(d / 2 + b).slice(8).reverse()]), tone: 'top' });
+  }
+  if (s.kind === 'heart') {
+    const a = heartSide(w), one = heartOutline(a), at = (y: number) => ([u, v]: Pt): P3 => [w / 2 + (u - v) * Math.SQRT1_2, y, (2 * a - u - v) * Math.SQRT1_2], q = windowAt(s.window, 0, 0, a, a);
+    out.push({ d: path(one.map(at(0))), tone: 'inside' }, { d: path(one.map(at(d))), tone: 'front' });
+    if (q) out.push({ d: path(q.map(([x, y]) => [w / 2 + x, d, a * Math.SQRT1_2 - y])), tone: 'hole' });
+  }
+  if (s.kind === 'bag') {
+    const z = Math.sqrt(h * h - (d * d) / 4), on = ([x, v]: Pt): P3 => [x, d / 2 + (d / 2) * (v / h), z * (1 - v / h)], f = bagFlap(h), q = windowAt(s.window, w / 2, h * 0.62, w, h * 0.6);
+    out.push({ d: path([[w, 0, 0], [w, d, 0], [w, d / 2, z]]), tone: 'inside' }, { d: path([[w, 0, 0], [w, d, 0], [w - d / 4, d / 2, d / 2]]), tone: 'side' });
+    out.push({ d: path(([[0, 0], [w, 0], [w, h], [0, h]] as Pt[]).map(on)), tone: 'front' });
+    if (q) out.push({ d: path(q.map(on)), tone: 'hole' });
+    out.push({ d: path(([[0, 0], ...scallops(w).map(([x, y]): Pt => [x, f + y]), [w, 0]] as Pt[]).map(on)), tone: 'top' });
   }
   if (s.kind === 'card') {
     // Lies on its back, the closed front faces up.

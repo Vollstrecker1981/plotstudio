@@ -6,7 +6,7 @@
 
 ![Gestalten](docs/img/gestalten.jpg)
 
-> **Stand: Version 0.6.** Bis 0.1.6 hieß das Programm „Klinge“. An einer echten Cameo 4 erprobt sind Schneiden per USB und Bluetooth, Testschnitt, mehrere Farben, Reststücke, gedruckte Aufkleber mit Passermarken und die Bedienung per KI. Anhalten, Sublimation und der Wechsel zwischen Stift und Messer sind dort noch nicht bestätigt. Mach bei jedem neuen Material einen Testschnitt auf einem Reststück und bleib daneben stehen. Rückmeldungen sind sehr willkommen.
+> **Stand: Version 0.7.** Bis 0.1.6 hieß das Programm „Klinge“. An einer echten Cameo 4 erprobt sind Schneiden per USB und Bluetooth, Testschnitt, mehrere Farben, Reststücke, gedruckte Aufkleber mit Passermarken und die Bedienung per KI. Anhalten, Sublimation und der Wechsel zwischen Stift und Messer sind dort noch nicht bestätigt. Mach bei jedem neuen Material einen Testschnitt auf einem Reststück und bleib daneben stehen. Rückmeldungen sind sehr willkommen.
 
 ## Was PlotStudio kann
 
@@ -15,7 +15,7 @@
 | **Projekte** | Startseite mit Vorschaubildern, mehrere Projekte in Tabs, jedes mit eigenem Rückgängig. Gespeichert wird von selbst |
 | **Gestalten** | Text mit allen installierten Schriften (Schreibschrift wird automatisch verschweißt, Text im Bogen), Formen, Zeichenfeder, Punktbearbeitung, Verschmelzen, Abziehen, Konturen mit Abstand, Ausrichten, magnetische Hilfslinien |
 | **Etiketten und Schilder** | Texte eintippen, Motive wählen, fertig ist der Druckbogen mit Schnittlinien, in Farbe oder für Schwarz-Weiß-Drucker. 94 Motive nach Themen, vom schlichten Anhänger mit Loch bis zum Dinosaurier, mit Etiketten für Gläser, Flaschen, Kräutertöpfe und Beete, jedes in beliebiger Menge, dazu Schriftzüge aus Folie. Oder ein eigenes Projekt mit einer Liste füllen |
-| **Schachteln** | Vierzehn Arten zum Falten: Faltschachtel, Schachtel mit Deckel, Tragebox, Henkelbox ohne Kleber, Kissenschachtel, Explosionsbox, Vieleckschachtel, Schubladenbox, runde Dose, Häuschen, Pyramide, Körbchen, Gutscheinbox und Schleifenbox. Innenmaße eintippen, Fenster dazu, und die Teile liegen mit Schnitt- und Falzlinien auf dem Blatt, wenn nötig schräg |
+| **Schachteln** | Sechzehn Arten zum Falten: Faltschachtel, Schachtel mit Deckel, Tragebox, Henkelbox ohne Kleber, Kissenschachtel, Explosionsbox, Vieleckschachtel, Schubladenbox, runde Dose, Häuschen, Pyramide, Körbchen, Gutscheinbox, Schleifenbox, Herzbox und Geschenktüte mit Wellenrand. Innenmaße eintippen, Fenster dazu, und die Teile liegen mit Schnitt- und Falzlinien auf dem Blatt, wenn nötig schräg |
 | **Schablonen** | Stege halten das Innere von a, e und o fest, mit einem Schalter beim Text |
 | **Importieren** | SVG, DXF, PNG und JPG. Bilder werden nachgezeichnet: als Form, als Außenkontur oder mit einer Ebene je Folienfarbe |
 | **Mehrere Farben** | Farbe für Farbe schneiden, mit gleichen Passkreuzen auf jeder Folie zum genauen Übereinanderkleben |

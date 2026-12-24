@@ -4,7 +4,7 @@ import { booleanRings } from './boolean';
 import { shapeContours } from './shapes';
 import { emptyDoc, newId } from './commands';
 
-export type BoxKind = 'tuck' | 'lid' | 'explosion' | 'gable' | 'pillow' | 'polygon' | 'purse' | 'drawer' | 'round' | 'house' | 'pyramid' | 'basket' | 'card' | 'bow';
+export type BoxKind = 'tuck' | 'lid' | 'explosion' | 'gable' | 'pillow' | 'polygon' | 'purse' | 'drawer' | 'round' | 'house' | 'pyramid' | 'basket' | 'card' | 'bow' | 'heart' | 'bag';
 export type Window = 'none' | 'rect' | 'circle' | 'heart';
 /** Inside sizes in mm */
 export interface BoxSpec { kind: BoxKind; w: number; d: number; h: number; /** Paper thickness */ paper: number; window?: Window; /** Height of the lid */ lid?: number; /** Corners of a polygon box */ sides?: number; /** Boxes inside each other in an explosion box */ layers?: number }
@@ -25,6 +25,8 @@ export const BOXES: Kind[] = [
   { id: 'basket', name: { de: 'Körbchen', en: 'Basket' }, hint: { de: 'Offen, mit Henkel', en: 'Open, with a handle' }, start: { w: 80, d: 60, h: 40 }, fields: ['w', 'd', 'h'], how: { de: 'Klebe die Laschen innen an und dann die Enden des Henkels innen an die schmalen Seiten.', en: 'Glue the tabs inside, then the ends of the handle inside the narrow sides.' } },
   { id: 'card', name: { de: 'Gutscheinbox', en: 'Card wallet' }, hint: { de: 'Flach, für Karten und Gutscheine, ohne Kleber', en: 'Flat, for cards and vouchers, without glue' }, start: { w: 90, d: 6, h: 58 }, fields: ['w', 'h', 'd'], how: { de: 'Falte erst die linke und rechte Klappe ein, dann die untere. Die Lasche der oberen Klappe steckst du in den Schlitz.', en: 'Fold in the left and right flap, then the bottom one. Push the tongue of the top flap into the slit.' } },
   { id: 'bow', name: { de: 'Schleifenbox', en: 'Bow box' }, hint: { de: 'Oben mit einer Schleife aus Papier', en: 'With a paper bow on top' }, start: { w: 60, d: 45, h: 50 }, fields: ['w', 'd', 'h'], window: true, how: { de: 'Klebe den Streifen und steck den Boden ein. Klapp oben erst die Seiten ein, dann die beiden Schleifenhälften hoch, und kleb das Band als Ring um ihre Mitte.', en: 'Glue the strip and tuck in the bottom. At the top fold in the sides first, then stand both halves of the bow up and glue the band around their middle.' } },
+  { id: 'heart', name: { de: 'Herzbox', en: 'Heart box' }, hint: { de: 'Herz zum Befüllen, oben offen', en: 'A heart to fill, open at the top' }, start: { w: 110, d: 25, h: 110 }, fields: ['w', 'd'], window: true, how: { de: 'Klapp beide Herzen übereinander und klebe die Laschen des schmalen Streifens innen an Wand und Herz.', en: 'Fold both hearts over each other and glue the tabs of the narrow strip inside the wall and the heart.' } },
+  { id: 'bag', name: { de: 'Geschenktüte', en: 'Gift bag' }, hint: { de: 'Klappe mit Wellenrand', en: 'With a scalloped flap' }, start: { w: 80, d: 40, h: 110 }, fields: ['w', 'd', 'h'], window: true, how: { de: 'Klebe den Streifen, dann den Boden. Drück oben die Seiten nach innen, klapp die Wellen nach vorn und kleb einen Sticker darauf.', en: 'Glue the strip, then the bottom. Push the sides in at the top, fold the scallops to the front and close them with a sticker.' } },
 ];
 export const findBox = (id: string) => BOXES.find((b) => b.id === id);
 
@@ -254,6 +256,45 @@ function bow({ w, d, h, paper, window }: BoxSpec): Piece[] {
   const long = 2 * knot + 4 * paper + 10, wide = tall * 0.3;
   return [n.piece(ONE), new Net().rect(0, 0, long, wide).piece({ de: 'Band', en: 'Band' })];
 }
+/** A heart is a square on its corner with half circles on the two upper sides. This is the side of that square. */
+export const heartSide = (w: number) => w / (1 + Math.SQRT1_2);
+/** Outline of the heart with the point at (s, s) and the cleft at (0, 0) */
+export function heartOutline(s: number): Pt[] {
+  const r = s / 2, lobe = (f: (q: number) => Pt) => Array.from({ length: 48 }, (_, i) => f((i * Math.PI) / 48));
+  return [[s, s], ...lobe((q) => [r + r * Math.cos(q), -r * Math.sin(q)]), ...lobe((q) => [-r * Math.sin(q), r - r * Math.cos(q)]), [0, s]];
+}
+/** Two hearts with a wall along both straight sides, filled between the lobes */
+function heart({ w, d, window }: BoxSpec): Piece {
+  const s = heartSide(w), far = 2 * s + d, one = heartOutline(s), g = glue(d * 0.6);
+  const n = new Net().add(one).add(one.map(([x, y]): Pt => [far - x, y])).rect(s, 0, d, s).rect(0, s, s, d);
+  n.fold([s, 0], [s, s]).fold([s + d, 0], [s + d, s]).fold([0, s], [s, s]).tab([s, s], [s, s + d], g).tab([s, s + d], [0, s + d], g);
+  // The window stands upright when the point of the heart is at the bottom.
+  const m = s / 2, q = windowAt(window, 0, 0, s, s);
+  if (q) n.hole(q.map(([x, y]): Pt => [far - m + (x - y) * Math.SQRT1_2, m + (x + y) * Math.SQRT1_2]));
+  return n.piece(ONE);
+}
+export const bagFlap = (h: number) => Math.min(35, h * 0.28);
+/** Lower edge of the flap: a row of half circles from the left to the right, y grows with the flap */
+export function scallops(w: number): Pt[] {
+  const count = Math.max(3, Math.round(w / 14)), r = w / count / 2;
+  return Array.from({ length: count }, (_, k) => Array.from({ length: 17 }, (_, i): Pt => [r * (2 * k + 1 - Math.cos((i * Math.PI) / 16)), r * Math.sin((i * Math.PI) / 16)])).flat();
+}
+/** Back with the flap, gusset, front, gusset. The sides carry the folds that let the bag close and lie flat. */
+function bag({ w, d, h, paper, window }: BoxSpec): Piece {
+  const n = new Net(), a = d - Math.min(0.5, paper), x = [0, w, w + d, 2 * w + d, 2 * w + d + a], f = bagFlap(h);
+  n.rect(0, 0, x[4], h).tab([0, h], [0, 0], glue(d * 0.45), 4).add([[0, 0], ...scallops(w).map(([px, py]): Pt => [px, -f - py]), [w, 0]]).fold([0, 0], [w, 0]);
+  for (const i of [1, 2, 3]) n.fold([x[i], 0], [x[i], h]);
+  for (const i of [0, 2]) n.fold([x[i], h], [x[i + 1], h]);
+  for (const [p, q] of [[x[1], x[2]], [x[3], x[4]]]) {
+    const m = (p + q) / 2, tip = h - (q - p) / 2;
+    n.fold([m, 0], [m, tip]).fold([p, h], [m, tip]).fold([q, h], [m, tip]);
+    n.tab([q, h], [p, h], Math.min(d * 0.75, w / 2 - 1), Math.min(4, d / 6));
+  }
+  for (const [p, depth] of [[x[0], d], [x[2], d * 0.7]]) n.rect(p + 0.4, h, w - 0.8, depth);
+  const q = windowAt(window, x[2] + w / 2, h * 0.62, w, h * 0.6);
+  if (q) n.hole(q);
+  return n.piece(ONE);
+}
 const HANDLE: Text = { de: 'Henkel', en: 'Handle' };
 function strap(w: number, d: number, h: number): Piece {
   const long = (w * Math.PI) / 2 + 2 * Math.min(h * 0.8, 30), b = Math.min(18, d * 0.4), r = 3, q = Array.from({ length: 7 }, (_, i) => (i * Math.PI) / 12);
@@ -307,7 +348,7 @@ function prism(name: Text, sides: number, w: number, h: number, win?: Window): P
 export function checkBox(s: BoxSpec): Text | null {
   const kind = findBox(s.kind), bad = (de: string, en: string) => ({ de, en });
   if (!kind) return bad('Diese Schachtel gibt es nicht.', 'There is no such box.');
-  const square = !kind.fields.includes('d'), sizes = square ? [s.w, s.h] : s.kind === 'card' ? [s.w, s.h] : [s.w, s.d, s.h];
+  const square = !kind.fields.includes('d'), sizes = square ? [s.w, s.h] : s.kind === 'card' ? [s.w, s.h] : s.kind === 'heart' ? [s.w, s.d] : [s.w, s.d, s.h];
   if (!sizes.every((v) => v >= 15 && v <= 500)) return bad('Jedes Maß muss zwischen 15 und 500 mm liegen.', 'Every size has to be between 15 and 500 mm.');
   if (!(s.paper >= 0.05 && s.paper <= 2)) return bad('Die Papierstärke muss zwischen 0,05 und 2 mm liegen.', 'The paper thickness has to be between 0.05 and 2 mm.');
   if (kind.fields.includes('lid') && !(lidOf(s) >= 8 && lidOf(s) <= s.h)) return bad('Der Deckel muss mindestens 8 mm hoch sein und darf nicht höher sein als die Schachtel.', 'The lid has to be at least 8 mm high and not higher than the box.');
@@ -316,6 +357,9 @@ export function checkBox(s: BoxSpec): Text | null {
   if (s.kind === 'purse' && s.d > s.h) return bad('Bei der Henkelbox darf die Tiefe nicht größer sein als die Höhe, sonst treffen sich die Griffe oben nicht.', 'A handbag box must not be deeper than it is high, or the handles do not meet at the top.');
   if (s.kind === 'card' && !(s.d >= 3 && s.d <= 30)) return bad('Bei der Gutscheinbox muss die Dicke zwischen 3 und 30 mm liegen.', 'The thickness of a card wallet has to be between 3 and 30 mm.');
   if (s.kind === 'card' && (s.w < 40 || s.h < 30)) return bad('Die Gutscheinbox muss mindestens 40 mm breit und 30 mm hoch sein.', 'A card wallet has to be at least 40 mm wide and 30 mm high.');
+  if (s.kind === 'heart' && s.w < 50) return bad('Die Herzbox muss mindestens 50 mm breit sein.', 'A heart box has to be at least 50 mm wide.');
+  if (s.kind === 'bag' && (s.w < 40 || s.d > s.w)) return bad('Die Tüte muss mindestens 40 mm breit sein und darf nicht tiefer als breit sein, sonst stoßen die Seiten innen zusammen.', 'The bag has to be at least 40 mm wide and not deeper than wide, or the sides collide inside.');
+  if (s.kind === 'bag' && s.h < s.d + 25) return bad('Die Tüte muss mindestens 25 mm höher als tief sein, sonst lässt sie sich oben nicht schließen.', 'The bag has to be at least 25 mm higher than deep, or it does not close at the top.');
   if (s.kind === 'bow' && (s.w < 45 || s.d < 20)) return bad('Für die Schleife braucht die Box mindestens 45 mm Breite und 20 mm Tiefe.', 'For the bow the box has to be at least 45 mm wide and 20 mm deep.');
   if (s.kind === 'house' && s.w < 30) return bad('Das Häuschen muss mindestens 30 mm breit sein.', 'The little house has to be at least 30 mm wide.');
   if (s.kind === 'pyramid' && (s.w < 30 || s.h < s.w * 0.6)) return bad('Die Pyramide braucht mindestens 30 mm Breite und muss höher sein, damit sie sich oben schließen lässt.', 'The pyramid has to be at least 30 mm wide and higher, so that it closes at the top.');
@@ -341,6 +385,8 @@ export function boxPieces(s: BoxSpec): Piece[] {
   if (s.kind === 'house') return [house(s)];
   if (s.kind === 'card') return [card(s)];
   if (s.kind === 'bow') return bow(s);
+  if (s.kind === 'heart') return [heart(s)];
+  if (s.kind === 'bag') return [bag(s)];
   if (s.kind === 'pyramid') return [pyramid(s)];
   if (s.kind === 'basket') return [tray({ de: 'Korb', en: 'Basket' }, s.w, s.d, s.h), strap(s.w, s.d, s.h)];
   if (s.kind === 'round') return [...drum(BASE, s.w, s.h, s.paper), ...drum(LID, s.w + more + 2 * s.paper, lid, s.paper, s.window)];

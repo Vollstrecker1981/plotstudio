@@ -330,7 +330,7 @@ try {
   assert.equal(await page.getByRole('button', { name: 'Schachtel anlegen' }).isDisabled(), true);
   await page.getByLabel('Tiefe').fill('45');
   await page.getByLabel('Tiefe').press('Enter');
-  await page.getByRole('button', { name: 'Herz' }).click();
+  await page.getByRole('button', { name: 'Herz', exact: true }).click();
   await shot('23-schachteln');
   await page.getByRole('button', { name: 'Schachtel anlegen' }).click();
   await page.locator('.layers').getByText('Falzen').waitFor();

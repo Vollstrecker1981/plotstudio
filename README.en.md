@@ -2,11 +2,11 @@
 
 **A cutting studio for Silhouette plotters on Linux.** Design, check, cut, with an optional AI assistant working in the same document. The interface is available in German and English.
 
-> **Version 0.6.** The program was called “Klinge” up to 0.1.6. Proven on a real Cameo 4: cutting over USB and Bluetooth, test cuts, several colours, leftover pieces, printed stickers with registration marks and control by an AI assistant. Pause, sublimation and switching between pen and blade are not confirmed there yet. Start with a test cut on scrap material and stay with the machine.
+> **Version 0.7.** The program was called “Klinge” up to 0.1.6. Proven on a real Cameo 4: cutting over USB and Bluetooth, test cuts, several colours, leftover pieces, printed stickers with registration marks and control by an AI assistant. Pause, sublimation and switching between pen and blade are not confirmed there yet. Start with a test cut on scrap material and stay with the machine.
 
 - Start page with previews, several projects in tabs, each with its own undo history and saved automatically
 - Text with every installed font (script letters are welded automatically), shapes, pen tool, node editing, booleans, offsets, true shape nesting
-- Folded boxes in any size: tuck box, box with lid, gable box, handbag box, pillow box, exploding box, polygon box, drawer box, round box, little house, pyramid, basket, card wallet and bow box, laid out with cut and fold lines
+- Folded boxes in any size: tuck box, box with lid, gable box, handbag box, pillow box, exploding box, polygon box, drawer box, round box, little house, pyramid, basket, card wallet, bow box, heart box and gift bag, laid out with cut and fold lines
 - Labels and signs: type a list, pick from 94 motifs, among them labels for jars, bottles and plant pots, in colour or black and white, and get a sheet to print and cut, or fill a project of your own from a list. Stencil bridges for lettering at the flick of a switch
 - Printed stickers and sublimation with registration marks, QR codes, recutting single parts, position correction, Bluetooth
 - Leftover pieces: find them in a photo of the mat or draw the scrap on the mat and PlotStudio places the design on it; multi-colour vinyl cut one colour at a time with matching alignment crosses
