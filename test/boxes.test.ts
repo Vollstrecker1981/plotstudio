@@ -19,7 +19,7 @@ const outer = (p: Piece) => p.cut.map((r) => Math.abs(polyArea(r))).sort((a, b) 
 describe('box templates', () => {
   const variants: [string, BoxSpec][] = BOXES.flatMap((k) => [
     [k.id, start(k)], [`${k.id} with heart`, { ...start(k), window: 'heart' as const }], [`${k.id} with square window`, { ...start(k), window: 'rect' as const }], [`${k.id} large`, { ...start(k), w: k.start.w * 2, d: k.start.d * 2, h: k.start.h * 2 }],
-    [`${k.id} flat`, { ...start(k), h: k.id === 'pyramid' ? 40 : k.id === 'pillow' || k.id === 'purse' ? 45 : 16 }],
+    [`${k.id} flat`, { ...start(k), h: k.id === 'pyramid' ? 40 : ['pillow', 'purse', 'card'].includes(k.id) ? 45 : 16 }],
     ...(k.id === 'polygon' ? [5, 6, 7, 8].map((sides): [string, BoxSpec] => [`${sides} corners`, { ...start(k), sides }]) : []),
     ...(k.id === 'explosion' ? [2, 3].map((layers): [string, BoxSpec] => [`${layers} layers`, { ...start(k), layers }]) : []),
   ]);
@@ -29,7 +29,7 @@ describe('box templates', () => {
       // One outline. Everything else is a window, a handle or nothing.
       const [big, ...rest] = outer(p), sum = p.cut.reduce((a, r) => a + polyArea(r), 0);
       expect(Math.abs(sum)).toBeCloseTo(big - rest.reduce((a, v) => a + v, 0), 3);
-      if (!/Scheibe|Henkel/.test(p.name.de)) expect(p.folds.length).toBeGreaterThan(0);
+      if (!/Scheibe|Henkel|Band/.test(p.name.de)) expect(p.folds.length).toBeGreaterThan(0);
       expect(onPaper(p)).toBe(true);
       const b = boxOfPts(p.cut)!;
       expect([b.x, b.y, b.w, b.h].map((v) => +v.toFixed(3))).toEqual([0, 0, +p.w.toFixed(3), +p.h.toFixed(3)]);
@@ -64,6 +64,30 @@ describe('box templates', () => {
     expect(sleeve.h).toBeCloseTo(d.d, 6); expect(drawer.w).toBeCloseTo(d.w + 2 * d.h, 6);
     const p = boxPieces(start(BOXES.find((b) => b.id === 'house')!))[0], slope = p.folds.filter((f) => Math.abs(f[0][0] - f[1][0]) > 1 && Math.abs(f[0][1] - f[1][1]) > 1);
     expect(slope).toHaveLength(4); for (const f of slope) expect(len(f)).toBeCloseTo(55 / Math.SQRT2, 6);
+  });
+  it('the card wallet closes without glue: the tongue lands in the slit', () => {
+    const s = start(BOXES.find((b) => b.id === 'card')!), p = boxPieces(s)[0], size = (r: Pt[]) => boxOfPts([r])!;
+    const [slit, ...more] = p.cut.map(size).filter((b) => b.h < 3);
+    expect(more).toHaveLength(0);
+    // Back panel between the two inner folds that run sideways, the top flap ends where the tongue starts.
+    const level = p.folds.filter((f) => Math.abs(f[0][1] - f[1][1]) < 1e-6).map((f) => f[0][1]).sort((a, b) => a - b), [, frontTop, top, bottom, frontBottom] = level; // the first one is the tongue
+    expect(bottom - top).toBeCloseTo(s.h, 6); expect(top - frontTop).toBeCloseTo(s.d, 6);
+    // Seen from the front, the slit sits as far below the top edge as the top flap reaches.
+    const lands = s.h - (slit.y + slit.h / 2 - frontBottom);
+    expect(lands).toBeCloseTo(s.h * 0.5, 6);
+    expect(slit.w).toBeGreaterThan(Math.min(40, s.w * 0.45));
+  });
+  it('the bow has two equal halves and a band that goes around both', () => {
+    const s = start(BOXES.find((b) => b.id === 'bow')!), [box, band] = boxPieces(s), waist = box.folds.filter((f) => Math.abs(f[0][1] - f[1][1]) < 1e-6 && Math.abs(len(f) - s.w * 0.2) < 1e-6);
+    expect(waist).toHaveLength(2);
+    expect(band.w).toBeGreaterThan(2 * len(waist[0]) + 8);
+  });
+  it('a card wallet may be thin, other boxes may not', () => {
+    const c = start(BOXES.find((b) => b.id === 'card')!);
+    expect(checkBox({ ...c, d: 3 })).toBeNull();
+    expect(checkBox({ ...c, d: 40 })?.de).toContain('Dicke');
+    expect(checkBox({ kind: 'bow', w: 30, d: 45, h: 50, paper: 0.3 })?.de).toContain('Schleife');
+    expect(checkBox({ kind: 'tuck', w: 60, d: 6, h: 90, paper: 0.3 })?.de).toContain('15');
   });
   it('refuses what cannot be folded and says why', () => {
     const g = start(BOXES.find((b) => b.id === 'gable')!), p = start(BOXES.find((b) => b.id === 'pillow')!);
