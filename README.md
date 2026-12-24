@@ -1,55 +1,55 @@
 # PlotStudio
 
-**Das Schneidestudio für Silhouette-Plotter unter Linux.** Entwerfen, prüfen, schneiden, und wenn du magst, hilft eine KI mit.
+**The cutting studio for Silhouette plotters on Linux.** Design, check, cut, and let an AI assistant help if you like. Free and open source, in English and German.
 
-[English summary](README.en.md)
+[Deutsch](README.de.md)
 
-![Gestalten](docs/img/gestalten.jpg)
+![Designing](docs/img/en/design.jpg)
 
-> **Stand: Version 0.7.** Bis 0.1.6 hieß das Programm „Klinge“. An einer echten Cameo 4 erprobt sind Schneiden per USB und Bluetooth, Testschnitt, mehrere Farben, Reststücke, gedruckte Aufkleber mit Passermarken und die Bedienung per KI. Anhalten, Sublimation und der Wechsel zwischen Stift und Messer sind dort noch nicht bestätigt. Mach bei jedem neuen Material einen Testschnitt auf einem Reststück und bleib daneben stehen. Rückmeldungen sind sehr willkommen.
+> **Version 0.7.** Up to 0.1.6 the program was called “Klinge”. Tried on a real Cameo 4: cutting over USB and Bluetooth, test cuts, several colours, leftover pieces, printed stickers with registration marks and control by an AI assistant. Not confirmed there yet: pausing, sublimation, switching between pen and blade, and folding the boxes from real card. Make a test cut on scrap with every new material and stay with the machine. Feedback is very welcome.
 
-## Was PlotStudio kann
+## What PlotStudio can do
 
 | | |
 |---|---|
-| **Projekte** | Startseite mit Vorschaubildern, mehrere Projekte in Tabs, jedes mit eigenem Rückgängig. Gespeichert wird von selbst |
-| **Gestalten** | Text mit allen installierten Schriften (Schreibschrift wird automatisch verschweißt, Text im Bogen), Formen, Zeichenfeder, Punktbearbeitung, Verschmelzen, Abziehen, Konturen mit Abstand, Ausrichten, magnetische Hilfslinien |
-| **Etiketten und Schilder** | Texte eintippen, Motive wählen, fertig ist der Druckbogen mit Schnittlinien, in Farbe oder für Schwarz-Weiß-Drucker. 94 Motive nach Themen, vom schlichten Anhänger mit Loch bis zum Dinosaurier, mit Etiketten für Gläser, Flaschen, Kräutertöpfe und Beete, jedes in beliebiger Menge, dazu Schriftzüge aus Folie. Oder ein eigenes Projekt mit einer Liste füllen |
-| **Schachteln** | Sechzehn Arten zum Falten: Faltschachtel, Schachtel mit Deckel, Tragebox, Henkelbox ohne Kleber, Kissenschachtel, Explosionsbox, Vieleckschachtel, Schubladenbox, runde Dose, Häuschen, Pyramide, Körbchen, Gutscheinbox, Schleifenbox, Herzbox und Geschenktüte mit Wellenrand. Innenmaße eintippen, Fenster dazu, und die Teile liegen mit Schnitt- und Falzlinien auf dem Blatt, wenn nötig schräg |
-| **Schablonen** | Stege halten das Innere von a, e und o fest, mit einem Schalter beim Text |
-| **Importieren** | SVG, DXF, PNG und JPG. Bilder werden nachgezeichnet: als Form, als Außenkontur oder mit einer Ebene je Folienfarbe |
-| **Mehrere Farben** | Farbe für Farbe schneiden, mit gleichen Passkreuzen auf jeder Folie zum genauen Übereinanderkleben |
-| **Material sparen** | Reststücke: Stück auf der Matte aufziehen, PlotStudio setzt das Motiv hinein. Oder ein Foto der Matte laden, PlotStudio findet die Stücke und nutzt auch krumme ganz aus. Dazu Raster, Material füllen, platzsparendes Anordnen nach echter Form |
-| **Schneiden** | 18 Materialien mit Startwerten, eigene Materialien, Entgitterrahmen und Hilfsschnitte, Perforieren, Zeichnen mit Stift, mehrere Durchgänge, Passermarken für Print & Cut |
-| **Bedruckte Aufkleber** | Bild laden, PlotStudio zieht die Schnittlinie darum, druckt Passermarken mit und schneidet danach. Verkleinert dein Drucker das Blatt, misst du ihn einmal in den Einstellungen, und jeder Schnitt passt dazu. Für Sublimation werden Druck und Schnitt gemeinsam gespiegelt |
-| **QR-Codes** | Für Links oder das WLAN, direkt als Schnittmotiv |
-| **Nachbessern** | Einzelne Teile noch einmal schneiden, Position auf der Matte und Drucker einmal kalibrieren |
-| **Fehler vermeiden** | Prüfung vor jedem Schnitt mit Reparatur per Klick: Spiegeln vergessen, Motiv neben dem Material, Überschneidungen, doppelte Linien, zu kleine Teile |
-| **Testschnitt** | Ein Kästchen oder ein Vergleich vieler Einstellungen. Du tippst das beste Kästchen an, PlotStudio übernimmt die Werte |
-| **Vorschau** | Der echte Messerweg als Animation, mit geschätzter Dauer |
-| **KI (MCP)** | Ein Assistent arbeitet live im selben Entwurf. Geschnitten wird nur, wenn du es im Fenster bestätigst |
+| **Projects** | Start page with previews and several projects in tabs, each with its own undo history. Everything is saved for you |
+| **Design** | Text in every installed font (script letters are welded automatically, text on a curve), shapes, pen tool, node editing, weld, subtract, offset outlines, alignment and snapping guides |
+| **Labels and signs** | Type a list, pick your motifs and get a sheet to print and cut, in colour or for black and white printers. 94 motifs, from a plain tag with a hole to labels for jars, bottles, herb pots and garden beds, each in any number. Or fill a project of your own from a list |
+| **Boxes** | Sixteen kinds to fold: tuck box, box with lid, gable box, handbag box without glue, pillow box, exploding box, polygon box, drawer box, round box, little house, pyramid, basket, card wallet, bow box, heart box and gift bag. Type the size, add a window, and the parts lie on your sheet with cut and fold lines |
+| **Stencils** | Bridges hold the inside of a, e and o in place, with one switch |
+| **Import** | SVG, DXF, PNG and JPG. Pictures are traced as a shape, as an outer edge or with one layer per vinyl colour |
+| **Several colours** | Cut colour by colour, with matching alignment crosses on every vinyl for layering them exactly |
+| **Saving material** | Draw your leftover piece on the mat, or load a photo of the mat and PlotStudio finds the pieces, crooked ones too. Plus grids, filling a sheet and nesting by true shape |
+| **Cutting** | 18 materials with starting values, your own materials, weeding box and helper cuts, perforation, drawing with a pen, multiple passes, registration marks for print and cut |
+| **Printed stickers** | Load a picture, PlotStudio draws the cut line around it, prints registration marks and cuts along them. If your printer shrinks the page, measure it once and every cut fits. Sublimation mirrors print and cut together |
+| **QR codes** | For links or your Wi-Fi, ready to cut |
+| **Touching up** | Cut single parts again, calibrate the position on the mat and your printer once |
+| **Avoiding mistakes** | A check before every cut with one-click repairs: forgotten mirroring, designs beside the material, overlaps, double lines, parts that are too small |
+| **Test cut** | One square, or a comparison of many settings. Click the best square and PlotStudio takes over its values |
+| **Preview** | The real path of the blade as an animation, with an estimated time |
+| **AI (MCP)** | An assistant works live in the same design. The blade only moves after you confirm in the window |
 
-![Schachteln](docs/img/schachteln.jpg)
+![Boxes](docs/img/en/boxes.jpg)
 
-![Etiketten und Schilder](docs/img/schilder.jpg)
+![Labels and signs](docs/img/en/labels.jpg)
 
-![Schneiden](docs/img/schneiden.jpg)
+![Cutting](docs/img/en/cut.jpg)
 
-## Installieren
+## Install
 
-[**PlotStudio herunterladen**](../../releases): Unter „Assets“ liegen ein AppImage für alle Linux-Systeme und ein `.deb` für Debian, Ubuntu und Mint.
+[**Download PlotStudio**](../../releases): under “Assets” you find an AppImage for all Linux systems and a `.deb` for Debian, Ubuntu and Mint.
 
-**AppImage:** Datei ausführbar machen (Rechtsklick, Eigenschaften) und starten. Damit PlotStudio den Plotter per USB erreicht, einmalig diesen Befehl ausführen und danach das USB-Kabel neu einstecken:
+**AppImage:** make the file executable (right click, Properties) and start it. To let PlotStudio reach the cutter over USB, run this once and then replug the USB cable:
 
 ```bash
 echo 'SUBSYSTEM=="usb", ATTR{idVendor}=="0b4d|3844", TAG+="uaccess", MODE="0660", GROUP="lp"' | sudo tee /etc/udev/rules.d/70-plotstudio.rules && sudo udevadm control --reload && sudo udevadm trigger
 ```
 
-**`.deb`:** installieren und starten, der USB-Zugriff ist schon eingerichtet.
+**`.deb`:** install and start it, USB access is already set up.
 
-### Aus dem Quellcode
+### From source
 
-Du brauchst Node.js 20 oder neuer.
+You need Node.js 20 or newer.
 
 ```bash
 npm ci
@@ -61,43 +61,42 @@ npm run build
 npm start
 ```
 
-PlotStudio öffnet sich dann im Browser. `npm run app` startet stattdessen das Programmfenster. Ohne Maschine probierst du alles mit `npm start -- --simulator` aus.
+PlotStudio then opens in your browser. `npm run app` starts the app window instead. Without a machine you can try everything with `npm start -- --simulator`.
 
-## In fünf Schritten zum ersten Aufkleber
+## Your first sticker in five steps
 
-1. Text tippen (Taste `T`) oder eine Datei ins Fenster ziehen.
-2. Oben auf **Schneiden** wechseln und das Material wählen.
-3. Hinweise unter **Prüfung** mit einem Klick beheben.
-4. Material auf die Matte kleben, Matte einlegen, am Plotter laden.
-5. **Testschnitt**, dann **Jetzt schneiden**.
+1. Type a text (press `T`) or drag a file into the window.
+2. Switch to **Cut** at the top and choose your material.
+3. Fix the hints of the check with a click.
+4. Put the material on the mat and load the mat at the cutter.
+5. Make a **test cut**, then cut.
 
-## Mit einer KI verbinden
+## Cutters
 
-PlotStudio starten und in Claude Code einmal ausführen:
+| Model | State |
+|---|---|
+| **Cameo 4** | tried on the real machine, over USB and Bluetooth |
+| Cameo 4 Plus, Cameo 4 Pro, Cameo 5, 5 Plus, 5 Alpha, 5 Alpha Plus, Cameo Pro MK-II, Cameo 3, Portrait 3, Portrait 4 | set up from published notes, not tried on a real machine yet |
+| Cameo 1 and 2, Portrait 1 and 2 | not supported yet |
+
+PlotStudio recognises the model when you connect it and sets width, mats and commands to match.
+
+**Do you have a model from the second row?** Make the first cut on a piece of scrap, stay with the machine and [tell us how it went](https://github.com/Vollstrecker1981/plotstudio/issues). That is the most helpful thing you can do for this project.
+
+For Bluetooth the cutter has to be paired over classic Bluetooth, not Bluetooth LE. PlotStudio notices the difference and shows the steps.
+
+## Connect an AI
+
+Start PlotStudio and run this once in Claude Code:
 
 ```bash
 claude mcp add --transport http plotstudio http://127.0.0.1:4747/mcp
 ```
 
-Danach zum Beispiel: *„Mach mir 12 runde Aufkleber mit 4 cm Durchmesser und ‚Omas Marmelade‘ im Bogen.“* Andere Programme und alle Werkzeuge: [docs/MCP.md](docs/MCP.md).
+Then try: *“Make 12 round stickers, 4 cm across, with ‘Grandma's jam’ on a curve.”* Other programs and all tools: [docs/MCP.md](docs/MCP.md) (German).
 
-## Maschinen
+## More
 
-| Modell | Stand |
-|---|---|
-| **Cameo 4** | an der echten Maschine erprobt, per USB und Bluetooth |
-| Cameo 4 Plus, Cameo 4 Pro, Cameo 5, 5 Plus, 5 Alpha, 5 Alpha Plus, Cameo Pro MK-II, Cameo 3, Portrait 3, Portrait 4 | eingerichtet nach veröffentlichten Notizen, noch an keiner echten Maschine erprobt |
-| Cameo 1 und 2, Portrait 1 und 2 | noch nicht unterstützt |
+PlotStudio is free. If it helps you, you can [buy me a coffee](https://buymeacoffee.com/plotstudio). ☕
 
-PlotStudio erkennt das Modell beim Anschließen und stellt Breite, Matten und Befehle darauf ein. Hast du ein Modell aus der zweiten Zeile, mach den ersten Schnitt mit einem Reststück und [schreib uns](https://github.com/Vollstrecker1981/plotstudio/issues), wie es lief.
-
-Für Bluetooth muss der Plotter über klassisches Bluetooth gekoppelt sein, nicht über Bluetooth LE. PlotStudio erkennt das und zeigt die Schritte.
-
-## Mehr
-
-- [Recherche: Was eine gute Plottersoftware ausmacht](docs/RECHERCHE.md)
-- [Plan, Aufbau und Fahrplan](docs/PLAN.md)
-
-PlotStudio ist kostenlos. Wenn es dir hilft, freue ich mich über einen [Kaffee](https://buymeacoffee.com/plotstudio). ☕
-
-Lizenz: GPL-3.0-or-later. Mitgelieferte Schriften: SIL OFL (siehe `assets/fonts`). Das Maschinenprotokoll ist dank der Notizen des Projekts [inkscape-silhouette](https://github.com/fablabnbg/inkscape-silhouette) bekannt. PlotStudio ist unabhängig und steht in keiner Verbindung zu Silhouette America.
+License: GPL-3.0-or-later. Bundled fonts: SIL OFL (see `assets/fonts`). The machine protocol is known thanks to the notes of the [inkscape-silhouette](https://github.com/fablabnbg/inkscape-silhouette) project. PlotStudio is independent and not affiliated with Silhouette America.

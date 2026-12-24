@@ -53,6 +53,8 @@ export function App() {
   const issues = useMemo(() => (!runDoc || u.mode !== 'cut' ? [] : parts && !parts.length ? [PICK] : preflight(runDoc, s.config?.custom, s.machine.tool, s.config?.offset, s.config?.printer, findPlotter(s.config?.plotter))), [runDoc, parts, s.config, s.machine.tool, u.mode]);
   useShortcuts();
   useEffect(() => { document.documentElement.lang = lang(); document.documentElement.dataset.theme = s.config?.theme ?? ''; }, [s.config]);
+  const speaks = s.config && s.online ? lang() : null;
+  useEffect(() => { if (speaks) void act('lang', { lang: speaks }); }, [speaks]);
   // Objects can vanish through undo or through an assistant; the selection must follow.
   useEffect(() => { if (!s.doc) return; const have = new Set(s.doc.objects.map((o) => o.id)), sel = ui.get().sel.filter((i) => have.has(i)); if (sel.length !== ui.get().sel.length) ui.set({ sel }); }, [s.doc]);
   useEffect(() => { const p = ui.get().parts; if (!p || !s.doc) return; const have = new Set(s.doc.objects.map((o) => o.id)), left = p.filter((i) => have.has(i)); if (left.length !== p.length) ui.set({ parts: left.length ? left : null }); }, [s.doc]);

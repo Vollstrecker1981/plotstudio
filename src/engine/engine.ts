@@ -95,7 +95,7 @@ export class Engine extends EventEmitter {
     if (!mat) throw new CommandError(`Dieses Blatt passt auf keine Matte der ${this.plotter.name} / this sheet does not fit any mat of the ${this.plotter.name}`);
     const job = { ...emptyDoc().job, materialId: findMaterial(q.material ?? 'cardstock', this.config.custom).id, mat, media: { w: q.sheet.w, h: q.sheet.h }, perforation: FOLD_DASH };
     let docs: Doc[];
-    try { docs = buildBox(q.box, job, String(q.title).slice(0, 180), this.config.lang ?? 'de'); } catch (e) { throw new CommandError((e as Error).message); }
+    try { docs = buildBox(q.box, job, String(q.title).slice(0, 180), this.lang); } catch (e) { throw new CommandError((e as Error).message); }
     return { sheets: this.openSheets(docs), mat };
   }
   /** Opens one tab per sheet and shows the first one */
@@ -238,10 +238,27 @@ export class Engine extends EventEmitter {
   get history() { return { undo: this.cur.past.length > 0, redo: this.cur.future.length > 0 }; }
 
   /** Generated layer names in the language of the person */
-  private word = (de: string) => (this.config.lang === 'en' ? WORDS[de] ?? de : de);
+  private word = (de: string) => (this.lang === 'en' ? WORDS[de] ?? de : de);
+  /** What the window shows when the settings follow the system. Only the window knows that. */
+  private shown: 'de' | 'en' = 'de';
+  private get lang() { return this.config.lang ?? this.shown; }
+  /** The window tells its language. A project that nobody has touched yet gets its names in it. */
+  speak(lang: 'de' | 'en') {
+    if (lang !== 'de' && lang !== 'en') throw new Error('Unbekannte Sprache / unknown language');
+    this.shown = lang;
+    let changed = false;
+    for (const x of this.open) {
+      const [layer, ...more] = x.doc.layers, names = ['Motiv', WORDS.Motiv];
+      if (!this.blank(x) || x.past.length || more.length || !Object.values(UNTITLED).includes(x.doc.name) || !names.includes(layer.name)) continue;
+      const name = UNTITLED[this.lang], own = this.word('Motiv');
+      if (x.doc.name === name && layer.name === own) continue;
+      x.doc = { ...x.doc, name, layers: [{ ...layer, name: own }] }; x.born = name; changed = true;
+    }
+    if (changed) { this.revision++; this.emit('doc'); }
+  }
   private fresh(name?: string): Doc { const d = emptyDoc(name), mat = this.plotter.mats[0]; return { ...d, layers: [{ ...d.layers[0], name: this.word(d.layers[0].name) }], job: { ...d.job, mat, media: matSize(mat) } }; }
   /** Same material and sheet as before, everything else fresh */
-  private blankDoc = (name = this.config.lang === 'en' ? 'Untitled' : 'Unbenannt'): Doc => ({ ...this.fresh(name), job: { ...this.doc.job, overrides: undefined, scrap: null, separate: false, colorMarks: false } });
+  private blankDoc = (name = UNTITLED[this.lang]): Doc => ({ ...this.fresh(name), job: { ...this.doc.job, overrides: undefined, scrap: null, separate: false, colorMarks: false } });
   newDoc(name?: string) { this.activate(tabOf(this.blankDoc(name))); }
   /** Opens one project per sheet with a label for every name, either from the motifs or from a project of the person. */
   createLabels(q: { items?: LabelItem[]; size?: number; project?: string; textId?: string; names?: string[]; title: string; colour?: boolean }) {
@@ -437,6 +454,7 @@ export function isDoc(d: unknown): d is Doc {
       && (o.type !== 'image' || /^data:image\/(png|jpeg);base64,/.test(o.image?.href)));
 }
 
+const UNTITLED = { de: 'Unbenannt', en: 'Untitled' };
 const WORDS: Record<string, string> = { Motiv: 'Design', Druck: 'Print', Kontur: 'Outline', Schrift: 'Lettering', 'Weiße Schrift': 'White lettering', Rand: 'Border', Schwarz: 'Black', Weiß: 'White', Grau: 'Grey', Braun: 'Brown', Rot: 'Red', Gelb: 'Yellow', Grün: 'Green', Türkis: 'Turquoise', Blau: 'Blue', Violett: 'Purple', Falzen: 'Fold' };
 /** Readable layer names for imported colours; people can rename them. */
 function colorName(hex: string): string {

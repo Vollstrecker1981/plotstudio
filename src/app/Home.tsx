@@ -17,16 +17,16 @@ const day = (ms: number) => {
   return at.toLocaleDateString(lang(), { day: 'numeric', month: 'long', ...(at.getFullYear() === now.getFullYear() ? {} : { year: 'numeric' }) });
 };
 
-const SHOWN: LabelItem[] = [{ template: 'etikett-kirsche', name: 'Kirsche' }, { template: 'katze', name: 'Minka' }, { template: 'hund', name: 'Bello' }];
+const shown = (): LabelItem[] => [{ template: 'etikett-kirsche', name: t('Kirsche', 'Cherry') }, { template: 'katze', name: 'Minka' }, { template: 'hund', name: 'Bello' }];
 const SHOWN_BOX: BoxSpec = { kind: 'gable', w: 85, d: 45, h: 60, paper: 0.3, window: 'heart' };
 /** The two helpers that build a whole project, each shown lying on the cutting mat */
 function Makers() {
   const [names, setNames] = useState<string[]>([]), net = useMemo(() => { const [p] = boxPieces(SHOWN_BOX); return { ...piecePaths(p), w: p.w, h: p.h }; }, []);
-  useEffect(() => { void act<string[]>('labels.names', { items: SHOWN }).then((r) => { if (r) setNames(r); }); }, []);
+  useEffect(() => { void act<string[]>('labels.names', { items: shown() }).then((r) => { if (r) setNames(r); }); }, [lang()]);
   return (
     <div className="makers">
       <button type="button" onClick={() => ui.set({ dialog: 'labels' })}>
-        <span className="on-mat">{SHOWN.map((i, n) => <Motif key={i.template} m={findTemplate(i.template)!} name={names[n] ?? ''} colour />)}</span>
+        <span className="on-mat">{shown().map((i, n) => <Motif key={i.template} m={findTemplate(i.template)!} name={names[n] ?? ''} colour />)}</span>
         <b>{t('Etiketten und Schilder', 'Labels and signs')}</b><small>{t('Für Geschenke, Gläser, Pflanzen und mehr', 'For gifts, jars, plants and more')}</small>
       </button>
       <button type="button" onClick={() => ui.set({ dialog: 'box' })}>

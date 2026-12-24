@@ -219,6 +219,18 @@ describe('projects and tabs', () => {
     e.deleteProject(e.tab);
     expect(start().projects()).toEqual([]); // and does not bring it back
   });
+  it('an untouched project takes the language of the window, one in use keeps its names', () => {
+    const e = offline(), names = () => [e.doc.name, e.doc.layers[0].name];
+    e.newDoc(); e.speak('en');
+    expect(names()).toEqual(['Untitled', 'Design']);
+    e.speak('de');
+    expect(names()).toEqual(['Unbenannt', 'Motiv']);
+    e.dispatch(rect(10)); e.speak('en');
+    expect(names()).toEqual(['Unbenannt', 'Motiv']);
+    e.newDoc();
+    expect(names()).toEqual(['Untitled', 'Design']);
+    expect(() => e.speak('fr' as 'en')).toThrow();
+  });
   it('pastes into another project with layers and groups, in one step', () => {
     const e = offline();
     const [red] = e.dispatch({ type: 'layer.add', layer: { name: 'Rot', color: '#ff0000' } }).created;
