@@ -21,7 +21,7 @@ export interface UiState {
   /** 0..1 position of the cut simulation, null = everything */
   sim: number | null;
   playing: boolean;
-  dialog: null | 'settings' | 'calibrate' | 'qr' | 'labels' | { fill: ProjectInfo } | { photo: File } | { file: File };
+  dialog: null | 'settings' | 'calibrate' | 'qr' | 'labels' | 'box' | { fill: ProjectInfo } | { photo: File } | { file: File };
   focusText: number;
   /** Top left corner of the next test cut */
   testAt: Pt;

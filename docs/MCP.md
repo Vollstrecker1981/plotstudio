@@ -27,9 +27,10 @@ Aus dem Quellcode: `"command": "node", "args": ["/pfad/zu/plotstudio/dist/engine
 | `get_document`, `render_preview` | Entwurf lesen und als Bild ansehen (auch mit echtem Messerweg) |
 | `list_fonts`, `list_materials` | Schriften und Materialien |
 | `add_qr` | QR-Code für Text, Link oder WLAN |
-| `set_job` | Material, Blattgröße, Matte, Spiegeln, Entgittern, Passermarken, Farbe für Farbe (`separate`) mit Passkreuzen (`colorMarks`), Folienrest (`scrap`) |
+| `set_job` | Material, Blattgröße, Matte, Spiegeln, Entgittern, Passermarken, Farbe für Farbe (`separate`) mit Passkreuzen (`colorMarks`), Reststück (`scrap`) |
 | `add_text`, `add_shape`, `add_path`, `import_file` | Inhalte anlegen oder importieren |
-| `create_labels` | Schilder mit Namen aus fertigen Motiven oder aus einem eigenen Projekt, als neuer Druckbogen |
+| `create_labels` | Etiketten und Schilder aus fertigen Motiven oder aus einem eigenen Projekt, als neuer Druckbogen |
+| `create_box` | Schachtel zum Falten und Kleben nach Innenmaßen, ein neues Projekt je Bogen |
 | `edit_objects`, `edit_text`, `delete_objects` | Ändern und löschen |
 | `combine`, `offset_outline`, `arrange` | Verschmelzen, Konturen, Ausrichten, Raster, Platz sparen |
 | `set_layer` | Ebenen und ihre Aktion |

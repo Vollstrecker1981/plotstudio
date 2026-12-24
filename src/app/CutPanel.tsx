@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { CircleAlert, CircleCheck, Info, Pause, Play, Printer, Scissors, Square, TriangleAlert, X } from 'lucide-react';
-import type { CutSettings, Layer } from '../core/types';
+import type { CutSettings, Layer, MatKind } from '../core/types';
+import { canUse, MATS } from '../core/machines';
 import { findMaterial, MATERIALS, type Material } from '../core/materials';
 import { measuredOn, type Plan } from '../core/plan';
 import type { Issue } from '../core/preflight';
@@ -51,6 +52,9 @@ export function CutPanel({ plan, issues, colour }: { plan: Plan; issues: Issue[]
     void act('material.save', m).then(() => dispatch({ type: 'job', patch: { materialId: m.id, overrides: undefined } })).then(() => toast(t(`„${name}“ gespeichert`, `“${name}” saved`)));
   };
   const askName = () => setNaming(`${say(mat.name)} 2`);
+  const matPick = <label className="field stack"><span>{t('Matte', 'Mat')}</span><select value={job.mat} onChange={(e) => setJob({ mat: e.target.value as MatKind })}>
+    {!canUse(job.mat, machine) && <option value={job.mat}>{t(`${MATS[job.mat as '12x12'].name}, passt nicht`, `${MATS[job.mat as '12x12'].name}, does not fit`)}</option>}
+    {machine.mats.map((m) => <option key={m} value={m}>{MATS[m].name}</option>)}<option value="none">{t('Ohne Matte', 'No mat')}</option></select></label>;
   return (
     <aside className="panel cut" aria-label={t('Schneiden', 'Cut')}>
       <fieldset disabled={busy}>
@@ -60,8 +64,7 @@ export function CutPanel({ plan, issues, colour }: { plan: Plan; issues: Issue[]
             {(Object.keys(GROUPS) as Material['group'][]).map((g) => { const l = all.filter((m) => m.group === g); return l.length ? <optgroup key={g} label={GROUPS[g]()}>{l.map((m) => <option key={m.id} value={m.id}>{say(m.name)}</option>)}</optgroup> : null; })}
           </select>
           {mat.tip && <p className="note tip">{say(mat.tip)}</p>}
-          {(!job.scrap || job.regmarks) && <SheetSize />}
-          <div className="chips" role="group" aria-label={t('Schneidematte', 'Cutting mat')}>{[...machine.mats.map((m) => [m, t(`Matte ${m.replace('x', '×').replace('.', ',')}`, `${m.replace('x', '×')} mat`)] as const), ['none', t('Ohne Matte', 'No mat')] as const].map(([k, n]) => <button type="button" key={k} className={job.mat === k ? 'on' : ''} onClick={() => setJob({ mat: k })}>{n}</button>)}</div>
+          {!job.scrap || job.regmarks ? <SheetSize>{matPick}</SheetSize> : matPick}
           {!job.regmarks && <Scrap />}
           {plan.bounds && <p className="note where">{position(plan.bounds)}</p>}
         </section>

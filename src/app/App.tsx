@@ -1,7 +1,8 @@
 import { forRun } from '../core/region';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type DragEvent } from 'react';
-import { ChevronDown, Circle, FilePlus2, FolderOpen, Heart, Hexagon, ImageDown, Maximize, Minus, MousePointer2, PenTool, Printer, QrCode, Redo2, Save, Settings, Shapes, Spline, Square, Star, Tags, Type, Undo2, FileCode2 } from 'lucide-react';
+import { ChevronDown, Circle, FilePlus2, FolderOpen, Heart, Hexagon, ImageDown, Maximize, Minus, MousePointer2, PenTool, Printer, QrCode, Redo2, Save, Settings, Shapes, Spline, Square, Star, Package, Tags, Type, Undo2, FileCode2 } from 'lucide-react';
 import { buildPlan } from '../core/plan';
+import { BoxDialog } from './Box';
 import { findPlotter } from '../core/machines';
 import { preflight, type Issue } from '../core/preflight';
 import { translate } from '../core/geometry';
@@ -83,7 +84,7 @@ export function App() {
           {u.mode === 'design' && !s.doc.objects.length && <div className="empty">
             <h1>{t('Was möchtest du schneiden?', 'What would you like to cut?')}</h1>
             <p>{t('Zieh eine SVG-, DXF- oder Bilddatei hierher oder fang direkt an.', 'Drop an SVG, DXF or image file here, or start right away.')}</p>
-            <div><button type="button" className="primary" onClick={() => pickFiles(IMPORT)}><FolderOpen />{t('Datei öffnen', 'Open file')}</button><button type="button" onClick={async () => { const ids = await run({ type: 'add', objects: [{ type: 'text', text: { text: t('Hallo', 'Hello'), size: 60 } as never }] }); if (ids.length) { await dispatch({ type: 'align', ids, edge: 'center', to: 'media' }); ui.set((x) => ({ focusText: x.focusText + 1 })); } }}><Type />{t('Text schreiben', 'Write text')}</button><button type="button" onClick={() => ui.set({ dialog: 'labels' })}><Tags />{t('Etiketten und Schilder', 'Labels and signs')}</button></div>
+            <div><button type="button" className="primary" onClick={() => pickFiles(IMPORT)}><FolderOpen />{t('Datei öffnen', 'Open file')}</button><button type="button" onClick={async () => { const ids = await run({ type: 'add', objects: [{ type: 'text', text: { text: t('Hallo', 'Hello'), size: 60 } as never }] }); if (ids.length) { await dispatch({ type: 'align', ids, edge: 'center', to: 'media' }); ui.set((x) => ({ focusText: x.focusText + 1 })); } }}><Type />{t('Text schreiben', 'Write text')}</button><button type="button" onClick={() => ui.set({ dialog: 'labels' })}><Tags />{t('Etiketten und Schilder', 'Labels and signs')}</button><button type="button" onClick={() => ui.set({ dialog: 'box' })}><Package />{t('Schachteln', 'Boxes')}</button></div>
           </div>}
           {u.mode === 'cut' && s.doc.job.mirror && <p className="badge">{t('Gespiegelte Ansicht, so schneidet der Plotter', 'Mirrored view, as the cutter cuts it')}</p>}
           <div className="zoom"><IconBtn label={t('Alles zeigen', 'Fit view')} keys="0" onClick={() => ui.set((x) => ({ fit: x.fit + 1 }))}><Maximize /></IconBtn></div>
@@ -97,6 +98,7 @@ export function App() {
       {(u.dialog === 'settings' || u.dialog === 'calibrate') && <SettingsDialog start={u.dialog === 'calibrate' ? 'calibrate' : 'machine'} />}
       {u.dialog === 'qr' && <QrDialog />}
       {u.dialog === 'labels' && <LabelsDialog />}
+      {u.dialog === 'box' && <BoxDialog />}
       {u.dialog && typeof u.dialog === 'object' && 'fill' in u.dialog && <FillDialog project={u.dialog.fill} />}
       {u.dialog && typeof u.dialog === 'object' && 'photo' in u.dialog && <PhotoDialog file={u.dialog.photo} />}
       {u.dialog && typeof u.dialog === 'object' && 'file' in u.dialog && <ImportDialog file={u.dialog.file} />}
@@ -123,7 +125,7 @@ function Header() {
         <hr />
         <button type="button" role="menuitem" onClick={() => pickFiles(IMPORT)}><ImageDown />{t('Motiv importieren', 'Import artwork')}<kbd>{ctrl('I')}</kbd></button>
         <button type="button" role="menuitem" onClick={() => void exp('svg')}><FileCode2 />{t('Als SVG exportieren', 'Export as SVG')}</button>
-        <button type="button" role="menuitem" onClick={() => void exp('gpgl')}><FileCode2 />{t('Schneidedaten exportieren (GPGL)', 'Export cutting data (GPGL)')}</button>
+        <button type="button" role="menuitem" onClick={() => void exp('gpgl')}><FileCode2 />{t('Schneidedaten exportieren', 'Export cutting data')}</button>
         <button type="button" role="menuitem" disabled={!printable} title={printable ? undefined : t('Dafür braucht es eine Ebene mit „Nur drucken“ oder Passermarken', 'This needs a layer set to “Print only” or registration marks')} onClick={() => open('/print')}><Printer />{t('Druckbogen drucken', 'Print the sheet')}</button>
       </Menu>
       <IconBtn label={t('Rückgängig', 'Undo')} keys={ctrl('Z', '+')} disabled={!s.history.undo} onClick={() => void act('undo')}><Undo2 /></IconBtn>

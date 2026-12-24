@@ -1,0 +1,292 @@
+import type { Contour, DesignObject, Doc, JobSetup, Pt } from './types';
+import { boxOfPts, contoursToPath, flatten, polyArea, polyToContour, transformContours, translate } from './geometry';
+import { booleanRings } from './boolean';
+import { shapeContours } from './shapes';
+import { emptyDoc, newId } from './commands';
+
+export type BoxKind = 'tuck' | 'lid' | 'explosion' | 'gable' | 'pillow' | 'polygon' | 'purse';
+export type Window = 'none' | 'circle' | 'heart';
+/** Inside sizes in mm */
+export interface BoxSpec { kind: BoxKind; w: number; d: number; h: number; /** Paper thickness */ paper: number; window?: Window; /** Height of the lid */ lid?: number; /** Corners of a polygon box */ sides?: number; /** Boxes inside each other in an explosion box */ layers?: number }
+type Text = { de: string; en: string };
+interface Kind { id: BoxKind; name: Text; hint: Text; start: { w: number; d: number; h: number }; /** Sizes the person can set */ fields: ('w' | 'd' | 'h' | 'lid' | 'sides' | 'layers')[]; window?: boolean; /** How to put it together */ how: Text }
+export const BOXES: Kind[] = [
+  { id: 'tuck', name: { de: 'Faltschachtel', en: 'Tuck box' }, hint: { de: 'Oben und unten zum Einstecken', en: 'Tucks in at the top and bottom' }, start: { w: 60, d: 35, h: 90 }, fields: ['w', 'd', 'h'], window: true, how: { de: 'Klebe den langen Streifen innen an die letzte Seite. Boden und Deckel steckst du nur ein.', en: 'Glue the long strip inside the last side. Bottom and lid just tuck in.' } },
+  { id: 'lid', name: { de: 'Schachtel mit Deckel', en: 'Box with lid' }, hint: { de: 'Boden und Deckel zum Aufsetzen', en: 'A base and a lid that slips over it' }, start: { w: 90, d: 70, h: 35 }, fields: ['w', 'd', 'h', 'lid'], window: true, how: { de: 'Stell die Seiten auf und klebe die vier Laschen je Teil innen an.', en: 'Raise the sides and glue the four tabs of each part inside.' } },
+  { id: 'gable', name: { de: 'Tragebox', en: 'Gable box' }, hint: { de: 'Mit Dach und Griff zum Verschenken', en: 'With a roof and a handle, for gifts' }, start: { w: 85, d: 45, h: 60 }, fields: ['w', 'd', 'h'], window: true, how: { de: 'Klebe erst den Streifen, dann den Boden. Die Dreiecke am Dach knickst du nach innen.', en: 'Glue the strip first, then the bottom. The triangles of the roof fold inwards.' } },
+  { id: 'purse', name: { de: 'Henkelbox', en: 'Handbag box' }, hint: { de: 'Rund wie eine Handtasche, hält ohne Kleber', en: 'Round like a handbag, holds without glue' }, start: { w: 56, d: 44, h: 60 }, fields: ['w', 'd', 'h'], window: true, how: { de: 'Biege die langen Klappen rund nach oben, eine über die andere, und steck beide Griffe durch die Schlitze.', en: 'Bend the long flaps up and over each other, then push both handles through the slots.' } },
+  { id: 'pillow', name: { de: 'Kissenschachtel', en: 'Pillow box' }, hint: { de: 'Für Schmuck, Gutscheine und Kleines', en: 'For jewellery, vouchers and small things' }, start: { w: 70, d: 25, h: 110 }, fields: ['w', 'd', 'h'], window: true, how: { de: 'Klebe den Streifen flach an und drück dann die runden Enden nach innen.', en: 'Glue the strip down flat, then push the round ends in.' } },
+  { id: 'explosion', name: { de: 'Explosionsbox', en: 'Exploding box' }, hint: { de: 'Klappt auf, sobald der Deckel ab ist', en: 'Falls open when the lid comes off' }, start: { w: 65, d: 65, h: 65 }, fields: ['w', 'h', 'lid', 'layers'], how: { de: 'Klebe nur den Deckel. Kleinere Lagen kommen mittig auf den Boden, der Deckel hält alles zusammen.', en: 'Glue only the lid. Smaller layers go in the middle of the base, the lid holds everything together.' } },
+  { id: 'polygon', name: { de: 'Vieleckschachtel', en: 'Polygon box' }, hint: { de: 'Fünf bis acht Ecken, mit Deckel', en: 'Five to eight corners, with a lid' }, start: { w: 75, d: 75, h: 40 }, fields: ['w', 'h', 'lid', 'sides'], window: true, how: { de: 'Klebe den Streifen zum Ring und dann die Laschen am Boden innen an die Wände.', en: 'Glue the strip into a ring, then the tabs of the floor inside the walls.' } },
+];
+export const findBox = (id: string) => BOXES.find((b) => b.id === id);
+
+/** One piece of paper: closed cut lines and open fold lines */
+export interface Piece { name: Text; cut: Pt[][]; folds: Pt[][]; w: number; h: number }
+
+/** Collects panels. Their union is the outline, so slits and corners take care of themselves. */
+class Net {
+  private polys: Pt[][] = [];
+  private holes: Pt[][] = [];
+  private folds: Pt[][] = [];
+  add(p: Pt[]) { this.polys.push(p); return this; }
+  rect(x: number, y: number, w: number, h: number) { return this.add([[x, y], [x + w, y], [x + w, y + h], [x, y + h]]); }
+  hole(p: Pt[]) { this.holes.push(p); return this; }
+  fold(...p: Pt[]) { this.folds.push(p); return this; }
+  /** A tab outside of the edge a→b of a clockwise panel. `lean`: how far it gets narrower on each side. */
+  tab(a: Pt, b: Pt, depth: number, lean = depth) {
+    const l = Math.hypot(b[0] - a[0], b[1] - a[1]), u = [(b[0] - a[0]) / l, (b[1] - a[1]) / l], s = Math.min(lean, l * 0.4), at = (along: number, out: number): Pt => [a[0] + u[0] * along + u[1] * out, a[1] + u[1] * along - u[0] * out];
+    return this.add([a, at(s, depth), at(l - s, depth), b]).fold(a, b);
+  }
+  piece(name: Text): Piece {
+    // One after the other: together, overlapping panels would cancel out.
+    const [first, ...rest] = this.polys.map((r) => [polyToContour(r, true)]), area = (rings: Pt[][]) => rings.map((r) => polyToContour(r, true));
+    let rings = booleanRings('union', first, rest);
+    if (this.holes.length) rings = booleanRings('subtract', area(rings), this.holes.map((h) => area([h])));
+    rings = rings.filter((r) => Math.abs(polyArea(r)) > 0.5);
+    const b = boxOfPts(rings)!, move = (p: Pt): Pt => [p[0] - b.x, p[1] - b.y];
+    return { name, cut: rings.map((r) => r.map(move)), folds: this.folds.map((f) => f.map(move)), w: b.w, h: b.h };
+  }
+}
+/** Flat arc through a and b, bulging by `rise` to the left of the way from a to b (up when going right) */
+function arc(a: Pt, b: Pt, rise: number, n = 48): Pt[] {
+  const l = Math.hypot(b[0] - a[0], b[1] - a[1]), u = [(b[0] - a[0]) / l, (b[1] - a[1]) / l], s = Math.abs(rise), r = (l * l) / 4 / 2 / s + s / 2, half = Math.asin(Math.min(1, l / 2 / r));
+  return Array.from({ length: n + 1 }, (_, i) => {
+    const q = -half + (2 * half * i) / n, along = l / 2 + r * Math.sin(q), out = Math.sign(rise) * (r * Math.cos(q) - (r - s));
+    return i === 0 ? a : i === n ? b : [a[0] + u[0] * along + u[1] * out, a[1] + u[1] * along - u[0] * out] as Pt;
+  });
+}
+const circle = (x: number, y: number, r: number): Pt[] => Array.from({ length: 48 }, (_, i) => [x + r * Math.cos((i * Math.PI) / 24), y + r * Math.sin((i * Math.PI) / 24)] as Pt);
+/** Rectangle with round corners at the far side of a→b, for flaps that are pushed in */
+function tongue(x: number, y: number, w: number, h: number, up: boolean, r = Math.min(h * 0.7, w / 4)): Pt[] {
+  const s = up ? -1 : 1, q = Array.from({ length: 9 }, (_, i) => (i * Math.PI) / 16);
+  return [[x, y], ...q.map((a): Pt => [x + r - r * Math.cos(a), y + s * (h - r + r * Math.sin(a))]), ...q.slice().reverse().map((a): Pt => [x + w - r + r * Math.cos(a), y + s * (h - r + r * Math.sin(a))]), [x + w, y]];
+}
+/** Outline of a window in the middle of a panel, null if there is no room */
+export function windowAt(kind: Window | undefined, x: number, y: number, w: number, h: number): Pt[] | null {
+  const s = Math.min(w, h) * 0.62;
+  if (!kind || kind === 'none' || s < 8) return null;
+  if (kind === 'circle') return circle(x, y, s / 2);
+  return flatten(transformContours(shapeContours({ kind: 'heart', w: s, h: s * 0.92 }), translate(x, y))[0], 0.05).slice(0, -1);
+}
+/** Glue tabs: easy to hold, but never wider than the walls allow */
+const glue = (...limits: number[]) => Math.max(4, Math.min(12, ...limits));
+
+function tray(name: Text, w: number, d: number, h: number, win?: Window): Piece {
+  const n = new Net(), g = glue(d / 2 - 1, h * 0.9);
+  n.rect(0, 0, w, d).rect(0, -h, w, h).rect(0, d, w, h).rect(-h, 0, h, d).rect(w, 0, h, d);
+  n.fold([0, 0], [w, 0]).fold([0, d], [w, d]).fold([0, 0], [0, d]).fold([w, 0], [w, d]);
+  n.tab([0, 0], [0, -h], g, h / 4).tab([w, -h], [w, 0], g, h / 4).tab([w, d], [w, d + h], g, h / 4).tab([0, d + h], [0, d], g, h / 4);
+  const q = windowAt(win, w / 2, d / 2, w, d);
+  if (q) n.hole(q);
+  return n.piece(name);
+}
+const BASE: Text = { de: 'Boden', en: 'Base' }, LID: Text = { de: 'Deckel', en: 'Lid' }, ONE: Text = { de: 'Schachtel', en: 'Box' };
+/** A lid has to go over the paper of the base on both sides, with a little air. */
+const over = (s: BoxSpec, air = 1) => 2 * s.paper + air;
+
+function tuck({ w, d, h, paper, window }: BoxSpec): Piece {
+  const n = new Net(), a = d - Math.min(0.5, paper), g = glue(d * 0.6), k = Math.min(18, d * 0.7), dust = Math.min(d * 0.75, w / 2 - 1), x = [0, w, w + d, 2 * w + d, 2 * w + d + a];
+  n.rect(0, 0, x[4], h).tab([0, h], [0, 0], g, 4);
+  for (const i of [1, 2, 3]) n.fold([x[i], 0], [x[i], h]);
+  // Lid and bottom hang on the back, the narrow sides get flaps against dust.
+  for (const up of [true, false]) {
+    const y = up ? 0 : h, s = up ? -1 : 1, f = 0.4;
+    n.rect(x[2] + f, up ? -d : h, w - 2 * f, d).fold([x[2], y], [x[3], y]).add(tongue(x[2] + 1, y + s * d, w - 2, k, up)).fold([x[2] + f, y + s * d], [x[3] - f, y + s * d]);
+    for (const [p, q] of [[x[1], x[2]], [x[3], x[4]]]) if (up) n.tab([p, 0], [q, 0], dust, Math.min(4, d / 6)); else n.tab([q, h], [p, h], dust, Math.min(4, d / 6));
+  }
+  n.hole(circle(w / 2, 0, Math.min(9, w / 6)));
+  const q = windowAt(window, w / 2, h / 2, w, h);
+  if (q) n.hole(q);
+  return n.piece(ONE);
+}
+
+/** Roof like a milk carton. The gusset folds flat exactly if its tip lies in the middle of the top edge. */
+const roof = (d: number) => Math.max(d * 0.7, d / 2 + 8);
+function gable({ w, d, h, paper, window }: BoxSpec): Piece {
+  const n = new Net(), a = d - Math.min(0.5, paper), g = glue(d * 0.6), r = roof(d), grip = 30, x = [0, w, w + d, 2 * w + d, 2 * w + d + a];
+  n.rect(0, -r, x[4], r + h).tab([0, h], [0, 0], g, 4).tab([0, 0], [0, -r], g, 6);
+  for (const i of [1, 2, 3]) n.fold([x[i], -r], [x[i], h]);
+  for (const [p, q] of [[x[0], x[1]], [x[1], x[2]], [x[2], x[3]], [x[3], x[4]]]) n.fold([p, 0], [q, 0]);
+  for (const [p, q] of [[x[1], x[2]], [x[3], x[4]]]) { n.fold([p, 0], [(p + q) / 2, -r]).fold([q, 0], [(p + q) / 2, -r]); n.tab([q, h], [p, h], Math.min(d * 0.75, w / 2 - 1), Math.min(4, d / 6)); }
+  for (const [p, depth] of [[x[0], d], [x[2], d * 0.7]]) n.rect(p + 0.4, h, w - 0.8, depth).fold([p, h], [p + w, h]);
+  const hand = Math.min(75, w * 0.55), slot = 18;
+  for (const p of [x[0], x[2]]) {
+    n.add(tongue(p, -r, w, grip, true)).fold([p, -r], [p + w, -r]);
+    const y = -r - grip / 2, m = p + w / 2, e = slot / 2;
+    // Small boxes are closed with a ribbon through a round hole.
+    n.hole(hand < 36 ? circle(m, y, 4) : [...circle(m + hand / 2 - e, y, e).filter(([X]) => X >= m + hand / 2 - e - 1e-6).sort((s, t) => s[1] - t[1]), ...circle(m - hand / 2 + e, y, e).filter(([X]) => X <= m - hand / 2 + e + 1e-6).sort((s, t) => t[1] - s[1])]);
+  }
+  const q = windowAt(window, w / 2, h / 2, w, h);
+  if (q) n.hole(q);
+  return n.piece(ONE);
+}
+
+function pillow({ w, d, h, window }: BoxSpec): Piece {
+  const n = new Net(), b = d / 2;
+  n.rect(0, 0, 2 * w, h).tab([0, h], [0, 0], glue(w / 4), 6).fold([w, 0], [w, h]);
+  for (const x of [0, w]) {
+    n.add(arc([x, 0], [x + w, 0], b)).fold(...arc([x, 0], [x + w, 0], -b));
+    n.add(arc([x + w, h], [x, h], b)).fold(...arc([x + w, h], [x, h], -b));
+  }
+  // Room for a finger on the outer flaps
+  for (const y of [-b, h + b]) n.hole(circle(w / 2, y, Math.min(8, b * 0.7)));
+  const q = windowAt(window, w / 2, h / 2, w, h - 2 * d);
+  if (q) n.hole(q);
+  return n.piece(ONE);
+}
+
+const cubic = (a: Pt, b: Pt, c: Pt, d: Pt, n = 24): Pt[] => Array.from({ length: n }, (_, i) => { const t = (i + 1) / n, u = 1 - t, f = (k: 0 | 1) => u * u * u * a[k] + 3 * u * u * t * b[k] + 3 * u * t * t * c[k] + t * t * t * d[k]; return [f(0), f(1)]; });
+/** Right edge of the handbag seen from the front: from the floor around the belly to the neck. x counts from the middle, y upwards. */
+export function purseEdge(w: number, h: number): Pt[] {
+  const a = w / 2, b = w * 0.695;
+  return [[a, 0], ...cubic([a, 0], [w * 0.625, h * 0.115], [b, h * 0.272], [b, h * 0.458]), ...cubic([b, h * 0.458], [b, h * 0.8], [w * 0.583, h], [w / 3, h])];
+}
+/** Half the width of the handle where it stands on the panel */
+export const purseGrip = (w: number) => Math.min(45, w / 3 - 0.6);
+export const GRIP = 30;
+/** Handle without its hole, from the panel upwards. The shoulders are wider than the slot and hold the box shut. */
+export function purseHandle(half: number, height: number, low = 0): Pt[] {
+  const top = Array.from({ length: 33 }, (_, i): Pt => [half * Math.cos((i * Math.PI) / 32), 10 + (height - 10) * Math.sin((i * Math.PI) / 32)]);
+  return [[half, low], ...top, [-half, low]];
+}
+/** One piece without glue: front and back lean together, the flaps bend around them and lie over each other on top. */
+function purse({ w, d, h, paper, window }: BoxSpec): Piece {
+  const n = new Net().rect(0, 0, w, d), edge = purseEdge(w, h), m = w / 2, half = purseGrip(w), slot = half + 0.9, thick = Math.max(1.6, 2 * paper + 0.8);
+  // The flap runs along the edge of the panel, so its slot sits where that way reaches the middle of the top.
+  const way = edge.slice(1).reduce((s, p, i) => s + Math.hypot(p[0] - edge[i][0], p[1] - edge[i][1]), 0), mid = way + w / 3, end = mid + slot + 5, r = Math.min(8.4, d / 4);
+  const round = Array.from({ length: 9 }, (_, i) => (i * Math.PI) / 16);
+  for (const s of [-1, 1]) {
+    const y = s < 0 ? 0 : d, at = ([px, py]: Pt): Pt => [m + px, y + s * py], up = (p: Pt[], by: number) => p.map(([px, py]): Pt => at([px, py + by]));
+    n.add([...edge.map(at), ...edge.slice().reverse().map(([px, py]) => at([-px, py]))]);
+    n.add(up([[half, -0.5], [half, 2.5], ...purseHandle(half + 1.35, GRIP, 5.8), [-half, 2.5], [-half, -0.5]], h)).hole(up(purseHandle(half - 6, GRIP - 7.5, 4), h));
+    n.fold(at([-half, h]), at([half, h])).fold([0, y], [w, y]);
+    const side = (px: number, py: number): Pt => [m + s * (m + px), py];
+    n.add([side(-0.5, 0), ...round.map((q) => side(end - r + r * Math.sin(q), r - r * Math.cos(q))), ...round.map((q) => side(end - r + r * Math.cos(q), d - r + r * Math.sin(q))), side(-0.5, d)]);
+    n.fold(side(0, 0), side(0, d)).hole([side(mid - slot, d / 2 - thick / 2), side(mid + slot, d / 2 - thick / 2), side(mid + slot, d / 2 + thick / 2), side(mid - slot, d / 2 + thick / 2)]);
+  }
+  const q = windowAt(window, m, d + h * 0.48, w, h * 0.9);
+  if (q) n.hole(q);
+  return n.piece(ONE);
+}
+
+/** Four walls that fall outwards, held only by the lid */
+function cross(name: Text, s: number, h: number): Piece {
+  const n = new Net().rect(0, 0, s, s), r = 0.5;
+  n.add(tongue(r, 0, s - 2 * r, h, true, 3)).add(tongue(r, s, s - 2 * r, h, false, 3));
+  const turn = (p: Pt[]) => p.map(([x, y]): Pt => [y, x]);
+  n.add(turn(tongue(r, 0, s - 2 * r, h, true, 3))).add(turn(tongue(r, s, s - 2 * r, h, false, 3)));
+  return n.fold([0, 0], [s, 0]).fold([0, s], [s, s]).fold([0, 0], [0, s]).fold([s, 0], [s, s]).piece(name);
+}
+
+export const sideOf = (w: number, sides: number) => w * Math.tan(Math.PI / sides);
+/** A strip of walls with the floor hanging on one of them. `w` is measured from side to side. */
+function prism(name: Text, sides: number, w: number, h: number, win?: Window): Piece {
+  const n = new Net(), a = sideOf(w, sides), g = glue(a / 4, h * 0.8), k = Math.floor((sides - 1) / 2), step = (2 * Math.PI) / sides;
+  n.rect(0, 0, a * sides, h).tab([0, h], [0, 0], g, Math.min(4, h / 5));
+  for (let i = 1; i < sides; i++) n.fold([i * a, 0], [i * a, h]);
+  const floor: Pt[] = [[k * a, h], [(k + 1) * a, h]];
+  for (let i = 1; i < sides - 1; i++) { const p = floor[i], q = step * i; floor.push([p[0] + a * Math.cos(q), p[1] + a * Math.sin(q)]); }
+  n.add(floor).fold(floor[0], floor[1]);
+  // Tabs on the floor; with eight corners there is little room between floor and wall.
+  const lean = g / Math.tan(Math.min(Math.PI / 4, step - 0.17));
+  for (let i = 1; i < sides; i++) n.tab(floor[i], floor[(i + 1) % sides], g, lean);
+  const q = windowAt(win, (k + 0.5) * a, h + w / 2, w, w);
+  if (q) n.hole(q);
+  return n.piece(name);
+}
+
+/** Why a size cannot work, in words that help */
+export function checkBox(s: BoxSpec): Text | null {
+  const kind = findBox(s.kind), bad = (de: string, en: string) => ({ de, en });
+  if (!kind) return bad('Diese Schachtel gibt es nicht.', 'There is no such box.');
+  const square = !kind.fields.includes('d'), sizes = square ? [s.w, s.h] : [s.w, s.d, s.h];
+  if (!sizes.every((v) => v >= 15 && v <= 500)) return bad('Jedes Maß muss zwischen 15 und 500 mm liegen.', 'Every size has to be between 15 and 500 mm.');
+  if (!(s.paper >= 0.05 && s.paper <= 2)) return bad('Die Papierstärke muss zwischen 0,05 und 2 mm liegen.', 'The paper thickness has to be between 0.05 and 2 mm.');
+  if (kind.fields.includes('lid') && !(lidOf(s) >= 8 && lidOf(s) <= s.h)) return bad('Der Deckel muss mindestens 8 mm hoch sein und darf nicht höher sein als die Schachtel.', 'The lid has to be at least 8 mm high and not higher than the box.');
+  if (s.kind === 'gable' && s.w < s.d) return bad('Bei der Tragebox darf die Tiefe nicht größer sein als die Breite, sonst stößt das Dach innen an.', 'A gable box must not be deeper than it is wide, or the roof collides inside.');
+  if (s.kind === 'purse' && s.w < 45) return bad('Die Henkelbox muss mindestens 45 mm breit sein, sonst passt kein Finger durch den Griff.', 'A handbag box has to be at least 45 mm wide, or no finger fits through the handle.');
+  if (s.kind === 'purse' && s.d > s.h) return bad('Bei der Henkelbox darf die Tiefe nicht größer sein als die Höhe, sonst treffen sich die Griffe oben nicht.', 'A handbag box must not be deeper than it is high, or the handles do not meet at the top.');
+  if (s.kind === 'pillow' && s.d > s.w / 2) return bad('Eine Kissenschachtel darf höchstens halb so dick wie breit sein, sonst reißt das Papier beim Falten.', 'A pillow box can be at most half as thick as it is wide, or the paper tears when folded.');
+  if (s.kind === 'pillow' && s.h < s.d * 1.5) return bad('Die Kissenschachtel ist zu kurz für ihre Dicke.', 'The pillow box is too short for its thickness.');
+  if (s.kind === 'polygon' && ![5, 6, 7, 8].includes(s.sides ?? 6)) return bad('Möglich sind fünf bis acht Ecken.', 'Five to eight corners are possible.');
+  if (s.kind === 'polygon' && sideOf(s.w, s.sides ?? 6) < 16) return bad('Die Seiten werden zu schmal zum Kleben. Nimm weniger Ecken oder mehr Breite.', 'The sides get too narrow to glue. Use fewer corners or more width.');
+  if (s.kind === 'explosion' && !([1, 2, 3].includes(s.layers ?? 1) && s.w - STEP * ((s.layers ?? 1) - 1) >= 25)) return bad('Für so viele Lagen ist die Box zu klein.', 'The box is too small for that many layers.');
+  return null;
+}
+export const lidOf = (s: BoxSpec) => s.lid ?? Math.max(12, Math.round(s.h * (s.kind === 'explosion' ? 0.3 : 0.5)));
+/** Each layer of an explosion box is this much smaller than the one around it. */
+const STEP = 12;
+export function boxPieces(s: BoxSpec): Piece[] {
+  const wrong = checkBox(s);
+  if (wrong) throw new Error(`${wrong.de} / ${wrong.en}`);
+  const lid = lidOf(s), more = over(s);
+  if (s.kind === 'tuck') return [tuck(s)];
+  if (s.kind === 'gable') return [gable(s)];
+  if (s.kind === 'pillow') return [pillow(s)];
+  if (s.kind === 'purse') return [purse(s)];
+  if (s.kind === 'lid') return [tray(BASE, s.w, s.d, s.h), tray(LID, s.w + more, s.d + more, lid, s.window)];
+  if (s.kind === 'polygon') { const n = s.sides ?? 6; return [prism(BASE, n, s.w, s.h), prism(LID, n, s.w + more, lid, s.window)]; }
+  // Loose walls lean outwards a little, so this lid needs more air.
+  const wide = s.w + over(s, 2), layers = s.layers ?? 1;
+  return [...Array.from({ length: layers }, (_, i) => cross(i ? { de: `Lage ${i + 1}`, en: `Layer ${i + 1}` } : BASE, s.w - STEP * i, s.h - (STEP / 2) * i)), tray(LID, wide, wide, lid)];
+}
+
+/** Papers that hold a fold, with their thickness in mm */
+export const PAPERS = [['paper-medium', 0.2], ['cardstock', 0.3], ['cardstock-heavy', 0.4]] as const;
+
+const EDGE = 4, SPACE = 4;
+const turned = (p: Piece): Piece => { const t = (q: Pt[]) => q.map(([x, y]): Pt => [p.h - y, x]); return { ...p, cut: p.cut.map(t), folds: p.folds.map(t), w: p.h, h: p.w }; };
+/** Turned by any angle. Long pieces often fit a sheet only slanted. */
+function slanted(p: Piece, deg: number): Piece {
+  const c = Math.cos((deg * Math.PI) / 180), s = Math.sin((deg * Math.PI) / 180), t = (q: Pt[]) => q.map(([x, y]): Pt => [x * c - y * s, x * s + y * c]), cut = p.cut.map(t), b = boxOfPts(cut)!, move = (q: Pt[]) => q.map(([x, y]): Pt => [x - b.x, y - b.y]);
+  return { ...p, cut: cut.map(move), folds: p.folds.map(t).map(move), w: b.w, h: b.h };
+}
+export interface Placed { piece: Piece; x: number; y: number }
+/** Puts the pieces on as few sheets as a simple row by row layout can. Returns the first piece that is too large instead. */
+export function layoutPieces(pieces: Piece[], sheet: { w: number; h: number }): Placed[][] | Piece {
+  const W = sheet.w - 2 * EDGE, H = sheet.h - 2 * EDGE, fits = (p: Piece) => p.w <= W + 1e-6 && p.h <= H + 1e-6, out: { rows: { x: number; y: number; h: number }[]; list: Placed[] }[] = [];
+  for (const p of [...pieces].sort((a, b) => b.w * b.h - a.w * a.h)) {
+    let ways = [p, turned(p)].filter(fits);
+    if (!ways.length) {
+      const room = (q: Piece) => Math.min(W - q.w, H - q.h);
+      ways = Array.from({ length: 59 }, (_, i) => slanted(p, (i + 1) * 3)).filter(fits).sort((a, b) => room(b) - room(a)).slice(0, 1);
+    }
+    if (!ways.length) return p;
+    let done = false;
+    for (let i = 0; !done; i++) {
+      out[i] ??= { rows: [], list: [] };
+      const { rows, list } = out[i], bottom = rows.reduce((m, r) => Math.max(m, r.y + r.h + SPACE), 0);
+      for (const q of ways) {
+        const row = rows.find((r) => q.h <= r.h && r.x + q.w <= W) ?? (bottom + q.h <= H ? { x: 0, y: bottom, h: q.h } : null);
+        if (!row) continue;
+        if (!rows.includes(row)) rows.push(row);
+        list.push({ piece: q, x: EDGE + row.x, y: EDGE + row.y });
+        row.x += q.w + SPACE; done = true;
+        break;
+      }
+    }
+  }
+  return out.map((o) => o.list);
+}
+
+export const FOLD_COLOR = '#0077c8';
+const open = (p: Pt[]): Contour => polyToContour(p, false);
+/** Finished projects, one per sheet. `job` carries material, mat and sheet. */
+export function buildBox(spec: BoxSpec, job: JobSetup, title: string, lang: 'de' | 'en' = 'de'): Doc[] {
+  const placed = layoutPieces(boxPieces(spec), job.media);
+  if (!Array.isArray(placed)) throw new Error(`Das Teil „${placed.name.de}“ braucht ${Math.ceil(placed.w + 2 * EDGE)} × ${Math.ceil(placed.h + 2 * EDGE)} mm. Nimm ein größeres Blatt oder kleinere Maße. / the piece “${placed.name.en}” needs ${Math.ceil(placed.w + 2 * EDGE)} × ${Math.ceil(placed.h + 2 * EDGE)} mm, use a larger sheet or smaller sizes`);
+  const base = emptyDoc(title), layer = (id: string, name: string, color: string, action: 'cut' | 'perforate') => ({ id, name, color, action, visible: true, locked: false });
+  return placed.map((sheet, i) => ({
+    ...base, name: placed.length > 1 ? `${title} ${i + 1}/${placed.length}` : title, job,
+    layers: [layer('fold', 'Falzen', FOLD_COLOR, 'perforate'), layer('cut', 'Kontur', '#d6006d', 'cut')],
+    objects: sheet.flatMap(({ piece, x, y }): DesignObject[] => {
+      const groupId = newId('g'), matrix = translate(x, y), name = piece.name[lang];
+      return [{ id: newId('o'), type: 'path', name, layerId: 'cut', groupId, matrix, contours: piece.cut.map((r) => polyToContour(r, true)) },
+        { id: newId('o'), type: 'path', name: `${name} ${lang === 'en' ? 'folds' : 'Falze'}`, layerId: 'fold', groupId, matrix, contours: piece.folds.map(open) }];
+    }),
+  }));
+}
+export const piecePaths = (p: Piece) => ({ cut: contoursToPath(p.cut.map((r) => polyToContour(r, true))), folds: contoursToPath(p.folds.map(open)) });
+/** Short dashes with longer gaps: the card folds along them without falling apart. */
+export const FOLD_DASH = { cut: 1.5, gap: 2.5 };

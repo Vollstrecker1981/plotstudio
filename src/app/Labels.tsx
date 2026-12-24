@@ -7,7 +7,7 @@ import { ui } from './ui';
 import { Dialog, Num } from './controls';
 
 type Topic = Template['group'];
-const Motif = ({ m, name, colour }: { m: Template; name: string; colour: boolean }) => (
+export const Motif = ({ m, name, colour }: { m: Template; name: string; colour: boolean }) => (
   <svg viewBox={`-1 -1 ${m.w + 2} ${m.h + 2}`} aria-hidden="true">
     {m.cut && <path d={m.cut} fill="#fff" fillRule="evenodd" stroke="#d6006d" strokeWidth=".5" />}
     {colour && m.art ? <g dangerouslySetInnerHTML={{ __html: m.art }} /> : <path d={m.ink} fill="#111" fillRule="evenodd" />}

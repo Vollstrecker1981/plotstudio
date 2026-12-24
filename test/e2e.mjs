@@ -289,7 +289,7 @@ try {
   await shot('9-dunkel');
   // Labels: a list of names becomes a printable sheet, and the name on a label can still be changed.
   await page.getByRole('button', { name: 'Startseite', exact: true }).click();
-  await btn('Etiketten und Schilder').click();
+  await page.getByRole('button', { name: /^Etiketten und Schilder/ }).click();
   await page.getByLabel('Texte, einer pro Zeile').fill('Karen\nPaul\nOma Jutta');
   await btn('Weihnachten').click();
   await btn('Schlagzeug').click();
@@ -319,6 +319,25 @@ try {
   await page.getByLabel('Breite der Stege').waitFor();
   await page.getByRole('tab', { name: 'Schneiden' }).click();
   await page.getByText('Alles in Ordnung.').waitFor();
+
+  // A folded box: sizes that cannot work are explained, the rest becomes a project with folds and outline.
+  await page.locator('.tabs-bar button').first().click();
+  await page.getByRole('button', { name: /^Schachteln/ }).click();
+  await page.locator('.box-kinds button', { hasText: 'Tragebox' }).click();
+  await page.getByLabel('Tiefe').fill('120');
+  await page.getByLabel('Tiefe').press('Enter');
+  await page.getByText('darf die Tiefe nicht größer sein').waitFor();
+  assert.equal(await page.getByRole('button', { name: 'Schachtel anlegen' }).isDisabled(), true);
+  await page.getByLabel('Tiefe').fill('45');
+  await page.getByLabel('Tiefe').press('Enter');
+  await page.getByRole('button', { name: 'Herz' }).click();
+  await shot('23-schachteln');
+  await page.getByRole('button', { name: 'Schachtel anlegen' }).click();
+  await page.locator('.layers').getByText('Falzen').waitFor();
+  await page.locator('.layers').getByText('Kontur').waitFor();
+  await page.getByRole('tab', { name: 'Schneiden' }).click();
+  await page.getByText('Alles in Ordnung.').waitFor();
+  await shot('24-schachtel-schneiden');
 
   // Losing the engine must be announced without covering any button. Checked in the smallest window.
   const quiet = [...errors];

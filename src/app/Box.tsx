@@ -1,0 +1,71 @@
+import { useMemo, useState } from 'react';
+import { BOXES, checkBox, findBox, layoutPieces, boxPieces, lidOf, PAPERS, piecePaths, type BoxKind, type BoxSpec, type Placed, type Window } from '../core/boxes';
+import { boxView, viewBox } from '../core/boxview';
+import { MATS, sheetLimit } from '../core/machines';
+import { findMaterial } from '../core/materials';
+import { act, lang, plotter, say, t, toast } from './api';
+import { ui } from './ui';
+import { Dialog, Num } from './controls';
+
+export function BoxDrawing({ spec }: { spec: BoxSpec }) {
+  const f = useMemo(() => boxView(spec), [JSON.stringify(spec)]);
+  return <svg className="box-view" viewBox={viewBox(f)} aria-hidden="true">{f.map((x, i) => <path key={i} d={x.d} className={x.tone} />)}</svg>;
+}
+const specOf = (kind: BoxKind): BoxSpec => ({ kind, ...findBox(kind)!.start, paper: 0.3 });
+/** The paper someone has stays the same, so the choice is remembered. */
+const KEY = 'box.paper', saved = (): { sheet?: string; paper?: string } => { try { return JSON.parse(localStorage.getItem(KEY) ?? '{}'); } catch { return {}; } };
+
+/** Only sheets that some mat of the cutter can carry */
+function sheets() {
+  const m = plotter(), all: [string, number, number][] = [['A4', 210, 297], ['A3', 297, 420], ...m.mats.map((k): [string, number, number] => [MATS[k].name, MATS[k].w, MATS[k].h])];
+  return all.filter(([, w, h]) => m.mats.some((k) => { const s = sheetLimit(k, m); return w <= s.w + 0.01 && h <= s.h + 0.01; }));
+}
+
+export function BoxDialog() {
+  const list = useMemo(sheets, []), [spec, setSpec] = useState(() => specOf('tuck')), [sheet, setSheet] = useState(() => list.find((x) => x[0] === saved().sheet) ?? list[0]), [paper, setPaper] = useState<typeof PAPERS[number]>(() => PAPERS.find((p) => p[0] === saved().paper) ?? PAPERS[1]), [busy, setBusy] = useState(false);
+  const kind = findBox(spec.kind)!, full = { ...spec, d: kind.fields.includes('d') ? spec.d : spec.w, paper: paper[1] }, wrong = checkBox(full), key = JSON.stringify(full);
+  const placed = useMemo((): Placed[][] | string => {
+    if (wrong) return '';
+    const r = layoutPieces(boxPieces(full), { w: sheet[1], h: sheet[2] });
+    if (Array.isArray(r)) return r;
+    const size = `${Math.ceil(r.w + 8)} × ${Math.ceil(r.h + 8)} mm`;
+    return t(`Das Teil „${r.name.de}“ braucht ein Blatt von ${size}. Nimm ein größeres Blatt oder kleinere Maße.`, `The piece “${r.name.en}” needs a sheet of ${size}. Use a larger sheet or smaller sizes.`);
+  }, [key, sheet]);
+  const problem = wrong ? say(wrong) : typeof placed === 'string' ? placed : '', set = (p: Partial<BoxSpec>) => setSpec({ ...spec, ...p }), close = () => ui.set({ dialog: null });
+  const names = { w: spec.kind === 'explosion' ? t('Seitenlänge', 'Side length') : t('Breite', 'Width'), d: spec.kind === 'pillow' ? t('Dicke', 'Thickness') : t('Tiefe', 'Depth'), h: spec.kind === 'pillow' ? t('Länge', 'Length') : t('Höhe', 'Height'), lid: t('Höhe des Deckels', 'Lid height') };
+  const remember = (s: typeof sheet, p: typeof paper) => { setSheet(s); setPaper(p); try { localStorage.setItem(KEY, JSON.stringify({ sheet: s[0], paper: p[0] })); } catch { /* only not remembered */ } };
+  const create = async () => {
+    setBusy(true);
+    const r = await act<{ sheets: number }>('box', { box: full, sheet: { w: sheet[1], h: sheet[2] }, material: paper[0], title: say(kind.name) });
+    setBusy(false);
+    if (!r) return;
+    ui.set({ dialog: null, home: false, mode: 'design' });
+    if (r.sheets > 1) toast(t(`${r.sheets} Bögen, jeder in einem eigenen Tab`, `${r.sheets} sheets, each in a tab of its own`));
+  };
+  const pick = (label: string, options: [string, string][], value: string, on: (v: string) => void) => <div className="field stack"><span>{label}</span><div className="chips" role="group" aria-label={label}>{options.map(([k, n]) => <button type="button" key={k} className={k === value ? 'on' : ''} aria-pressed={k === value} onClick={() => on(k)}>{n}</button>)}</div></div>;
+  return (
+    <Dialog tone="wide" title={t('Schachteln', 'Boxes')} onClose={close} actions={<>
+      <p className="note">{problem ? '' : say(kind.how)}</p>
+      <button type="button" onClick={close}>{t('Abbrechen', 'Cancel')}</button>
+      <button type="button" className="primary" disabled={!!problem || busy} onClick={() => void create()}>{t('Schachtel anlegen', 'Create box')}</button></>}>
+      <div className="box-kinds" role="group" aria-label={t('Art der Schachtel', 'Kind of box')}>{BOXES.map((b) => <button type="button" key={b.id} aria-pressed={b.id === spec.kind} title={say(b.hint)} onClick={() => setSpec({ ...specOf(b.id), window: b.window ? spec.window : undefined })}><BoxDrawing spec={specOf(b.id)} /><span>{say(b.name)}</span></button>)}</div>
+      <div className="box">
+        <div className="box-form">
+          <div className="row2">{(['w', 'd', 'h', 'lid'] as const).filter((k) => kind.fields.includes(k)).map((k) => <Num key={spec.kind + k} label={names[k]} value={k === 'lid' ? lidOf(spec) : spec[k]} min={k === 'lid' ? 8 : 15} max={500} onChange={(v) => set({ [k]: v })} />)}</div>
+          <p className="note">{spec.kind === 'purse' ? t('Maße am Boden, nach oben läuft die Box zusammen.', 'Sizes at the bottom, the box closes towards the top.') : spec.kind === 'pillow' ? t('Die Dicke gilt in der Mitte, zum Rand wird es flacher.', 'The thickness is that of the middle, it gets flatter towards the edges.') : t('Innenmaße, so groß darf der Inhalt sein.', 'Inside sizes, this is how large the contents may be.')}</p>
+          {kind.fields.includes('sides') && pick(t('Ecken', 'Corners'), ['5', '6', '7', '8'].map((n) => [n, n]), String(spec.sides ?? 6), (v) => set({ sides: Number(v) }))}
+          {kind.fields.includes('layers') && pick(t('Lagen ineinander', 'Layers inside each other'), ['1', '2', '3'].map((n) => [n, n]), String(spec.layers ?? 1), (v) => set({ layers: Number(v) }))}
+          {kind.window && pick(t('Fenster', 'Window'), [['none', t('Keins', 'None')], ['circle', t('Rund', 'Round')], ['heart', t('Herz', 'Heart')]], spec.window ?? 'none', (v) => set({ window: v as Window }))}
+          {pick(t('Blatt', 'Sheet'), list.map((s) => [s[0], s[0]]), sheet[0], (v) => remember(list.find((s) => s[0] === v)!, paper))}
+          <label className="field stack"><span>{t('Papier', 'Paper')}</span><select value={paper[0]} onChange={(e) => remember(sheet, PAPERS.find((p) => p[0] === e.target.value)!)}>{PAPERS.map(([id]) => <option key={id} value={id}>{findMaterial(id).name[lang()]}</option>)}</select></label>
+        </div>
+        <div className="box-stage">
+          {problem ? <p className="note warn" role="alert">{problem}</p> : <>
+            <BoxDrawing spec={full} />
+            <div className="box-sheets">{(placed as Placed[][]).map((s, i) => <svg key={i} viewBox={`-1 -1 ${sheet[1] + 2} ${sheet[2] + 2}`} role="img" aria-label={t(`Bogen ${i + 1}`, `Sheet ${i + 1}`)}><rect width={sheet[1]} height={sheet[2]} />{s.map(({ piece, x, y }, n) => { const p = piecePaths(piece); return <g key={n} transform={`translate(${x} ${y})`}><path d={p.cut} className="cut" /><path d={p.folds} className="fold" /></g>; })}</svg>)}</div>
+            <p className="key"><span className="cut">{t('Schneiden', 'Cut')}</span><span className="fold">{t('Falzen', 'Fold')}</span></p></>}
+        </div>
+      </div>
+    </Dialog>
+  );
+}

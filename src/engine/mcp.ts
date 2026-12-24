@@ -12,6 +12,7 @@ import { applyCommand, objectBox, selectionBox, type Command } from '../core/com
 import { rotateAbout, scaleAbout, translate, mul, parsePath, boxOfContours, IDENTITY } from '../core/geometry';
 import { findMaterial, MATERIALS } from '../core/materials';
 import { layerSettings } from '../core/plan';
+import { BOXES, findBox, PAPERS, type BoxKind } from '../core/boxes';
 import { MAT_KINDS, matSize } from '../core/machines';
 import { nameTexts, TEMPLATES, TOPICS, type Template } from '../core/labels';
 import { exportSvg } from '../core/svg-export';
@@ -281,6 +282,15 @@ export function createMcpServer(engine: Engine): McpServer {
     if (!motifs === !project) throw new Error('Pass either motifs or project');
     const r = engine.createLabels(project ? { project, textId, names: names.flatMap((n, i) => Array<string>(counts?.[i] ?? 1).fill(n)), title } : { items: names.map((name, i) => ({ name, template: motifs![i % motifs!.length], line2, count: counts?.[i] })), size, title, colour });
     return text({ ok: true, ...r, id: engine.tab, open: engine.tabs, texts: project ? nameTexts(engine.doc).slice(0, 20) : undefined });
+  });
+
+  tool('create_box', `A folded paper box to glue and fill, with cut lines and perforated folds. Opens one new project per sheet. Sizes are inside sizes in mm. Kinds: ${BOXES.map((b) => `${b.id} (${b.name.en}: ${b.hint.en}; uses ${b.fields.join(', ')}${b.window ? ', window' : ''}; e.g. ${b.start.w} × ${b.start.d} × ${b.start.h})`).join('; ')}. The gable box may not be deeper than wide, the pillow box at most half as thick (d) as wide.`, {
+    kind: z.enum(BOXES.map((b) => b.id) as [BoxKind, ...BoxKind[]]), w: z.number().min(15).max(500), d: z.number().min(15).max(500).optional().describe('Depth; same as w where the kind has none'), h: z.number().min(15).max(500), lid: z.number().min(8).optional().describe('Height of the lid'),
+    window: z.enum(['none', 'circle', 'heart']).default('none'), sides: z.number().int().min(5).max(8).optional(), layers: z.number().int().min(1).max(3).optional().describe('Boxes inside each other, explosion only'),
+    sheet: z.object({ w: z.number().positive(), h: z.number().positive() }).default({ w: 210, h: 297 }).describe('Paper size in mm, default A4'), material: z.enum(PAPERS.map((p) => p[0]) as ['paper-medium', ...typeof PAPERS[number][0][]]).default('cardstock'), title: z.string().max(180).default('Box'),
+  }, ({ sheet, material, title, ...b }) => {
+    const r = engine.createBox({ box: { ...b, d: b.d ?? b.w, paper: PAPERS.find((p) => p[0] === material)![1] }, sheet, material, title });
+    return text({ ok: true, ...r, id: engine.tab, open: engine.tabs, assembly: findBox(b.kind)!.how.en });
   });
 
   tool('project_file', 'Save the design as a .plotstudio project, export it as .svg, or open a .plotstudio project. Existing files are only replaced with overwrite=true.', { action: z.enum(['save', 'export_svg', 'open']), path: z.string(), overwrite: z.boolean().optional() }, ({ action, path, overwrite }) => {

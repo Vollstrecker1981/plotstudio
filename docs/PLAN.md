@@ -48,17 +48,20 @@ Ein kleiner Dienst auf dem eigenen Rechner besitzt das Dokument und die Maschine
 - [x] Folienreste auf einem Foto der Matte erkennen
 - [x] Aufkleber mit Schnittlinie und gespiegelter Druck für Sublimation
 - [ ] Foto direkt vom Handy an PlotStudio schicken
-- [ ] Breiten der Plus- und Pro-Modelle, Werkzeughalter 2
+- [x] Weitere Modelle von Cameo 3 bis 5 und Portrait 3 und 4 (0.6)
+- [ ] Weitere Modelle an echten Maschinen erproben, Werkzeughalter 2
 - [ ] PDF-Import
 
 **Übersicht geht vor Umfang**
 - [x] Startseite mit den letzten Projekten und Vorschaubildern
 - [x] Rechtsklick-Menü, das nur zeigt, was zur Auswahl passt
 - [x] Mehrere Projekte in Tabs, jedes von selbst gespeichert
-- [x] Schilder mit Namen: Motive oder eigenes Projekt mit einer Namensliste füllen (0.4)
+- [x] Etiketten und Schilder: Motive oder eigenes Projekt mit einer Liste füllen (0.4)
 - [x] Stege für Schablonenschrift (0.4)
 - [x] Verbindungswarnungen, die keine Schalter verdecken (0.4)
 - [x] 94 Motive nach Themen, auch für Gläser und Töpfe, mit Menge je Schild, jedes in Farbe und Schwarz-Weiß (0.5)
+- [x] Schachteln nach Maß, sieben Arten (0.6)
+- [ ] Schachteln an echtem Karton falten und kleben
 - [ ] Einzelne Innenlinien eines Motivs vom Schnitt ausnehmen
 
 **Später**

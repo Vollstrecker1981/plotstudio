@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   AlignCenterHorizontal, AlignCenterVertical, AlignEndHorizontal, AlignEndVertical, AlignStartHorizontal, AlignStartVertical, AlignHorizontalSpaceAround, AlignVerticalSpaceAround,
   Combine, Copy, Eye, EyeOff, FlipHorizontal2, FlipVertical2, Grid3x3, Group, Lock, LockOpen, PackageOpen, Plus, Split, SquaresExclude, SquaresIntersect, SquaresSubtract, SquareDashedBottom, Trash2, Ungroup, Blocks, Focus, TextAlignStart, TextAlignCenter, TextAlignEnd,
@@ -61,13 +61,18 @@ function Sheet() {
     </section>
   );
 }
-export function SheetSize() {
+/** Size of the loaded material. `children` share its row. */
+export function SheetSize({ children }: { children?: ReactNode }) {
   const { job } = app.use().doc!, set = (w: number, h: number) => void dispatch({ type: 'job', patch: { media: { w, h } } });
   const mine = plotter(), widest = Math.max(mine.feed, ...mine.mats.map((m) => MATS[m].w));
-  const presets = [['A4', 210, 297], ['A4 ↔', 297, 210], ...mine.mats.map((m) => [MATS[m].name, MATS[m].w, MATS[m].h] as const)].filter(([, w]) => (w as number) <= widest) as [string, number, number][];
+  const presets = [['A4', 210, 297], [t('A4 quer', 'A4 landscape'), 297, 210], ...mine.mats.map((m) => [MATS[m].name, MATS[m].w, MATS[m].h] as const)].filter(([, w]) => (w as number) <= widest) as [string, number, number][];
+  const at = presets.findIndex(([, w, h]) => Math.abs(job.media.w - w) < 0.05 && Math.abs(job.media.h - h) < 0.05), [own, setOwn] = useState(false), free = own || at < 0;
   return <>
-    <div className="row2"><Num label={t('Breite', 'Width')} value={job.media.w} min={10} max={widest} onChange={(v) => set(v, job.media.h)} /><Num label={t('Länge', 'Length')} value={job.media.h} min={10} max={3000} onChange={(v) => set(job.media.w, v)} /></div>
-    <div className="chips">{presets.map(([n, w, h]) => <button type="button" key={n} className={job.media.w === w && job.media.h === h ? 'on' : ''} onClick={() => set(w, h)}>{n}</button>)}</div>
+    <div className="row2">
+      <label className="field stack"><span>{t('Größe', 'Size')}</span><select value={free ? -1 : at} onChange={(e) => { const p = presets[Number(e.target.value)]; setOwn(!p); if (p) set(p[1], p[2]); }}>{presets.map(([n], i) => <option key={n} value={i}>{n}</option>)}<option value={-1}>{t('Eigene Größe', 'Custom size')}</option></select></label>
+      {children}
+    </div>
+    {free && <div className="row2"><Num label={t('Breite', 'Width')} value={job.media.w} min={10} max={widest} onChange={(v) => set(v, job.media.h)} /><Num label={t('Länge', 'Length')} value={job.media.h} min={10} max={3000} onChange={(v) => set(job.media.w, v)} /></div>}
   </>;
 }
 

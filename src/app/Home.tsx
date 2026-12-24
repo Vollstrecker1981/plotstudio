@@ -1,7 +1,11 @@
-import { useEffect, useState, type MouseEvent } from 'react';
+import { useEffect, useMemo, useState, type MouseEvent } from 'react';
 import { CopyPlus, Ellipsis, FilePlus2, FolderOpen, Pencil, Save, Search, Tags, Trash2 } from 'lucide-react';
 import type { Doc } from '../core/types';
 import type { ProjectInfo } from '../engine/library';
+import { boxPieces, piecePaths, type BoxSpec } from '../core/boxes';
+import { findTemplate, type LabelItem } from '../core/labels';
+import { BoxDrawing } from './Box';
+import { Motif } from './Labels';
 import { act, app, lang, t } from './api';
 import { newProject, saveProject, ui } from './ui';
 import { Dialog, Popup, Rename } from './controls';
@@ -12,6 +16,26 @@ const day = (ms: number) => {
   if (days === 1) return t('Gestern', 'Yesterday');
   return at.toLocaleDateString(lang(), { day: 'numeric', month: 'long', ...(at.getFullYear() === now.getFullYear() ? {} : { year: 'numeric' }) });
 };
+
+const SHOWN: LabelItem[] = [{ template: 'etikett-kirsche', name: 'Kirsche' }, { template: 'katze', name: 'Minka' }, { template: 'hund', name: 'Bello' }];
+const SHOWN_BOX: BoxSpec = { kind: 'gable', w: 85, d: 45, h: 60, paper: 0.3, window: 'heart' };
+/** The two helpers that build a whole project, each shown lying on the cutting mat */
+function Makers() {
+  const [names, setNames] = useState<string[]>([]), net = useMemo(() => { const [p] = boxPieces(SHOWN_BOX); return { ...piecePaths(p), w: p.w, h: p.h }; }, []);
+  useEffect(() => { void act<string[]>('labels.names', { items: SHOWN }).then((r) => { if (r) setNames(r); }); }, []);
+  return (
+    <div className="makers">
+      <button type="button" onClick={() => ui.set({ dialog: 'labels' })}>
+        <span className="on-mat">{SHOWN.map((i, n) => <Motif key={i.template} m={findTemplate(i.template)!} name={names[n] ?? ''} colour />)}</span>
+        <b>{t('Etiketten und Schilder', 'Labels and signs')}</b><small>{t('Für Geschenke, Gläser, Pflanzen und mehr', 'For gifts, jars, plants and more')}</small>
+      </button>
+      <button type="button" onClick={() => ui.set({ dialog: 'box' })}>
+        <span className="on-mat"><svg viewBox={`-2 -2 ${net.w + 4} ${net.h + 4}`} className="net" aria-hidden="true"><path d={net.cut} className="cut" /><path d={net.folds} className="fold" /></svg><BoxDrawing spec={SHOWN_BOX} /></span>
+        <b>{t('Schachteln', 'Boxes')}</b><small>{t('In jeder Größe, zum Falten und Kleben', 'In any size, to fold and glue')}</small>
+      </button>
+    </div>
+  );
+}
 
 export function Home({ onOpen }: { onOpen: () => void }) {
   const { tabs, revision } = app.use();
@@ -29,8 +53,8 @@ export function Home({ onOpen }: { onOpen: () => void }) {
         <div className="home-start">
           <button type="button" className="primary" onClick={() => void newProject()}><FilePlus2 />{t('Neues Projekt', 'New project')}</button>
           <button type="button" onClick={onOpen}><FolderOpen />{t('Datei öffnen', 'Open file')}</button>
-          <button type="button" onClick={() => ui.set({ dialog: 'labels' })}><Tags />{t('Etiketten und Schilder', 'Labels and signs')}</button>
         </div>
+        <Makers />
         {list && list.length > 0 && <>
           <header><h2>{t('Deine Projekte', 'Your projects')}</h2>{list.length > 8 && <label className="find"><Search /><input type="search" aria-label={t('Projekt suchen', 'Search projects')} placeholder={t('Suchen', 'Search')} value={find} onChange={(e) => setFind(e.target.value)} /></label>}</header>
           {!shown.length && <p className="note">{t(`Kein Projekt heißt so ähnlich wie „${find.trim()}“.`, `No project is called anything like “${find.trim()}”.`)}</p>}

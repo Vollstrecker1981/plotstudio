@@ -5,13 +5,15 @@ import { EventEmitter } from 'node:events';
 import { join } from 'node:path';
 import jpeg from 'jpeg-js';
 import { PNG } from 'pngjs';
-import type { Doc, Pt } from '../core/types';
+import type { Doc, MatKind, Pt } from '../core/types';
+import { findMaterial } from '../core/materials';
 import { applyCommand, emptyDoc, newId, CommandError, type Command, type NewObject } from '../core/commands';
 import { boxOfContours, mul, translate, unionBox } from '../core/geometry';
 import { buildPlan, buildTestPlan, regSize, shiftPlan, type Printer, type TestCell, type TestKind } from '../core/plan';
 import { forRun, region, runLayers, within } from '../core/region';
+import { buildBox, FOLD_DASH, type BoxSpec } from '../core/boxes';
 import { planToGpgl } from '../core/gpgl';
-import { findPlotter, matSize, PLOTTERS, reach } from '../core/machines';
+import { findPlotter, matSize, PLOTTERS, reach, sheetLimit } from '../core/machines';
 import { preflight } from '../core/preflight';
 import type { Material } from '../core/materials';
 import { importSvg, type ImportResult } from '../core/svg-import';
@@ -86,6 +88,23 @@ export class Engine extends EventEmitter {
   readonly machine: Machine;
   private saveTimer?: NodeJS.Timeout;
   get plotter() { return findPlotter(this.config.plotter); }
+  /** The parts of a folded box, one project per sheet. The mat follows from the sheet. */
+  createBox(q: { box: BoxSpec; sheet: { w: number; h: number }; material?: string; title: string }) {
+    const { mat: now } = this.doc.job, all = this.plotter.mats, holds = (m: MatKind) => { const s = sheetLimit(m, this.plotter); return q.sheet.w <= s.w + 0.01 && q.sheet.h <= s.h + 0.01; };
+    const mat = [now, ...all].find((m) => m !== 'none' && all.includes(m) && holds(m));
+    if (!mat) throw new CommandError(`Dieses Blatt passt auf keine Matte der ${this.plotter.name} / this sheet does not fit any mat of the ${this.plotter.name}`);
+    const job = { ...emptyDoc().job, materialId: findMaterial(q.material ?? 'cardstock', this.config.custom).id, mat, media: { w: q.sheet.w, h: q.sheet.h }, perforation: FOLD_DASH };
+    let docs: Doc[];
+    try { docs = buildBox(q.box, job, String(q.title).slice(0, 180), this.config.lang ?? 'de'); } catch (e) { throw new CommandError((e as Error).message); }
+    return { sheets: this.openSheets(docs), mat };
+  }
+  /** Opens one tab per sheet and shows the first one */
+  private openSheets(docs: Doc[]) {
+    const tabs = docs.map((d) => tabOf({ ...d, layers: d.layers.map((l) => ({ ...l, name: this.word(l.name) })) }));
+    for (const x of tabs) this.activate(x);
+    if (tabs.length > 1) this.activate(tabs[0]);
+    return tabs.length;
+  }
   private answer: ((ok: boolean) => void) | null = null;
 
   constructor(opts: { machine?: Machine; restore?: boolean } = {}) {
@@ -237,10 +256,7 @@ export class Engine extends EventEmitter {
       } else docs = buildLabels((q.items ?? []).slice(0, MAX_NAMES), q.size ?? 50, layout, { ...this.doc.job, mat: this.doc.job.mat === 'none' ? this.plotter.mats[0] : this.doc.job.mat }, title, q.colour ? paintMotif : undefined);
     } catch (e) { throw new CommandError((e as Error).message); }
     if (docs.length > MAX_SHEETS) throw new CommandError(`Das wären ${docs.length} Bögen. Teile die Liste auf oder mach die Stücke kleiner. / that would be ${docs.length} sheets, split the list or use smaller labels`);
-    const tabs = docs.map((d) => tabOf({ ...d, layers: d.layers.map((l) => ({ ...l, name: this.word(l.name) })) }));
-    for (const x of tabs) this.activate(x);
-    if (tabs.length > 1) this.activate(tabs[0]);
-    return { sheets: docs.length, labels: q.project ? q.names!.length : countLabels(q.items!) };
+    return { sheets: this.openSheets(docs), labels: q.project ? q.names!.length : countLabels(q.items!) };
   }
   /** Outlines of the names for the preview */
   labelNames(items: LabelItem[]) { return items.slice(0, MAX_NAMES).map((i) => namePath(i, this.fonts.layout)); }

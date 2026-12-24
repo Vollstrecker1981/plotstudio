@@ -265,6 +265,16 @@ describe('server and MCP', () => {
     ws.on('error', () => res(false));
   });
 
+  it('an assistant creates boxes, one tab per sheet, and learns why a size fails', async () => {
+    const before = engine.tabs.length, r = await ok('create_box', { kind: 'explosion', w: 65, h: 65, title: 'Gift' });
+    expect(r.sheets).toBe(2); expect(engine.tabs.length).toBe(before + 1); /* the empty tab is used up */ expect(r.assembly).toContain('lid');
+    expect(engine.doc.job.media).toEqual({ w: 210, h: 297 }); expect(engine.doc.layers.map((l) => l.action)).toEqual(['perforate', 'cut']);
+    const bad = await call('create_box', { kind: 'gable', w: 40, d: 90, h: 60 });
+    expect(bad.isError).toBe(true); expect(bad.content[0].text).toContain('deeper');
+    expect((await call('create_box', { kind: 'lid', w: 300, d: 300, h: 80 })).content[0].text).toContain('larger sheet');
+    fresh();
+  });
+
   it('rejects foreign hosts and origins, and path traversal', async () => {
     for (const h of [{ host: 'evil.example' }, { host: '127.0.0.1.evil.example' }, { origin: 'https://evil.example' }, { origin: 'null' }] as Record<string, string>[]) {
       expect((await http('/', h)).status).toBe(403);

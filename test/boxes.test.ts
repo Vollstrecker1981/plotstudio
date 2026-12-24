@@ -1,0 +1,101 @@
+import { describe, expect, it } from 'vitest';
+import { BOXES, boxPieces, buildBox, checkBox, FOLD_DASH, layoutPieces, lidOf, PAPERS, sideOf, type BoxSpec, type Piece } from '../src/core/boxes';
+import { boxView } from '../src/core/boxview';
+import { emptyDoc } from '../src/core/commands';
+import { boxOfPts, insideRings, polyArea } from '../src/core/geometry';
+import { buildPlan } from '../src/core/plan';
+import { preflight } from '../src/core/preflight';
+import { findMaterial } from '../src/core/materials';
+import type { Pt } from '../src/core/types';
+
+const job = { ...emptyDoc().job, materialId: 'cardstock', media: { w: 210, h: 297 }, mat: '12x12' as const, perforation: FOLD_DASH };
+const start = (k: typeof BOXES[number]): BoxSpec => ({ kind: k.id, ...k.start, paper: 0.3 });
+const len = (f: Pt[]) => f.slice(1).reduce((s, p, i) => s + Math.hypot(p[0] - f[i][0], p[1] - f[i][1]), 0);
+/** A fold has to run inside the paper from end to end. */
+const onPaper = (p: Piece) => p.folds.every((f) => { const m = Math.floor(f.length / 2), a = f[m - 1], b = f[m]; return [0.02, 0.5, 0.98].every((t) => insideRings(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, p.cut)); });
+/** Largest outline first */
+const outer = (p: Piece) => p.cut.map((r) => Math.abs(polyArea(r))).sort((a, b) => b - a);
+
+describe('box templates', () => {
+  const variants: [string, BoxSpec][] = BOXES.flatMap((k) => [
+    [k.id, start(k)], [`${k.id} with heart`, { ...start(k), window: 'heart' as const }], [`${k.id} large`, { ...start(k), w: k.start.w * 2, d: k.start.d * 2, h: k.start.h * 2 }],
+    [`${k.id} flat`, { ...start(k), h: k.id === 'pillow' || k.id === 'purse' ? 45 : 16 }],
+    ...(k.id === 'polygon' ? [5, 6, 7, 8].map((sides): [string, BoxSpec] => [`${sides} corners`, { ...start(k), sides }]) : []),
+    ...(k.id === 'explosion' ? [2, 3].map((layers): [string, BoxSpec] => [`${layers} layers`, { ...start(k), layers }]) : []),
+  ]);
+  it.each(variants)('%s: each piece hangs together and folds on paper', (_, s) => {
+    expect(checkBox(s)).toBeNull();
+    for (const p of boxPieces(s)) {
+      // One outline. Everything else is a window, a handle or nothing.
+      const [big, ...rest] = outer(p), sum = p.cut.reduce((a, r) => a + polyArea(r), 0);
+      expect(Math.abs(sum)).toBeCloseTo(big - rest.reduce((a, v) => a + v, 0), 3);
+      expect(p.folds.length).toBeGreaterThan(2);
+      expect(onPaper(p)).toBe(true);
+      const b = boxOfPts(p.cut)!;
+      expect([b.x, b.y, b.w, b.h].map((v) => +v.toFixed(3))).toEqual([0, 0, +p.w.toFixed(3), +p.h.toFixed(3)]);
+    }
+  });
+  it('the lid is larger than the base by its paper and some air', () => {
+    for (const kind of ['lid', 'polygon', 'explosion'] as const) {
+      const s = start(BOXES.find((b) => b.id === kind)!), [base, lid] = boxPieces(s);
+      const longest = (p: Piece) => Math.max(...p.folds.map(len));
+      if (kind === 'polygon') expect(sideOf(s.w + 1.6, 6) - sideOf(s.w, 6)).toBeGreaterThan(0.6);
+      else { expect(longest(lid) - longest(base)).toBeGreaterThan(1.5); expect(longest(lid) - longest(base)).toBeLessThan(3.1); }
+    }
+  });
+  it('the walls of a ring are as long as the floor around', () => {
+    for (const sides of [5, 6, 7, 8]) {
+      const p = boxPieces({ kind: 'polygon', w: 80, d: 80, h: 40, paper: 0.3, sides })[0], a = sideOf(80, sides);
+      expect(p.folds.filter((f) => Math.abs(len(f) - a) < 1e-6).length).toBeGreaterThanOrEqual(sides);
+    }
+  });
+  it('the roof of the gable box folds in: its slanted lines reach the middle of the ridge', () => {
+    const p = boxPieces(start(BOXES.find((b) => b.id === 'gable')!))[0], slanted = p.folds.filter((f) => Math.abs(f[0][0] - f[1][0]) > 1 && Math.abs(f[0][1] - f[1][1]) > 1);
+    expect(slanted).toHaveLength(4);
+    expect(Math.max(...slanted.map(len)) - Math.min(...slanted.map(len))).toBeLessThan(0.3); // the last side is a paper narrower
+  });
+  it('refuses what cannot be folded and says why', () => {
+    const g = start(BOXES.find((b) => b.id === 'gable')!), p = start(BOXES.find((b) => b.id === 'pillow')!);
+    expect(checkBox({ ...g, d: g.w + 10 })?.de).toContain('Tiefe');
+    expect(checkBox({ ...p, d: p.w })?.de).toContain('halb so dick');
+    expect(checkBox({ ...g, w: 5 })?.de).toContain('15');
+    expect(checkBox({ kind: 'lid', w: 80, d: 60, h: 30, paper: 0.3, lid: 60 })?.de).toContain('Deckel');
+    expect(checkBox({ kind: 'polygon', w: 30, d: 30, h: 30, paper: 0.3, sides: 8 })?.de).toContain('schmal');
+    expect(checkBox({ kind: 'explosion', w: 40, d: 40, h: 40, paper: 0.3, layers: 3 })?.de).toContain('Lagen');
+    expect(checkBox({ kind: 'purse', w: 60, d: 70, h: 60, paper: 0.3 })?.de).toContain('Griffe');
+    expect(() => boxPieces({ ...g, w: NaN })).toThrow();
+  });
+  it('the lid follows the height until it is set', () => { expect(lidOf({ kind: 'lid', w: 1, d: 1, h: 60, paper: 0.3 })).toBe(30); expect(lidOf({ kind: 'lid', w: 1, d: 1, h: 60, paper: 0.3, lid: 20 })).toBe(20); });
+});
+
+describe('box projects', () => {
+  it('every start size fits A4 sheets without overlaps and passes the check', () => {
+    for (const k of BOXES) {
+      const placed = layoutPieces(boxPieces(start(k)), job.media);
+      expect(Array.isArray(placed), k.id).toBe(true);
+      for (const sheet of placed as Exclude<typeof placed, Piece>) sheet.forEach((a, i) => {
+        expect(a.x + a.piece.w).toBeLessThanOrEqual(job.media.w); expect(a.y + a.piece.h).toBeLessThanOrEqual(job.media.h);
+        for (const b of sheet.slice(i + 1)) expect(a.x + a.piece.w < b.x || b.x + b.piece.w < a.x || a.y + a.piece.h < b.y || b.y + b.piece.h < a.y).toBe(true);
+      });
+      for (const doc of buildBox(start(k), job, 'Box')) expect(preflight(doc).filter((i) => i.level !== 'info'), k.id).toEqual([]);
+    }
+  });
+  it('the handbag needs no glue: its slots meet over the middle and hold the handles', () => {
+    const p = boxPieces(start(BOXES.find((b) => b.id === 'purse')!))[0], size = (r: Pt[]) => boxOfPts([r])!, slots = p.cut.map(size).filter((b) => b.h < 3), handle = Math.max(...p.folds.filter((f) => f[0][1] < 40).map(len));
+    expect(slots).toHaveLength(2);
+    expect(slots[0].w).toBeGreaterThan(handle); expect(slots[0].w).toBeLessThan(handle + 2.7);
+    // Too long for A4 straight, so it lies slanted.
+    expect(p.w).toBeGreaterThan(280); expect(p.h).toBeGreaterThan(202);
+    const placed = layoutPieces([p], job.media) as { piece: Piece }[][];
+    expect(placed[0][0].piece.w).toBeLessThan(203); expect(onPaper(placed[0][0].piece)).toBe(true);
+    expect(placed[0][0].piece.folds.map(len)[0]).toBeCloseTo(len(p.folds[0]), 6);
+  });
+  it('folds are dashed and come before the outline', () => {
+    const [doc] = buildBox(start(BOXES[0]), job, 'Box'), plan = buildPlan(doc);
+    expect(plan.steps.map((p) => p.layerId)).toEqual(['fold', 'cut']);
+    expect(plan.steps[0].paths.length).toBeGreaterThan(50);
+  });
+  it('names the piece and the sheet it needs when it is too large', () => { expect(() => buildBox({ kind: 'lid', w: 200, d: 200, h: 80, paper: 0.3 }, job, 'Box')).toThrow(/Boden.*368 × 368 mm/); });
+  it('papers are known materials', () => { for (const [id] of PAPERS) expect(findMaterial(id).id).toBe(id); });
+  it('draws every box without broken numbers', () => { for (const k of BOXES) for (const window of ['none', 'circle', 'heart'] as const) expect(boxView({ ...start(k), window }).map((f) => f.d).join('')).not.toMatch(/NaN|Infinity/); });
+});
