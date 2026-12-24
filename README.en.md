@@ -26,4 +26,6 @@ npm start
 
 USB access needs `packaging/70-plotstudio.rules` in `/etc/udev/rules.d/` (the `.deb` installs it). MCP: `claude mcp add --transport http plotstudio http://127.0.0.1:4747/mcp`.
 
+PlotStudio is free. If it helps you, you can [buy me a coffee](https://buymeacoffee.com/plotstudio). ☕
+
 License: GPL-3.0-or-later. Not affiliated with Silhouette America.

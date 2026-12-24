@@ -83,4 +83,6 @@ Ziel ist die **Cameo 4**. Cameo 4 Plus/Pro, Cameo 5 (Plus) und Portrait 3/4 spre
 - [Recherche: Was eine gute Plottersoftware ausmacht](docs/RECHERCHE.md)
 - [Plan, Aufbau und Fahrplan](docs/PLAN.md)
 
+PlotStudio ist kostenlos. Wenn es dir hilft, freue ich mich über einen [Kaffee](https://buymeacoffee.com/plotstudio). ☕
+
 Lizenz: GPL-3.0-or-later. Mitgelieferte Schriften: SIL OFL (siehe `assets/fonts`). Das Maschinenprotokoll ist dank der Notizen des Projekts [inkscape-silhouette](https://github.com/fablabnbg/inkscape-silhouette) bekannt. PlotStudio ist unabhängig und steht in keiner Verbindung zu Silhouette America.
