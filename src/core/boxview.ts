@@ -47,6 +47,35 @@ export function boxView(s: BoxSpec): Face[] {
     const q = windowAt(s.window, 0, h * 0.48, w, h * 0.9);
     if (q) out.push({ d: path(q.map(([x, y]) => face([x, h * 0.96 - y]))), tone: 'hole' });
   }
+  if (s.kind === 'drawer') {
+    const pull = d * 0.45, q = windowAt(s.window, w / 2, d / 2, w, d), b = Math.min(9, w / 6, h / 2);
+    prism(out, rect(0, 0, w, d), 0, h, 'top');
+    if (q) out.push({ d: path(q.map(([x, y]) => [x, y, h])), tone: 'hole' });
+    prism(out, rect(2, d, w - 4, pull), 0, h - 2, 'inside');
+    out.push({ d: path(Array.from({ length: 17 }, (_, i): P3 => [w / 2 - b * Math.cos((i * Math.PI) / 16), d + pull, h - 2 - b * Math.sin((i * Math.PI) / 16)])), tone: 'inside' });
+  }
+  if (s.kind === 'round') {
+    const l = lidOf(s), up = h + w * 0.22, can = (r: number, z: number, tall: number, top: Face['tone']) => {
+      const at = (i: number, v: number): P3 => [r * Math.cos((i * Math.PI) / 32), r * Math.sin((i * Math.PI) / 32), v], half = Array.from({ length: 33 }, (_, i) => i - 8);
+      out.push({ d: path([...half.map((i) => at(i, z)), ...half.slice().reverse().map((i) => at(i, z + tall))]), tone: 'front' }, { d: path(Array.from({ length: 64 }, (_, i) => at(i, z + tall))), tone: top });
+    };
+    can(w / 2, 0, h, 'inside'); can(w / 2 + 1, up, l, 'top'); onTop(0, 0, w * 0.85, w * 0.85, up + l);
+  }
+  if (s.kind === 'house') {
+    const z = h + w / 2, q = windowAt(s.window, w / 2, h * 0.45, w, h);
+    out.push({ d: path([[w, 0, 0], [w, d, 0], [w, d, h], [w, 0, h]]), tone: 'side' }, { d: path([[w, 0, h], [w, d, h], [w / 2, d, z], [w / 2, 0, z]]), tone: 'top' }, { d: path([[0, d, 0], [w, d, 0], [w, d, h], [w / 2, d, z], [0, d, h]]), tone: 'front' });
+    if (q) out.push({ d: path(q.map(([x, y]) => [x, d, h - y])), tone: 'hole' });
+  }
+  if (s.kind === 'pyramid') {
+    const l = Math.hypot(h, w / 2), q = windowAt(s.window, 0, l * 0.3, w * 0.75, l * 0.5), tip: P3 = [w / 2, w / 2, h];
+    out.push({ d: path([[w, 0, 0], [w, w, 0], tip]), tone: 'side' }, { d: path([[0, w, 0], [w, w, 0], tip]), tone: 'front' });
+    if (q) out.push({ d: path(q.map(([x, y]) => { const v = (l * 0.6 - y) / l; return [w / 2 + x, w - (v * w) / 2, v * h]; })), tone: 'hole' });
+  }
+  if (s.kind === 'basket') {
+    prism(out, rect(0, 0, w, d), 0, h, 'inside');
+    const b = Math.min(18, d * 0.4) / 2, arch = (y: number) => Array.from({ length: 33 }, (_, i): P3 => [w / 2 - (w / 2) * Math.cos((i * Math.PI) / 32), y, h + (w / 2) * Math.sin((i * Math.PI) / 32)]);
+    out.push({ d: path([...arch(d / 2 - b).slice(0, 25), ...arch(d / 2 + b).slice(0, 25).reverse()]), tone: 'inside' }, { d: path([...arch(d / 2 - b).slice(8), ...arch(d / 2 + b).slice(8).reverse()]), tone: 'top' });
+  }
   if (s.kind === 'pillow') {
     // Lies flat, its length runs away from the viewer.
     const b = d / 2, u = Array.from({ length: 25 }, (_, i) => i / 24), edge = (y: number, back: boolean, up: number): P3[] => u.map((t) => { const c = 4 * b * t * (1 - t); return [t * w, back ? y + c : y - c, up * c]; });

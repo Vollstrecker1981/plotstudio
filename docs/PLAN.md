@@ -60,7 +60,7 @@ Ein kleiner Dienst auf dem eigenen Rechner besitzt das Dokument und die Maschine
 - [x] Stege für Schablonenschrift (0.4)
 - [x] Verbindungswarnungen, die keine Schalter verdecken (0.4)
 - [x] 94 Motive nach Themen, auch für Gläser und Töpfe, mit Menge je Schild, jedes in Farbe und Schwarz-Weiß (0.5)
-- [x] Schachteln nach Maß, sieben Arten (0.6)
+- [x] Schachteln nach Maß, zwölf Arten (0.6)
 - [ ] Schachteln an echtem Karton falten und kleben
 - [ ] Einzelne Innenlinien eines Motivs vom Schnitt ausnehmen
 

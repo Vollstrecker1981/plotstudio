@@ -286,7 +286,7 @@ export function createMcpServer(engine: Engine): McpServer {
 
   tool('create_box', `A folded paper box to glue and fill, with cut lines and perforated folds. Opens one new project per sheet. Sizes are inside sizes in mm. Kinds: ${BOXES.map((b) => `${b.id} (${b.name.en}: ${b.hint.en}; uses ${b.fields.join(', ')}${b.window ? ', window' : ''}; e.g. ${b.start.w} × ${b.start.d} × ${b.start.h})`).join('; ')}. The gable box may not be deeper than wide, the pillow box at most half as thick (d) as wide.`, {
     kind: z.enum(BOXES.map((b) => b.id) as [BoxKind, ...BoxKind[]]), w: z.number().min(15).max(500), d: z.number().min(15).max(500).optional().describe('Depth; same as w where the kind has none'), h: z.number().min(15).max(500), lid: z.number().min(8).optional().describe('Height of the lid'),
-    window: z.enum(['none', 'circle', 'heart']).default('none'), sides: z.number().int().min(5).max(8).optional(), layers: z.number().int().min(1).max(3).optional().describe('Boxes inside each other, explosion only'),
+    window: z.enum(['none', 'rect', 'circle', 'heart']).default('none'), sides: z.number().int().min(5).max(8).optional(), layers: z.number().int().min(1).max(3).optional().describe('Boxes inside each other, explosion only'),
     sheet: z.object({ w: z.number().positive(), h: z.number().positive() }).default({ w: 210, h: 297 }).describe('Paper size in mm, default A4'), material: z.enum(PAPERS.map((p) => p[0]) as ['paper-medium', ...typeof PAPERS[number][0][]]).default('cardstock'), title: z.string().max(180).default('Box'),
   }, ({ sheet, material, title, ...b }) => {
     const r = engine.createBox({ box: { ...b, d: b.d ?? b.w, paper: PAPERS.find((p) => p[0] === material)![1] }, sheet, material, title });

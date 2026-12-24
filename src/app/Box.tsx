@@ -32,7 +32,7 @@ export function BoxDialog() {
     return t(`Das Teil „${r.name.de}“ braucht ein Blatt von ${size}. Nimm ein größeres Blatt oder kleinere Maße.`, `The piece “${r.name.en}” needs a sheet of ${size}. Use a larger sheet or smaller sizes.`);
   }, [key, sheet]);
   const problem = wrong ? say(wrong) : typeof placed === 'string' ? placed : '', set = (p: Partial<BoxSpec>) => setSpec({ ...spec, ...p }), close = () => ui.set({ dialog: null });
-  const names = { w: spec.kind === 'explosion' ? t('Seitenlänge', 'Side length') : t('Breite', 'Width'), d: spec.kind === 'pillow' ? t('Dicke', 'Thickness') : t('Tiefe', 'Depth'), h: spec.kind === 'pillow' ? t('Länge', 'Length') : t('Höhe', 'Height'), lid: t('Höhe des Deckels', 'Lid height') };
+  const names = { w: spec.kind === 'round' ? t('Durchmesser', 'Diameter') : spec.kind === 'explosion' ? t('Seitenlänge', 'Side length') : t('Breite', 'Width'), d: spec.kind === 'pillow' ? t('Dicke', 'Thickness') : t('Tiefe', 'Depth'), h: spec.kind === 'pillow' ? t('Länge', 'Length') : t('Höhe', 'Height'), lid: t('Höhe des Deckels', 'Lid height') };
   const remember = (s: typeof sheet, p: typeof paper) => { setSheet(s); setPaper(p); try { localStorage.setItem(KEY, JSON.stringify({ sheet: s[0], paper: p[0] })); } catch { /* only not remembered */ } };
   const create = async () => {
     setBusy(true);
@@ -52,10 +52,10 @@ export function BoxDialog() {
       <div className="box">
         <div className="box-form">
           <div className="row2">{(['w', 'd', 'h', 'lid'] as const).filter((k) => kind.fields.includes(k)).map((k) => <Num key={spec.kind + k} label={names[k]} value={k === 'lid' ? lidOf(spec) : spec[k]} min={k === 'lid' ? 8 : 15} max={500} onChange={(v) => set({ [k]: v })} />)}</div>
-          <p className="note">{spec.kind === 'purse' ? t('Maße am Boden, nach oben läuft die Box zusammen.', 'Sizes at the bottom, the box closes towards the top.') : spec.kind === 'pillow' ? t('Die Dicke gilt in der Mitte, zum Rand wird es flacher.', 'The thickness is that of the middle, it gets flatter towards the edges.') : t('Innenmaße, so groß darf der Inhalt sein.', 'Inside sizes, this is how large the contents may be.')}</p>
+          <p className="note">{spec.kind === 'purse' || spec.kind === 'pyramid' ? t('Maße am Boden, nach oben läuft die Box zusammen.', 'Sizes at the bottom, the box closes towards the top.') : spec.kind === 'pillow' ? t('Die Dicke gilt in der Mitte, zum Rand wird es flacher.', 'The thickness is that of the middle, it gets flatter towards the edges.') : t('Innenmaße, so groß darf der Inhalt sein.', 'Inside sizes, this is how large the contents may be.')}</p>
           {kind.fields.includes('sides') && pick(t('Ecken', 'Corners'), ['5', '6', '7', '8'].map((n) => [n, n]), String(spec.sides ?? 6), (v) => set({ sides: Number(v) }))}
           {kind.fields.includes('layers') && pick(t('Lagen ineinander', 'Layers inside each other'), ['1', '2', '3'].map((n) => [n, n]), String(spec.layers ?? 1), (v) => set({ layers: Number(v) }))}
-          {kind.window && pick(t('Fenster', 'Window'), [['none', t('Keins', 'None')], ['circle', t('Rund', 'Round')], ['heart', t('Herz', 'Heart')]], spec.window ?? 'none', (v) => set({ window: v as Window }))}
+          {kind.window && pick(t('Fenster', 'Window'), [['none', t('Keins', 'None')], ['rect', t('Eckig', 'Square')], ['circle', t('Rund', 'Round')], ['heart', t('Herz', 'Heart')]], spec.window ?? 'none', (v) => set({ window: v as Window }))}
           {pick(t('Blatt', 'Sheet'), list.map((s) => [s[0], s[0]]), sheet[0], (v) => remember(list.find((s) => s[0] === v)!, paper))}
           <label className="field stack"><span>{t('Papier', 'Paper')}</span><select value={paper[0]} onChange={(e) => remember(sheet, PAPERS.find((p) => p[0] === e.target.value)!)}>{PAPERS.map(([id]) => <option key={id} value={id}>{findMaterial(id).name[lang()]}</option>)}</select></label>
         </div>

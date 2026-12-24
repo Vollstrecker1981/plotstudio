@@ -18,8 +18,8 @@ const outer = (p: Piece) => p.cut.map((r) => Math.abs(polyArea(r))).sort((a, b) 
 
 describe('box templates', () => {
   const variants: [string, BoxSpec][] = BOXES.flatMap((k) => [
-    [k.id, start(k)], [`${k.id} with heart`, { ...start(k), window: 'heart' as const }], [`${k.id} large`, { ...start(k), w: k.start.w * 2, d: k.start.d * 2, h: k.start.h * 2 }],
-    [`${k.id} flat`, { ...start(k), h: k.id === 'pillow' || k.id === 'purse' ? 45 : 16 }],
+    [k.id, start(k)], [`${k.id} with heart`, { ...start(k), window: 'heart' as const }], [`${k.id} with square window`, { ...start(k), window: 'rect' as const }], [`${k.id} large`, { ...start(k), w: k.start.w * 2, d: k.start.d * 2, h: k.start.h * 2 }],
+    [`${k.id} flat`, { ...start(k), h: k.id === 'pyramid' ? 40 : k.id === 'pillow' || k.id === 'purse' ? 45 : 16 }],
     ...(k.id === 'polygon' ? [5, 6, 7, 8].map((sides): [string, BoxSpec] => [`${sides} corners`, { ...start(k), sides }]) : []),
     ...(k.id === 'explosion' ? [2, 3].map((layers): [string, BoxSpec] => [`${layers} layers`, { ...start(k), layers }]) : []),
   ]);
@@ -29,7 +29,7 @@ describe('box templates', () => {
       // One outline. Everything else is a window, a handle or nothing.
       const [big, ...rest] = outer(p), sum = p.cut.reduce((a, r) => a + polyArea(r), 0);
       expect(Math.abs(sum)).toBeCloseTo(big - rest.reduce((a, v) => a + v, 0), 3);
-      expect(p.folds.length).toBeGreaterThan(2);
+      if (!/Scheibe|Henkel/.test(p.name.de)) expect(p.folds.length).toBeGreaterThan(0);
       expect(onPaper(p)).toBe(true);
       const b = boxOfPts(p.cut)!;
       expect([b.x, b.y, b.w, b.h].map((v) => +v.toFixed(3))).toEqual([0, 0, +p.w.toFixed(3), +p.h.toFixed(3)]);
@@ -54,6 +54,17 @@ describe('box templates', () => {
     expect(slanted).toHaveLength(4);
     expect(Math.max(...slanted.map(len)) - Math.min(...slanted.map(len))).toBeLessThan(0.3); // the last side is a paper narrower
   });
+  it('wall and disc of the round box match, and the lid goes over the base', () => {
+    const s = start(BOXES.find((b) => b.id === 'round')!), [wall, disc, top, lid] = boxPieces(s), ring = (p: Piece) => len(p.folds.find((f) => Math.abs(f[0][1] - f[1][1]) < 1e-6)!);
+    expect(ring(wall)).toBeCloseTo(Math.PI * s.w, 6); expect(disc.w).toBeCloseTo(s.w + 0.6, 1);
+    expect(ring(top) / Math.PI).toBeGreaterThan(disc.w + 1); expect(lid.w).toBeGreaterThan(disc.w);
+  });
+  it('the drawer slides in its sleeve, the roof of the house meets at the ridge', () => {
+    const d = start(BOXES.find((b) => b.id === 'drawer')!), [sleeve, drawer] = boxPieces(d);
+    expect(sleeve.h).toBeCloseTo(d.d, 6); expect(drawer.w).toBeCloseTo(d.w + 2 * d.h, 6);
+    const p = boxPieces(start(BOXES.find((b) => b.id === 'house')!))[0], slope = p.folds.filter((f) => Math.abs(f[0][0] - f[1][0]) > 1 && Math.abs(f[0][1] - f[1][1]) > 1);
+    expect(slope).toHaveLength(4); for (const f of slope) expect(len(f)).toBeCloseTo(55 / Math.SQRT2, 6);
+  });
   it('refuses what cannot be folded and says why', () => {
     const g = start(BOXES.find((b) => b.id === 'gable')!), p = start(BOXES.find((b) => b.id === 'pillow')!);
     expect(checkBox({ ...g, d: g.w + 10 })?.de).toContain('Tiefe');
@@ -62,6 +73,7 @@ describe('box templates', () => {
     expect(checkBox({ kind: 'lid', w: 80, d: 60, h: 30, paper: 0.3, lid: 60 })?.de).toContain('Deckel');
     expect(checkBox({ kind: 'polygon', w: 30, d: 30, h: 30, paper: 0.3, sides: 8 })?.de).toContain('schmal');
     expect(checkBox({ kind: 'explosion', w: 40, d: 40, h: 40, paper: 0.3, layers: 3 })?.de).toContain('Lagen');
+    expect(checkBox({ kind: 'pyramid', w: 60, d: 60, h: 20, paper: 0.3 })?.de).toContain('höher');
     expect(checkBox({ kind: 'purse', w: 60, d: 70, h: 60, paper: 0.3 })?.de).toContain('Griffe');
     expect(() => boxPieces({ ...g, w: NaN })).toThrow();
   });
@@ -97,5 +109,5 @@ describe('box projects', () => {
   });
   it('names the piece and the sheet it needs when it is too large', () => { expect(() => buildBox({ kind: 'lid', w: 200, d: 200, h: 80, paper: 0.3 }, job, 'Box')).toThrow(/Boden.*368 × 368 mm/); });
   it('papers are known materials', () => { for (const [id] of PAPERS) expect(findMaterial(id).id).toBe(id); });
-  it('draws every box without broken numbers', () => { for (const k of BOXES) for (const window of ['none', 'circle', 'heart'] as const) expect(boxView({ ...start(k), window }).map((f) => f.d).join('')).not.toMatch(/NaN|Infinity/); });
+  it('draws every box without broken numbers', () => { for (const k of BOXES) for (const window of ['none', 'rect', 'circle', 'heart'] as const) expect(boxView({ ...start(k), window }).map((f) => f.d).join('')).not.toMatch(/NaN|Infinity/); });
 });
