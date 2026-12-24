@@ -6,7 +6,7 @@
 
 - Start page with previews, several projects in tabs, each with its own undo history and saved automatically
 - Text with every installed font (script letters are welded automatically), shapes, pen tool, node editing, booleans, offsets, true shape nesting
-- Folded boxes in any size: tuck box, box with lid, gable box, handbag box, pillow box, exploding box, polygon box, drawer box, round box, little house, pyramid and basket, laid out with cut and fold lines
+- Folded boxes in any size: tuck box, box with lid, gable box, handbag box, pillow box, exploding box, polygon box, drawer box, round box, little house, pyramid, basket, card wallet and bow box, laid out with cut and fold lines
 - Labels and signs: type a list, pick from 94 motifs, among them labels for jars, bottles and plant pots, in colour or black and white, and get a sheet to print and cut, or fill a project of your own from a list. Stencil bridges for lettering at the flick of a switch
 - Printed stickers and sublimation with registration marks, QR codes, recutting single parts, position correction, Bluetooth
 - Leftover pieces: find them in a photo of the mat or draw the scrap on the mat and PlotStudio places the design on it; multi-colour vinyl cut one colour at a time with matching alignment crosses

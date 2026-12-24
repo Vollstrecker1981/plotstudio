@@ -1,5 +1,5 @@
 import type { Pt } from './types';
-import { GRIP, lidOf, purseEdge, purseGrip, purseHandle, sideOf, windowAt, type BoxSpec } from './boxes';
+import { bowEdge, bowSize, CARD_FLAP, GRIP, lidOf, purseEdge, purseGrip, purseHandle, sideOf, windowAt, type BoxSpec } from './boxes';
 
 /** The finished box, seen from above at an angle. Drawn from the real sizes, back to front. */
 export interface Face { d: string; tone: 'top' | 'front' | 'side' | 'inside' | 'hole' }
@@ -75,6 +75,19 @@ export function boxView(s: BoxSpec): Face[] {
     prism(out, rect(0, 0, w, d), 0, h, 'inside');
     const b = Math.min(18, d * 0.4) / 2, arch = (y: number) => Array.from({ length: 33 }, (_, i): P3 => [w / 2 - (w / 2) * Math.cos((i * Math.PI) / 32), y, h + (w / 2) * Math.sin((i * Math.PI) / 32)]);
     out.push({ d: path([...arch(d / 2 - b).slice(0, 25), ...arch(d / 2 + b).slice(0, 25).reverse()]), tone: 'inside' }, { d: path([...arch(d / 2 - b).slice(8), ...arch(d / 2 + b).slice(8).reverse()]), tone: 'top' });
+  }
+  if (s.kind === 'card') {
+    // Lies on its back, the closed front faces up.
+    prism(out, rect(0, 0, w, h), 0, d, 'top');
+    const on = (p: Pt[]) => path(p.map(([x, y]) => [x, y, d])), k = Math.min(12, h * 0.2), tw = Math.min(40, w * 0.45), y = h * CARD_FLAP;
+    out.push({ d: on([[0, h * 0.3], [w, h * 0.3], [w, h], [0, h]]), tone: 'side' });
+    out.push({ d: on([[0, 0], [w, 0], [w, y], [(w + tw) / 2, y], [(w + tw) / 2 - k * 0.6, y + k], [(w - tw) / 2 + k * 0.6, y + k], [(w - tw) / 2, y], [0, y]]), tone: 'front' });
+  }
+  if (s.kind === 'bow') {
+    const { tall, knot } = bowSize(w), m = d / 2;
+    prism(out, rect(0, 0, w, d), 0, h, 'top'); front(0, h);
+    out.push({ d: path(bowEdge(w).map(([x, z]) => [w / 2 + x, m, h + z])), tone: 'front' });
+    out.push({ d: path([[-1, 0.25], [1, 0.25], [1, 0.65], [-1, 0.65]].map(([x, z]) => [w / 2 + (x * knot) / 2, m, h + z * tall])), tone: 'side' });
   }
   if (s.kind === 'pillow') {
     // Lies flat, its length runs away from the viewer.
