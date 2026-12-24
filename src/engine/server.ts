@@ -6,6 +6,7 @@ import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/
 import { isInitializeRequest } from '@modelcontextprotocol/sdk/types.js';
 import { WebSocketServer, type WebSocket } from 'ws';
 import type { Command } from '../core/commands';
+import type { LabelItem } from '../core/labels';
 import type { Material } from '../core/materials';
 import { exportSvg } from '../core/svg-export';
 import type { Config, CutRequest, Engine, ImportOptions } from './engine';
@@ -129,6 +130,8 @@ export async function startServer(engine: Engine, wanted = DEFAULT_PORT): Promis
       case 'project.copy': return engine.copyProject((p as { id: string }).id, (p as { name: string }).name);
       case 'project.rename': return engine.renameProject((p as { id: string }).id, String((p as { name: string }).name));
       case 'project.delete': return engine.deleteProject((p as { id: string }).id);
+      case 'labels': return engine.createLabels(p as Parameters<Engine['createLabels']>[0]);
+      case 'labels.names': return engine.labelNames((p as { items: LabelItem[] }).items);
       case 'import': { const { name, data, options } = p as { name: string; data: string; options?: ImportOptions }; return engine.importFile(name, Buffer.from(data, 'base64'), options); }
       case 'export': return (p as { format: string }).format === 'gpgl' ? engine.gpgl() : exportSvg(engine.doc);
       case 'cut': { const { kind, at, layer, ids } = p as { kind: CutRequest['kind']; at?: [number, number]; layer?: string; ids?: string[] }; return engine.cut(kind, at, layer, ids); }

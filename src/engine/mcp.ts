@@ -12,6 +12,7 @@ import { applyCommand, objectBox, selectionBox, type Command } from '../core/com
 import { rotateAbout, scaleAbout, translate, mul, parsePath, boxOfContours, IDENTITY } from '../core/geometry';
 import { findMaterial, MATERIALS } from '../core/materials';
 import { MATS, layerSettings } from '../core/plan';
+import { nameTexts, TEMPLATES } from '../core/labels';
 import { exportSvg } from '../core/svg-export';
 import type { Engine } from './engine';
 import { previewPng } from './render';
@@ -56,7 +57,7 @@ export function createMcpServer(engine: Engine): McpServer {
   };
   /** Project this assistant last looked at. Without it, a change of tab would send its work into the wrong project. */
   let seen: string | null = null;
-  const FREE = new Set(['machine_status', 'control_job', 'list_materials', 'list_fonts', 'projects']), OPENS = new Set(['projects', 'project_file']);
+  const FREE = new Set(['machine_status', 'control_job', 'list_materials', 'list_fonts', 'projects', 'create_labels']), OPENS = new Set(['projects', 'project_file', 'create_labels']);
   type Schema = z.ZodRawShape;
   const tool = <S extends Schema>(name: string, description: string, input: S, fn: (a: z.infer<z.ZodObject<S>>) => CallToolResult | Promise<CallToolResult>, hints: { readOnlyHint?: boolean; destructiveHint?: boolean } = {}) => {
     const cb = async (a: unknown): Promise<CallToolResult> => {
@@ -121,7 +122,7 @@ export function createMcpServer(engine: Engine): McpServer {
 
   tool('add_text', 'Add editable text. Letters are welded by default so script fonts cut in one piece. bend curves the line (degrees, positive = arch).', {
     text: z.string().min(1).max(2000), font: z.string().optional().describe('Default Pacifico'), size: z.number().positive().max(1000).optional().describe('Font size (em) in mm, default 25'),
-    letterSpacing: z.number().optional(), align: z.enum(['left', 'center', 'right']).optional(), bend: z.number().min(-350).max(350).optional(), weld: z.boolean().optional(),
+    letterSpacing: z.number().optional(), align: z.enum(['left', 'center', 'right']).optional(), bend: z.number().min(-350).max(350).optional(), weld: z.boolean().optional(), bridge: z.number().min(0).max(20).optional().describe('Width in mm of stencil bridges, so that the inside of a, e or o does not fall out when the letters are cut out of a sheet; 0 = none'),
     x: z.number().optional(), y: z.number().optional(), layer: z.string().optional(),
   }, async ({ x, y, layer, font, ...t }) => {
     await engine.fonts.ready;
@@ -196,7 +197,7 @@ export function createMcpServer(engine: Engine): McpServer {
     return text({ ok: true, objects: show(l) });
   });
 
-  tool('edit_text', 'Change wording, font or layout of a text object.', { id: z.string(), text: z.string().optional(), font: z.string().optional(), size: z.number().positive().optional(), letterSpacing: z.number().optional(), lineHeight: z.number().positive().optional(), align: z.enum(['left', 'center', 'right']).optional(), bend: z.number().min(-350).max(350).optional(), weld: z.boolean().optional() },
+  tool('edit_text', 'Change wording, font or layout of a text object.', { id: z.string(), text: z.string().optional(), font: z.string().optional(), size: z.number().positive().optional(), letterSpacing: z.number().optional(), lineHeight: z.number().positive().optional(), align: z.enum(['left', 'center', 'right']).optional(), bend: z.number().min(-350).max(350).optional(), weld: z.boolean().optional(), bridge: z.number().min(0).max(20).optional().describe('Width in mm of stencil bridges, so that the inside of a, e or o does not fall out when the letters are cut out of a sheet; 0 = none') },
     ({ id, ...patch }) => { engine.dispatch({ type: 'text', id, patch: defined(patch) }); return text({ ok: true, object: show([id])[0] }); });
 
   tool('delete_objects', 'Delete objects (can be undone).', { ids }, ({ ids: l }) => run({ type: 'delete', ids: expand(l) }), { destructiveHint: true });
@@ -269,6 +270,16 @@ export function createMcpServer(engine: Engine): McpServer {
     if (action === 'open') { if (!id) throw new Error('id is missing, see list'); engine.openProject(id); }
     if (action === 'new') engine.newDoc(name);
     return text(action === 'list' ? { active: engine.tab, open: engine.tabs.map((x) => x.id), projects: engine.projects().slice(0, 100).map((p) => ({ ...p, updated: new Date(p.updated).toISOString() })) } : { ok: true, id: engine.tab, name: engine.doc.name });
+  });
+
+  tool('create_labels', `Labels with names, for example gift tags: a new project with registration marks opens, one label per name. Printed motifs are pure black and white. Either name a motif per label, or pass project to use any project of the person as the template: one of its texts is replaced by each name. Motifs: ${TEMPLATES.map((x) => `${x.id} (${x.name.en}${x.group === 'xmas' ? ', Christmas' : x.group === 'vinyl' ? ', cut from vinyl' : ''})`).join(', ')}. Names stay editable with edit_text.`, {
+    names: z.array(z.string().min(1).max(60)).min(1).max(300), motifs: z.array(z.string()).min(1).optional().describe('Given to the names in turn; with as many motifs as names each name gets its own'),
+    size: z.number().min(15).max(280).default(50).describe('Longest side in mm, only for motifs'), project: z.string().optional().describe('Project id from projects'), textId: z.string().optional().describe('Text to replace, default the largest one'), title: z.string().max(180).default('Namensschilder'),
+  }, async ({ names, motifs, size, project, textId, title }) => {
+    await engine.fonts.ready;
+    if (!motifs === !project) throw new Error('Pass either motifs or project');
+    const r = engine.createLabels(project ? { project, textId, names, title } : { items: names.map((name, i) => ({ name, template: motifs![i % motifs!.length] })), size, title });
+    return text({ ok: true, ...r, id: engine.tab, open: engine.tabs, texts: project ? nameTexts(engine.doc).slice(0, 20) : undefined });
   });
 
   tool('project_file', 'Save the design as a .plotstudio project, export it as .svg, or open a .plotstudio project. Existing files are only replaced with overwrite=true.', { action: z.enum(['save', 'export_svg', 'open']), path: z.string(), overwrite: z.boolean().optional() }, ({ action, path, overwrite }) => {

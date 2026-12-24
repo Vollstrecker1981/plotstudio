@@ -55,6 +55,9 @@ Ein kleiner Dienst auf dem eigenen Rechner besitzt das Dokument und die Maschine
 - [x] Startseite mit den letzten Projekten und Vorschaubildern
 - [x] Rechtsklick-Menü, das nur zeigt, was zur Auswahl passt
 - [x] Mehrere Projekte in Tabs, jedes von selbst gespeichert
+- [x] Schilder mit Namen: Motive oder eigenes Projekt mit einer Namensliste füllen (0.4)
+- [x] Stege für Schablonenschrift (0.4)
+- [x] Verbindungswarnungen, die keine Schalter verdecken (0.4)
 - [ ] Einzelne Innenlinien eines Motivs vom Schnitt ausnehmen
 
 **Später**

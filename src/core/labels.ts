@@ -1,0 +1,125 @@
+import type { Box, Contour, DesignObject, Doc, JobSetup, Matrix, TextParams } from './types';
+import { boxOfContours, contoursToPath, matrixScale, mul, parsePath, scaleAbout, transformContours, translate, unionBox } from './geometry';
+import { offsetContours } from './boolean';
+import { DEFAULT_TEXT, emptyDoc, newId, objectBox } from './commands';
+import { REG } from './plan';
+import { regionInDesign } from './region';
+import data from '../../assets/templates.json';
+
+/** Where the name goes: centre and largest size, in the coordinates of the motif */
+export interface Slot { font: string; x: number; y: number; w: number; h: number; white: boolean }
+/** `ink` is printed solid, `cut` is the line around it. Drawn by scripts/templates.mts. */
+export interface Template { id: string; name: { de: string; en: string }; group: 'xmas' | 'all' | 'vinyl'; w: number; h: number; ink: string; cut: string; slot: Slot }
+export const TEMPLATES: Template[] = [
+  ...(data as Template[]),
+  { id: 'folie', name: { de: 'Name aus Folie', en: 'Vinyl name' }, group: 'vinyl', w: 80, h: 26, ink: '', cut: '', slot: { font: 'Pacifico', x: 40, y: 13, w: 80, h: 26, white: false } },
+  { id: 'folie-rand', name: { de: 'Name mit Rand, zwei Farben', en: 'Name with border, two colours' }, group: 'vinyl', w: 80, h: 26, ink: '', cut: '', slot: { font: 'Fredoka', x: 40, y: 13, w: 75, h: 21, white: false } },
+];
+export const findTemplate = (id: string) => TEMPLATES.find((x) => x.id === id);
+export interface LabelItem { template: string; name: string }
+
+export const GAP = 4;
+export const MAX_NAMES = 300;
+type Layout = (t: TextParams) => Contour[];
+/** One name per line; commas and semicolons work as well, because lists are often pasted from somewhere. */
+export const parseNames = (s: string) => s.split(/[\n,;\t]+/).map((n) => n.trim().slice(0, 60)).filter(Boolean).slice(0, MAX_NAMES);
+
+/** The largest text that fits into the slot. Two words may stand on two lines if that makes them bigger. */
+export function fitName(name: string, slot: Slot, layout: Layout): { text: TextParams; matrix: Matrix; contours: Contour[] } | null {
+  const words = name.split(' '), tries = [name];
+  for (let i = 1; i < words.length; i++) tries.push(`${words.slice(0, i).join(' ')}\n${words.slice(i).join(' ')}`);
+  let best: { text: TextParams; matrix: Matrix; contours: Contour[] } | null = null;
+  for (const t of tries) {
+    const text = { ...DEFAULT_TEXT, text: t, font: slot.font, size: 20, align: 'center' as const, lineHeight: 1 }, b = boxOfContours(layout(text));
+    if (!b || !(b.w > 0) || !(b.h > 0)) continue;
+    const k = Math.min(slot.w / b.w, slot.h / b.h);
+    if (best && 20 * k <= best.text.size * 1.05) continue;
+    const fit = { ...text, size: 20 * k };
+    best = { text: fit, matrix: translate(slot.x - (b.x + b.w / 2) * k, slot.y - (b.y + b.h / 2) * k), contours: layout(fit) };
+  }
+  return best;
+}
+/** Outline of the name in the coordinates of the motif, for previews */
+export function namePath({ template, name }: LabelItem, layout: Layout): string {
+  const t = findTemplate(template), f = t && fitName(name, t.slot, layout);
+  return f ? contoursToPath(transformContours(f.contours, f.matrix)) : '';
+}
+
+/** Free area for the labels. With registration marks their corners stay clear over the full width. */
+function areaOf(job: JobSetup): Box {
+  const r = regionInDesign(job);
+  if (!job.regmarks) return { x: r.x + 5, y: r.y + 5, w: r.w - 10, h: r.h - 10 };
+  const i = job.regInset + 2, y = job.regInset + REG.arm + 2;
+  return { x: i, y, w: job.media.w - 2 * i, h: job.media.h - 2 * y };
+}
+/** Splits finished labels into sheets, row by row in the given order. */
+function sheets(labels: { objects: DesignObject[]; w: number; h: number }[], job: JobSetup): DesignObject[][] {
+  const area = areaOf(job), cw = Math.max(...labels.map((l) => l.w)), ch = Math.max(...labels.map((l) => l.h));
+  const cols = Math.floor((area.w + GAP + 0.01) / (cw + GAP)), rows = Math.floor((area.h + GAP + 0.01) / (ch + GAP));
+  if (cols < 1 || rows < 1) throw new Error('Ein Schild ist größer als das Blatt / a label is larger than the sheet');
+  const out: DesignObject[][] = [], left = area.x + (area.w - cols * cw - (cols - 1) * GAP) / 2;
+  labels.forEach((l, i) => {
+    const n = i % (cols * rows), m = translate(left + (n % cols) * (cw + GAP) + (cw - l.w) / 2, area.y + Math.floor(n / cols) * (ch + GAP) + (ch - l.h) / 2);
+    if (!n) out.push([]);
+    out[out.length - 1].push(...l.objects.map((o) => ({ ...o, matrix: mul(m, o.matrix) })));
+  });
+  return out;
+}
+
+const BLACK = '#111111', layer = (id: string, name: string, color: string, action: 'cut' | 'print') => ({ id, name, color, action, visible: true, locked: false });
+/** Finished sheets with one label per name. `size` is the longest side of a label. `job` is where material and mat come from. */
+export function buildLabels(items: LabelItem[], size: number, layout: Layout, job: JobSetup, title: string): Doc[] {
+  if (!items.length) throw new Error('Es fehlen Namen / names are missing');
+  if (!(size >= 15 && size <= 280)) throw new Error('Die Größe muss zwischen 15 und 280 mm liegen / the size has to be between 15 and 280 mm');
+  const list = items.map((i) => { const t = findTemplate(i.template); if (!t) throw new Error(`Vorlage „${i.template}“ gibt es nicht / no such template`); return { t, name: i.name }; });
+  const vinyl = list[0].t.group === 'vinyl';
+  if (list.some((x) => (x.t.group === 'vinyl') !== vinyl)) throw new Error('Bedruckte Schilder und Folie passen nicht auf ein Blatt / printed labels and vinyl cannot share a sheet');
+  const border = list.some((x) => x.t.id === 'folie-rand');
+  const labels = list.map(({ t, name }) => {
+    const k = size / Math.max(t.w, t.h), m = scaleAbout(k, k, 0, 0), groupId = newId('g'), f = fitName(name, t.slot, layout), objects: DesignObject[] = [];
+    if (!f) throw new Error(`„${name}“ lässt sich mit dieser Schrift nicht schreiben / “${name}” cannot be written in this font`);
+    const base = { groupId, matrix: m, contours: [] as Contour[] };
+    // The size goes into the text itself, so that the panel shows what is really on the sheet.
+    const text = { ...f.text, size: f.text.size * k }, word: DesignObject = { ...base, id: newId('o'), type: 'text', name, layerId: vinyl ? 'cut' : t.slot.white ? 'name' : 'print', text, contours: layout(text), matrix: translate(f.matrix[4] * k, f.matrix[5] * k) };
+    if (!vinyl) objects.push({ ...base, id: newId('o'), type: 'path', name: `${name} Motiv`, layerId: 'print', contours: parsePath(t.ink) }, { ...base, id: newId('o'), type: 'path', name: `${name} Kontur`, layerId: 'cut', contours: parsePath(t.cut) });
+    if (t.id === 'folie-rand') objects.push({ ...base, id: newId('o'), type: 'path', name: `${name} Rand`, layerId: 'border', matrix: word.matrix, contours: offsetContours(word.contours, 2.5 * k, 'round', true) });
+    objects.push(word);
+    if (!vinyl) return { objects, w: t.w * k, h: t.h * k };
+    const b = unionBox(objects.map(objectBox))!;
+    return { objects: objects.map((o) => ({ ...o, matrix: mul(translate(-b.x, -b.y), o.matrix) })), w: b.w, h: b.h };
+  });
+  const base = emptyDoc(title), print: JobSetup = { ...base.job, materialId: job.regmarks ? job.materialId : 'paper-copy', overrides: job.regmarks ? job.overrides : undefined, media: { w: 210, h: 297 }, regmarks: true };
+  // Heat transfer film and paper settings make no sense for a sticker name.
+  const film: JobSetup = { ...base.job, separate: border, media: job.regmarks ? base.job.media : job.media, mat: job.regmarks || job.mat === 'none' ? base.job.mat : job.mat };
+  // The first layer lies on top.
+  const layers = vinyl ? [layer('cut', 'Name', border ? '#0077c8' : '#d6006d', 'cut'), ...(border ? [layer('border', 'Rand', '#d6006d', 'cut')] : [])]
+    : [layer('name', 'Name (weiß)', '#ffffff', 'print'), layer('print', 'Druck', BLACK, 'print'), layer('cut', 'Kontur', '#d6006d', 'cut')];
+  return named(sheets(labels, vinyl ? film : print), title).map(({ name, objects }) => ({ ...base, name, layers, job: vinyl ? film : print, objects }));
+}
+const named = (list: DesignObject[][], title: string) => list.map((objects, i) => ({ objects, name: list.length > 1 ? `${title} ${i + 1}/${list.length}` : title }));
+
+/** Texts of a project that could be the name, largest first */
+export const nameTexts = (doc: Doc) => doc.objects.filter((o) => o.type === 'text').map((o) => ({ o, b: objectBox(o) })).filter((x) => x.b).sort((p, q) => q.o.text.size * matrixScale(q.o.matrix) - p.o.text.size * matrixScale(p.o.matrix)).map((x) => ({ id: x.o.id, text: x.o.text.text }));
+/** Any project works as a template: one text is replaced by each name, everything around it is repeated. */
+export function fillProject(doc: Doc, textId: string | undefined, names: string[], layout: Layout, title: string): Doc[] {
+  if (!names.length) throw new Error('Es fehlen Namen / names are missing');
+  const id = textId ?? nameTexts(doc)[0]?.id, field = doc.objects.find((o) => o.id === id);
+  if (field?.type !== 'text') throw new Error('In diesem Projekt gibt es keinen Text, der ersetzt werden könnte / this project has no text to replace');
+  // On a sheet with several grouped labels the group around the text is the label.
+  const all = field.groupId ? doc.objects.filter((o) => o.groupId === field.groupId) : doc.objects, own = boxOfContours(field.contours)!;
+  const labels = names.map((name) => {
+    const groupId = newId('g');
+    const objects = all.map((o): DesignObject => {
+      if (o !== field) return { ...o, id: newId('o'), groupId };
+      let text = { ...field.text, text: name }, b = boxOfContours(layout(text));
+      if (!b) throw new Error(`„${name}“ lässt sich mit dieser Schrift nicht schreiben / “${name}” cannot be written in this font`);
+      const k = Math.min(1, own.w / b.w, (own.h * 1.25) / b.h);
+      text = { ...text, size: text.size * k, letterSpacing: text.letterSpacing * k };
+      const contours = layout(text);
+      b = boxOfContours(contours)!;
+      return { ...field, id: newId('o'), groupId, name, text, contours, matrix: mul(field.matrix, translate(own.x + own.w / 2 - b.x - b.w / 2, own.y + own.h / 2 - b.y - b.h / 2)) };
+    }), b = unionBox(objects.map(objectBox))!;
+    return { objects: objects.map((o) => ({ ...o, matrix: mul(translate(-b.x, -b.y), o.matrix) })), w: b.w, h: b.h };
+  });
+  return named(sheets(labels, doc.job), title).map(({ name, objects }) => ({ ...doc, name, objects }));
+}

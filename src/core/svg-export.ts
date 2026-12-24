@@ -20,7 +20,7 @@ export function exportSvg(doc: Doc, opts: { mirror?: boolean; onlyIds?: string[]
   };
   // Mirroring is baked into the coordinates so that simple consumers need no group transform
   const mirror: Matrix = opts.mirror ? [-1, 0, 0, 1, w, 0] : [1, 0, 0, 1, 0, 0];
-  const layers = doc.layers.filter((l) => l.visible).map((l) => {
+  const layers = doc.layers.filter((l) => l.visible).reverse().map((l) => {
     const color = escapeXml(l.color);
     const style = l.action === 'print'
       ? `fill="${color}" fill-rule="evenodd" stroke="none"`

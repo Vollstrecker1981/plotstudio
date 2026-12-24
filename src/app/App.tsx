@@ -1,6 +1,6 @@
 import { forRun } from '../core/region';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type DragEvent } from 'react';
-import { ChevronDown, Circle, FilePlus2, FolderOpen, Heart, Hexagon, ImageDown, Maximize, Minus, MousePointer2, PenTool, Printer, QrCode, Redo2, Save, Settings, Shapes, Spline, Square, Star, Type, Undo2, FileCode2 } from 'lucide-react';
+import { ChevronDown, Circle, FilePlus2, FolderOpen, Heart, Hexagon, ImageDown, Maximize, Minus, MousePointer2, PenTool, Printer, QrCode, Redo2, Save, Settings, Shapes, Spline, Square, Star, Tags, Type, Undo2, FileCode2 } from 'lucide-react';
 import { buildPlan } from '../core/plan';
 import { preflight, type Issue } from '../core/preflight';
 import { translate } from '../core/geometry';
@@ -15,6 +15,7 @@ import { CutPanel } from './CutPanel';
 import { ImportDialog, RequestDialog, SettingsDialog } from './dialogs';
 import { PhotoDialog } from './Photo';
 import { QrDialog } from './Qr';
+import { FillDialog, LabelsDialog } from './Labels';
 import { IconBtn, Menu } from './controls';
 
 const isPixel = (f: File) => /\.(png|jpe?g)$/i.test(f.name) || /^image\/(png|jpeg)$/.test(f.type);
@@ -81,7 +82,7 @@ export function App() {
           {u.mode === 'design' && !s.doc.objects.length && <div className="empty">
             <h1>{t('Was möchtest du schneiden?', 'What would you like to cut?')}</h1>
             <p>{t('Zieh eine SVG-, DXF- oder Bilddatei hierher oder fang direkt an.', 'Drop an SVG, DXF or image file here, or start right away.')}</p>
-            <div><button type="button" className="primary" onClick={() => pickFiles(IMPORT)}><FolderOpen />{t('Datei öffnen', 'Open file')}</button><button type="button" onClick={async () => { const ids = await run({ type: 'add', objects: [{ type: 'text', text: { text: t('Hallo', 'Hello'), size: 60 } as never }] }); if (ids.length) { await dispatch({ type: 'align', ids, edge: 'center', to: 'media' }); ui.set((x) => ({ focusText: x.focusText + 1 })); } }}><Type />{t('Text schreiben', 'Write text')}</button></div>
+            <div><button type="button" className="primary" onClick={() => pickFiles(IMPORT)}><FolderOpen />{t('Datei öffnen', 'Open file')}</button><button type="button" onClick={async () => { const ids = await run({ type: 'add', objects: [{ type: 'text', text: { text: t('Hallo', 'Hello'), size: 60 } as never }] }); if (ids.length) { await dispatch({ type: 'align', ids, edge: 'center', to: 'media' }); ui.set((x) => ({ focusText: x.focusText + 1 })); } }}><Type />{t('Text schreiben', 'Write text')}</button><button type="button" onClick={() => ui.set({ dialog: 'labels' })}><Tags />{t('Schilder mit Namen', 'Labels with names')}</button></div>
           </div>}
           {u.mode === 'cut' && s.doc.job.mirror && <p className="badge">{t('Gespiegelte Ansicht, so schneidet die Maschine', 'Mirrored view, as the machine cuts it')}</p>}
           <div className="zoom"><IconBtn label={t('Alles zeigen', 'Fit view')} keys="0" onClick={() => ui.set((x) => ({ fit: x.fit + 1 }))}><Maximize /></IconBtn></div>
@@ -94,6 +95,8 @@ export function App() {
       <div className="toasts" role="status">{list.map((x) => <p key={x.id} className={x.kind}>{x.text}</p>)}</div>
       {(u.dialog === 'settings' || u.dialog === 'calibrate') && <SettingsDialog start={u.dialog === 'calibrate' ? 'calibrate' : 'machine'} />}
       {u.dialog === 'qr' && <QrDialog />}
+      {u.dialog === 'labels' && <LabelsDialog />}
+      {u.dialog && typeof u.dialog === 'object' && 'fill' in u.dialog && <FillDialog project={u.dialog.fill} />}
       {u.dialog && typeof u.dialog === 'object' && 'photo' in u.dialog && <PhotoDialog file={u.dialog.photo} />}
       {u.dialog && typeof u.dialog === 'object' && 'file' in u.dialog && <ImportDialog file={u.dialog.file} />}
       {s.request && <RequestDialog key={s.request.id} request={s.request} />}

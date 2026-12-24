@@ -111,7 +111,7 @@ export function Rename({ value, label, onDone }: { value: string; label: string;
   return <input className="rename" autoFocus aria-label={label} value={v} maxLength={200} onFocus={(e) => e.target.select()} onChange={(e) => setV(e.target.value)} onBlur={() => end(true)} onClick={(e) => e.stopPropagation()} onKeyDown={(e) => { if (e.key === 'Enter') end(true); if (e.key === 'Escape') end(false); e.stopPropagation(); }} />;
 }
 
-export function Dialog({ title, onClose, children, actions, tone }: { title: string; onClose?: () => void; children: ReactNode; actions: ReactNode; tone?: 'cut' }) {
+export function Dialog({ title, onClose, children, actions, tone }: { title: string; onClose?: () => void; children: ReactNode; actions: ReactNode; tone?: 'cut' | 'wide' }) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => { ref.current?.showModal(); }, []);
   return (

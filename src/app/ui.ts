@@ -3,6 +3,7 @@ import type { Tried } from '../core/advice';
 import { selectionBox } from '../core/commands';
 import { mul, translate } from '../core/geometry';
 import { runLayers } from '../core/region';
+import type { ProjectInfo } from '../engine/library';
 import { act, app, createStore, t, dispatch, download } from './api';
 
 export type Tool = 'select' | 'nodes' | 'text' | 'pen' | ShapeParams['kind'];
@@ -20,7 +21,7 @@ export interface UiState {
   /** 0..1 position of the cut simulation, null = everything */
   sim: number | null;
   playing: boolean;
-  dialog: null | 'settings' | 'calibrate' | 'qr' | { photo: File } | { file: File };
+  dialog: null | 'settings' | 'calibrate' | 'qr' | 'labels' | { fill: ProjectInfo } | { photo: File } | { file: File };
   focusText: number;
   /** Top left corner of the next test cut */
   testAt: Pt;
@@ -51,9 +52,14 @@ export function expandGroups(ids: string[]): string[] {
   return objs.filter((o) => s.has(o.id) || (o.groupId && g.has(o.groupId))).map((o) => o.id);
 }
 export const select = (ids: string[]) => ui.set({ sel: expandGroups(ids) });
+/** The picked layer, else one that is cut: new things should not end up on a layer that is only printed. */
+export function currentLayer(layers: Layer[], id: string | null, usable = false): Layer | undefined {
+  const l = usable ? layers.filter((x) => !x.locked && x.visible) : layers;
+  return l.find((x) => x.id === id) ?? l.find((x) => x.action !== 'print') ?? l[0];
+}
 export function activeLayer(): string | undefined {
-  const { doc } = app.get(), id = ui.get().layer;
-  return (doc?.layers.find((l) => l.id === id && !l.locked && l.visible) ?? doc?.layers.find((l) => !l.locked && l.visible))?.id;
+  const { doc } = app.get();
+  return doc ? currentLayer(doc.layers, ui.get().layer, true)?.id : undefined;
 }
 export async function run(...c: Parameters<typeof dispatch>) { const ids = await dispatch(...c); if (ids.length) select(ids); return ids; }
 /** Keeps new objects in place but picks up the active layer. */

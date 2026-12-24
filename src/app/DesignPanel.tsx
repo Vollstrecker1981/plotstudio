@@ -7,7 +7,7 @@ import type { DesignObject, Layer, LayerAction, ShapeParams, TextParams } from '
 import { matrixAngle, mul, rotateAbout, scaleAbout, translate } from '../core/geometry';
 import { selectionBox, units, type Edge } from '../core/commands';
 import { app, dispatch, t } from './api';
-import { run, select, ui } from './ui';
+import { currentLayer, run, select, ui } from './ui';
 import { IconBtn, Num, Rename, Slider, Toggle } from './controls';
 
 export const ACTIONS: Record<LayerAction, () => string> = { cut: () => t('Schneiden', 'Cut'), perforate: () => t('Perforieren', 'Perforate'), pen: () => t('Zeichnen', 'Draw'), print: () => t('Nur drucken', 'Print only') };
@@ -25,7 +25,7 @@ export function DesignPanel() {
 
 function Layers() {
   const { layers, objects } = app.use().doc!, u = ui.use(), [naming, setNaming] = useState<string | null>(null);
-  const current = layers.find((l) => l.id === u.layer) ?? layers[0];
+  const current = currentLayer(layers, u.layer)!;
   const pick = (l: Layer) => { ui.set({ layer: l.id }); if (u.sel.length) void dispatch({ type: 'update', ids: u.sel, patch: { layerId: l.id } }); };
   return (
     <section>
@@ -71,13 +71,15 @@ export function SheetSize() {
 
 function Selection({ objs }: { objs: DesignObject[] }) {
   const doc = app.use().doc!, ids = objs.map((o) => o.id), b = selectionBox(doc, ids), one = objs.length === 1 ? objs[0] : null, groups = units(objs).length;
+  // The one text of a label can be changed without taking the label apart.
+  const texts = objs.filter((o) => o.type === 'text'), word = one ?? (groups === 1 && texts.length === 1 ? texts[0] : null);
   const [ratio, setRatio] = useState(true);
   const [gap, setGap] = useState(2), [cols, setCols] = useState(3), [rows, setRows] = useState(3), [off, setOff] = useState(3);
   const tr = (matrix: Parameters<typeof mul>[0]) => void dispatch({ type: 'transform', ids, matrix });
   const align = (edge: Edge) => void dispatch({ type: 'align', ids, edge, to: groups > 1 ? 'selection' : 'media' });
   const { media } = doc.job;
   return <>
-    {one?.type === 'text' && <TextProps key={one.id} id={one.id} p={one.text} />}
+    {word?.type === 'text' && <TextProps key={word.id} id={word.id} p={word.text} />}
     {one?.type === 'shape' && <ShapeProps id={one.id} s={one.shape} />}
     {b && <section>
       <header><h3>{t('Größe und Lage', 'Size and position')}</h3></header>
@@ -132,6 +134,9 @@ function Selection({ objs }: { objs: DesignObject[] }) {
   </>;
 }
 
+/** Wide enough to hold, narrow enough to read */
+const bridgeFor = (size: number) => Math.round(Math.max(0.6, Math.min(4, size * 0.045)) * 10) / 10;
+
 function TextProps({ id, p }: { id: string; p: TextParams }) {
   const { fonts } = app.use(), { focusText } = ui.use(), ref = useRef<HTMLTextAreaElement>(null);
   const [text, setText] = useState(p.text), [query, setQuery] = useState<string | null>(null);
@@ -158,6 +163,8 @@ function TextProps({ id, p }: { id: string; p: TextParams }) {
       </div>
       <Slider label={t('Bogen', 'Curve')} unit="°" min={-340} max={340} value={p.bend} onChange={(bend) => set({ bend })} />
       <Toggle label={t('Buchstaben verschmelzen', 'Weld letters')} hint={t('Schreibschrift wird in einem Stück geschnitten', 'Script fonts cut as one piece')} checked={p.weld} onChange={(weld) => set({ weld })} />
+      <Toggle label={t('Stege für Schablonen', 'Stencil bridges')} hint={t('Das Innere von a, e und o bleibt hängen', 'The inside of a, e and o stays attached')} checked={!!p.bridge} onChange={(on) => set({ bridge: on ? bridgeFor(p.size) : 0 })} />
+      {!!p.bridge && <Num label={t('Breite der Stege', 'Bridge width')} value={p.bridge} step={0.1} min={0.3} max={20} onChange={(bridge) => set({ bridge })} />}
     </section>
   );
 }

@@ -49,6 +49,8 @@ export interface TextParams {
   weld: boolean;
   /** Bend: arc angle in degrees, 0 = straight, positive bends upwards */
   bend: number;
+  /** Width in mm of the stencil bridges that hold the inside of letters like "a"; missing or 0 = none */
+  bridge?: number;
 }
 
 export type ShapeParams =

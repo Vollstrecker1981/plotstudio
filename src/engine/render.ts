@@ -13,8 +13,9 @@ export function regmarkSvg(w: number, h: number, i: number): string {
   return `<rect x="${i}" y="${i}" width="${REG.square}" height="${REG.square}"/>${l(w - i, i, -1, 1)}${l(i, h - i, 1, -1)}`;
 }
 
+/** As on the screen, the first layer of the list lies on top. */
 function objects(doc: Doc, only: (action: string) => boolean): string {
-  return doc.layers.filter((l) => l.visible && only(l.action)).map((l) => doc.objects.filter((o) => o.layerId === l.id).map((o) => {
+  return doc.layers.filter((l) => l.visible && only(l.action)).reverse().map((l) => doc.objects.filter((o) => o.layerId === l.id).map((o) => {
     const t = `transform="matrix(${o.matrix.join(' ')})"`;
     if (o.type === 'image') return `<image href="${esc(o.image.href)}" width="${o.image.w}" height="${o.image.h}" preserveAspectRatio="none" ${t}/>`;
     const d = contoursToPath(o.contours);

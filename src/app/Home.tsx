@@ -1,5 +1,5 @@
 import { useEffect, useState, type MouseEvent } from 'react';
-import { CopyPlus, Ellipsis, FilePlus2, FolderOpen, Pencil, Save, Search, Trash2 } from 'lucide-react';
+import { CopyPlus, Ellipsis, FilePlus2, FolderOpen, Pencil, Save, Search, Tags, Trash2 } from 'lucide-react';
 import type { Doc } from '../core/types';
 import type { ProjectInfo } from '../engine/library';
 import { act, app, lang, t } from './api';
@@ -29,6 +29,7 @@ export function Home({ onOpen }: { onOpen: () => void }) {
         <div className="home-start">
           <button type="button" className="primary" onClick={() => void newProject()}><FilePlus2 />{t('Neues Projekt', 'New project')}</button>
           <button type="button" onClick={onOpen}><FolderOpen />{t('Datei öffnen', 'Open file')}</button>
+          <button type="button" onClick={() => ui.set({ dialog: 'labels' })}><Tags />{t('Schilder mit Namen', 'Labels with names')}</button>
         </div>
         {list && list.length > 0 && <>
           <header><h2>{t('Deine Projekte', 'Your projects')}</h2>{list.length > 8 && <label className="find"><Search /><input type="search" aria-label={t('Projekt suchen', 'Search projects')} placeholder={t('Suchen', 'Search')} value={find} onChange={(e) => setFind(e.target.value)} /></label>}</header>
@@ -45,6 +46,7 @@ export function Home({ onOpen }: { onOpen: () => void }) {
       {menu && <Popup key={`${menu.x},${menu.y}`} x={menu.x} y={menu.y} label={menu.p.name} onClose={() => setMenu(null)}>
         <button type="button" role="menuitem" onClick={() => setNaming(menu.p.id)}><Pencil />{t('Umbenennen', 'Rename')}</button>
         <button type="button" role="menuitem" onClick={() => void act('project.copy', { id: menu.p.id, name: t(`${menu.p.name} Kopie`, `${menu.p.name} copy`) }).then(load)}><CopyPlus />{t('Duplizieren', 'Duplicate')}</button>
+        <button type="button" role="menuitem" onClick={() => ui.set({ dialog: { fill: menu.p } })}><Tags />{t('Mit Namen füllen', 'Fill with names')}</button>
         <button type="button" role="menuitem" onClick={() => void act<Doc>('project.read', { id: menu.p.id }).then((d) => { if (d) saveProject(d); })}><Save />{t('Als Datei speichern', 'Save as file')}</button>
         <hr />
         <button type="button" role="menuitem" onClick={() => setGone(menu.p)}><Trash2 />{t('Löschen', 'Delete')}</button>

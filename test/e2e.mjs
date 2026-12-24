@@ -286,6 +286,26 @@ try {
   await btn('Fertig').click();
   await page.waitForTimeout(300);
   await shot('9-dunkel');
+  // Labels: a list of names becomes a printable sheet, and the name on a label can still be changed.
+  await page.getByRole('button', { name: 'Startseite', exact: true }).click();
+  await btn('Schilder mit Namen').click();
+  await page.getByLabel('Namen, einer pro Zeile').fill('Karen\nPaul\nOma Jutta');
+  await btn('Schlagzeug').click();
+  await btn('Schneekugel').click();
+  await page.waitForTimeout(500);
+  await btn('Oma Jutta: Motiv tauschen').click();
+  await shot('21-schilder');
+  await btn('3 Schilder anlegen').click();
+  await until(9);
+  const label = await page.locator('.canvas [data-id]').last().boundingBox();
+  await page.mouse.click(label.x + label.width / 2, label.y + label.height / 2);
+  assert.equal(await page.locator('textarea[aria-label="Text"]').inputValue(), 'Oma Jutta');
+  await shot('22-schilder-bogen');
+  await page.getByText('Stege für Schablonen').click();
+  await page.getByLabel('Breite der Stege').waitFor();
+  await page.getByRole('tab', { name: 'Schneiden' }).click();
+  await page.getByText('Alles in Ordnung.').waitFor();
+
   // Losing the engine must be announced without covering any button. Checked in the smallest window.
   const quiet = [...errors];
   await page.setViewportSize({ width: 900, height: 600 });

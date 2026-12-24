@@ -210,9 +210,9 @@ describe('svg export', () => {
     expect(out).toContain('fill-rule="evenodd"');
     const r = importSvg(out);
     check(r);
-    expect(r.items.map((i) => i.name)).toEqual(['a"<', 'b']);
-    expectBox(r.items[0], 10, 20, 25.4, 25.4);
-    expectBox(r.items[1], 50, 40, 20, 10);
+    expect(r.items.map((i) => i.name)).toEqual(['b', 'a"<']); // The first layer lies on top, so it is drawn last.
+    expectBox(r.items[1], 10, 20, 25.4, 25.4);
+    expectBox(r.items[0], 50, 40, 20, 10);
     expect(r.warnings).toEqual(['image']);
   });
   it('mirrors and filters', () => {

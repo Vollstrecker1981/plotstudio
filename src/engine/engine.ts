@@ -17,6 +17,7 @@ import { importSvg, type ImportResult } from '../core/svg-import';
 import { importDxf } from '../core/dxf-import';
 import { trace, type TraceOptions, type Raster } from '../core/trace';
 import { FontLibrary } from './fonts';
+import { buildLabels, fillProject, MAX_NAMES, namePath, type LabelItem } from '../core/labels';
 import { Library, readJson, writeText } from './library';
 import { Machine, simulatorSource } from './machine';
 import { findDevice } from './transport';
@@ -47,6 +48,7 @@ export interface ImportOptions { layerMode?: 'single' | 'colors'; trace?: Omit<T
 const DEFAULTS: Config = { custom: [], simulator: false, aiCut: 'ask', lang: null, theme: null, matUnit: 'in', offset: { x: 0, y: 0 }, search: { x: 0, y: 0 }, printer: null, bluetooth: null };
 const writeJson = (dir: string, name: string, data: unknown) => writeText(dir, name, JSON.stringify(data));
 
+const MAX_SHEETS = 12;
 /** An open project with its own undo history. `born`: its first name, to tell an untouched one */
 interface Tab { id: string; born: string; doc: Doc; past: Doc[]; future: Doc[]; cutLayers: string[]; /** changed since it was last written */ dirty: boolean }
 const tabOf = (doc: Doc, id = Library.id(), dirty = true): Tab => ({ id, born: doc.name, doc, past: [], future: [], cutLayers: [], dirty });
@@ -209,6 +211,27 @@ export class Engine extends EventEmitter {
   /** Same material and sheet as before, everything else fresh */
   private blankDoc = (name = this.config.lang === 'en' ? 'Untitled' : 'Unbenannt'): Doc => ({ ...emptyDoc(name), job: { ...this.doc.job, overrides: undefined, scrap: null, separate: false, colorMarks: false } });
   newDoc(name?: string) { this.activate(tabOf(this.blankDoc(name))); }
+  /** Opens one project per sheet with a label for every name, either from the motifs or from a project of the person. */
+  createLabels(q: { items?: LabelItem[]; size?: number; project?: string; textId?: string; names?: string[]; title: string }) {
+    const title = String(q.title).slice(0, 180), layout = this.fonts.layout;
+    let docs: Doc[];
+    try {
+      if (q.project) {
+        this.flush();
+        const doc = this.library.read(q.project);
+        if (!doc) throw new Error('Das Projekt lässt sich nicht lesen / the project cannot be read');
+        docs = fillProject(doc, q.textId, (q.names ?? []).slice(0, MAX_NAMES), layout, title);
+      } else docs = buildLabels((q.items ?? []).slice(0, MAX_NAMES), q.size ?? 50, layout, this.doc.job, title);
+    } catch (e) { throw new CommandError((e as Error).message); }
+    if (docs.length > MAX_SHEETS) throw new CommandError(`Das wären ${docs.length} Bögen. Teile die Liste auf oder nimm kleinere Schilder. / that would be ${docs.length} sheets, split the list or use smaller labels`);
+    const tabs = docs.map((d) => tabOf(d));
+    for (const x of tabs) this.activate(x);
+    if (tabs.length > 1) this.activate(tabs[0]);
+    return { sheets: docs.length, labels: q.project ? q.names!.length : q.items!.length };
+  }
+  /** Outlines of the names for the preview */
+  labelNames(items: LabelItem[]) { return items.slice(0, MAX_NAMES).map((i) => namePath(i, this.fonts.layout)); }
+
   /** Starts the colour by colour job over. */
   resetColours() { this.cur.cutLayers = []; this.runLayer = null; this.emit('machine'); }
   /** Opens a file's content as a project of its own. */

@@ -6,6 +6,7 @@ import opentype, { type Font } from 'opentype.js';
 import type { Contour, TextParams } from '../core/types';
 import { parsePath, rotateAbout, transformContours, translate, mul, boxOfContours } from '../core/geometry';
 import { weldNonZero } from '../core/boolean';
+import { addBridges } from '../core/bridges';
 import { ROOT } from './paths';
 
 export interface FontInfo { name: string; file: string; bundled?: string }
@@ -84,6 +85,7 @@ export class FontLibrary {
         out.push(...transformContours(parsePath(d).map((c) => ({ ...c, closed: true })), m));
       });
     });
-    return t.weld && out.length && boxOfContours(out) ? weldNonZero(out) : out;
+    const text = t.weld && out.length && boxOfContours(out) ? weldNonZero(out) : out;
+    return t.bridge ? addBridges(text, t.bridge) : text;
   };
 }

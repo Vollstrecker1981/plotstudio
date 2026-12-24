@@ -8,7 +8,7 @@ const FINE = 0.004;
 const toPaths = (l: Pt[][]): Paths => l.map((p) => p.map(([x, y]) => ({ X: Math.round(x * S), Y: Math.round(y * S) })));
 const fromPaths = (l: Paths): Pt[][] => l.map((p) => p.map((q) => [q.X / S, q.Y / S] as Pt));
 export const closedRings = (cs: Contour[], tol = FINE): Pt[][] => cs.filter((c) => c.closed && c.nodes.length > 1).map((c) => flatten(c, tol));
-const refit = (rings: Pt[][], minArea = 0.01): Contour[] =>
+export const refit = (rings: Pt[][], minArea = 0.01): Contour[] =>
   rings.filter((r) => Math.abs(polyArea(r)) > minArea).map((r) => fitContour(r, true, 0.012));
 
 /** SVG import uses even-odd or nonzero; objects in a document are always stored so that even-odd is right. */
