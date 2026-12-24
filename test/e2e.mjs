@@ -279,7 +279,8 @@ try {
   await until(all);
 
   await btn('Einstellungen').click();
-  await page.getByText(`PlotStudio ${createRequire(import.meta.url)('../package.json').version}`, { exact: true }).waitFor();
+  await page.locator('.version', { hasText: `PlotStudio ${createRequire(import.meta.url)('../package.json').version}` }).waitFor();
+  assert.equal(await page.getByRole('link', { name: 'Einen Kaffee ausgeben' }).getAttribute('href'), 'https://buymeacoffee.com/plotstudio');
   await shot('8-einstellungen');
   await page.getByRole('tab', { name: 'Darstellung' }).click();
   await page.getByLabel('Farbschema').selectOption('dark');
