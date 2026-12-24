@@ -92,7 +92,6 @@ export function App() {
       </div>}
       {u.home && over && <div className="dropzone">{t('Loslassen zum Öffnen', 'Drop to open')}</div>}
       <div className="toasts" role="status">{list.map((x) => <p key={x.id} className={x.kind}>{x.text}</p>)}</div>
-      {!s.online && <div className="offline" role="alert">{t('Verbindung zu PlotStudio unterbrochen. Ich versuche es weiter …', 'Connection to PlotStudio lost. Retrying …')}</div>}
       {(u.dialog === 'settings' || u.dialog === 'calibrate') && <SettingsDialog start={u.dialog === 'calibrate' ? 'calibrate' : 'machine'} />}
       {u.dialog === 'qr' && <QrDialog />}
       {u.dialog && typeof u.dialog === 'object' && 'photo' in u.dialog && <PhotoDialog file={u.dialog.photo} />}
@@ -104,7 +103,11 @@ export function App() {
 
 function Header() {
   const s = app.use(), doc = s.doc!, { mode, home } = ui.use(), m = s.machine;
-  const status = m.status === 'offline' ? t('Keine Cameo gefunden', 'No Cameo found') : m.status === 'no-permission' ? t('Kein Zugriff auf die Cameo', 'No access to the Cameo') : `${m.model.replace('Silhouette ', '')} · ${{ ready: t('bereit', 'ready'), moving: t('in Bewegung', 'moving'), unloaded: t('kein Material', 'no material'), paused: t('angehalten', 'paused'), cancelled: t('abgebrochen', 'cancelled') }[m.status]}`;
+  // A cutter that was there and went away deserves more than the quiet "none found".
+  const had = useRef(false);
+  if (m.status !== 'offline') had.current = m.kind !== 'simulator';
+  const lost = m.status === 'offline' && had.current;
+  const status = lost ? t('Cameo getrennt', 'Cameo disconnected') : m.status === 'offline' ? t('Keine Cameo gefunden', 'No Cameo found') : m.status === 'no-permission' ? t('Kein Zugriff auf die Cameo', 'No access to the Cameo') : `${m.model.replace('Silhouette ', '')} · ${{ ready: t('bereit', 'ready'), moving: t('in Bewegung', 'moving'), unloaded: t('kein Material', 'no material'), paused: t('angehalten', 'paused'), cancelled: t('abgebrochen', 'cancelled') }[m.status]}`;
   const exp = async (format: 'svg' | 'gpgl') => { const d = await act<string>('export', { format }); if (d) download(`${doc.name}.${format}`, d, format === 'svg' ? 'image/svg+xml' : 'application/octet-stream'); };
   return (
     <header className="top">
@@ -128,7 +131,8 @@ function Header() {
       <span className="grow" />
       {s.unsaved && <span className="unsaved" role="alert" title={t('Der Datenträger ist voll oder schreibgeschützt. Sichere das Projekt über Datei, Als Datei speichern.', 'The disk is full or write-protected. Keep the project with File, Save as file.')}>{t('Speichern klappt nicht', 'Saving fails')}</span>}
       {s.mcpClients > 0 && <span className="ai" title={t('Ein KI-Assistent ist über MCP verbunden und kann den Entwurf bearbeiten', 'An AI assistant is connected through MCP and can edit the design')}>{t('KI verbunden', 'AI connected')}</span>}
-      <button type="button" className={`machine ${m.status}`} onClick={() => ui.set(m.status === 'offline' || m.status === 'no-permission' ? { dialog: 'settings' } : { mode: 'cut', home: false })}><i />{status}</button>
+      {s.online ? <button type="button" className={`machine ${lost ? 'lost' : m.status}`} onClick={() => ui.set(m.status === 'offline' || m.status === 'no-permission' ? { dialog: 'settings' } : { mode: 'cut', home: false })}><i />{status}</button>
+        : <span className="offline" role="alert" title={t('Der Programmkern von PlotStudio antwortet nicht. Bleibt das so, starte PlotStudio neu.', 'The PlotStudio engine does not respond. If this stays, restart PlotStudio.')}>{t('PlotStudio verbindet sich neu …', 'PlotStudio is reconnecting …')}</span>}
       <IconBtn label={t('Einstellungen', 'Settings')} onClick={() => ui.set({ dialog: 'settings' })}><Settings /></IconBtn>
     </header>
   );

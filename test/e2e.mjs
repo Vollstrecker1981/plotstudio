@@ -9,6 +9,7 @@ import { join } from 'node:path';
 const { chromium } = createRequire(import.meta.url)('playwright');
 const shots = process.argv[2], home = mkdtempSync(join(tmpdir(), 'plotstudio-e2e-')), port = 4900 + (process.pid % 90);
 const server = spawn('node', ['dist/engine/cli.js', '--no-open', '--simulator', '--port', String(port)], { env: { ...process.env, PLOTSTUDIO_HOME: home }, stdio: 'inherit' });
+const gone = new Promise((r) => server.once('exit', r));
 const url = `http://127.0.0.1:${port}`;
 for (let i = 0; i < 100; i++) { try { await fetch(`${url}/health`); break; } catch { await new Promise((r) => setTimeout(r, 100)); } }
 const browser = await chromium.launch();
@@ -285,7 +286,19 @@ try {
   await btn('Fertig').click();
   await page.waitForTimeout(300);
   await shot('9-dunkel');
-  assert.deepEqual(errors, []);
+  // Losing the engine must be announced without covering any button. Checked in the smallest window.
+  const quiet = [...errors];
+  await page.setViewportSize({ width: 900, height: 600 });
+  server.kill();
+  await gone;
+  const warning = page.locator('.top .offline');
+  await warning.waitFor();
+  const w = await warning.boundingBox();
+  for (const b of await page.locator('.top button:visible, .tabs button:visible').all()) {
+    const q = await b.boundingBox();
+    assert(q.x >= w.x + w.width || q.x + q.width <= w.x || q.y >= w.y + w.height || q.y + q.height <= w.y, 'the warning covers a button');
+  }
+  assert.deepEqual(quiet, []);
   console.log('e2e ok');
 } catch (e) {
   for (const p of browser.contexts().flatMap((c) => c.pages())) await p.screenshot({ path: join(shots ?? tmpdir(), 'plotstudio-e2e-fail.png') });
@@ -293,6 +306,6 @@ try {
 } finally {
   await browser.close();
   server.kill();
-  await new Promise((r) => server.once('exit', r));
+  await gone;
   rmSync(home, { recursive: true, force: true });
 }
