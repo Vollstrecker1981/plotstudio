@@ -14,6 +14,8 @@
 - A check before every cut with one-click repairs, a force and speed comparison cut, an animated tool path
 - Built-in MCP server; the blade only moves after a person confirms in the window
 
+[**Download PlotStudio**](../../releases): an AppImage for every Linux system and a `.deb` for Debian, Ubuntu and Mint. Or build it yourself with Node.js 20 or newer:
+
 ```bash
 npm ci
 ```
@@ -24,7 +26,13 @@ npm run build
 npm start
 ```
 
-USB access needs `packaging/70-plotstudio.rules` in `/etc/udev/rules.d/` (the `.deb` installs it). MCP: `claude mcp add --transport http plotstudio http://127.0.0.1:4747/mcp`.
+The `.deb` sets up USB access. With the AppImage run this once, then replug the cable:
+
+```bash
+echo 'SUBSYSTEM=="usb", ATTR{idVendor}=="0b4d", TAG+="uaccess", MODE="0660", GROUP="lp"' | sudo tee /etc/udev/rules.d/70-plotstudio.rules && sudo udevadm control --reload && sudo udevadm trigger
+```
+
+ MCP: `claude mcp add --transport http plotstudio http://127.0.0.1:4747/mcp`.
 
 PlotStudio is free. If it helps you, you can [buy me a coffee](https://buymeacoffee.com/plotstudio). ☕
 
