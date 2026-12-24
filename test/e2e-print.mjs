@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
-const shots = process.argv[2], home = mkdtempSync(join(tmpdir(), 'plotstudio-e2e-print-')), port = 5000 + (process.pid % 90);
+const shots = process.argv[2], home = mkdtempSync(join(tmpdir(), 'plotstudio-e2e-print-')), port = 5100 + (process.pid % 90); // 5060 and 5061 are blocked by Chromium
 const server = spawn('node', ['dist/engine/cli.js', '--no-open', '--simulator', '--port', String(port)], { env: { ...process.env, PLOTSTUDIO_HOME: home }, stdio: 'inherit' });
 const url = `http://127.0.0.1:${port}`;
 for (let i = 0; i < 100; i++) { try { await fetch(`${url}/health`); break; } catch { await new Promise((r) => setTimeout(r, 100)); } }
