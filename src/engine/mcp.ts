@@ -274,11 +274,11 @@ export function createMcpServer(engine: Engine): McpServer {
 
   tool('create_labels', `Labels with names, for example gift tags: a new project with registration marks opens, one label per name. Printed motifs are pure black and white, or in colour with colour=true (ask which printer the person has if unknown). Either name a motif per label, or pass project to use any project of the person as the template: one of its texts is replaced by each name. Motifs: ${(Object.keys(TOPICS) as Template['group'][]).map((g) => `${TOPICS[g].en}: ${TEMPLATES.filter((x) => x.group === g).map((x) => `${x.id} (${x.name.en})`).join(', ')}`).join('; ')}. Names stay editable with edit_text.`, {
     names: z.array(z.string().min(1).max(60)).min(1).max(300), motifs: z.array(z.string()).min(1).optional().describe('Given to the names in turn; with as many motifs as names each name gets its own'),
-    size: z.number().min(15).max(280).default(50).describe('Longest side in mm, only for motifs'), colour: z.boolean().default(false).describe('Motifs in colour'), project: z.string().optional().describe('Project id from projects'), textId: z.string().optional().describe('Text to replace, default the largest one'), title: z.string().max(180).default('Namensschilder'),
-  }, async ({ names, motifs, size, project, textId, title, colour }) => {
+    size: z.number().min(15).max(280).default(50).describe('Longest side in mm, only for motifs'), colour: z.boolean().default(false).describe('Motifs in colour'), line2: z.string().max(60).optional().describe('Small second line on the motifs for jars and pots, for example the year'), counts: z.array(z.number().int().min(1).max(300)).optional().describe('Copies per name, in the order of names; default 1 each'), project: z.string().optional().describe('Project id from projects'), textId: z.string().optional().describe('Text to replace, default the largest one'), title: z.string().max(180).default('Namensschilder'),
+  }, async ({ names, motifs, size, project, textId, title, colour, line2, counts }) => {
     await engine.fonts.ready;
     if (!motifs === !project) throw new Error('Pass either motifs or project');
-    const r = engine.createLabels(project ? { project, textId, names, title } : { items: names.map((name, i) => ({ name, template: motifs![i % motifs!.length] })), size, title, colour });
+    const r = engine.createLabels(project ? { project, textId, names: names.flatMap((n, i) => Array<string>(counts?.[i] ?? 1).fill(n)), title } : { items: names.map((name, i) => ({ name, template: motifs![i % motifs!.length], line2, count: counts?.[i] })), size, title, colour });
     return text({ ok: true, ...r, id: engine.tab, open: engine.tabs, texts: project ? nameTexts(engine.doc).slice(0, 20) : undefined });
   });
 

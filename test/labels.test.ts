@@ -60,6 +60,16 @@ describe('labels with names', () => {
     }
     expect(docs.flatMap((d) => units(d.objects))).toHaveLength(ids.length);
   });
+  it('repeats labels and writes a second line where there is room', () => {
+    const [d] = buildLabels([{ template: 'etikett-kirsche', name: 'Kirsche', line2: '2026', count: 3 }, { template: 'katze', name: 'Minka', line2: '2026' }], 50, fonts.layout, job, 'x'), us = units(d.objects);
+    expect(us.map((u) => u.filter((o) => o.type === 'text').map((o) => o.name))).toEqual([['Kirsche', '2026'], ['Kirsche', '2026'], ['Kirsche', '2026'], ['Minka']]);
+    expect(() => buildLabels([{ template: 'katze', name: 'A', count: 301 }], 50, fonts.layout, job, 'x')).toThrow('300');
+    for (const t of TEMPLATES.filter((x) => x.sub)) for (const s of ['2026', 'Mindestens haltbar bis Dezember 2027']) {
+      const f = fitName(s, t.sub!, fonts.layout)!, b = boxOfContours(transformContours(f.contours, f.matrix))!;
+      expect(b.w).toBeLessThanOrEqual(t.sub!.w + 0.1); expect(b.y + b.h).toBeLessThan(t.h - 1); expect(b.y, t.id).toBeGreaterThan(t.slot.y);
+      expect(t.slot.y + t.slot.h / 2, t.id).toBeLessThanOrEqual(t.sub!.y - t.sub!.h / 2 + 0.6);
+    }
+  });
   it('prints in colour with a picture that project files accept', () => {
     const [d] = buildLabels([{ template: 'hund', name: 'Bello' }, { template: 'folie', name: 'x' }].slice(0, 1), 50, fonts.layout, job, 'x', paintMotif), o = d.objects.find((x) => x.type === 'image')!;
     expect(o.type === 'image' && o.image.href).toMatch(/^data:image\/png;base64,/);

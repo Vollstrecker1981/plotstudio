@@ -14,7 +14,7 @@
 |---|---|
 | **Projekte** | Startseite mit Vorschaubildern, mehrere Projekte in Tabs, jedes mit eigenem Rückgängig. Gespeichert wird von selbst |
 | **Gestalten** | Text mit allen installierten Schriften (Schreibschrift wird automatisch verschweißt, Text im Bogen), Formen, Zeichenfeder, Punktbearbeitung, Verschmelzen, Abziehen, Konturen mit Abstand, Ausrichten, magnetische Hilfslinien |
-| **Schilder mit Namen** | Namensliste eintippen, Motive wählen, fertig ist der Druckbogen mit Schnittlinien, in Farbe oder für Schwarz-Weiß-Drucker. 60 Motive nach Themen, vom schlichten Anhänger mit Loch bis zum Dinosaurier, dazu Namen aus Folie. Oder ein eigenes Projekt mit Namen füllen |
+| **Schilder mit Namen** | Namensliste eintippen, Motive wählen, fertig ist der Druckbogen mit Schnittlinien, in Farbe oder für Schwarz-Weiß-Drucker. 94 Motive nach Themen, vom schlichten Anhänger mit Loch bis zum Dinosaurier, mit Etiketten für Gläser, Flaschen, Kräutertöpfe und Beete, jedes in beliebiger Menge, dazu Namen aus Folie. Oder ein eigenes Projekt mit Namen füllen |
 | **Schablonen** | Stege halten das Innere von a, e und o fest, mit einem Schalter beim Text |
 | **Importieren** | SVG, DXF, PNG und JPG. Bilder werden nachgezeichnet: als Form, als Außenkontur oder mit einer Ebene je Folienfarbe |
 | **Mehrere Farben** | Farbe für Farbe schneiden, mit gleichen Passkreuzen auf jeder Folie zum genauen Übereinanderkleben |

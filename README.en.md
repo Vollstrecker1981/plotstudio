@@ -6,7 +6,7 @@
 
 - Start page with previews, several projects in tabs, each with its own undo history and saved automatically
 - Text with every installed font (script letters are welded automatically), shapes, pen tool, node editing, booleans, offsets, true shape nesting
-- Labels with names: type a list, pick from 60 motifs, in colour or black and white, and get a sheet to print and cut, or fill a project of your own with names. Stencil bridges for lettering at the flick of a switch
+- Labels with names: type a list, pick from 94 motifs, among them labels for jars, bottles and plant pots, in colour or black and white, and get a sheet to print and cut, or fill a project of your own with names. Stencil bridges for lettering at the flick of a switch
 - Printed stickers and sublimation with registration marks, QR codes, recutting single parts, position correction, experimental Bluetooth
 - Leftover pieces: find them in a photo of the mat or draw the scrap on the mat and PlotStudio places the design on it; multi-colour vinyl cut one colour at a time with matching alignment crosses
 - SVG, DXF, PNG and JPG import, tracing by shape, outer edge or vinyl colour

@@ -18,7 +18,7 @@ import { importDxf } from '../core/dxf-import';
 import { trace, type TraceOptions, type Raster } from '../core/trace';
 import { FontLibrary } from './fonts';
 import { paintMotif } from './render';
-import { buildLabels, fillProject, MAX_NAMES, namePath, type LabelItem } from '../core/labels';
+import { buildLabels, countLabels, fillProject, MAX_NAMES, namePath, type LabelItem } from '../core/labels';
 import { Library, readJson, writeText } from './library';
 import { Machine, simulatorSource } from './machine';
 import { findDevice } from './transport';
@@ -228,7 +228,7 @@ export class Engine extends EventEmitter {
     const tabs = docs.map((d) => tabOf(d));
     for (const x of tabs) this.activate(x);
     if (tabs.length > 1) this.activate(tabs[0]);
-    return { sheets: docs.length, labels: q.project ? q.names!.length : q.items!.length };
+    return { sheets: docs.length, labels: q.project ? q.names!.length : countLabels(q.items!) };
   }
   /** Outlines of the names for the preview */
   labelNames(items: LabelItem[]) { return items.slice(0, MAX_NAMES).map((i) => namePath(i, this.fonts.layout)); }

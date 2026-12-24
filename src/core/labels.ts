@@ -9,19 +9,21 @@ import data from '../../assets/templates.json';
 /** Where the name goes: centre and largest size, in the coordinates of the motif */
 export interface Slot { font: string; x: number; y: number; w: number; h: number; white: boolean }
 /** `ink` is printed solid, `cut` is the line around it. Drawn by scripts/templates.mts. */
-export interface Template { id: string; name: { de: string; en: string }; group: 'xmas' | 'plain' | 'party' | 'animals' | 'travel' | 'kitchen' | 'hobby' | 'vinyl'; w: number; h: number; ink: string; /** The coloured version as SVG elements */ art?: string; cut: string; slot: Slot }
+export interface Template { id: string; name: { de: string; en: string }; group: 'xmas' | 'plain' | 'party' | 'animals' | 'travel' | 'kitchen' | 'jars' | 'hobby' | 'vinyl'; /** Suggested longest side in mm */ size?: number; w: number; h: number; ink: string; /** The coloured version as SVG elements */ art?: string; cut: string; slot: Slot; /** A small second line, for example the year on a jar */ sub?: Slot }
 export const TEMPLATES: Template[] = [
   ...(data as Template[]),
-  { id: 'folie', name: { de: 'Name aus Folie', en: 'Vinyl name' }, group: 'vinyl', w: 80, h: 26, ink: '', cut: '', slot: { font: 'Pacifico', x: 40, y: 13, w: 80, h: 26, white: false } },
-  { id: 'folie-rand', name: { de: 'Name mit Rand, zwei Farben', en: 'Name with border, two colours' }, group: 'vinyl', w: 80, h: 26, ink: '', cut: '', slot: { font: 'Fredoka', x: 40, y: 13, w: 75, h: 21, white: false } },
+  { id: 'folie', name: { de: 'Name aus Folie', en: 'Vinyl name' }, group: 'vinyl', size: 80, w: 80, h: 26, ink: '', cut: '', slot: { font: 'Pacifico', x: 40, y: 13, w: 80, h: 26, white: false } },
+  { id: 'folie-rand', name: { de: 'Name mit Rand, zwei Farben', en: 'Name with border, two colours' }, group: 'vinyl', size: 80, w: 80, h: 26, ink: '', cut: '', slot: { font: 'Fredoka', x: 40, y: 13, w: 75, h: 21, white: false } },
 ];
 /** Names of the topics, in the order they are offered */
 export const TOPICS: Record<Template['group'], { de: string; en: string }> = {
   plain: { de: 'Schlicht', en: 'Plain' }, xmas: { de: 'Weihnachten', en: 'Christmas' }, party: { de: 'Feste', en: 'Celebrations' }, animals: { de: 'Tiere', en: 'Animals' },
-  travel: { de: 'Unterwegs', en: 'On the road' }, kitchen: { de: 'Küche und Garten', en: 'Kitchen and garden' }, hobby: { de: 'Schule und Hobby', en: 'School and hobbies' }, vinyl: { de: 'Aus Folie', en: 'Cut from vinyl' },
+  jars: { de: 'Gläser und Töpfe', en: 'Jars and pots' }, travel: { de: 'Unterwegs', en: 'On the road' }, kitchen: { de: 'Küche und Garten', en: 'Kitchen and garden' }, hobby: { de: 'Schule und Hobby', en: 'School and hobbies' }, vinyl: { de: 'Aus Folie', en: 'Cut from vinyl' },
 };
 export const findTemplate = (id: string) => TEMPLATES.find((x) => x.id === id);
-export interface LabelItem { template: string; name: string }
+export interface LabelItem { template: string; name: string; /** Second line, only for motifs that have room for it */ line2?: string; count?: number }
+/** How many labels these are, with repeats */
+export const countLabels = (items: LabelItem[]) => items.reduce((n, i) => n + Math.max(1, Math.round(i.count ?? 1)), 0);
 
 export const GAP = 4;
 export const MAX_NAMES = 300;
@@ -45,9 +47,9 @@ export function fitName(name: string, slot: Slot, layout: Layout): { text: TextP
   return best;
 }
 /** Outline of the name in the coordinates of the motif, for previews */
-export function namePath({ template, name }: LabelItem, layout: Layout): string {
-  const t = findTemplate(template), f = t && fitName(name, t.slot, layout);
-  return f ? contoursToPath(transformContours(f.contours, f.matrix)) : '';
+export function namePath({ template, name, line2 }: LabelItem, layout: Layout): string {
+  const t = findTemplate(template), lines = !t ? [] : [fitName(name, t.slot, layout), t.sub && line2 ? fitName(line2, t.sub, layout) : null];
+  return lines.map((f) => (f ? contoursToPath(transformContours(f.contours, f.matrix)) : '')).join('');
 }
 
 /** Free area for the labels. With registration marks their corners stay clear over the full width. */
@@ -78,11 +80,12 @@ export type Paint = (t: Template, size: number) => string;
 export function buildLabels(items: LabelItem[], size: number, layout: Layout, job: JobSetup, title: string, paint?: Paint): Doc[] {
   if (!items.length) throw new Error('Es fehlen Namen / names are missing');
   if (!(size >= 15 && size <= 280)) throw new Error('Die Größe muss zwischen 15 und 280 mm liegen / the size has to be between 15 and 280 mm');
-  const list = items.map((i) => { const t = findTemplate(i.template); if (!t) throw new Error(`Vorlage „${i.template}“ gibt es nicht / no such template`); return { t, name: i.name }; });
+  if (countLabels(items) > MAX_NAMES) throw new Error(`Mehr als ${MAX_NAMES} Schilder auf einmal gehen nicht / no more than ${MAX_NAMES} labels at once`);
+  const list = items.flatMap((i) => Array<LabelItem>(countLabels([i])).fill(i)).map((i) => { const t = findTemplate(i.template); if (!t) throw new Error(`Vorlage „${i.template}“ gibt es nicht / no such template`); return { t, name: i.name, line2: i.line2?.trim().slice(0, 60) }; });
   const vinyl = list[0].t.group === 'vinyl';
   if (list.some((x) => (x.t.group === 'vinyl') !== vinyl)) throw new Error('Bedruckte Schilder und Folie passen nicht auf ein Blatt / printed labels and vinyl cannot share a sheet');
   const border = list.some((x) => x.t.id === 'folie-rand');
-  const labels = list.map(({ t, name }) => {
+  const labels = list.map(({ t, name, line2 }) => {
     const k = size / Math.max(t.w, t.h), m = scaleAbout(k, k, 0, 0), groupId = newId('g'), f = fitName(name, t.slot, layout), objects: DesignObject[] = [];
     if (!f) throw new Error(`„${name}“ lässt sich mit dieser Schrift nicht schreiben / “${name}” cannot be written in this font`);
     const base = { groupId, matrix: m, contours: [] as Contour[] };
@@ -92,6 +95,8 @@ export function buildLabels(items: LabelItem[], size: number, layout: Layout, jo
     if (!vinyl) objects.push(paint && t.art ? { ...motif, type: 'image', image: { href: paint(t, size), w: t.w, h: t.h } } : { ...motif, type: 'path', contours: parsePath(t.ink) }, { ...base, id: newId('o'), type: 'path', name: `${name} Kontur`, layerId: 'cut', contours: parsePath(t.cut) });
     if (t.id === 'folie-rand') objects.push({ ...base, id: newId('o'), type: 'path', name: `${name} Rand`, layerId: 'border', matrix: word.matrix, contours: offsetContours(word.contours, 2.5 * k, 'round', true) });
     objects.push(word);
+    const g = t.sub && line2 ? fitName(line2, t.sub, layout) : null;
+    if (g) { const small = { ...g.text, size: g.text.size * k }; objects.push({ ...base, id: newId('o'), type: 'text', name: line2!, layerId: t.sub!.white ? 'name' : 'print', text: small, contours: layout(small), matrix: translate(g.matrix[4] * k, g.matrix[5] * k) }); }
     if (!vinyl) return { objects, w: t.w * k, h: t.h * k };
     const b = unionBox(objects.map(objectBox))!;
     return { objects: objects.map((o) => ({ ...o, matrix: mul(translate(-b.x, -b.y), o.matrix) })), w: b.w, h: b.h };
