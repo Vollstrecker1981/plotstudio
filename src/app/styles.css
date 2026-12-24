@@ -166,8 +166,9 @@ dialog.cut { border-top: 5px solid var(--cut); }
 
 dialog.wide { width: min(1040px, calc(100vw - 40px)); max-width: none; } dialog.wide footer { align-items: center; } dialog.wide footer .note { flex: 1; margin: 0; }
 .labels { display: grid; grid-template-columns: 220px 1fr; gap: 24px; } .labels textarea { width: 100%; resize: vertical; } .labels > div:first-child { display: grid; gap: 14px; align-content: start; }
-.motifs { max-height: 40vh; overflow-y: auto; padding: 2px; } .motifs section { padding: 0 0 14px; border: 0; } .motifs h3, .labels-out h3 { margin: 0 0 8px; } .labels-out h3 small { margin-left: 10px; font-weight: 400; color: var(--muted); }
-.motifs section > div { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 8px; } .motifs button, .labels-out button { background: var(--field); padding: 7px; border-radius: 10px; height: 92px; justify-content: center; } .motifs svg, .labels-out svg { width: 100%; height: 100%; }
+.motifs { max-height: 40vh; overflow-y: auto; padding: 2px; margin-top: 12px; } .labels-out h3 { margin: 0 0 8px; } .labels-out h3 .link { margin-left: 14px; font-size: 13px; } .labels-out h3 small { margin-left: 10px; font-weight: 400; color: var(--muted); }
+.labels > div { min-width: 0; } .labels > div:first-child { grid-template-columns: minmax(0, 1fr); } .labels .field.printer { display: grid; justify-content: stretch; gap: 6px; }
+.motifs { align-content: start; display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 8px; } .motifs button, .labels-out > div button { background: var(--field); padding: 7px; border-radius: 10px; height: 92px; justify-content: center; } .motifs svg, .labels-out svg { width: 100%; height: 100%; }
 .motifs button[aria-pressed='true'] { outline: 3px solid var(--sel); outline-offset: -1px; }
-.labels-out { border: 0; padding: 12px 0 0; } .labels-out > div { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 6px; align-items: center; } .labels-out button { flex: none; width: 92px; opacity: 1; }
+.labels-out { border: 0; padding: 12px 0 0; } .labels-out > div { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 6px; align-items: center; } .labels-out > div button { flex: none; width: 92px; opacity: 1; }
 .field.names { display: block; } .field.names > span { margin-bottom: 5px; } .field.names textarea { width: 100%; }

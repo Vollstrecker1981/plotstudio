@@ -1,4 +1,5 @@
 import { Resvg } from '@resvg/resvg-js';
+import type { Template } from '../core/labels';
 import type { Doc } from '../core/types';
 import { contoursToPath, unionBox } from '../core/geometry';
 import { objectBox } from '../core/commands';
@@ -11,6 +12,20 @@ const esc = (s: string) => s.replace(/[<>&"']/g, (c) => `&#${c.charCodeAt(0)};`)
 export function regmarkSvg(w: number, h: number, i: number): string {
   const a = REG.arm, l = (x: number, y: number, dx: number, dy: number) => `<path d="M${x + dx * a} ${y}H${x}V${y + dy * a}" fill="none" stroke="#000" stroke-width="${REG.line}"/>`;
   return `<rect x="${i}" y="${i}" width="${REG.square}" height="${REG.square}"/>${l(w - i, i, -1, 1)}${l(i, h - i, 1, -1)}`;
+}
+
+const painted = new Map<string, string>();
+/** The coloured version of a motif with 600 dpi. PNG, because project files take no other pictures. */
+export function paintMotif(t: Template, size: number): string {
+  const width = Math.round(Math.min(3000, ((size / 25.4) * 600 * t.w) / Math.max(t.w, t.h))), key = `${t.id} ${width}`;
+  let url = painted.get(key);
+  if (!url) {
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${t.w} ${t.h}">${t.art}</svg>`;
+    url = `data:image/png;base64,${Buffer.from(new Resvg(svg, { fitTo: { mode: 'width', value: width }, font: { loadSystemFonts: false } }).render().asPng()).toString('base64')}`;
+    if (painted.size > 150) painted.clear();
+    painted.set(key, url);
+  }
+  return url;
 }
 
 /** As on the screen, the first layer of the list lies on top. */

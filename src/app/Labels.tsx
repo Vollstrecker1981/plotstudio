@@ -1,15 +1,16 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { Doc } from '../core/types';
 import type { ProjectInfo } from '../engine/library';
-import { findTemplate, nameTexts, parseNames, TEMPLATES, type Template } from '../core/labels';
+import { findTemplate, nameTexts, parseNames, TEMPLATES, TOPICS, type Template } from '../core/labels';
 import { act, call, lang, pickLang, t, toast } from './api';
 import { ui } from './ui';
 import { Dialog, Num } from './controls';
 
-const Motif = ({ m, name }: { m: Template; name: string }) => (
+type Topic = Template['group'];
+const Motif = ({ m, name, colour }: { m: Template; name: string; colour: boolean }) => (
   <svg viewBox={`-1 -1 ${m.w + 2} ${m.h + 2}`} aria-hidden="true">
     {m.cut && <path d={m.cut} fill="#fff" fillRule="evenodd" stroke="#d6006d" strokeWidth=".5" />}
-    <path d={m.ink} fill="#111" fillRule="evenodd" />
+    {colour && m.art ? <g dangerouslySetInnerHTML={{ __html: m.art }} /> : <path d={m.ink} fill="#111" fillRule="evenodd" />}
     {m.id === 'folie-rand' && <path d={name} fill="#d6006d" stroke="#d6006d" strokeWidth="5" strokeLinejoin="round" />}
     <path d={name} fill={m.slot.white ? '#fff' : m.id === 'folie-rand' ? '#fff' : m.group === 'vinyl' ? '#d6006d' : '#111'} fillRule="evenodd" />
   </svg>
@@ -26,14 +27,19 @@ const finish = async (q: Record<string, unknown>): Promise<string> => {
   return '';
 };
 
+/** The printer stays the same, so the choice is remembered. */
+const KEY = 'labels.colour', remembered = () => { try { return localStorage.getItem(KEY) === '1'; } catch { return false; } };
+/** Around Christmas its motifs come first. */
+const seasonal = (): Topic => (new Date().getMonth() >= 10 ? 'xmas' : 'plain');
+
 /** Motif labels: names on the left, motifs on the right, and what each name gets below. */
 export function LabelsDialog() {
-  const [text, setText] = useState(''), [motifs, setMotifs] = useState<string[]>([]), [size, setSize] = useState(50), [own, setOwn] = useState<Record<number, string>>({}), [wrong, setWrong] = useState('');
+  const [text, setText] = useState(''), [motifs, setMotifs] = useState<string[]>([]), [size, setSize] = useState(50), [own, setOwn] = useState<Record<number, string>>({}), [wrong, setWrong] = useState(''), [topic, setTopic] = useState<Topic>(seasonal), [colour, setColour] = useState(remembered);
   const names = useMemo(() => parseNames(text), [text]), first = names[0] ?? 'Name', vinyl = findTemplate(motifs[0] ?? '')?.group === 'vinyl';
   const items = motifs.length ? names.map((name, i) => ({ name, template: motifs.includes(own[i]) ? own[i] : motifs[i % motifs.length] })) : [];
-  const [paths, setPaths] = useState<Record<string, string>>({}), wanted = useMemo(() => [...TEMPLATES.map((m) => ({ template: m.id, name: first })), ...items.slice(0, 60)], [first, JSON.stringify(items)]);
+  const [paths, setPaths] = useState<Record<string, string>>({}), wanted = useMemo(() => [...TEMPLATES.filter((m) => m.group === topic).map((m) => ({ template: m.id, name: first })), ...items.slice(0, 60)], [first, topic, JSON.stringify(items)]);
   useEffect(() => {
-    const timer = setTimeout(() => void act<string[]>('labels.names', { items: wanted }).then((r) => { if (r) setPaths(Object.fromEntries(wanted.map((w, i) => [`${w.template}|${w.name}`, r[i]]))); }), 200);
+    const timer = setTimeout(() => void act<string[]>('labels.names', { items: wanted }).then((r) => { if (r) setPaths((old) => ({ ...old, ...Object.fromEntries(wanted.map((w, i) => [`${w.template}|${w.name}`, r[i]])) })); }), 200);
     return () => clearTimeout(timer);
   }, [wanted]);
   const pick = (m: Template) => {
@@ -42,23 +48,27 @@ export function LabelsDialog() {
     setMotifs(same.includes(m.id) ? same.filter((x) => x !== m.id) : [...same, m.id]);
   };
   const close = () => ui.set({ dialog: null });
-  const groups = [['xmas', t('Weihnachten', 'Christmas')], ['all', t('Das ganze Jahr', 'All year round')], ['vinyl', t('Aus Folie geschnitten', 'Cut from vinyl')]] as const;
+  const paint = (on: boolean) => { setColour(on); try { localStorage.setItem(KEY, on ? '1' : '0'); } catch { /* only not remembered */ } };
   return (
     <Dialog tone="wide" title={t('Schilder mit Namen', 'Labels with names')} onClose={close} actions={<>
-      <p className="note">{!names.length ? t('Trag zuerst die Namen ein.', 'Enter the names first.') : !items.length ? t('Wähle ein Motiv oder mehrere.', 'Pick one or more motifs.') : vinyl ? t('Wird direkt aus Folie geschnitten.', 'Cut straight from vinyl.') : t('Zum Drucken und Ausschneiden, auch mit einem Schwarz-Weiß-Drucker.', 'To print and cut, a black and white printer is fine.')}</p>
+      <p className="note">{!names.length ? t('Trag zuerst die Namen ein.', 'Enter the names first.') : !items.length ? t('Wähle ein Motiv oder mehrere.', 'Pick one or more motifs.') : vinyl ? t('Wird direkt aus Folie geschnitten.', 'Cut straight from vinyl.') : colour ? t('Zum Drucken in Farbe und Ausschneiden.', 'To print in colour and cut.') : t('Zum Drucken und Ausschneiden, auch mit einem Schwarz-Weiß-Drucker.', 'To print and cut, a black and white printer is fine.')}</p>
       <button type="button" onClick={close}>{t('Abbrechen', 'Cancel')}</button>
-      <button type="button" className="primary" disabled={!items.length} onClick={() => void finish({ items, size }).then(setWrong)}>{names.length > 1 ? t(`${names.length} Schilder anlegen`, `Create ${names.length} labels`) : t('Schild anlegen', 'Create label')}</button></>}>
+      <button type="button" className="primary" disabled={!items.length} onClick={() => void finish({ items, size, colour: colour && !vinyl }).then(setWrong)}>{names.length > 1 ? t(`${names.length} Schilder anlegen`, `Create ${names.length} labels`) : t('Schild anlegen', 'Create label')}</button></>}>
       <div className="labels">
         <div>
           <Names value={text} onChange={(v) => { setText(v); setOwn({}); }} />
           <Num label={t('Längste Seite', 'Longest side')} value={size} min={15} max={280} step={5} onChange={(v) => { setSize(v); setWrong(''); }} />
+          <div className="field printer"><span>{t('Druck', 'Print')}</span><div className="chips" role="group" aria-label={t('Druck', 'Print')}>{([[false, t('Schwarz-Weiß', 'Black and white')], [true, t('Farbe', 'Colour')]] as const).map(([on, label]) => <button type="button" key={label} className={on === colour ? 'on' : ''} aria-pressed={on === colour} disabled={vinyl} onClick={() => paint(on)}>{label}</button>)}</div></div>
           {wrong && <p className="note warn" role="alert">{wrong}</p>}
         </div>
-        <div className="motifs">{groups.map(([g, title]) => <section key={g}><h3>{title}</h3><div>{TEMPLATES.filter((m) => m.group === g).map((m) => <button type="button" key={m.id} aria-pressed={motifs.includes(m.id)} title={m.name[lang()]} aria-label={m.name[lang()]} onClick={() => pick(m)}><Motif m={m} name={paths[`${m.id}|${first}`] ?? ''} /></button>)}</div></section>)}</div>
+        <div>
+          <div className="chips" role="group" aria-label={t('Thema', 'Topic')}>{(Object.keys(TOPICS) as Topic[]).map((g) => <button type="button" key={g} className={g === topic ? 'on' : ''} aria-pressed={g === topic} onClick={() => setTopic(g)}>{TOPICS[g][lang()]}</button>)}</div>
+          <div className="motifs" key={topic}>{TEMPLATES.filter((m) => m.group === topic).map((m) => <button type="button" key={m.id} aria-pressed={motifs.includes(m.id)} title={m.name[lang()]} aria-label={m.name[lang()]} onClick={() => pick(m)}><Motif m={m} colour={colour} name={paths[`${m.id}|${first}`] ?? ''} /></button>)}</div>
+        </div>
       </div>
       {items.length > 0 && <section className="labels-out">
-        <h3>{t('So wird es', 'The result')}{motifs.length > 1 && <small>{t('Klick auf ein Schild, um das Motiv zu tauschen', 'Click a label to swap its motif')}</small>}</h3>
-        <div>{items.slice(0, 60).map((i, n) => <button type="button" key={n} disabled={motifs.length < 2} title={i.name} aria-label={t(`${i.name}: Motiv tauschen`, `${i.name}: swap motif`)} onClick={() => setOwn({ ...own, [n]: motifs[(motifs.indexOf(i.template) + 1) % motifs.length] })}><Motif m={findTemplate(i.template)!} name={paths[`${i.template}|${i.name}`] ?? ''} /></button>)}{items.length > 60 && <span className="note">{t(`und ${items.length - 60} weitere`, `and ${items.length - 60} more`)}</span>}</div>
+        <h3>{t('So wird es', 'The result')}{motifs.length > 1 && <small>{t('Klick auf ein Schild, um das Motiv zu tauschen', 'Click a label to swap its motif')}</small>}<button type="button" className="link" onClick={() => { setMotifs([]); setOwn({}); }}>{t('Auswahl aufheben', 'Clear selection')}</button></h3>
+        <div>{items.slice(0, 60).map((i, n) => <button type="button" key={n} disabled={motifs.length < 2} title={i.name} aria-label={t(`${i.name}: Motiv tauschen`, `${i.name}: swap motif`)} onClick={() => setOwn({ ...own, [n]: motifs[(motifs.indexOf(i.template) + 1) % motifs.length] })}><Motif m={findTemplate(i.template)!} colour={colour} name={paths[`${i.template}|${i.name}`] ?? ''} /></button>)}{items.length > 60 && <span className="note">{t(`und ${items.length - 60} weitere`, `and ${items.length - 60} more`)}</span>}</div>
       </section>}
     </Dialog>
   );

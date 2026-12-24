@@ -12,7 +12,7 @@ import { applyCommand, objectBox, selectionBox, type Command } from '../core/com
 import { rotateAbout, scaleAbout, translate, mul, parsePath, boxOfContours, IDENTITY } from '../core/geometry';
 import { findMaterial, MATERIALS } from '../core/materials';
 import { MATS, layerSettings } from '../core/plan';
-import { nameTexts, TEMPLATES } from '../core/labels';
+import { nameTexts, TEMPLATES, TOPICS, type Template } from '../core/labels';
 import { exportSvg } from '../core/svg-export';
 import type { Engine } from './engine';
 import { previewPng } from './render';
@@ -272,13 +272,13 @@ export function createMcpServer(engine: Engine): McpServer {
     return text(action === 'list' ? { active: engine.tab, open: engine.tabs.map((x) => x.id), projects: engine.projects().slice(0, 100).map((p) => ({ ...p, updated: new Date(p.updated).toISOString() })) } : { ok: true, id: engine.tab, name: engine.doc.name });
   });
 
-  tool('create_labels', `Labels with names, for example gift tags: a new project with registration marks opens, one label per name. Printed motifs are pure black and white. Either name a motif per label, or pass project to use any project of the person as the template: one of its texts is replaced by each name. Motifs: ${TEMPLATES.map((x) => `${x.id} (${x.name.en}${x.group === 'xmas' ? ', Christmas' : x.group === 'vinyl' ? ', cut from vinyl' : ''})`).join(', ')}. Names stay editable with edit_text.`, {
+  tool('create_labels', `Labels with names, for example gift tags: a new project with registration marks opens, one label per name. Printed motifs are pure black and white, or in colour with colour=true (ask which printer the person has if unknown). Either name a motif per label, or pass project to use any project of the person as the template: one of its texts is replaced by each name. Motifs: ${(Object.keys(TOPICS) as Template['group'][]).map((g) => `${TOPICS[g].en}: ${TEMPLATES.filter((x) => x.group === g).map((x) => `${x.id} (${x.name.en})`).join(', ')}`).join('; ')}. Names stay editable with edit_text.`, {
     names: z.array(z.string().min(1).max(60)).min(1).max(300), motifs: z.array(z.string()).min(1).optional().describe('Given to the names in turn; with as many motifs as names each name gets its own'),
-    size: z.number().min(15).max(280).default(50).describe('Longest side in mm, only for motifs'), project: z.string().optional().describe('Project id from projects'), textId: z.string().optional().describe('Text to replace, default the largest one'), title: z.string().max(180).default('Namensschilder'),
-  }, async ({ names, motifs, size, project, textId, title }) => {
+    size: z.number().min(15).max(280).default(50).describe('Longest side in mm, only for motifs'), colour: z.boolean().default(false).describe('Motifs in colour'), project: z.string().optional().describe('Project id from projects'), textId: z.string().optional().describe('Text to replace, default the largest one'), title: z.string().max(180).default('Namensschilder'),
+  }, async ({ names, motifs, size, project, textId, title, colour }) => {
     await engine.fonts.ready;
     if (!motifs === !project) throw new Error('Pass either motifs or project');
-    const r = engine.createLabels(project ? { project, textId, names, title } : { items: names.map((name, i) => ({ name, template: motifs![i % motifs!.length] })), size, title });
+    const r = engine.createLabels(project ? { project, textId, names, title } : { items: names.map((name, i) => ({ name, template: motifs![i % motifs!.length] })), size, title, colour });
     return text({ ok: true, ...r, id: engine.tab, open: engine.tabs, texts: project ? nameTexts(engine.doc).slice(0, 20) : undefined });
   });
 

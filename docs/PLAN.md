@@ -58,6 +58,7 @@ Ein kleiner Dienst auf dem eigenen Rechner besitzt das Dokument und die Maschine
 - [x] Schilder mit Namen: Motive oder eigenes Projekt mit einer Namensliste füllen (0.4)
 - [x] Stege für Schablonenschrift (0.4)
 - [x] Verbindungswarnungen, die keine Schalter verdecken (0.4)
+- [x] 60 Motive nach Themen, jedes in Farbe und Schwarz-Weiß (0.5)
 - [ ] Einzelne Innenlinien eines Motivs vom Schnitt ausnehmen
 
 **Später**

@@ -17,6 +17,7 @@ import { importSvg, type ImportResult } from '../core/svg-import';
 import { importDxf } from '../core/dxf-import';
 import { trace, type TraceOptions, type Raster } from '../core/trace';
 import { FontLibrary } from './fonts';
+import { paintMotif } from './render';
 import { buildLabels, fillProject, MAX_NAMES, namePath, type LabelItem } from '../core/labels';
 import { Library, readJson, writeText } from './library';
 import { Machine, simulatorSource } from './machine';
@@ -212,7 +213,7 @@ export class Engine extends EventEmitter {
   private blankDoc = (name = this.config.lang === 'en' ? 'Untitled' : 'Unbenannt'): Doc => ({ ...emptyDoc(name), job: { ...this.doc.job, overrides: undefined, scrap: null, separate: false, colorMarks: false } });
   newDoc(name?: string) { this.activate(tabOf(this.blankDoc(name))); }
   /** Opens one project per sheet with a label for every name, either from the motifs or from a project of the person. */
-  createLabels(q: { items?: LabelItem[]; size?: number; project?: string; textId?: string; names?: string[]; title: string }) {
+  createLabels(q: { items?: LabelItem[]; size?: number; project?: string; textId?: string; names?: string[]; title: string; colour?: boolean }) {
     const title = String(q.title).slice(0, 180), layout = this.fonts.layout;
     let docs: Doc[];
     try {
@@ -221,7 +222,7 @@ export class Engine extends EventEmitter {
         const doc = this.library.read(q.project);
         if (!doc) throw new Error('Das Projekt lässt sich nicht lesen / the project cannot be read');
         docs = fillProject(doc, q.textId, (q.names ?? []).slice(0, MAX_NAMES), layout, title);
-      } else docs = buildLabels((q.items ?? []).slice(0, MAX_NAMES), q.size ?? 50, layout, this.doc.job, title);
+      } else docs = buildLabels((q.items ?? []).slice(0, MAX_NAMES), q.size ?? 50, layout, this.doc.job, title, q.colour ? paintMotif : undefined);
     } catch (e) { throw new CommandError((e as Error).message); }
     if (docs.length > MAX_SHEETS) throw new CommandError(`Das wären ${docs.length} Bögen. Teile die Liste auf oder nimm kleinere Schilder. / that would be ${docs.length} sheets, split the list or use smaller labels`);
     const tabs = docs.map((d) => tabOf(d));

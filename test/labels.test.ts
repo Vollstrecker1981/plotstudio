@@ -5,7 +5,7 @@ import { applyCommand, DEFAULT_TEXT, emptyDoc, objectBox, units } from '../src/c
 import { buildLabels, fillProject, findTemplate, fitName, nameTexts, parseNames, TEMPLATES } from '../src/core/labels';
 import { objectContours } from '../src/core/shapes';
 import { preflight } from '../src/core/preflight';
-import { printSvg } from '../src/engine/render';
+import { paintMotif, printSvg } from '../src/engine/render';
 import type { Contour } from '../src/core/types';
 
 const fonts = new FontLibrary();
@@ -51,7 +51,7 @@ describe('labels with names', () => {
   it('makes sheets that pass the check, with every motif', () => {
     const ids = TEMPLATES.filter((t) => t.group !== 'vinyl').map((t) => t.id), docs = buildLabels(ids.map((template) => ({ template, name: 'Karen' })), 50, fonts.layout, job, 'Schilder');
     expect(docs.length).toBe(Math.ceil(ids.length / 12));
-    expect(docs[1].name).toBe('Schilder 2/2');
+    expect(docs[1].name).toBe(`Schilder 2/${docs.length}`);
     for (const d of docs) {
       expect(preflight(d).filter((i) => i.level !== 'info')).toEqual([]);
       expect(d.job.regmarks).toBe(true);
@@ -59,6 +59,16 @@ describe('labels with names', () => {
       for (const u of units(d.objects)) { const b = objectBox(u.find((o) => o.layerId === 'cut')!)!; expect(Math.max(b.w, b.h)).toBeCloseTo(50, 0); expect(u.filter((o) => o.type === 'text')).toHaveLength(1); }
     }
     expect(docs.flatMap((d) => units(d.objects))).toHaveLength(ids.length);
+  });
+  it('prints in colour with a picture that project files accept', () => {
+    const [d] = buildLabels([{ template: 'hund', name: 'Bello' }, { template: 'folie', name: 'x' }].slice(0, 1), 50, fonts.layout, job, 'x', paintMotif), o = d.objects.find((x) => x.type === 'image')!;
+    expect(o.type === 'image' && o.image.href).toMatch(/^data:image\/png;base64,/);
+    const png = Buffer.from((o as { image: { href: string } }).image.href.split(',')[1], 'base64');
+    expect(Math.max(png.readUInt32BE(16), png.readUInt32BE(20))).toBeGreaterThan(1150);
+    expect(printSvg(d)).toContain('<image');
+    expect(preflight(d).filter((i) => i.level !== 'info')).toEqual([]);
+    expect(TEMPLATES.filter((t) => t.group !== 'vinyl' && !t.art)).toEqual([]);
+    expect(new Set(TEMPLATES.map((t) => t.id)).size).toBe(TEMPLATES.length);
   });
   it('keeps the name in place when it is edited later', () => {
     const [d] = buildLabels([{ template: 'kugel', name: 'Paul' }], 50, fonts.layout, job, 'x'), text = d.objects.find((o) => o.type === 'text')!, before = objectBox(text)!;

@@ -9,12 +9,17 @@ import data from '../../assets/templates.json';
 /** Where the name goes: centre and largest size, in the coordinates of the motif */
 export interface Slot { font: string; x: number; y: number; w: number; h: number; white: boolean }
 /** `ink` is printed solid, `cut` is the line around it. Drawn by scripts/templates.mts. */
-export interface Template { id: string; name: { de: string; en: string }; group: 'xmas' | 'all' | 'vinyl'; w: number; h: number; ink: string; cut: string; slot: Slot }
+export interface Template { id: string; name: { de: string; en: string }; group: 'xmas' | 'plain' | 'party' | 'animals' | 'travel' | 'kitchen' | 'hobby' | 'vinyl'; w: number; h: number; ink: string; /** The coloured version as SVG elements */ art?: string; cut: string; slot: Slot }
 export const TEMPLATES: Template[] = [
   ...(data as Template[]),
   { id: 'folie', name: { de: 'Name aus Folie', en: 'Vinyl name' }, group: 'vinyl', w: 80, h: 26, ink: '', cut: '', slot: { font: 'Pacifico', x: 40, y: 13, w: 80, h: 26, white: false } },
   { id: 'folie-rand', name: { de: 'Name mit Rand, zwei Farben', en: 'Name with border, two colours' }, group: 'vinyl', w: 80, h: 26, ink: '', cut: '', slot: { font: 'Fredoka', x: 40, y: 13, w: 75, h: 21, white: false } },
 ];
+/** Names of the topics, in the order they are offered */
+export const TOPICS: Record<Template['group'], { de: string; en: string }> = {
+  plain: { de: 'Schlicht', en: 'Plain' }, xmas: { de: 'Weihnachten', en: 'Christmas' }, party: { de: 'Feste', en: 'Celebrations' }, animals: { de: 'Tiere', en: 'Animals' },
+  travel: { de: 'Unterwegs', en: 'On the road' }, kitchen: { de: 'Küche und Garten', en: 'Kitchen and garden' }, hobby: { de: 'Schule und Hobby', en: 'School and hobbies' }, vinyl: { de: 'Aus Folie', en: 'Cut from vinyl' },
+};
 export const findTemplate = (id: string) => TEMPLATES.find((x) => x.id === id);
 export interface LabelItem { template: string; name: string }
 
@@ -67,8 +72,10 @@ function sheets(labels: { objects: DesignObject[]; w: number; h: number }[], job
 }
 
 const BLACK = '#111111', layer = (id: string, name: string, color: string, action: 'cut' | 'print') => ({ id, name, color, action, visible: true, locked: false });
-/** Finished sheets with one label per name. `size` is the longest side of a label. `job` is where material and mat come from. */
-export function buildLabels(items: LabelItem[], size: number, layout: Layout, job: JobSetup, title: string): Doc[] {
+/** Turns the coloured version of a motif into a PNG data URL for a label of this size */
+export type Paint = (t: Template, size: number) => string;
+/** Finished sheets with one label per name, in colour with `paint`, else for a black and white printer. `size` is the longest side of a label. `job` is where material and mat come from. */
+export function buildLabels(items: LabelItem[], size: number, layout: Layout, job: JobSetup, title: string, paint?: Paint): Doc[] {
   if (!items.length) throw new Error('Es fehlen Namen / names are missing');
   if (!(size >= 15 && size <= 280)) throw new Error('Die Größe muss zwischen 15 und 280 mm liegen / the size has to be between 15 and 280 mm');
   const list = items.map((i) => { const t = findTemplate(i.template); if (!t) throw new Error(`Vorlage „${i.template}“ gibt es nicht / no such template`); return { t, name: i.name }; });
@@ -81,7 +88,8 @@ export function buildLabels(items: LabelItem[], size: number, layout: Layout, jo
     const base = { groupId, matrix: m, contours: [] as Contour[] };
     // The size goes into the text itself, so that the panel shows what is really on the sheet.
     const text = { ...f.text, size: f.text.size * k }, word: DesignObject = { ...base, id: newId('o'), type: 'text', name, layerId: vinyl ? 'cut' : t.slot.white ? 'name' : 'print', text, contours: layout(text), matrix: translate(f.matrix[4] * k, f.matrix[5] * k) };
-    if (!vinyl) objects.push({ ...base, id: newId('o'), type: 'path', name: `${name} Motiv`, layerId: 'print', contours: parsePath(t.ink) }, { ...base, id: newId('o'), type: 'path', name: `${name} Kontur`, layerId: 'cut', contours: parsePath(t.cut) });
+    const motif = { ...base, id: newId('o'), name: `${name} Motiv`, layerId: 'print' };
+    if (!vinyl) objects.push(paint && t.art ? { ...motif, type: 'image', image: { href: paint(t, size), w: t.w, h: t.h } } : { ...motif, type: 'path', contours: parsePath(t.ink) }, { ...base, id: newId('o'), type: 'path', name: `${name} Kontur`, layerId: 'cut', contours: parsePath(t.cut) });
     if (t.id === 'folie-rand') objects.push({ ...base, id: newId('o'), type: 'path', name: `${name} Rand`, layerId: 'border', matrix: word.matrix, contours: offsetContours(word.contours, 2.5 * k, 'round', true) });
     objects.push(word);
     if (!vinyl) return { objects, w: t.w * k, h: t.h * k };
