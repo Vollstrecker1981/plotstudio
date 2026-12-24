@@ -155,7 +155,7 @@ try {
   await page.getByRole('tab', { name: 'Schneiden' }).click();
   await btn('Farbe für Farbe').click();
   await page.getByRole('radio', { name: /^Blau/ }).waitFor();
-  await page.getByText('Folienrest verwenden').click();
+  await page.getByText('Reststück verwenden').click();
   const mat = await page.locator('.canvas .no-sheet').boundingBox(), mm = mat.width / 304.8;
   await page.mouse.move(mat.x + 30 * mm, mat.y + 40 * mm); await page.mouse.down(); await page.mouse.move(mat.x + 130 * mm, mat.y + 120 * mm, { steps: 6 });
   await shot('10-rest-aufziehen');
@@ -166,11 +166,11 @@ try {
   await page.waitForTimeout(400);
   assert.equal(await btn('Motiv hineinsetzen').count(), 0);
   await shot('11-farbe-1');
-  await btn('Blau simulieren').click();
+  await btn('„Blau“ simulieren').click();
   await btn('Weiter: Rot').click({ timeout: 60000 });
-  await btn('Rot simulieren').waitFor();
+  await btn('„Rot“ simulieren').waitFor();
   await shot('12-farbe-2');
-  await btn('Rot simulieren').click();
+  await btn('„Rot“ simulieren').click();
   await page.getByText(/^Alle Farben sind geschnitten/).waitFor({ timeout: 60000 });
   await shot('13-fertig');
   // One part again: click it on the mat, everything else stays out
@@ -289,8 +289,8 @@ try {
   await shot('9-dunkel');
   // Labels: a list of names becomes a printable sheet, and the name on a label can still be changed.
   await page.getByRole('button', { name: 'Startseite', exact: true }).click();
-  await btn('Schilder mit Namen').click();
-  await page.getByLabel('Namen, einer pro Zeile').fill('Karen\nPaul\nOma Jutta');
+  await btn('Etiketten und Schilder').click();
+  await page.getByLabel('Texte, einer pro Zeile').fill('Karen\nPaul\nOma Jutta');
   await btn('Weihnachten').click();
   await btn('Schlagzeug').click();
   await btn('Schneekugel').click();
@@ -301,14 +301,14 @@ try {
   await btn('Katze').waitFor();
   await page.waitForTimeout(500);
   await shot('21-schilder');
-  await btn('Gläser und Töpfe').click();
+  await btn('Vorrat und Pflanzen').click();
   await btn('Glas: Erdbeere').click();
   await page.getByLabel('Zweite Zeile, z. B. das Jahr').fill('2026');
   await page.waitForTimeout(500);
   await shot('21b-glaeser');
   await btn('Glas: Erdbeere').click();
   await btn('Karen: mehr').click();
-  await btn('4 Schilder anlegen').click();
+  await btn('4 Stück anlegen').click();
   await until(12);
   const label = await page.locator('.canvas [data-id]').last().boundingBox();
   await page.mouse.click(label.x + label.width / 2, label.y + label.height / 2);

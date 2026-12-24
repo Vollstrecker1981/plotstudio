@@ -6,7 +6,8 @@ import {
 import type { DesignObject, Layer, LayerAction, ShapeParams, TextParams } from '../core/types';
 import { matrixAngle, mul, rotateAbout, scaleAbout, translate } from '../core/geometry';
 import { selectionBox, units, type Edge } from '../core/commands';
-import { app, dispatch, t } from './api';
+import { MATS } from '../core/machines';
+import { app, dispatch, plotter, t } from './api';
 import { currentLayer, run, select, ui } from './ui';
 import { IconBtn, Num, Rename, Slider, Toggle } from './controls';
 
@@ -62,9 +63,10 @@ function Sheet() {
 }
 export function SheetSize() {
   const { job } = app.use().doc!, set = (w: number, h: number) => void dispatch({ type: 'job', patch: { media: { w, h } } });
-  const presets: [string, number, number][] = [['A4', 210, 297], ['A4 ↔', 297, 210], ['12 × 12″', 304.8, 304.8], ['12 × 24″', 304.8, 609.6]];
+  const mine = plotter(), widest = Math.max(mine.feed, ...mine.mats.map((m) => MATS[m].w));
+  const presets = [['A4', 210, 297], ['A4 ↔', 297, 210], ...mine.mats.map((m) => [MATS[m].name, MATS[m].w, MATS[m].h] as const)].filter(([, w]) => (w as number) <= widest) as [string, number, number][];
   return <>
-    <div className="row2"><Num label={t('Breite', 'Width')} value={job.media.w} min={10} max={600} onChange={(v) => set(v, job.media.h)} /><Num label={t('Länge', 'Length')} value={job.media.h} min={10} max={3000} onChange={(v) => set(job.media.w, v)} /></div>
+    <div className="row2"><Num label={t('Breite', 'Width')} value={job.media.w} min={10} max={widest} onChange={(v) => set(v, job.media.h)} /><Num label={t('Länge', 'Length')} value={job.media.h} min={10} max={3000} onChange={(v) => set(job.media.w, v)} /></div>
     <div className="chips">{presets.map(([n, w, h]) => <button type="button" key={n} className={job.media.w === w && job.media.h === h ? 'on' : ''} onClick={() => set(w, h)}>{n}</button>)}</div>
   </>;
 }
@@ -111,9 +113,9 @@ function Selection({ objs }: { objs: DesignObject[] }) {
       <header><h3>{t('Form', 'Outline')}</h3></header>
       <div className="acts">
         <button type="button" disabled={objs.length < 2} onClick={() => void run({ type: 'boolean', op: 'union', ids })}><Combine />{t('Verschmelzen', 'Weld')}</button>
-        <button type="button" disabled={objs.length < 2} onClick={() => void run({ type: 'boolean', op: 'subtract', ids })}><SquaresSubtract />{t('Abziehen', 'Subtract')}</button>
-        <button type="button" disabled={objs.length < 2} onClick={() => void run({ type: 'boolean', op: 'intersect', ids })}><SquaresIntersect />{t('Schnittmenge', 'Intersect')}</button>
-        <button type="button" disabled={objs.length < 2} onClick={() => void run({ type: 'boolean', op: 'xor', ids })}><SquaresExclude />{t('Ausschließen', 'Exclude')}</button>
+        <button type="button" title={t('Das obere Objekt schneidet ein Loch in das untere', 'The upper object cuts a hole into the lower one')} disabled={objs.length < 2} onClick={() => void run({ type: 'boolean', op: 'subtract', ids })}><SquaresSubtract />{t('Ausstanzen', 'Subtract')}</button>
+        <button type="button" title={t('Nur die Überlappung bleibt', 'Keeps only the overlap')} disabled={objs.length < 2} onClick={() => void run({ type: 'boolean', op: 'intersect', ids })}><SquaresIntersect />{t('Schnittmenge', 'Intersect')}</button>
+        <button type="button" title={t('Nur die Überlappung verschwindet', 'Removes only the overlap')} disabled={objs.length < 2} onClick={() => void run({ type: 'boolean', op: 'xor', ids })}><SquaresExclude />{t('Ausschließen', 'Exclude')}</button>
         <button type="button" disabled={objs.every((o) => o.contours.length < 2)} onClick={() => void run({ type: 'split', ids })}><Split />{t('Zerlegen', 'Break apart')}</button>
         {one?.groupId || (objs.length > 1 && groups === 1) ? <button type="button" onClick={() => void dispatch({ type: 'ungroup', ids })}><Ungroup />{t('Gruppe lösen', 'Ungroup')}</button>
           : <button type="button" disabled={objs.length < 2} onClick={() => void dispatch({ type: 'group', ids })}><Group />{t('Gruppieren', 'Group')}</button>}
@@ -161,7 +163,7 @@ function TextProps({ id, p }: { id: string; p: TextParams }) {
         <Num label={t('Zeilenabstand', 'Line height')} unit="×" value={p.lineHeight} step={0.1} digits={2} min={0.3} max={5} onChange={(lineHeight) => set({ lineHeight })} />
         <div className="btn-row end">{([['left', TextAlignStart], ['center', TextAlignCenter], ['right', TextAlignEnd]] as const).map(([a, I]) => <IconBtn key={a} active={p.align === a} label={{ left: t('Linksbündig', 'Left'), center: t('Zentriert', 'Centred'), right: t('Rechtsbündig', 'Right') }[a]} onClick={() => set({ align: a })}><I /></IconBtn>)}</div>
       </div>
-      <Slider label={t('Bogen', 'Curve')} unit="°" min={-340} max={340} value={p.bend} onChange={(bend) => set({ bend })} />
+      <Slider label={t('Text biegen', 'Curve text')} unit="°" min={-340} max={340} value={p.bend} onChange={(bend) => set({ bend })} />
       <Toggle label={t('Buchstaben verschmelzen', 'Weld letters')} hint={t('Schreibschrift wird in einem Stück geschnitten', 'Script fonts cut as one piece')} checked={p.weld} onChange={(weld) => set({ weld })} />
       <Toggle label={t('Stege für Schablonen', 'Stencil bridges')} hint={t('Das Innere von a, e und o bleibt hängen', 'The inside of a, e and o stays attached')} checked={!!p.bridge} onChange={(on) => set({ bridge: on ? bridgeFor(p.size) : 0 })} />
       {!!p.bridge && <Num label={t('Breite der Stege', 'Bridge width')} value={p.bridge} step={0.1} min={0.3} max={20} onChange={(bridge) => set({ bridge })} />}

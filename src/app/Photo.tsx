@@ -4,7 +4,7 @@ import type { Raster } from '../core/trace';
 import type { Box, Pt } from '../core/types';
 import { boxOfPts } from '../core/geometry';
 import { convex, findPieces, flattenPhoto } from '../core/matphoto';
-import { MATS } from '../core/plan';
+import { matSize } from '../core/machines';
 import { app, t, toast } from './api';
 import { ui } from './ui';
 import { Dialog } from './controls';
@@ -21,7 +21,7 @@ function Loupe({ url, W, H, at: [x, y], view: v }: { url: string; W: number; H: 
 }
 /** The person marks the corners of the printed grid; from there on PlotStudio knows where everything on the mat is. */
 export function PhotoDialog({ file }: { file: File }) {
-  const mat = MATS[app.use().doc!.job.mat], [img, setImg] = useState<{ r: Raster; url: string } | null>(null), [at, setAt] = useState<Pt[]>([]), [drag, setDrag] = useState<number | null>(null), [view, setView] = useState<Box | null>(null), [busy, setBusy] = useState(false), ref = useRef<SVGSVGElement>(null);
+  const mat = matSize(app.use().doc!.job.mat), [img, setImg] = useState<{ r: Raster; url: string } | null>(null), [at, setAt] = useState<Pt[]>([]), [drag, setDrag] = useState<number | null>(null), [view, setView] = useState<Box | null>(null), [busy, setBusy] = useState(false), ref = useRef<SVGSVGElement>(null);
   const close = () => ui.set({ dialog: null });
   useEffect(() => {
     const url = URL.createObjectURL(file), im = new Image();
@@ -64,7 +64,7 @@ export function PhotoDialog({ file }: { file: File }) {
   };
   const W = img?.r.width ?? 1, H = img?.r.height ?? 1, v = view ?? { x: 0, y: 0, w: W, h: H }, u = Math.max(v.w, v.h) / 100, names = [t('0 / 0', '0 / 0'), t('oben rechts', 'top right'), t('unten rechts', 'bottom right'), t('unten links', 'bottom left')], ok = at.length === 4 && convex(at);
   return (
-    <Dialog title={t('Folie auf dem Foto erkennen', 'Find material in the photo')} onClose={close} actions={<><button type="button" onClick={close}>{t('Abbrechen', 'Cancel')}</button><button type="button" className="primary" disabled={!ok || busy} onClick={go}>{busy ? t('Einen Moment …', 'One moment …') : t('Folie suchen', 'Find material')}</button></>}>
+    <Dialog title={t('Reststück auf dem Foto erkennen', 'Find the piece in the photo')} onClose={close} actions={<><button type="button" onClick={close}>{t('Abbrechen', 'Cancel')}</button><button type="button" className="primary" disabled={!ok || busy} onClick={go}>{busy ? t('Einen Moment …', 'One moment …') : t('Reststück suchen', 'Find the piece')}</button></>}>
       <div className="corners">
         <p className="note">{t('Zieh die vier Punkte auf die Ecken des aufgedruckten Gitters, nicht auf den Rand der Matte. „0 / 0“ gehört dorthin, wo beide Zahlenreihen beginnen.', 'Drag the four points to the corners of the printed grid, not to the edge of the mat. “0 / 0” goes where both rows of numbers begin.')}</p>
         {img && <svg ref={ref} viewBox={`${v.x} ${v.y} ${v.w} ${v.h}`} onPointerMove={move} onPointerUp={drop} onPointerCancel={drop} aria-label={t('Foto der Matte', 'Photo of the mat')}>

@@ -1,0 +1,79 @@
+import { describe, expect, it } from 'vitest';
+import { applyCommand as run, emptyDoc, type Command, type NewObject } from '../src/core/commands';
+import { setupCommands, toolCommands } from '../src/core/gpgl';
+import { canUse, findPlotter, MATS, oldModel, plotterByName, plotterByUsb, PLOTTERS } from '../src/core/machines';
+import { MATERIALS, PEN_SETTINGS } from '../src/core/materials';
+import { buildPlan } from '../src/core/plan';
+import { preflight } from '../src/core/preflight';
+import type { Doc, JobSetup } from '../src/core/types';
+import { Machine } from '../src/engine/machine';
+import { Simulator } from '../src/engine/transport';
+
+const applyCommand = (d: Doc, c: Command) => run(d, c, { layoutText: () => [] });
+const vinyl = MATERIALS[0].settings, p = findPlotter;
+const doc = (x: number, w: number, job: Partial<JobSetup> = {}) => {
+  const d = applyCommand(emptyDoc(), { type: 'job', patch: job }).doc;
+  return applyCommand(d, { type: 'add', objects: [{ type: 'shape', shape: { kind: 'rect', w, h: 20, radius: 0 }, matrix: [1, 0, 0, 1, x + w / 2, 50] } as NewObject] }).doc;
+};
+const errors = (d: ReturnType<typeof doc>, id: string) => preflight(d, [], null, undefined, null, p(id)).filter((i) => i.level === 'error');
+
+describe('cutters', () => {
+  it('knows them by USB and Bluetooth name', () => {
+    expect(plotterByUsb(0x0b4d, 0x1137)!.id).toBe('cameo4');
+    expect(plotterByUsb(0x3844, 1)!.id).toBe('cameo5alpha');
+    // The Alpha uses very common product numbers, so the vendor has to match.
+    expect(plotterByUsb(0x0b4d, 1)).toBeUndefined();
+    expect(plotterByUsb(0x1234, 0x1137)).toBeUndefined();
+    expect(oldModel(0x0b4d, 0x112b)).toBe('Cameo 2');
+    for (const [n, id] of [['CAMEO4-1B41', 'cameo4'], ['CAMEO4PLUS-1', 'cameo4plus'], ['Silhouette CAMEO 5 Alpha Plus', 'cameo5alphaplus'], ['CAMEOPROMARK2', 'cameopromk2'], ['PORTRAIT3', 'portrait3']]) expect(plotterByName(n)?.id, n).toBe(id);
+    expect(plotterByName('Headphones')).toBeUndefined();
+  });
+  it('offers only mats that go into the machine', () => {
+    for (const m of PLOTTERS) for (const k of m.mats) expect(MATS[k].w, `${m.name} ${k}`).toBeLessThanOrEqual(m.width + 10);
+  });
+  it('tells each machine the size of its mat and its own width', () => {
+    expect(setupCommands('8x12', p('portrait3'))).toEqual(['TG3', 'FN0', 'TB50,0', '\\0,0', 'Z6096,4064']);
+    expect(setupCommands('24x24', p('cameo4pro'))[0]).toBe('TG9');
+    expect(setupCommands('none', p('cameo4')).at(-1)).toBe('Z60000,6096');
+    expect(setupCommands('none', p('cameo4pro')).at(-1)).toBe('Z60000,12000');
+  });
+  it('speaks the dialect of the machine', () => {
+    expect(toolCommands(vinyl, 'blade', true, p('cameo3'))).toEqual(['J1', '!5,1', 'FX10,1', 'FE0,1', 'FF1,0,1', 'FF1,1,1', 'FC0,1,1', 'FC18,1,1', 'TF1,1']);
+    expect(toolCommands({ ...PEN_SETTINGS, speed: 25 }, 'pen', true, p('cameo3'))).toEqual(['J1', '!10,1', 'FX10,1', 'FE0,1', 'FF0,0,1', 'FF0,0,1', 'FC0,1,1']);
+    // One holder: nothing to choose, and never the second one
+    const one = toolCommands({ ...vinyl, tool: 2 }, 'blade', true, p('portrait4'));
+    expect(one.some((c) => c[0] === 'J')).toBe(false);
+    expect(one.filter((c) => /^(FX|!|FC|TF)/.test(c)).every((c) => c.endsWith(',1'))).toBe(true);
+  });
+});
+
+describe('preflight per cutter', () => {
+  it('repairs a mat that does not fit', () => {
+    const d = doc(10, 50), i = errors(d, 'portrait3').find((x) => x.id === 'mat-model')!;
+    const e = applyCommand(d, i.fix!.commands[0]).doc;
+    expect(canUse(e.job.mat, p('portrait3'))).toBe(true);
+    expect(errors(e, 'portrait3')).toEqual([]);
+  });
+  it('takes A4 on a Portrait, but not up to its edge', () => {
+    const a4 = { mat: '8x12' as const, media: { w: 210, h: 297 } };
+    expect(errors(doc(10, 180, a4), 'portrait3')).toEqual([]);
+    const d = doc(20, 188, a4), i = errors(d, 'portrait3');
+    expect(i.map((x) => x.id)).toEqual(['reach']);
+    expect(errors(applyCommand(d, i[0].fix!.commands[0]).doc, 'portrait3')).toEqual([]);
+  });
+  it('allows wide sheets only on wide machines', () => {
+    const wide = { mat: 'none' as const, media: { w: 500, h: 400 } };
+    expect(errors(doc(10, 450, wide), 'cameo4').map((i) => i.id)).toContain('media');
+    expect(errors(doc(10, 450, wide), 'cameo4pro')).toEqual([]);
+  });
+});
+
+it.each(PLOTTERS.map((m) => m.id))('%s cuts a job from start to end', async (id) => {
+  const sim = new Simulator(0.001, p(id)), m = new Machine(async () => sim, 1e6);
+  await m.poll();
+  expect(m.state).toMatchObject({ status: 'ready', plotter: id, tool: p(id).dialect === 3 ? null : 'autoblade' });
+  await m.run(buildPlan(doc(10, 50, { mat: p(id).mats[0], media: { w: 100, h: 100 } })));
+  expect(m.job.phase).toBe('done');
+  expect(sim.log.includes('\x1b\x15')).toBe(p(id).dialect === 4);
+  await m.stop();
+});

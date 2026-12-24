@@ -3,7 +3,8 @@ import type { Template } from '../core/labels';
 import type { Doc } from '../core/types';
 import { contoursToPath, unionBox } from '../core/geometry';
 import { objectBox } from '../core/commands';
-import { buildPlan, MATS, REG, type Printer } from '../core/plan';
+import { buildPlan, REG, type Printer } from '../core/plan';
+import { matSize } from '../core/machines';
 import { markPaths, regionInDesign, shapeInDesign } from '../core/region';
 import { findMaterial, type Material } from '../core/materials';
 
@@ -64,7 +65,7 @@ export function printSvg(doc: Doc): string {
 
 /** What an assistant sees: the mat with rulers, the design, and optionally object ids and the real tool path. */
 export function previewPng(doc: Doc, custom: Material[], printer: Printer | null, o: { labels?: boolean; toolpath?: boolean; width?: number }): Buffer {
-  const { media } = doc.job, mat = MATS[doc.job.mat], W = Math.max(media.w, mat.w), H = doc.job.mat === 'none' ? media.h : Math.max(media.h, mat.h), p = 12;
+  const { media } = doc.job, mat = matSize(doc.job.mat), W = doc.job.mat === 'none' ? media.w : Math.max(media.w, mat.w), H = doc.job.mat === 'none' ? media.h : Math.max(media.h, mat.h), p = 12;
   let g = '';
   for (let x = 0; x <= W; x += 10) g += `<path d="M${x} 0V${H}" stroke="#fff" stroke-opacity="${x % 50 ? 0.12 : 0.35}" stroke-width=".25"/>${x % 50 ? '' : `<text x="${x}" y="-3" font-size="5" text-anchor="middle" fill="#334">${x}</text>`}`;
   for (let y = 0; y <= H; y += 10) g += `<path d="M0 ${y}H${W}" stroke="#fff" stroke-opacity="${y % 50 ? 0.12 : 0.35}" stroke-width=".25"/>${y % 50 ? '' : `<text x="-2" y="${y + 2}" font-size="5" text-anchor="end" fill="#334">${y}</text>`}`;

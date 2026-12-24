@@ -24,8 +24,8 @@ export function advise(outcome: Outcome, s: CutSettings, tried: Tried[] = [], ma
     const force = Math.min(33, strong - 1, s.force + 2 * step), deeper = s.depth !== null && s.depth < 10 && !manualDepth;
     const change = { ...(force > s.force ? { force } : {}), ...(deeper ? { depth: s.depth! + 1 } : {}) };
     return {
-      text: manualDepth ? { de: 'Das Messer berührt die Folie nicht. Prüfe, ob es ganz unten sitzt und verriegelt ist, und stelle am Messer selbst eine Stufe tiefer.', en: 'The blade does not touch the material. Check that it is fully seated and locked, and set the blade itself one step deeper.' }
-        : { de: 'Das Messer berührt die Folie nicht. Prüfe zuerst, ob es im linken Halter ganz unten sitzt und verriegelt ist. Sitzt es richtig, geh mit den Werten etwas hoch.', en: 'The blade does not touch the material. First check that it is fully seated and locked in the left holder. If it is, raise the settings a little.' },
+      text: manualDepth ? { de: 'Das Messer berührt das Material nicht. Prüfe, ob es ganz unten sitzt und verriegelt ist, und stelle am Messer selbst eine Stufe tiefer.', en: 'The blade does not touch the material. Check that it is fully seated and locked, and set the blade itself one step deeper.' }
+        : { de: 'Das Messer berührt das Material nicht. Prüfe zuerst, ob es ganz unten im Halter sitzt (bei zwei Haltern im linken) und verriegelt ist. Sitzt es richtig, geh mit den Werten etwas hoch.', en: 'The blade does not touch the material. First check that it is fully seated and locked in the holder (the left one if there are two). If it is, raise the settings a little.' },
       change: Object.keys(change).length ? change : undefined,
     };
   }
@@ -42,7 +42,7 @@ export function advise(outcome: Outcome, s: CutSettings, tried: Tried[] = [], ma
     if (s.force < 33) return { text: { de: 'Etwas mehr Kraft, damit das Messer ganz durchkommt.', en: 'A little more force so that the blade gets all the way through.' }, change: { force: Math.min(33, s.force + step) } };
     return s.passes < 5 ? { text: { de: 'Mehr Kraft gibt es nicht. Ein weiterer Durchgang hilft.', en: 'This is the maximum force. Another pass will help.' }, change: { passes: s.passes + 1 } } : { text: { de: 'Dieses Material ist für dieses Messer vermutlich zu dick.', en: 'This material is probably too thick for this blade.' } };
   }
-  if (s.force > 1) return { text: { de: 'Etwas weniger Kraft, damit der Träger heil bleibt.', en: 'A little less force to keep the backing whole.' }, change: { force: Math.max(1, s.force - step) } };
+  if (s.force > 1) return { text: { de: 'Etwas weniger Kraft, damit nur das Material geschnitten wird.', en: 'A little less force so that only the material is cut.' }, change: { force: Math.max(1, s.force - step) } };
   if (s.depth && !manualDepth) return { text: { de: 'Weniger Kraft gibt es nicht. Stelle das Messer eine Stufe flacher.', en: 'This is the minimum force. Set the blade one step shallower.' }, change: { depth: s.depth - 1 } };
   return { text: { de: 'Stelle das Messer selbst eine Stufe flacher.', en: 'Set the blade itself one step shallower.' } };
 }

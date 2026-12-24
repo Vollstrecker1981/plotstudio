@@ -168,9 +168,9 @@ export function importSvg(source: string): ImportResult {
     const parser = new DOMParser({ onError: () => {} });
     root = parser.parseFromString(source.replace(/^\uFEFF?\s+/, ''), 'image/svg+xml').documentElement;
   } catch (e) {
-    throw new Error(`Invalid SVG: ${(e instanceof Error ? e.message : String(e)).split('\n')[0].slice(0, 160)}`);
+    throw new Error(`Diese SVG-Datei ist beschädigt / Invalid SVG: ${(e instanceof Error ? e.message : String(e)).split('\n')[0].slice(0, 160)}`);
   }
-  if (!root || root.localName !== 'svg') throw new Error('Invalid SVG: no <svg> root element');
+  if (!root || root.localName !== 'svg') throw new Error('Das ist keine SVG-Datei / Invalid SVG: no <svg> root element');
 
   const items: ImportedItem[] = [];
   const warnings = new Set<string>();

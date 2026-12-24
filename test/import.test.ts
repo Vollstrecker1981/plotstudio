@@ -76,8 +76,8 @@ describe('svg structure', () => {
     expect(r.warnings).toContain('limit');
   });
   it('throws a short error on malformed XML', () => {
-    expect(() => importSvg('<svg><g></svg>')).toThrow(/^Invalid SVG/);
-    expect(() => importSvg('not xml')).toThrow(/^Invalid SVG/);
+    expect(() => importSvg('<svg><g></svg>')).toThrow(/Invalid SVG/);
+    expect(() => importSvg('not xml')).toThrow(/Invalid SVG/);
   });
 });
 

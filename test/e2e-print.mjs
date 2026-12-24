@@ -35,7 +35,7 @@ try {
   await page.mouse.move(box.x + 500, box.y + 400); await page.mouse.down(); await page.mouse.move(box.x + 600, box.y + 500, { steps: 4 }); await page.mouse.up();
   await until(1);
   await page.getByRole('tab', { name: 'Schneiden' }).click();
-  await page.getByText('Folienrest verwenden').click();
+  await page.getByText('Reststück verwenden').click();
   // Grid from 200/100 to 1000/900 px: 2.625 px per mm; pieces at 30/40 (100 x 80 mm) and 180/160 (70 x 90 mm)
   const photo = await paint('matte.png', 1200, 1000, `g.fillStyle='#555';g.fillRect(0,0,1200,1000);g.fillStyle='#8fc4bb';g.fillRect(160,60,880,880);g.strokeStyle='#fff';for(let i=0;i<=30;i++){const p=i*26.25;g.beginPath();g.moveTo(200+p,100);g.lineTo(200+p,900);g.moveTo(200,100+p);g.lineTo(1000,100+p);g.stroke();}g.fillStyle='#c22338';g.fillRect(278.7,205,262.5,210);g.fillStyle='#20304f';g.fillRect(672.4,520,183.7,236);`);
   await choose(() => btn('Aus Foto erkennen').click(), photo);
@@ -46,7 +46,7 @@ try {
     await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2); await page.mouse.down(); await page.mouse.move(...to, { steps: 4 }); await page.mouse.up();
   }
   await shot('20-foto-ecken');
-  await btn('Folie suchen').click();
+  await btn('Reststück suchen').click();
   await page.getByText('Erkannte Stücke, wähle eines:').waitFor();
   assert.equal(await page.locator('.scrap .chips button').count(), 2);
   assert.match(await page.locator('.scrap .chips button.on').innerText(), /^1: 9,\d × 7,\d cm$/, 'the larger piece is chosen');

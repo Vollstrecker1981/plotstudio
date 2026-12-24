@@ -35,7 +35,7 @@ describe('stencil bridges', () => {
 
 describe('labels with names', () => {
   const { job } = emptyDoc();
-  it('reads pasted lists', () => { expect(parseNames(' Anna\nBen, Oma Erna;;\n\nJörg ')).toEqual(['Anna', 'Ben', 'Oma Erna', 'Jörg']); });
+  it('reads pasted lists', () => { expect(parseNames(' Anna\nSalz, grob\tOma Erna\n\nJörg ')).toEqual(['Anna', 'Salz, grob', 'Oma Erna', 'Jörg']); });
   it.each(TEMPLATES.filter((t) => t.group !== 'vinyl').map((t) => t.id))('%s: every name stays inside its field and the field inside the label', (id) => {
     const t = findTemplate(id)!;
     for (const name of ['Jo', 'Paul', 'Maximilian-Alexander', 'Oma Jutta', 'Ägypten Çelik']) {
@@ -92,7 +92,7 @@ describe('labels with names', () => {
     expect(preflight(d).filter((i) => i.level !== 'info')).toEqual([]);
   });
   it('explains what does not work', () => {
-    expect(() => buildLabels([], 50, fonts.layout, job, 'x')).toThrow('Namen');
+    expect(() => buildLabels([], 50, fonts.layout, job, 'x')).toThrow('Texte');
     expect(() => buildLabels([{ template: 'nope', name: 'A' }], 50, fonts.layout, job, 'x')).toThrow('nope');
     expect(() => buildLabels([{ template: 'kugel', name: 'A' }], 270, fonts.layout, job, 'x')).toThrow('größer als das Blatt');
     expect(() => buildLabels([{ template: 'kugel', name: 'A' }, { template: 'folie', name: 'A' }], 50, fonts.layout, job, 'x')).toThrow('Folie');

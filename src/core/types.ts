@@ -76,7 +76,7 @@ export type DesignObject =
   | (BaseObject & { type: 'text'; text: TextParams })
   | (BaseObject & { type: 'image'; image: { href: string; w: number; h: number } });
 
-export type MatKind = '12x12' | '12x24' | 'none';
+export type MatKind = '12x12' | '12x24' | '8x12' | '8.5x12' | '15x15' | '24x24' | 'none';
 
 /** The box is a rectangle that lies on the material for sure; `shape` is the full outline (even-odd) if it is known. */
 export interface Scrap extends Box { shape?: Pt[][] }

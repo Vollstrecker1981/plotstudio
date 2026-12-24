@@ -23,7 +23,7 @@ export function ContextMenu({ onImport }: { onImport: () => void }) {
     {one?.type === 'text' && item(<Type />, t('Text bearbeiten', 'Edit text'), () => ui.set((s) => ({ focusText: s.focusText + 1 })))}
     {one && lines && one.type !== 'text' && item(<Spline />, t('Punkte bearbeiten', 'Edit nodes'), () => ui.set({ tool: 'nodes' }), 'A')}
     {groups > 1 && lines && item(<Combine />, t('Verschmelzen', 'Weld'), () => void run({ type: 'boolean', op: 'union', ids }))}
-    {groups > 1 && lines && item(<SquaresSubtract />, t('Oberes abziehen', 'Subtract the upper one'), () => void run({ type: 'boolean', op: 'subtract', ids }))}
+    {groups > 1 && lines && item(<SquaresSubtract />, t('Oberes ausstanzen', 'Subtract the upper one'), () => void run({ type: 'boolean', op: 'subtract', ids }))}
     {groups > 1 && item(<Group />, t('Gruppieren', 'Group'), () => void dispatch({ type: 'group', ids }), t('Strg G', 'Ctrl G'))}
     {objs.some((o) => o.groupId) && groups === 1 && item(<Ungroup />, t('Gruppe lösen', 'Ungroup'), () => void dispatch({ type: 'ungroup', ids }))}
     {lines && item(<SquareDashedBottom />, t('Kontur mit 3 mm Abstand', 'Outline 3 mm around it'), () => void run({ type: 'offset', ids, distance: 3, outerOnly: true }))}

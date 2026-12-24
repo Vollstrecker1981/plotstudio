@@ -39,7 +39,7 @@
 **AppImage:** Datei ausführbar machen (Rechtsklick, Eigenschaften) und starten. Damit PlotStudio die Cameo per USB erreicht, einmalig diesen Befehl ausführen und danach das USB-Kabel neu einstecken:
 
 ```bash
-echo 'SUBSYSTEM=="usb", ATTR{idVendor}=="0b4d", TAG+="uaccess", MODE="0660", GROUP="lp"' | sudo tee /etc/udev/rules.d/70-plotstudio.rules && sudo udevadm control --reload && sudo udevadm trigger
+echo 'SUBSYSTEM=="usb", ATTR{idVendor}=="0b4d|3844", TAG+="uaccess", MODE="0660", GROUP="lp"' | sudo tee /etc/udev/rules.d/70-plotstudio.rules && sudo udevadm control --reload && sudo udevadm trigger
 ```
 
 **`.deb`:** installieren und starten, der USB-Zugriff ist schon eingerichtet.

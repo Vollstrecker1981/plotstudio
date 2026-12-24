@@ -11,7 +11,8 @@ import type { DesignObject, Layer, ShapeParams } from '../core/types';
 import { applyCommand, objectBox, selectionBox, type Command } from '../core/commands';
 import { rotateAbout, scaleAbout, translate, mul, parsePath, boxOfContours, IDENTITY } from '../core/geometry';
 import { findMaterial, MATERIALS } from '../core/materials';
-import { MATS, layerSettings } from '../core/plan';
+import { layerSettings } from '../core/plan';
+import { MAT_KINDS, matSize } from '../core/machines';
 import { nameTexts, TEMPLATES, TOPICS, type Template } from '../core/labels';
 import { exportSvg } from '../core/svg-export';
 import type { Engine } from './engine';
@@ -86,7 +87,7 @@ export function createMcpServer(engine: Engine): McpServer {
   tool('get_document', 'Read the current design: layers, objects with bounding boxes, material and job setup, machine status. Call this first.', {}, () => {
     const { doc, machine, config } = engine;
     return text({
-      name: doc.name, job: doc.job, mat: MATS[doc.job.mat],
+      name: doc.name, job: doc.job, mat: matSize(doc.job.mat, engine.plotter), cutter: { name: engine.plotter.name, widthMm: engine.plotter.width, mats: [...engine.plotter.mats, 'none'], maxSpeed: engine.plotter.maxSpeed, testedWithPlotStudio: !!engine.plotter.tested },
       layers: doc.layers.map((l) => ({ ...l, effectiveSettings: l.action === 'print' ? undefined : layerSettings(doc, l, config.custom) })),
       objectCount: doc.objects.length, objects: doc.objects.slice(0, 200).map(describe),
       machine: { ...machine.state, job: machine.job.phase },
@@ -107,7 +108,7 @@ export function createMcpServer(engine: Engine): McpServer {
   tool('set_job', 'Choose material, sheet size, mat, mirroring, weeding help and registration marks.', {
     material: z.string().optional().describe('Material id from list_materials'),
     sheet: z.object({ w: z.number(), h: z.number() }).optional().describe('Size of the loaded material in mm'),
-    mat: z.enum(['12x12', '12x24', 'none']).optional(), mirror: z.boolean().optional(),
+    mat: z.enum(MAT_KINDS).optional().describe('Inches. get_document lists the mats that fit the cutter'), mirror: z.boolean().optional(),
     weedBox: z.boolean().optional(), weedMargin: z.number().min(0).optional(), weedLines: z.number().min(0).optional().describe('Spacing of helper cuts, 0 = off'),
     regmarks: z.boolean().optional().describe('Print and cut with registration marks'),
     separate: z.boolean().optional().describe('Colour by colour: every layer is cut on its own from its own vinyl, see start_cut'),
@@ -272,9 +273,9 @@ export function createMcpServer(engine: Engine): McpServer {
     return text(action === 'list' ? { active: engine.tab, open: engine.tabs.map((x) => x.id), projects: engine.projects().slice(0, 100).map((p) => ({ ...p, updated: new Date(p.updated).toISOString() })) } : { ok: true, id: engine.tab, name: engine.doc.name });
   });
 
-  tool('create_labels', `Labels with names, for example gift tags: a new project with registration marks opens, one label per name. Printed motifs are pure black and white, or in colour with colour=true (ask which printer the person has if unknown). Either name a motif per label, or pass project to use any project of the person as the template: one of its texts is replaced by each name. Motifs: ${(Object.keys(TOPICS) as Template['group'][]).map((g) => `${TOPICS[g].en}: ${TEMPLATES.filter((x) => x.group === g).map((x) => `${x.id} (${x.name.en})`).join(', ')}`).join('; ')}. Names stay editable with edit_text.`, {
+  tool('create_labels', `Labels, tags and signs with the person's own texts (names, jam, herbs). Opens one new project per sheet. Printed motifs get registration marks, vinyl lettering is cut directly without them. Printed motifs are pure black and white, or in colour with colour=true (ask which printer the person has if unknown). Either name a motif per label, or pass project to use any project of the person as the template: one of its texts is replaced by each name. Motifs: ${(Object.keys(TOPICS) as Template['group'][]).map((g) => `${TOPICS[g].en}: ${TEMPLATES.filter((x) => x.group === g).map((x) => `${x.id} (${x.name.en})`).join(', ')}`).join('; ')}. Names stay editable with edit_text.`, {
     names: z.array(z.string().min(1).max(60)).min(1).max(300), motifs: z.array(z.string()).min(1).optional().describe('Given to the names in turn; with as many motifs as names each name gets its own'),
-    size: z.number().min(15).max(280).default(50).describe('Longest side in mm, only for motifs'), colour: z.boolean().default(false).describe('Motifs in colour'), line2: z.string().max(60).optional().describe('Small second line on the motifs for jars and pots, for example the year'), counts: z.array(z.number().int().min(1).max(300)).optional().describe('Copies per name, in the order of names; default 1 each'), project: z.string().optional().describe('Project id from projects'), textId: z.string().optional().describe('Text to replace, default the largest one'), title: z.string().max(180).default('Namensschilder'),
+    size: z.number().min(15).max(280).default(50).describe('Longest side in mm, only for motifs'), colour: z.boolean().default(false).describe('Motifs in colour'), line2: z.string().max(60).optional().describe('Small second line on the motifs for jars and pots, for example the year'), counts: z.array(z.number().int().min(1).max(300)).optional().describe('Copies per name, in the order of names; default 1 each'), project: z.string().optional().describe('Project id from projects'), textId: z.string().optional().describe('Text to replace, default the largest one'), title: z.string().max(180).default('Labels'),
   }, async ({ names, motifs, size, project, textId, title, colour, line2, counts }) => {
     await engine.fonts.ready;
     if (!motifs === !project) throw new Error('Pass either motifs or project');

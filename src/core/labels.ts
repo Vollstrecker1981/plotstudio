@@ -3,6 +3,7 @@ import { boxOfContours, contoursToPath, matrixScale, mul, parsePath, scaleAbout,
 import { offsetContours } from './boolean';
 import { DEFAULT_TEXT, emptyDoc, newId, objectBox } from './commands';
 import { REG } from './plan';
+import { matSize } from './machines';
 import { regionInDesign } from './region';
 import data from '../../assets/templates.json';
 
@@ -12,13 +13,13 @@ export interface Slot { font: string; x: number; y: number; w: number; h: number
 export interface Template { id: string; name: { de: string; en: string }; group: 'xmas' | 'plain' | 'party' | 'animals' | 'travel' | 'kitchen' | 'jars' | 'hobby' | 'vinyl'; /** Suggested longest side in mm */ size?: number; w: number; h: number; ink: string; /** The coloured version as SVG elements */ art?: string; cut: string; slot: Slot; /** A small second line, for example the year on a jar */ sub?: Slot }
 export const TEMPLATES: Template[] = [
   ...(data as Template[]),
-  { id: 'folie', name: { de: 'Name aus Folie', en: 'Vinyl name' }, group: 'vinyl', size: 80, w: 80, h: 26, ink: '', cut: '', slot: { font: 'Pacifico', x: 40, y: 13, w: 80, h: 26, white: false } },
-  { id: 'folie-rand', name: { de: 'Name mit Rand, zwei Farben', en: 'Name with border, two colours' }, group: 'vinyl', size: 80, w: 80, h: 26, ink: '', cut: '', slot: { font: 'Fredoka', x: 40, y: 13, w: 75, h: 21, white: false } },
+  { id: 'folie', name: { de: 'Schriftzug aus Folie', en: 'Vinyl lettering' }, group: 'vinyl', size: 80, w: 80, h: 26, ink: '', cut: '', slot: { font: 'Pacifico', x: 40, y: 13, w: 80, h: 26, white: false } },
+  { id: 'folie-rand', name: { de: 'Schriftzug mit Rand, zwei Farben', en: 'Lettering with border, two colours' }, group: 'vinyl', size: 80, w: 80, h: 26, ink: '', cut: '', slot: { font: 'Fredoka', x: 40, y: 13, w: 75, h: 21, white: false } },
 ];
 /** Names of the topics, in the order they are offered */
 export const TOPICS: Record<Template['group'], { de: string; en: string }> = {
   plain: { de: 'Schlicht', en: 'Plain' }, xmas: { de: 'Weihnachten', en: 'Christmas' }, party: { de: 'Feste', en: 'Celebrations' }, animals: { de: 'Tiere', en: 'Animals' },
-  jars: { de: 'Gläser und Töpfe', en: 'Jars and pots' }, travel: { de: 'Unterwegs', en: 'On the road' }, kitchen: { de: 'Küche und Garten', en: 'Kitchen and garden' }, hobby: { de: 'Schule und Hobby', en: 'School and hobbies' }, vinyl: { de: 'Aus Folie', en: 'Cut from vinyl' },
+  jars: { de: 'Vorrat und Pflanzen', en: 'Pantry and plants' }, travel: { de: 'Unterwegs', en: 'On the road' }, kitchen: { de: 'Küche und Garten', en: 'Kitchen and garden' }, hobby: { de: 'Schule und Hobby', en: 'School and hobbies' }, vinyl: { de: 'Aus Folie', en: 'Cut from vinyl' },
 };
 export const findTemplate = (id: string) => TEMPLATES.find((x) => x.id === id);
 export interface LabelItem { template: string; name: string; /** Second line, only for motifs that have room for it */ line2?: string; count?: number }
@@ -28,8 +29,8 @@ export const countLabels = (items: LabelItem[]) => items.reduce((n, i) => n + Ma
 export const GAP = 4;
 export const MAX_NAMES = 300;
 type Layout = (t: TextParams) => Contour[];
-/** One name per line; commas and semicolons work as well, because lists are often pasted from somewhere. */
-export const parseNames = (s: string) => s.split(/[\n,;\t]+/).map((n) => n.trim().slice(0, 60)).filter(Boolean).slice(0, MAX_NAMES);
+/** One text per line; tabs count too, because lists are pasted from spreadsheets. A comma may belong to the text. */
+export const parseNames = (s: string) => s.split(/[\n\t]+/).map((n) => n.trim().slice(0, 60)).filter(Boolean).slice(0, MAX_NAMES);
 
 /** The largest text that fits into the slot. Two words may stand on two lines if that makes them bigger. */
 export function fitName(name: string, slot: Slot, layout: Layout): { text: TextParams; matrix: Matrix; contours: Contour[] } | null {
@@ -63,7 +64,7 @@ function areaOf(job: JobSetup): Box {
 function sheets(labels: { objects: DesignObject[]; w: number; h: number }[], job: JobSetup): DesignObject[][] {
   const area = areaOf(job), cw = Math.max(...labels.map((l) => l.w)), ch = Math.max(...labels.map((l) => l.h));
   const cols = Math.floor((area.w + GAP + 0.01) / (cw + GAP)), rows = Math.floor((area.h + GAP + 0.01) / (ch + GAP));
-  if (cols < 1 || rows < 1) throw new Error('Ein Schild ist größer als das Blatt / a label is larger than the sheet');
+  if (cols < 1 || rows < 1) throw new Error('Ein Etikett ist größer als das Blatt / a label is larger than the sheet');
   const out: DesignObject[][] = [], left = area.x + (area.w - cols * cw - (cols - 1) * GAP) / 2;
   labels.forEach((l, i) => {
     const n = i % (cols * rows), m = translate(left + (n % cols) * (cw + GAP) + (cw - l.w) / 2, area.y + Math.floor(n / cols) * (ch + GAP) + (ch - l.h) / 2);
@@ -78,12 +79,12 @@ const BLACK = '#111111', layer = (id: string, name: string, color: string, actio
 export type Paint = (t: Template, size: number) => string;
 /** Finished sheets with one label per name, in colour with `paint`, else for a black and white printer. `size` is the longest side of a label. `job` is where material and mat come from. */
 export function buildLabels(items: LabelItem[], size: number, layout: Layout, job: JobSetup, title: string, paint?: Paint): Doc[] {
-  if (!items.length) throw new Error('Es fehlen Namen / names are missing');
+  if (!items.length) throw new Error('Es fehlen Texte / texts are missing');
   if (!(size >= 15 && size <= 280)) throw new Error('Die Größe muss zwischen 15 und 280 mm liegen / the size has to be between 15 and 280 mm');
-  if (countLabels(items) > MAX_NAMES) throw new Error(`Mehr als ${MAX_NAMES} Schilder auf einmal gehen nicht / no more than ${MAX_NAMES} labels at once`);
+  if (countLabels(items) > MAX_NAMES) throw new Error(`Mehr als ${MAX_NAMES} Stück auf einmal gehen nicht / no more than ${MAX_NAMES} labels at once`);
   const list = items.flatMap((i) => Array<LabelItem>(countLabels([i])).fill(i)).map((i) => { const t = findTemplate(i.template); if (!t) throw new Error(`Vorlage „${i.template}“ gibt es nicht / no such template`); return { t, name: i.name, line2: i.line2?.trim().slice(0, 60) }; });
   const vinyl = list[0].t.group === 'vinyl';
-  if (list.some((x) => (x.t.group === 'vinyl') !== vinyl)) throw new Error('Bedruckte Schilder und Folie passen nicht auf ein Blatt / printed labels and vinyl cannot share a sheet');
+  if (list.some((x) => (x.t.group === 'vinyl') !== vinyl)) throw new Error('Bedruckte Etiketten und Folie passen nicht auf ein Blatt / printed labels and vinyl cannot share a sheet');
   const border = list.some((x) => x.t.id === 'folie-rand');
   const labels = list.map(({ t, name, line2 }) => {
     const k = size / Math.max(t.w, t.h), m = scaleAbout(k, k, 0, 0), groupId = newId('g'), f = fitName(name, t.slot, layout), objects: DesignObject[] = [];
@@ -101,12 +102,12 @@ export function buildLabels(items: LabelItem[], size: number, layout: Layout, jo
     const b = unionBox(objects.map(objectBox))!;
     return { objects: objects.map((o) => ({ ...o, matrix: mul(translate(-b.x, -b.y), o.matrix) })), w: b.w, h: b.h };
   });
-  const base = emptyDoc(title), print: JobSetup = { ...base.job, materialId: job.regmarks ? job.materialId : 'paper-copy', overrides: job.regmarks ? job.overrides : undefined, media: { w: 210, h: 297 }, regmarks: true };
+  const base = emptyDoc(title), mat = job.mat === 'none' ? base.job.mat : job.mat, print: JobSetup = { ...base.job, materialId: job.regmarks ? job.materialId : 'paper-copy', overrides: job.regmarks ? job.overrides : undefined, media: { w: 210, h: 297 }, regmarks: true, mat };
   // Heat transfer film and paper settings make no sense for a sticker name.
-  const film: JobSetup = { ...base.job, separate: border, media: job.regmarks ? base.job.media : job.media, mat: job.regmarks || job.mat === 'none' ? base.job.mat : job.mat };
+  const film: JobSetup = { ...base.job, separate: border, media: job.regmarks ? matSize(mat) : job.media, mat };
   // The first layer lies on top.
-  const layers = vinyl ? [layer('cut', 'Name', border ? '#0077c8' : '#d6006d', 'cut'), ...(border ? [layer('border', 'Rand', '#d6006d', 'cut')] : [])]
-    : [layer('name', 'Name (weiß)', '#ffffff', 'print'), layer('print', 'Druck', BLACK, 'print'), layer('cut', 'Kontur', '#d6006d', 'cut')];
+  const layers = vinyl ? [layer('cut', 'Schrift', border ? '#0077c8' : '#d6006d', 'cut'), ...(border ? [layer('border', 'Rand', '#d6006d', 'cut')] : [])]
+    : [layer('name', 'Weiße Schrift', '#ffffff', 'print'), layer('print', 'Druck', BLACK, 'print'), layer('cut', 'Kontur', '#d6006d', 'cut')];
   return named(sheets(labels, vinyl ? film : print), title).map(({ name, objects }) => ({ ...base, name, layers, job: vinyl ? film : print, objects }));
 }
 const named = (list: DesignObject[][], title: string) => list.map((objects, i) => ({ objects, name: list.length > 1 ? `${title} ${i + 1}/${list.length}` : title }));
@@ -115,7 +116,7 @@ const named = (list: DesignObject[][], title: string) => list.map((objects, i) =
 export const nameTexts = (doc: Doc) => doc.objects.filter((o) => o.type === 'text').map((o) => ({ o, b: objectBox(o) })).filter((x) => x.b).sort((p, q) => q.o.text.size * matrixScale(q.o.matrix) - p.o.text.size * matrixScale(p.o.matrix)).map((x) => ({ id: x.o.id, text: x.o.text.text }));
 /** Any project works as a template: one text is replaced by each name, everything around it is repeated. */
 export function fillProject(doc: Doc, textId: string | undefined, names: string[], layout: Layout, title: string): Doc[] {
-  if (!names.length) throw new Error('Es fehlen Namen / names are missing');
+  if (!names.length) throw new Error('Es fehlen Texte / texts are missing');
   const id = textId ?? nameTexts(doc)[0]?.id, field = doc.objects.find((o) => o.id === id);
   if (field?.type !== 'text') throw new Error('In diesem Projekt gibt es keinen Text, der ersetzt werden könnte / this project has no text to replace');
   // On a sheet with several grouped labels the group around the text is the label.

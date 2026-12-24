@@ -2,9 +2,10 @@ import { forRun } from '../core/region';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type DragEvent } from 'react';
 import { ChevronDown, Circle, FilePlus2, FolderOpen, Heart, Hexagon, ImageDown, Maximize, Minus, MousePointer2, PenTool, Printer, QrCode, Redo2, Save, Settings, Shapes, Spline, Square, Star, Tags, Type, Undo2, FileCode2 } from 'lucide-react';
 import { buildPlan } from '../core/plan';
+import { findPlotter } from '../core/machines';
 import { preflight, type Issue } from '../core/preflight';
 import { translate } from '../core/geometry';
-import { act, app, call, dispatch, download, importFile, lang, t, toast, toasts } from './api';
+import { act, app, call, ctrl, dispatch, download, importFile, lang, t, toast, toasts } from './api';
 import { closeTab, copy, newProject, paste, removeSelected, resetFor, run, saveProject, select, selectAll, showTab, ui, nextColour, type Tool } from './ui';
 import { ContextMenu } from './ContextMenu';
 import { Home } from './Home';
@@ -48,7 +49,7 @@ export function App() {
   const only = live && s.doc?.job.separate && s.runLayer ? s.runLayer : colour?.id;
   const runDoc = useMemo(() => s.doc && forRun(s.doc, only, parts), [s.doc, only, parts]);
   const plan = useMemo(() => (runDoc && u.mode === 'cut' ? buildPlan(runDoc, s.config?.custom, s.config?.printer) : null), [runDoc, s.config?.custom, s.config?.printer, u.mode]);
-  const issues = useMemo(() => (!runDoc || u.mode !== 'cut' ? [] : parts && !parts.length ? [PICK] : preflight(runDoc, s.config?.custom, s.machine.tool, s.config?.offset, s.config?.printer)), [runDoc, parts, s.config, s.machine.tool, u.mode]);
+  const issues = useMemo(() => (!runDoc || u.mode !== 'cut' ? [] : parts && !parts.length ? [PICK] : preflight(runDoc, s.config?.custom, s.machine.tool, s.config?.offset, s.config?.printer, findPlotter(s.config?.plotter))), [runDoc, parts, s.config, s.machine.tool, u.mode]);
   useShortcuts();
   useEffect(() => { document.documentElement.lang = lang(); document.documentElement.dataset.theme = s.config?.theme ?? ''; }, [s.config]);
   // Objects can vanish through undo or through an assistant; the selection must follow.
@@ -82,9 +83,9 @@ export function App() {
           {u.mode === 'design' && !s.doc.objects.length && <div className="empty">
             <h1>{t('Was möchtest du schneiden?', 'What would you like to cut?')}</h1>
             <p>{t('Zieh eine SVG-, DXF- oder Bilddatei hierher oder fang direkt an.', 'Drop an SVG, DXF or image file here, or start right away.')}</p>
-            <div><button type="button" className="primary" onClick={() => pickFiles(IMPORT)}><FolderOpen />{t('Datei öffnen', 'Open file')}</button><button type="button" onClick={async () => { const ids = await run({ type: 'add', objects: [{ type: 'text', text: { text: t('Hallo', 'Hello'), size: 60 } as never }] }); if (ids.length) { await dispatch({ type: 'align', ids, edge: 'center', to: 'media' }); ui.set((x) => ({ focusText: x.focusText + 1 })); } }}><Type />{t('Text schreiben', 'Write text')}</button><button type="button" onClick={() => ui.set({ dialog: 'labels' })}><Tags />{t('Schilder mit Namen', 'Labels with names')}</button></div>
+            <div><button type="button" className="primary" onClick={() => pickFiles(IMPORT)}><FolderOpen />{t('Datei öffnen', 'Open file')}</button><button type="button" onClick={async () => { const ids = await run({ type: 'add', objects: [{ type: 'text', text: { text: t('Hallo', 'Hello'), size: 60 } as never }] }); if (ids.length) { await dispatch({ type: 'align', ids, edge: 'center', to: 'media' }); ui.set((x) => ({ focusText: x.focusText + 1 })); } }}><Type />{t('Text schreiben', 'Write text')}</button><button type="button" onClick={() => ui.set({ dialog: 'labels' })}><Tags />{t('Etiketten und Schilder', 'Labels and signs')}</button></div>
           </div>}
-          {u.mode === 'cut' && s.doc.job.mirror && <p className="badge">{t('Gespiegelte Ansicht, so schneidet die Maschine', 'Mirrored view, as the machine cuts it')}</p>}
+          {u.mode === 'cut' && s.doc.job.mirror && <p className="badge">{t('Gespiegelte Ansicht, so schneidet der Plotter', 'Mirrored view, as the cutter cuts it')}</p>}
           <div className="zoom"><IconBtn label={t('Alles zeigen', 'Fit view')} keys="0" onClick={() => ui.set((x) => ({ fit: x.fit + 1 }))}><Maximize /></IconBtn></div>
           {over && <div className="dropzone">{t('Loslassen zum Einfügen', 'Drop to add')}</div>}
         </main>
@@ -110,22 +111,23 @@ function Header() {
   const had = useRef(false);
   if (m.status !== 'offline') had.current = m.kind !== 'simulator';
   const lost = m.status === 'offline' && had.current;
-  const status = lost ? t('Cameo getrennt', 'Cameo disconnected') : m.status === 'offline' ? t('Keine Cameo gefunden', 'No Cameo found') : m.status === 'no-permission' ? t('Kein Zugriff auf die Cameo', 'No access to the Cameo') : `${m.model.replace('Silhouette ', '')} · ${{ ready: t('bereit', 'ready'), moving: t('in Bewegung', 'moving'), unloaded: t('kein Material', 'no material'), paused: t('angehalten', 'paused'), cancelled: t('abgebrochen', 'cancelled') }[m.status]}`;
+  const status = lost ? t('Plotter getrennt', 'Cutter disconnected') : m.status === 'offline' ? t('Kein Plotter gefunden', 'No cutter found') : m.status === 'no-permission' ? t('Kein Zugriff auf den Plotter', 'No access to the cutter') : `${m.model.replace('Silhouette ', '')}${m.kind === 'simulator' ? t(' (virtuell)', ' (virtual)') : ''} · ${{ ready: t('bereit', 'ready'), moving: t('in Bewegung', 'moving'), unloaded: t('kein Material', 'no material'), paused: t('angehalten', 'paused'), cancelled: t('abgebrochen', 'cancelled') }[m.status]}`;
+  const printable = doc.job.regmarks || doc.layers.some((l) => l.visible && l.action === 'print' && doc.objects.some((o) => o.layerId === l.id));
   const exp = async (format: 'svg' | 'gpgl') => { const d = await act<string>('export', { format }); if (d) download(`${doc.name}.${format}`, d, format === 'svg' ? 'image/svg+xml' : 'application/octet-stream'); };
   return (
     <header className="top">
       {!home && <><Menu label={t('Datei', 'File')} button={<><img src="./icon.svg" alt="" width={26} /><span>{t('Datei', 'File')}</span><ChevronDown /></>}>
-        <button type="button" role="menuitem" onClick={() => void newProject()}><FilePlus2 />{t('Neues Projekt', 'New project')}<kbd>{t('Strg T', 'Ctrl T')}</kbd></button>
-        <button type="button" role="menuitem" onClick={() => pickFiles(PROJECT)}><FolderOpen />{t('Projekt öffnen', 'Open project')}<kbd>Strg O</kbd></button>
-        <button type="button" role="menuitem" onClick={() => saveProject()}><Save />{t('Als Datei speichern', 'Save as file')}<kbd>Strg S</kbd></button>
+        <button type="button" role="menuitem" onClick={() => void newProject()}><FilePlus2 />{t('Neues Projekt', 'New project')}<kbd>{ctrl('T')}</kbd></button>
+        <button type="button" role="menuitem" onClick={() => pickFiles(PROJECT)}><FolderOpen />{t('Projekt öffnen', 'Open project')}<kbd>{ctrl('O')}</kbd></button>
+        <button type="button" role="menuitem" onClick={() => saveProject()}><Save />{t('Als Datei speichern', 'Save as file')}<kbd>{ctrl('S')}</kbd></button>
         <hr />
-        <button type="button" role="menuitem" onClick={() => pickFiles(IMPORT)}><ImageDown />{t('Motiv importieren', 'Import artwork')}<kbd>Strg I</kbd></button>
+        <button type="button" role="menuitem" onClick={() => pickFiles(IMPORT)}><ImageDown />{t('Motiv importieren', 'Import artwork')}<kbd>{ctrl('I')}</kbd></button>
         <button type="button" role="menuitem" onClick={() => void exp('svg')}><FileCode2 />{t('Als SVG exportieren', 'Export as SVG')}</button>
-        <button type="button" role="menuitem" onClick={() => void exp('gpgl')}><FileCode2 />{t('Maschinendaten exportieren', 'Export machine data')}</button>
-        <button type="button" role="menuitem" onClick={() => open('/print')}><Printer />{t('Druckbogen drucken', 'Print the sheet')}</button>
+        <button type="button" role="menuitem" onClick={() => void exp('gpgl')}><FileCode2 />{t('Schneidedaten exportieren (GPGL)', 'Export cutting data (GPGL)')}</button>
+        <button type="button" role="menuitem" disabled={!printable} title={printable ? undefined : t('Dafür braucht es eine Ebene mit „Nur drucken“ oder Passermarken', 'This needs a layer set to “Print only” or registration marks')} onClick={() => open('/print')}><Printer />{t('Druckbogen drucken', 'Print the sheet')}</button>
       </Menu>
-      <IconBtn label={t('Rückgängig', 'Undo')} keys="Strg+Z" disabled={!s.history.undo} onClick={() => void act('undo')}><Undo2 /></IconBtn>
-      <IconBtn label={t('Wiederholen', 'Redo')} keys="Strg+Umschalt+Z" disabled={!s.history.redo} onClick={() => void act('redo')}><Redo2 /></IconBtn>
+      <IconBtn label={t('Rückgängig', 'Undo')} keys={ctrl('Z', '+')} disabled={!s.history.undo} onClick={() => void act('undo')}><Undo2 /></IconBtn>
+      <IconBtn label={t('Wiederholen', 'Redo')} keys={ctrl('Umschalt+Z', '+')} disabled={!s.history.redo} onClick={() => void act('redo')}><Redo2 /></IconBtn>
       <div className="modes" role="tablist">
         <button type="button" role="tab" aria-selected={mode === 'design'} onClick={() => ui.set({ mode: 'design', playing: false, sim: null, placing: null })}>{t('Gestalten', 'Design')}</button>
         <button type="button" role="tab" aria-selected={mode === 'cut'} onClick={() => ui.set({ mode: 'cut', tool: 'select' })}>{t('Schneiden', 'Cut')}</button>
@@ -154,7 +156,7 @@ function ToolRail() {
       <Menu align="side" label={t('Weitere Formen', 'More shapes')} button={more.find(([x]) => x === tool)?.[2] ?? <Shapes />}>{more.map(([id, n, i]) => <button type="button" role="menuitem" key={id} onClick={() => ui.set({ tool: id })}>{i}{n}</button>)}<button type="button" role="menuitem" onClick={() => ui.set({ dialog: 'qr' })}><QrCode />{t('QR-Code', 'QR code')}</button></Menu>
       {b('pen', t('Zeichenfeder', 'Pen'), 'P', <PenTool />)}
       <hr />
-      <IconBtn label={t('Motiv importieren', 'Import artwork')} keys="Strg+I" onClick={() => pickFiles(IMPORT)}><ImageDown /></IconBtn>
+      <IconBtn label={t('Motiv importieren', 'Import artwork')} keys={ctrl('I', '+')} onClick={() => pickFiles(IMPORT)}><ImageDown /></IconBtn>
     </nav>
   );
 }

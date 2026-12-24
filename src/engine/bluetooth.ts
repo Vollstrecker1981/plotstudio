@@ -1,5 +1,6 @@
 import { execFile, spawn } from 'node:child_process';
 import type { BluetoothDevice } from '../core/bluetooth';
+import { plotterByName } from '../core/machines';
 import type { Transport } from './transport';
 
 export const isAddress = (s: unknown): s is string => typeof s === 'string' && /^([0-9A-F]{2}:){5}[0-9A-F]{2}$/i.test(s);
@@ -70,10 +71,10 @@ export async function openBluetooth({ address, name }: BluetoothDevice, helper =
   p.stdout.on('data', (d: Buffer) => { inbox += d.toString('latin1'); wake(); });
   p.stdin.on('error', () => {});
   p.on('error', (e) => { over = new Error((e as NodeJS.ErrnoException).code === 'ENOENT' ? 'Bluetooth braucht Python 3 / Bluetooth needs Python 3' : e.message); wake(); });
-  p.on('close', () => { over ??= !connected && /Errno 13\b/.test(log) ? new Error('Die Cameo ist nicht für klassisches Bluetooth gekoppelt. Wähle sie in den Einstellungen neu aus. / The Cameo is not paired for classic Bluetooth. Pick it again in the settings.') : new Error(`Bluetooth-Verbindung getrennt${log ? ` (${log})` : ''} / Bluetooth connection lost`); wake(); });
-  try { if (!(await until(() => connected, 12000))) throw new Error('Die Cameo antwortet nicht über Bluetooth / no answer over Bluetooth'); } catch (e) { p.kill(); throw e; }
+  p.on('close', () => { over ??= !connected && /Errno 13\b/.test(log) ? new Error('Der Plotter ist nicht für klassisches Bluetooth gekoppelt. Wähle ihn in den Einstellungen neu aus. / The cutter is not paired for classic Bluetooth. Pick it again in the settings.') : new Error(`Bluetooth-Verbindung getrennt${log ? ` (${log})` : ''} / Bluetooth connection lost`); wake(); });
+  try { if (!(await until(() => connected, 12000))) throw new Error('Der Plotter antwortet nicht über Bluetooth / no answer over Bluetooth'); } catch (e) { p.kill(); throw e; }
   return {
-    kind: 'bluetooth', model: `Silhouette ${name.replace(/^silhouette\s*/i, '')}`,
+    kind: 'bluetooth', model: `Silhouette ${name.replace(/^silhouette\s*/i, '')}`, plotter: plotterByName(name),
     async write(data) {
       if (over) throw over;
       const b = Buffer.from(data, 'latin1');

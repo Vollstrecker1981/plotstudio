@@ -3,7 +3,8 @@ import { boxOfContours, boxOfPts, flatten, insideRings, polyArea, polyLength, tr
 import { booleanRings, closedRings, ringsArea } from './boolean';
 import { objectContours } from './shapes';
 import { findMaterial, type Material } from './materials';
-import { buildPlan, layerSettings, MACHINE_WIDTH, MATS, REG, shiftPlan, type Printer } from './plan';
+import { buildPlan, layerSettings, REG, shiftPlan, type Printer } from './plan';
+import { canUse, DEFAULT_PLOTTER, MATS, reach, sheetLimit, type Plotter } from './machines';
 import type { Command } from './commands';
 import { onShape, placeOnMaterial, region, runLayers, within } from './region';
 
@@ -18,14 +19,14 @@ export interface Issue {
 }
 
 /** `offset`: position correction of the machine. `tool`: what the machine reports for holder 1, if a machine is connected */
-export function preflight(doc: Doc, custom: Material[] = [], tool: string | null = null, offset: { x: number; y: number } = { x: 0, y: 0 }, printer?: Printer | null): Issue[] {
+export function preflight(doc: Doc, custom: Material[] = [], tool: string | null = null, offset: { x: number; y: number } = { x: 0, y: 0 }, printer?: Printer | null, machine: Plotter = DEFAULT_PLOTTER): Issue[] {
   const out: Issue[] = [], { job } = doc, mat = findMaterial(job.materialId, custom);
   const plan = buildPlan(doc, custom, printer);
   const active = new Map(doc.layers.filter((l) => l.visible && l.action !== 'print').map((l) => [l.id, l]));
   const objs = doc.objects.filter((o) => active.has(o.layerId) && o.type !== 'image' && o.contours.length);
 
   if (!plan.steps.length) {
-    out.push({ id: 'empty', level: 'error', text: { de: 'Es gibt nichts zu schneiden. Lege ein Motiv an oder stelle eine Ebene auf „Schneiden“.', en: 'There is nothing to cut. Add a design or set a layer to “Cut”.' } });
+    out.push({ id: 'empty', level: 'error', text: { de: 'Es gibt nichts zu schneiden. Lege ein Motiv an oder stelle eine Ebene auf „Schneiden“ oder blende eine Ebene wieder ein.', en: 'There is nothing to cut. Add a design, set a layer to “Cut” or show a hidden layer.' } });
     return out;
   }
 
@@ -37,7 +38,7 @@ export function preflight(doc: Doc, custom: Material[] = [], tool: string | null
   if (job.scrap && !job.regmarks || (job.colorMarks && !outside.length)) {
     const shape = !job.regmarks && job.scrap?.shape;
     if (plan.bounds && !within(plan.bounds, region(job)) && !(shape && onShape(plan.steps.flatMap((s) => s.paths), shape))) {
-      const p = placeOnMaterial(doc), r = region(job), what = job.scrap ? { de: 'Der Schnitt liegt nicht ganz auf dem Folienrest.', en: 'The cut is not entirely on the scrap.' } : { de: 'Die Passkreuze liegen neben dem Material.', en: 'The alignment crosses are off the material.' };
+      const p = placeOnMaterial(doc), r = region(job), what = job.scrap ? { de: 'Der Schnitt liegt nicht ganz auf dem Reststück.', en: 'The cut is not entirely on the leftover piece.' } : { de: 'Die Passkreuze liegen neben dem Material.', en: 'The alignment crosses are off the material.' };
       const need = p && !p.commands ? shape ? { de: ' Es passt auch gedreht nicht auf die Form des Stücks. Verkleinere das Motiv.', en: ' It does not fit the shape of the piece, not even turned. Make the design smaller.' } : { de: ` Das Motiv braucht ${dc(p.need.w)} × ${dc(p.need.h)} cm${job.colorMarks ? ' mit Passkreuzen' : ''}, da sind nur ${dc(r.w)} × ${dc(r.h)} cm.`, en: ` The design needs ${cm(p.need.w)} × ${cm(p.need.h)} cm${job.colorMarks ? ' with its crosses' : ''}, there are only ${cm(r.w)} × ${cm(r.h)} cm.` } : { de: '', en: '' };
       out.push({ id: 'place', level: 'error', text: { de: what.de + need.de, en: what.en + need.en }, fix: p?.commands ? { label: job.scrap ? { de: 'Motiv hineinsetzen', en: 'Place the design on it' } : { de: 'Motiv verschieben', en: 'Move the design' }, commands: p.commands } : undefined });
     }
@@ -51,28 +52,36 @@ export function preflight(doc: Doc, custom: Material[] = [], tool: string | null
       fix: fits ? { label: { de: 'Auf das Material schieben', en: 'Move onto material' }, commands: [{ type: 'align', ids, edge: 'inside', to: 'media' }] } : undefined,
     });
   }
-  const m = MATS[job.mat];
+  const usual = machine.mats[0];
+  if (!canUse(job.mat, machine)) {
+    const s = sheetLimit(usual, machine);
+    out.push({
+      id: 'mat-model', level: 'error', text: { de: `Die Matte ${MATS[job.mat as typeof usual].name} passt nicht in die ${machine.name}.`, en: `The ${MATS[job.mat as typeof usual].name} mat does not fit the ${machine.name}.` },
+      fix: { label: { de: `Matte ${MATS[usual].name} verwenden`, en: `Use the ${MATS[usual].name} mat` }, commands: [{ type: 'job', patch: { mat: usual, media: { w: Math.min(job.media.w, s.w), h: Math.min(job.media.h, s.h) } } }] },
+    });
+  }
+  const m = sheetLimit(job.mat, machine), far = reach(job.mat, machine), mm = (v: number) => Math.round(v * 10) / 10;
   if (job.media.w > m.w + 0.01 || job.media.h > m.h + 0.01) {
     out.push({
-      id: 'media', level: 'error', text: { de: `Das Material ist größer als ${job.mat === 'none' ? 'die Maschinenbreite' : 'die Matte'} (${m.w} × ${m.h} mm).`, en: `The material is larger than ${job.mat === 'none' ? 'the machine width' : 'the mat'} (${m.w} × ${m.h} mm).` },
+      id: 'media', level: 'error', text: { de: `Das Material ist größer als ${job.mat === 'none' ? 'die Maschinenbreite' : 'die Matte'} (${mm(m.w)} × ${mm(m.h)} mm).`, en: `The material is larger than ${job.mat === 'none' ? 'the machine width' : 'the mat'} (${mm(m.w)} × ${mm(m.h)} mm).` },
       fix: { label: { de: 'Größe anpassen', en: 'Adjust size' }, commands: [{ type: 'job', patch: { media: { w: Math.min(job.media.w, m.w), h: Math.min(job.media.h, m.h) } } }] },
     });
   }
-  // The correction may push a cut at the very edge out of the reach of the machine.
+  // The correction may push a cut at the very edge out of the reach of the machine, and some take wider sheets than they can cut.
   const at = plan.regmarks ? null : shiftPlan(plan, offset).bounds;
-  if (at && !out.length && !within(at, { x: 0, y: 0, ...m }, 0.05)) {
-    const need = (lo: number, len: number, max: number) => (lo < 0 ? -lo : lo + len > max ? max - lo - len : 0), dx = need(at.x, at.w, m.w), dy = need(at.y, at.h, m.h);
+  if (at && !out.length && !within(at, { x: 0, y: 0, ...far }, 0.05)) {
+    const need = (lo: number, len: number, max: number) => (lo < 0 ? -lo : lo + len > max ? max - lo - len : 0), dx = need(at.x, at.w, far.w), dy = need(at.y, at.h, far.h);
     out.push({
-      id: 'reach', level: 'error', text: { de: 'Mit der Positionskorrektur liegt der Schnitt zu nah am Rand, die Maschine kommt dort nicht hin.', en: 'With the position correction the cut is too close to the edge for the machine to reach.' },
-      fix: at.w <= m.w && at.h <= m.h ? { label: { de: 'Motiv verschieben', en: 'Move the design' }, commands: [{ type: 'transform', ids: doc.objects.map((o) => o.id), matrix: translate(job.mirror ? -dx : dx, dy) }] } : undefined,
+      id: 'reach', level: 'error', text: offset.x || offset.y ? { de: 'Mit der Positionskorrektur liegt der Schnitt zu nah am Rand, der Plotter kommt dort nicht hin.', en: 'With the position correction the cut is too close to the edge for the cutter to reach.' } : { de: `Der Schnitt liegt zu nah am Rand. Die ${machine.name} schneidet höchstens ${mm(far.w).toString().replace('.', ',')} mm breit.`, en: `The cut is too close to the edge. The ${machine.name} cuts up to ${mm(far.w)} mm wide.` },
+      fix: at.w <= far.w && at.h <= far.h ? { label: { de: 'Motiv verschieben', en: 'Move the design' }, commands: [{ type: 'transform', ids: doc.objects.map((o) => o.id), matrix: translate(job.mirror ? -dx : dx, dy) }] } : undefined,
     });
   }
   if (mat.mirrored && !job.mirror) {
-    out.push({ id: 'mirror', level: 'error', text: { de: 'Flex- und Flockfolie muss gespiegelt geschnitten werden, sonst ist das Motiv auf dem Stoff verkehrt herum.', en: 'Heat transfer film has to be cut mirrored, otherwise the design ends up reversed on the fabric.' }, fix: { label: { de: 'Spiegeln einschalten', en: 'Turn on mirroring' }, commands: [{ type: 'job', patch: { mirror: true } }] } });
+    out.push({ id: 'mirror', level: 'error', text: { de: 'Dieses Material muss gespiegelt geschnitten werden, sonst ist das Motiv am Ende verkehrt herum.', en: 'This material has to be cut mirrored, otherwise the design ends up reversed.' }, fix: { label: { de: 'Spiegeln einschalten', en: 'Turn on mirroring' }, commands: [{ type: 'job', patch: { mirror: true } }] } });
   } else if (!mat.mirrored && job.mirror && mat.group !== 'custom') {
     out.push({ id: 'mirror-off', level: 'warning', text: { de: 'Spiegeln ist an, für dieses Material aber unüblich.', en: 'Mirroring is on, which is unusual for this material.' }, fix: { label: { de: 'Spiegeln ausschalten', en: 'Turn off mirroring' }, commands: [{ type: 'job', patch: { mirror: false } }] } });
   }
-  if (mat.needsMat && job.mat === 'none') out.push({ id: 'mat', level: 'warning', text: { de: 'Dieses Material braucht eine Schneidematte, ohne sie wird die Maschine selbst angeschnitten.', en: 'This material needs a cutting mat. Without it the blade cuts into the machine.' }, fix: { label: { de: 'Matte 12×12 verwenden', en: 'Use the 12×12 mat' }, commands: [{ type: 'job', patch: { mat: '12x12' } }] } });
+  if (mat.needsMat && job.mat === 'none') out.push({ id: 'mat', level: 'warning', text: { de: 'Dieses Material braucht eine Schneidematte, ohne sie schneidet das Messer in den Plotter.', en: 'This material needs a cutting mat. Without it the blade cuts into the cutter itself.' }, fix: { label: { de: `Matte ${MATS[usual].name} verwenden`, en: `Use the ${MATS[usual].name} mat` }, commands: [{ type: 'job', patch: { mat: usual } }] } });
 
   if (plan.regmarks) {
     if (Math.min(job.media.w, job.media.h) > 297 || Math.max(job.media.w, job.media.h) > 420) out.push({ id: 'reg-paper', level: 'warning', text: { de: 'Das Blatt ist größer als A3. Ein normaler Drucker verkleinert es, und die Passermarken liegen dann falsch.', en: 'The sheet is larger than A3. A normal printer shrinks it, which puts the registration marks in the wrong place.' }, fix: { label: { de: 'Blattgröße A4 verwenden', en: 'Use an A4 sheet' }, commands: [{ type: 'job', patch: { media: { w: 210, h: 297 } } }] } });
@@ -115,13 +124,13 @@ export function preflight(doc: Doc, custom: Material[] = [], tool: string | null
 
   for (const l of active.values()) {
     const s = layerSettings(doc, l, custom);
-    if (s.force > 33 || s.force < 1 || s.speed < 1 || s.speed > 30 || (s.depth !== null && (s.depth < 0 || s.depth > 10))) out.push({ id: `range-${l.id}`, level: 'error', text: { de: `Ebene „${l.name}“: Kraft 1–33, Tempo 1–30 und Tiefe 0–10 sind erlaubt.`, en: `Layer “${l.name}”: force must be 1–33, speed 1–30 and depth 0–10.` } });
+    if (s.force > 33 || s.force < 1 || s.speed < 1 || s.speed > machine.maxSpeed || (s.depth !== null && (s.depth < 0 || s.depth > 10))) out.push({ id: `range-${l.id}`, level: 'error', text: { de: `Ebene „${l.name}“: Kraft 1–33, Tempo 1–${machine.maxSpeed} und Tiefe 0–10 sind erlaubt.`, en: `Layer “${l.name}”: force must be 1–33, speed 1–${machine.maxSpeed} and depth 0–10.` } });
   }
-  if (plan.steps[0].kind === 'blade' && tool === 'empty') out.push({ id: 'holder-empty', level: 'warning', text: { de: 'Die Cameo meldet, dass Halter 1 leer ist. Setz das Messer links bis zum Anschlag ein und verriegle es.', en: 'The Cameo reports that holder 1 is empty. Push the blade all the way into the left holder and lock it.' } });
+  if (plan.steps[0].kind === 'blade' && tool === 'empty') out.push({ id: 'holder-empty', level: 'warning', text: { de: `Der Plotter meldet, dass kein Messer eingesetzt ist. Setz es ${machine.holders === 2 ? 'links ' : ''}bis zum Anschlag ein und verriegle es.`, en: `The cutter reports that no blade is inserted. Push it all the way into the ${machine.holders === 2 ? 'left ' : ''}holder and lock it.` } });
   if (plan.steps.some((s) => s.kind === 'blade') && tool === 'ratchet') out.push({ id: 'ratchet', level: 'info', text: { de: 'Ratschenmesser erkannt: Stell die Tiefe am Messer selbst ein, der Regler für die Messertiefe wirkt hier nicht.', en: 'Ratchet blade detected: set the depth on the blade itself, the blade depth slider has no effect.' } });
   const colours = runLayers(doc).filter((l) => l.action === 'cut');
-  if (!job.separate && !job.regmarks && new Set(colours.map((l) => l.color.toLowerCase())).size > 1) out.push({ id: 'colors', level: 'info', text: { de: `Das Motiv hat ${colours.length} Farben, sie würden alle aus derselben Folie geschnitten. Sollen es verschiedene Folien werden, schneide Farbe für Farbe.`, en: `The design has ${colours.length} colours, which would all be cut from the same material. For different materials, cut one colour at a time.` }, fix: { label: { de: 'Farbe für Farbe', en: 'Colour by colour' }, commands: [{ type: 'job', patch: { separate: true, colorMarks: true } }] } });
+  if (!job.separate && !job.regmarks && new Set(colours.map((l) => l.color.toLowerCase())).size > 1) out.push({ id: 'colors', level: 'info', text: { de: `Das Motiv hat ${colours.length} Farben, sie würden alle aus demselben Material geschnitten. Sollen es verschiedene werden, schneide Farbe für Farbe.`, en: `The design has ${colours.length} colours, which would all be cut from the same material. For different materials, cut one colour at a time.` }, fix: { label: { de: 'Farbe für Farbe', en: 'Colour by colour' }, commands: [{ type: 'job', patch: { separate: true, colorMarks: true } }] } });
   if (new Set(plan.steps.map((s) => s.kind)).size > 1) out.push({ id: 'toolchange', level: 'info', text: { de: 'Der Auftrag nutzt Stift und Messer. PlotStudio hält zwischendurch an, damit du wechseln kannst.', en: 'This job uses pen and blade. PlotStudio pauses in between so you can swap them.' } });
-  if (job.mat === 'none' && job.media.w < MACHINE_WIDTH - 60) out.push({ id: 'narrow', level: 'info', text: { de: 'Schmales Material ohne Matte: Prüfe, ob beide Andruckrollen das Material greifen.', en: 'Narrow material without a mat: make sure both pinch rollers grip it.' } });
+  if (job.mat === 'none' && job.media.w < machine.width - 60) out.push({ id: 'narrow', level: 'info', text: { de: 'Schmales Material ohne Matte: Prüfe, ob beide Andruckrollen das Material greifen.', en: 'Narrow material without a mat: make sure both pinch rollers grip it.' } });
   return out.sort((a, b) => 'ewi'.indexOf(a.level[0]) - 'ewi'.indexOf(b.level[0]));
 }

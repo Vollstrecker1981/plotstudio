@@ -3,7 +3,8 @@ import type { Box, Contour, DesignObject, Doc, JobSetup, Layer, Matrix, PathNode
 import { applyPt, contoursToPath, IDENTITY, mul, rotateAbout, scaleAbout, transformContours, translate } from '../core/geometry';
 import { objectBox, selectionBox } from '../core/commands';
 import { shapeContours, objectContours } from '../core/shapes';
-import { MATS, REG, printScale, type Plan } from '../core/plan';
+import { REG, printScale, type Plan } from '../core/plan';
+import { matSize } from '../core/machines';
 import { markPaths, region, regionInDesign, shapeInDesign } from '../core/region';
 import { setScrap } from './Material';
 import { app, dispatch, t } from './api';
@@ -64,7 +65,7 @@ const rectOf = (b: Box) => ({ x: b.x, y: b.y, width: b.w, height: b.h });
 
 const Mat = memo(function Mat({ doc, design, dense, cut, inch, print }: { doc: Doc; design: boolean; dense: boolean; cut: Plan['bounds']; inch: boolean; print?: string }) {
   const [fine, bold] = inch ? [6.35, 25.4] : [10, 50];
-  const { mat, media, regmarks, regInset: i } = doc.job, m = MATS[mat], H = mat === 'none' ? media.h : m.h, a = REG.arm, W = media.w, h = media.h, scrap = doc.job.scrap && !regmarks, r = design ? regionInDesign(doc.job) : region(doc.job), shape = design ? shapeInDesign(doc.job) : scrap ? doc.job.scrap!.shape : null;
+  const { mat, media, regmarks, regInset: i } = doc.job, m = matSize(mat), H = mat === 'none' ? media.h : m.h, a = REG.arm, W = media.w, h = media.h, scrap = doc.job.scrap && !regmarks, r = design ? regionInDesign(doc.job) : region(doc.job), shape = design ? shapeInDesign(doc.job) : scrap ? doc.job.scrap!.shape : null;
   const crosses = useMemo(() => (design ? markPaths(doc) : []), [doc, design]);
   return (
     <g pointerEvents="none">
@@ -161,7 +162,7 @@ export function Canvas({ plan }: { plan: Plan | null }) {
 
   const fit = useCallback(() => {
     const r = ref.current!.getBoundingClientRect(), { media, mat } = app.get().doc!.job;
-    const w = mat === 'none' ? media.w : MATS[mat].w, h = mat === 'none' ? Math.min(media.h, 600) : MATS[mat].h;
+    const w = mat === 'none' ? media.w : matSize(mat).w, h = mat === 'none' ? Math.min(media.h, 600) : matSize(mat).h;
     if (r.width < 50) return;
     const k = Math.min((r.width - RULER - 40) / (w + 28), (r.height - RULER - 40) / (h + 28));
     ui.set({ view: { k, x: w / 2 - (r.width + RULER) / 2 / k, y: h / 2 - (r.height + RULER) / 2 / k } });
@@ -403,7 +404,7 @@ export function Canvas({ plan }: { plan: Plan | null }) {
       onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={() => setDrag(null)} onContextMenu={onMenu}>
       <g transform={`scale(${view.k}) translate(${-view.x} ${-view.y})`}>
         <Mat print={design ? undefined : asPrinted(doc.job)} inch={app.get().config?.matUnit !== 'cm'} doc={doc} design={design} dense={view.k >= 2} cut={design ? null : plan?.bounds ?? null} />
-        {!design && u.photo && u.photo.h === MATS[doc.job.mat].h && !doc.job.regmarks && doc.job.scrap && <g className="mat-photo">
+        {!design && u.photo && u.photo.h === matSize(doc.job.mat).h && !doc.job.regmarks && doc.job.scrap && <g className="mat-photo">
           <image href={u.photo.url} width={u.photo.w} height={u.photo.h} preserveAspectRatio="none" />
           {u.photo.pieces.map((b, i) => <g key={i}>{b.shape ? <path d={ringsPath(b.shape)} vectorEffect="non-scaling-stroke" /> : <rect {...rectOf(b)} vectorEffect="non-scaling-stroke" />}<text x={b.x + 3} y={b.y + 18 * px} fontSize={16 * px}>{i + 1}</text></g>)}
           {doc.job.scrap.shape ? <path d={ringsPath(doc.job.scrap.shape)} className="on" vectorEffect="non-scaling-stroke" /> : <rect {...rectOf(doc.job.scrap)} className="on" vectorEffect="non-scaling-stroke" />}

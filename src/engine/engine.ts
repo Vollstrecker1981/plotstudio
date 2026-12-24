@@ -8,9 +8,10 @@ import { PNG } from 'pngjs';
 import type { Doc, Pt } from '../core/types';
 import { applyCommand, emptyDoc, newId, CommandError, type Command, type NewObject } from '../core/commands';
 import { boxOfContours, mul, translate, unionBox } from '../core/geometry';
-import { buildPlan, buildTestPlan, MATS, regSize, shiftPlan, type Printer, type TestCell, type TestKind } from '../core/plan';
+import { buildPlan, buildTestPlan, regSize, shiftPlan, type Printer, type TestCell, type TestKind } from '../core/plan';
 import { forRun, region, runLayers, within } from '../core/region';
 import { planToGpgl } from '../core/gpgl';
+import { findPlotter, matSize, PLOTTERS, reach } from '../core/machines';
 import { preflight } from '../core/preflight';
 import type { Material } from '../core/materials';
 import { importSvg, type ImportResult } from '../core/svg-import';
@@ -41,12 +42,14 @@ export interface Config {
   printer: Printer | null;
   /** Paired cutter to use while none is connected by USB */
   bluetooth: BluetoothDevice | null;
+  /** Id of the cutter that was connected last, or that the person chose while none is connected */
+  plotter: string | null;
 }
 export const MAX_OFFSET = 20;
 export interface CutRequest { id: string; kind: 'cut' | TestKind; by: string; at?: Pt; layer?: string; ids?: string[] }
 export interface ImportOptions { layerMode?: 'single' | 'colors'; trace?: Omit<TraceOptions, 'width'>; asImage?: boolean; width?: number; /** With asImage: cut line around the picture at this distance in mm */ border?: number }
 
-const DEFAULTS: Config = { custom: [], simulator: false, aiCut: 'ask', lang: null, theme: null, matUnit: 'in', offset: { x: 0, y: 0 }, search: { x: 0, y: 0 }, printer: null, bluetooth: null };
+const DEFAULTS: Config = { custom: [], simulator: false, aiCut: 'ask', lang: null, theme: null, matUnit: 'in', offset: { x: 0, y: 0 }, search: { x: 0, y: 0 }, printer: null, bluetooth: null, plotter: null };
 const writeJson = (dir: string, name: string, data: unknown) => writeText(dir, name, JSON.stringify(data));
 
 const MAX_SHEETS = 12;
@@ -82,6 +85,7 @@ export class Engine extends EventEmitter {
   readonly fonts = new FontLibrary();
   readonly machine: Machine;
   private saveTimer?: NodeJS.Timeout;
+  get plotter() { return findPlotter(this.config.plotter); }
   private answer: ((ok: boolean) => void) | null = null;
 
   constructor(opts: { machine?: Machine; restore?: boolean } = {}) {
@@ -91,11 +95,16 @@ export class Engine extends EventEmitter {
     const session = opts.restore === false ? null : readJson<Session>(join(DATA_DIR, 'session.json'));
     for (const id of Array.isArray(session?.open) ? session.open : []) { const doc = this.library.read(id); if (doc) this.open.push(tabOf(doc, id, false)); }
     if (!session && opts.restore !== false) { const d = this.beforeTabs(); if (d) this.open.push(tabOf(d)); }
-    if (!this.open.length) this.open.push(tabOf(emptyDoc()));
+    if (!this.open.length) this.open.push(tabOf(this.fresh()));
     this.cur = this.open.find((x) => x.id === session?.active) ?? this.open[0];
     if (!session && opts.restore !== false) this.flush();
     this.machine = opts.machine ?? new Machine(this.source());
-    this.machine.on('change', () => this.emit('machine'));
+    this.machine.on('change', () => {
+      // The program works for the cutter that is really there, also after it has been unplugged.
+      const { plotter, kind } = this.machine.state;
+      if (plotter && kind !== 'simulator' && plotter !== this.config.plotter) this.setConfig({ plotter });
+      else this.emit('machine');
+    });
   }
 
   /** Up to version 0.2.0 there was one project, kept in autosave.json. */
@@ -209,8 +218,11 @@ export class Engine extends EventEmitter {
   redo() { const d = this.cur.future.pop(); if (d) { this.cur.past.push(this.doc); this.set(d); } return !!d; }
   get history() { return { undo: this.cur.past.length > 0, redo: this.cur.future.length > 0 }; }
 
+  /** Generated layer names in the language of the person */
+  private word = (de: string) => (this.config.lang === 'en' ? WORDS[de] ?? de : de);
+  private fresh(name?: string): Doc { const d = emptyDoc(name), mat = this.plotter.mats[0]; return { ...d, layers: [{ ...d.layers[0], name: this.word(d.layers[0].name) }], job: { ...d.job, mat, media: matSize(mat) } }; }
   /** Same material and sheet as before, everything else fresh */
-  private blankDoc = (name = this.config.lang === 'en' ? 'Untitled' : 'Unbenannt'): Doc => ({ ...emptyDoc(name), job: { ...this.doc.job, overrides: undefined, scrap: null, separate: false, colorMarks: false } });
+  private blankDoc = (name = this.config.lang === 'en' ? 'Untitled' : 'Unbenannt'): Doc => ({ ...this.fresh(name), job: { ...this.doc.job, overrides: undefined, scrap: null, separate: false, colorMarks: false } });
   newDoc(name?: string) { this.activate(tabOf(this.blankDoc(name))); }
   /** Opens one project per sheet with a label for every name, either from the motifs or from a project of the person. */
   createLabels(q: { items?: LabelItem[]; size?: number; project?: string; textId?: string; names?: string[]; title: string; colour?: boolean }) {
@@ -222,10 +234,10 @@ export class Engine extends EventEmitter {
         const doc = this.library.read(q.project);
         if (!doc) throw new Error('Das Projekt lässt sich nicht lesen / the project cannot be read');
         docs = fillProject(doc, q.textId, (q.names ?? []).slice(0, MAX_NAMES), layout, title);
-      } else docs = buildLabels((q.items ?? []).slice(0, MAX_NAMES), q.size ?? 50, layout, this.doc.job, title, q.colour ? paintMotif : undefined);
+      } else docs = buildLabels((q.items ?? []).slice(0, MAX_NAMES), q.size ?? 50, layout, { ...this.doc.job, mat: this.doc.job.mat === 'none' ? this.plotter.mats[0] : this.doc.job.mat }, title, q.colour ? paintMotif : undefined);
     } catch (e) { throw new CommandError((e as Error).message); }
-    if (docs.length > MAX_SHEETS) throw new CommandError(`Das wären ${docs.length} Bögen. Teile die Liste auf oder nimm kleinere Schilder. / that would be ${docs.length} sheets, split the list or use smaller labels`);
-    const tabs = docs.map((d) => tabOf(d));
+    if (docs.length > MAX_SHEETS) throw new CommandError(`Das wären ${docs.length} Bögen. Teile die Liste auf oder mach die Stücke kleiner. / that would be ${docs.length} sheets, split the list or use smaller labels`);
+    const tabs = docs.map((d) => tabOf({ ...d, layers: d.layers.map((l) => ({ ...l, name: this.word(l.name) })) }));
     for (const x of tabs) this.activate(x);
     if (tabs.length > 1) this.activate(tabs[0]);
     return { sheets: docs.length, labels: q.project ? q.names!.length : countLabels(q.items!) };
@@ -244,19 +256,22 @@ export class Engine extends EventEmitter {
   }
 
   /** USB comes first, Bluetooth only fills in. */
-  private source = () => (this.config.simulator ? simulatorSource() : async () => (await findDevice()) ?? (this.config.bluetooth ? openBluetooth(this.config.bluetooth) : null));
+  private source = () => (this.config.simulator ? simulatorSource(1, this.plotter) : async () => (await findDevice()) ?? (this.config.bluetooth ? openBluetooth(this.config.bluetooth) : null));
   setConfig(p: Partial<Config>) {
     const sim = this.config.simulator;
     for (const o of [p.offset, p.search]) if (o && ![o.x, o.y].every((v) => Number.isFinite(v) && Math.abs(v) <= MAX_OFFSET)) throw new CommandError('Ungültige Korrektur / invalid correction');
     if (p.printer && !isPrinter(p.printer)) throw new CommandError('Der gemessene Abstand weicht zu stark ab. Prüfe die Papiergröße im Druckdialog und drucke noch einmal. / the measured distance is too far off, check the paper size in the print dialog and print again');
     if (p.simulator !== undefined && p.simulator !== sim && this.machine.busy) throw new Error('Während des Schneidens nicht möglich / not possible while cutting');
+    if (p.plotter && !PLOTTERS.some((m) => m.id === p.plotter)) throw new CommandError('Unbekannter Plotter / unknown cutter');
+    const model = p.plotter !== undefined && p.plotter !== this.config.plotter;
+    if (model && this.config.simulator && this.machine.busy) throw new Error('Während des Schneidens nicht möglich / not possible while cutting');
     const bt = p.bluetooth !== undefined && p.bluetooth?.address !== this.config.bluetooth?.address;
     if (p.bluetooth && !(isAddress(p.bluetooth.address) && typeof p.bluetooth.name === 'string')) throw new CommandError('Ungültige Bluetooth-Adresse / invalid Bluetooth address');
     if (bt && this.machine.busy) throw new Error('Während des Schneidens nicht möglich / not possible while cutting');
     this.config = { ...this.config, ...p };
     writeJson(CONFIG_DIR, 'config.json', this.config);
     this.emit('machine');
-    if (this.config.simulator !== sim || (bt && !this.config.simulator)) void this.machine.setSource(this.source());
+    if (this.config.simulator !== sim || (model && sim) || (bt && !this.config.simulator)) void this.machine.setSource(this.source());
   }
 
   /** SVG, DXF and pixel images. Everything lands on the sheet, scaled down only if it would not fit. */
@@ -273,7 +288,7 @@ export class Engine extends EventEmitter {
         if (o.border !== undefined) return this.importSticker(title, img, `data:image/${ext === 'png' ? 'png' : 'jpeg'};base64,${data.toString('base64')}`, width, o);
         const layer = this.doc.layers.find((l) => l.action === 'print');
         const h = (width * img.height) / img.width, id = layer?.id;
-        const cmds: Command[] = id ? [] : [{ type: 'layer.add', layer: { name: 'Druck', color: '#5b6470', action: 'print' } }];
+        const cmds: Command[] = id ? [] : [{ type: 'layer.add', layer: { name: this.word('Druck'), color: '#5b6470', action: 'print' } }];
         const image: NewObject = { type: 'image', name: title, layerId: id, matrix: [1, 0, 0, 1, (media.w - width) / 2, Math.max(pad, (media.h - h) / 2)], image: { href: `data:image/${ext === 'png' ? 'png' : 'jpeg'};base64,${data.toString('base64')}`, w: width, h } };
         if (cmds.length) return { created: this.addOnNewLayers(cmds, [{ ...image, layerId: '0' }]), warnings: [] };
         return { created: this.dispatch({ type: 'add', objects: [image] }).created, warnings: [] };
@@ -296,7 +311,7 @@ export class Engine extends EventEmitter {
     const groupId = res.items.length > 1 && !split ? newId('g') : undefined;
     objects = res.items.map((i) => ({ type: 'path', name: i.name || title, matrix: m, contours: i.contours, groupId, layerId: split ? String(colors.indexOf(i.color)) : undefined }));
     if (!split) return { created: this.dispatch({ type: 'add', objects }).created, warnings };
-    return { created: this.addOnNewLayers(colors.map((c) => ({ type: 'layer.add', layer: { name: colorName(c), color: c === '#ffffff' ? '#9aa3ad' : c } })), objects), warnings };
+    return { created: this.addOnNewLayers(colors.map((c) => ({ type: 'layer.add', layer: { name: this.word(colorName(c)), color: c === '#ffffff' ? '#9aa3ad' : c } })), objects), warnings };
   }
   /** A picture to print with a cut line around it, on a sheet with registration marks. */
   private importSticker(name: string, img: Raster, href: string, width: number, o: ImportOptions) {
@@ -304,9 +319,9 @@ export class Engine extends EventEmitter {
     if (!(border >= 0 && border <= 50)) throw new CommandError('Ungültiger Rand / invalid border');
     let doc = this.doc;
     const step = (c: Command) => { const r = applyCommand(doc, c, ctx); doc = r.doc; return r.created; };
-    if (!doc.job.regmarks) step({ type: 'job', patch: { regmarks: true, scrap: null, separate: false, colorMarks: false, ...(doc.job.mat === 'none' ? { mat: '12x12' as const } : {}), ...(doc.job.media.w > 297 || doc.job.media.h > 297 ? { media: { w: 210, h: 297 } } : {}) } });
-    const print = doc.layers.find((l) => l.action === 'print' && !l.locked)?.id ?? step({ type: 'layer.add', layer: { name: 'Druck', color: '#5b6470', action: 'print' } })[0];
-    const cut = doc.layers.find((l) => l.action === 'cut' && l.visible && !l.locked)?.id ?? step({ type: 'layer.add', layer: { name: 'Schneiden', action: 'cut' } })[0];
+    if (!doc.job.regmarks) step({ type: 'job', patch: { regmarks: true, scrap: null, separate: false, colorMarks: false, ...(doc.job.mat === 'none' ? { mat: this.plotter.mats[0] } : {}), ...(doc.job.media.w > 297 || doc.job.media.h > 297 ? { media: { w: 210, h: 297 } } : {}) } });
+    const print = doc.layers.find((l) => l.action === 'print' && !l.locked)?.id ?? step({ type: 'layer.add', layer: { name: this.word('Druck'), color: '#5b6470', action: 'print' } })[0];
+    const cut = doc.layers.find((l) => l.action === 'cut' && l.visible && !l.locked)?.id ?? step({ type: 'layer.add', layer: { name: this.word('Kontur'), action: 'cut' } })[0];
     const found = trace(img, { ...o.trace, mode: 'outline', width }).flatMap((t) => t.contours);
     // A picture without a clear background gets a straight cut along its edge.
     const shape = found.length ? found : [{ closed: true, nodes: [{ x: 0, y: 0 }, { x: width, y: 0 }, { x: width, y: h }, { x: 0, y: h }] }];
@@ -332,11 +347,11 @@ export class Engine extends EventEmitter {
     if (layer && !runs.some((l) => l.id === layer)) throw new CommandError('Diese Ebene hat nichts zu schneiden oder ist ausgeblendet / this layer has nothing to cut or is hidden');
     if (!layer && this.doc.job.separate && runs.length > 1) throw new CommandError(`Farbe für Farbe: Wähle eine Ebene (${runs.map((l) => `${l.id} = ${l.name}`).join(', ')}) / colour by colour job: choose one of these layers`);
   }
-  check(layer?: string, ids?: string[]) { return preflight(forRun(this.doc, layer, ids), this.config.custom, this.machine.state.tool, this.config.offset, this.config.printer); }
+  check(layer?: string, ids?: string[]) { return preflight(forRun(this.doc, layer, ids), this.config.custom, this.machine.state.tool, this.config.offset, this.config.printer, this.plotter); }
   plan(layer?: string, ids?: string[]) { return buildPlan(forRun(this.doc, layer, ids), this.config.custom, this.config.printer); }
   /** The sensor sits on the same carriage as the blade, so the position correction holds for it as well. */
   private get search() { const { offset: o, search: s } = this.config; return { x: o.x + s.x, y: o.y + s.y }; }
-  gpgl() { return planToGpgl(shiftPlan(this.plan(), this.config.offset), this.search); }
+  gpgl() { return planToGpgl(shiftPlan(this.plan(), this.config.offset), this.search, this.plotter); }
 
   /** Starts in the background; progress arrives through the machine state. */
   cut(kind: CutRequest['kind'] = 'cut', at?: Pt, layer?: string, ids?: string[]) {
@@ -350,8 +365,8 @@ export class Engine extends EventEmitter {
     const misfit = new CommandError('Der Test passt an dieser Stelle nicht auf das Material. Wähle eine andere Stelle. / the test does not fit on the material here, choose another spot');
     const r = region(this.doc.job), spot = at ?? [r.x + (this.doc.job.scrap ? 3 : 5), r.y + (this.doc.job.scrap ? 3 : 5)] as Pt;
     if (spot.length !== 2 || !spot.every((v) => Number.isFinite(v) && v >= 0)) throw misfit;
-    const t = buildTestPlan(this.doc, this.config.custom, kind, spot);
-    if (!within(t.plan.bounds!, r) || !within(shiftPlan(t.plan, this.config.offset).bounds!, { x: 0, y: 0, ...MATS[this.doc.job.mat] })) throw misfit;
+    const t = buildTestPlan(this.doc, this.config.custom, kind, spot, this.plotter.maxSpeed);
+    if (!within(t.plan.bounds!, r) || !within(shiftPlan(t.plan, this.config.offset).bounds!, { x: 0, y: 0, ...reach(this.doc.job.mat, this.plotter) })) throw misfit;
     this.testCells = t.cells;
     this.launch(t.plan, kind);
   }
@@ -406,6 +421,7 @@ export function isDoc(d: unknown): d is Doc {
       && (o.type !== 'image' || /^data:image\/(png|jpeg);base64,/.test(o.image?.href)));
 }
 
+const WORDS: Record<string, string> = { Motiv: 'Design', Druck: 'Print', Kontur: 'Outline', Schrift: 'Lettering', 'Weiße Schrift': 'White lettering', Rand: 'Border', Schwarz: 'Black', Weiß: 'White', Grau: 'Grey', Braun: 'Brown', Rot: 'Red', Gelb: 'Yellow', Grün: 'Green', Türkis: 'Turquoise', Blau: 'Blue', Violett: 'Purple', Falzen: 'Fold' };
 /** Readable layer names for imported colours; people can rename them. */
 function colorName(hex: string): string {
   const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255), hi = Math.max(r, g, b), lo = Math.min(r, g, b), d = hi - lo;

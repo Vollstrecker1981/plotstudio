@@ -9,11 +9,12 @@ import { advise, testKey, type Advice, type Outcome } from '../core/advice';
 import { act, app, say, t, place } from './api';
 import { ui } from './ui';
 
-const OUTCOMES: [Outcome, () => string, () => string][] = [
-  ['none', () => t('Gar nicht geschnitten', 'Not cut at all'), () => t('Keine Spur auf der Folie', 'No mark on the material')],
-  ['partial', () => t('Nicht ganz durch', 'Not all the way'), () => t('Folie hängt noch fest oder reißt', 'Material sticks or tears')],
-  ['clean', () => t('Sauber', 'Clean'), () => t('Löst sich leicht, Träger ist heil', 'Peels easily, backing is whole')],
-  ['deep', () => t('Zu tief', 'Too deep'), () => t('Träger ist angeritzt', 'Backing is scored')],
+/** Vinyl is cut down to its backing, paper all the way down to the mat. */
+const outcomes = (through: boolean): [Outcome, () => string, () => string][] => [
+  ['none', () => t('Gar nicht geschnitten', 'Not cut at all'), () => t('Keine Spur auf dem Material', 'No mark on the material')],
+  ['partial', () => t('Nicht ganz durch', 'Not all the way'), () => t('Material hängt noch fest oder reißt', 'Material sticks or tears')],
+  ['clean', () => t('Sauber', 'Clean'), () => (through ? t('Löst sich leicht, Matte ist heil', 'Lifts off easily, mat is unharmed') : t('Löst sich leicht, Träger ist heil', 'Peels easily, backing is whole'))],
+  ['deep', () => t('Zu tief', 'Too deep'), () => (through ? t('Matte ist deutlich angeschnitten', 'Mat is clearly cut into') : t('Träger ist angeritzt', 'Backing is scored'))],
 ];
 /** Changed values in words, e.g. "Kraft 12, Tempo 5" */
 const words = (c: NonNullable<Advice['change']>) => [c.force && `${t('Kraft', 'Force')} ${c.force}`, c.speed && `${t('Tempo', 'Speed')} ${c.speed}`, c.depth !== undefined && c.depth !== null && `${t('Tiefe', 'Depth')} ${c.depth}`, c.passes && `${c.passes} ${t('Durchgänge', 'passes')}`].filter(Boolean).join(', ');
@@ -26,7 +27,7 @@ export function nextSpot([x, y]: Pt): Pt {
 
 export function TestCut({ busy, cur, over, material, onSave }: { busy: boolean; cur: CutSettings; over: (p: Partial<CutSettings>) => void; material: Material; onSave: () => void }) {
   const { testCells, job, running, machine, doc } = app.use(), { testAt, placing, tried } = ui.use(), ref = useRef<HTMLElement>(null);
-  const [advice, setAdvice] = useState<Advice | null>(null), clean = tried.at(-1)?.outcome === 'clean';
+  const [advice, setAdvice] = useState<Advice | null>(null), clean = tried.at(-1)?.outcome === 'clean', through = !!material.needsMat;
   const done = job.phase === 'done' && running !== 'cut' && running !== 'position' && testCells.length > 0, grid = done && testCells.length > 1, cols = Math.max(0, ...testCells.map((c) => c.col)) + 1;
   // The question is the next thing to do, so it comes into view by itself.
   useEffect(() => { if (done) { setAdvice(null); ref.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }); } }, [done]);
@@ -54,12 +55,12 @@ export function TestCut({ busy, cur, over, material, onSave }: { busy: boolean; 
     <section ref={ref} className={done ? 'test asking' : 'test'}>
       <header><h3>{t('Testschnitt', 'Test cut')}</h3></header>
       {grid ? <>
-        <p className="note">{t('Welches Kästchen lässt sich sauber abziehen, ohne dass der Träger angeschnitten ist? Tippe es an.', 'Which square peels cleanly without cutting the backing? Tap it.')}</p>
+        <p className="note">{through ? t('Welches Kästchen löst sich sauber, ohne dass die Matte tief angeschnitten ist? Tippe es an.', 'Which square lifts off cleanly without cutting deep into the mat? Tap it.') : t('Welches Kästchen lässt sich sauber abziehen, ohne dass der Träger angeschnitten ist? Tippe es an.', 'Which square peels cleanly without cutting the backing? Tap it.')}</p>
         <div className="matrix" style={{ gridTemplateColumns: `repeat(${cols}, 1fr)` }}>{testCells.map((c) => <button type="button" key={`${c.row}-${c.col}`} className={c.force === cur.force && c.speed === cur.speed ? 'on' : ''} onClick={() => over({ force: c.force, speed: c.speed })}><svg viewBox="0 0 10 10" aria-hidden><path d="M.5 .5h9v9h-9ZM5 2.5 7.5 7.5H2.5Z" /></svg>{t('Kraft', 'Force')} {c.force}<small>{t('Tempo', 'Speed')} {c.speed}</small></button>)}</div>
         <div className="acts"><button type="button" onClick={moveOn}>{t('Weiter testen', 'Test again')}</button><button type="button" onClick={() => { void act('dismiss'); onSave(); }}>{t('Werte speichern', 'Save settings')}</button></div>
       </> : done && !advice ? <>
-        <p className="note">{t('Zieh die Folie um das Kästchen ab. Wie sieht der Schnitt aus?', 'Peel the material around the square. What does the cut look like?')}</p>
-        <div className="outcomes">{OUTCOMES.map(([o, name, hint]) => <button type="button" key={o} onClick={() => judge(o)}><b>{name()}</b><small>{hint()}</small></button>)}</div>
+        <p className="note">{through ? t('Heb das Kästchen heraus. Wie sieht der Schnitt aus?', 'Lift the square out. What does the cut look like?') : t('Zieh das Material um das Kästchen ab. Wie sieht der Schnitt aus?', 'Peel the material around the square. What does the cut look like?')}</p>
+        <div className="outcomes">{outcomes(through).map(([o, name, hint]) => <button type="button" key={o} onClick={() => judge(o)}><b>{name()}</b><small>{hint()}</small></button>)}</div>
       </> : done && advice ? <>
         <p className="advice" role="status">{say(advice.text)}</p>
         <div className="acts one">
@@ -70,7 +71,7 @@ export function TestCut({ busy, cur, over, material, onSave }: { busy: boolean; 
       </> : <>
         <p className="note">{t(`Schneidet bei ${place(testAt[0])} von links und ${place(testAt[1])} von oben. Lohnt sich bei jeder neuen Rolle.`, `Cuts ${place(testAt[0])} from the left and ${place(testAt[1])} from the top. Worth it for every new roll.`)}</p>
         {taken && <p className="note warn">{t('An dieser Stelle liegt dein Motiv. Wähle für den Test eine freie Stelle.', 'Your design is in this spot. Choose a free one for the test.')}</p>}
-        {machine.tool === 'empty' && <p className="note warn">{t('Die Cameo meldet, dass Halter 1 leer ist. Sitzt das Messer richtig?', 'The Cameo reports that holder 1 is empty. Is the blade seated?')}</p>}
+        {machine.tool === 'empty' && <p className="note warn">{t('Der Plotter meldet, dass kein Messer eingesetzt ist. Sitzt es richtig?', 'The cutter reports that no blade is inserted. Is it seated?')}</p>}
         <div className="acts">
           <button type="button" disabled={busy} onClick={() => cut('test')}><Square />{t('Ein Kästchen', 'Single square')}</button>
           <button type="button" aria-pressed={placing === 'test'} className={placing === 'test' ? 'on' : ''} onClick={() => ui.set({ placing: placing === 'test' ? null : 'test' })}><Crosshair />{t('Stelle wählen', 'Choose spot')}</button>

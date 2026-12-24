@@ -5,8 +5,6 @@ import { objectContours } from './shapes';
 import { markPaths, regionInDesign, shapeInDesign, within } from './region';
 import { findMaterial, PEN_SETTINGS, type Material } from './materials';
 
-export const MACHINE_WIDTH = 304.8;
-export const MATS = { '12x12': { w: 304.8, h: 304.8 }, '12x24': { w: 304.8, h: 609.6 }, none: { w: 304.8, h: 3000 } } as const;
 /** True distance between the registration marks */
 /** How far the person's printer is off the true size (1 = exact), and the sheet that this was measured on. */
 export interface Printer { x: number; y: number; sheet: { w: number; h: number } }
@@ -219,7 +217,7 @@ export function shiftPlan(plan: Plan, d: { x: number; y: number }): Plan {
   return { ...plan, steps: plan.steps.map((s) => ({ ...s, paths: s.paths.map((p) => p.map(([x, y]) => [x + d.x, y + d.y] as Pt)) })), bounds: plan.bounds && { ...plan.bounds, x: plan.bounds.x + d.x, y: plan.bounds.y + d.y } };
 }
 /** One figure, a coarse force × speed grid, single steps of force around the current value, or a cross for measuring the position. */
-export function buildTestPlan(doc: Doc, custom: Material[], kind: TestKind, at: Pt = [10, 10]): { plan: Plan; cells: TestCell[] } {
+export function buildTestPlan(doc: Doc, custom: Material[], kind: TestKind, at: Pt = [10, 10], maxSpeed = 30): { plan: Plan; cells: TestCell[] } {
   const layer = doc.layers.find((l) => l.action === 'cut') ?? doc.layers[0];
   const base = layerSettings(doc, layer, custom), cells: TestCell[] = [];
   const clamp = (v: number, hi: number) => Math.max(1, Math.min(hi, Math.round(v)));
@@ -228,7 +226,7 @@ export function buildTestPlan(doc: Doc, custom: Material[], kind: TestKind, at: 
     const from = Math.max(1, Math.min(28, base.force - 2));
     for (let i = 0; i < 6; i++) cells.push({ row: Math.floor(i / 3), col: i % 3, force: from + i, speed: base.speed, x: at[0] + (i % 3) * 14, y: at[1] + Math.floor(i / 3) * 14, size: 10 });
   } else {
-    const df = Math.max(2, Math.round(base.force * 0.25)), sp = [...new Set([clamp(base.speed * 0.6, 30), base.speed, clamp(base.speed * 1.6, 30)])];
+    const df = Math.max(2, Math.round(base.force * 0.25)), sp = [...new Set([clamp(base.speed * 0.6, maxSpeed), Math.min(base.speed, maxSpeed), clamp(base.speed * 1.6, maxSpeed)])];
     const fo = [...new Set([-1, 0, 1, 2].map((k) => clamp(base.force + k * df, 33)))];
     sp.forEach((speed, row) => fo.forEach((force, col) => cells.push({ row, col, force, speed, x: at[0] + col * 14, y: at[1] + row * 14, size: 10 })));
   }

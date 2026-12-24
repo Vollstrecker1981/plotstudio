@@ -2,12 +2,13 @@ import { EventEmitter } from 'node:events';
 import { setTimeout as sleep } from 'node:timers/promises';
 import type { Plan } from '../core/plan';
 import type { Pt } from '../core/types';
+import type { Plotter } from '../core/machines';
 import { cutLength, encode, homeCommands, INIT, packets, pathCommands, REG_FOUND, regmarkCommands, setupCommands, STATUS, toolCommands, TOOLS, VERSION } from '../core/gpgl';
 import { findDevice, PermissionError, Simulator, type Transport } from './transport';
 
 export type MachineStatus = 'offline' | 'no-permission' | 'ready' | 'moving' | 'unloaded' | 'paused' | 'cancelled';
 export type JobPhase = 'idle' | 'registering' | 'running' | 'paused' | 'toolchange' | 'done' | 'cancelled' | 'error';
-export interface MachineState { status: MachineStatus; model: string; kind: Transport['kind'] | null; version: string; tool: string | null; problem?: string }
+export interface MachineState { status: MachineStatus; model: string; kind: Transport['kind'] | null; version: string; tool: string | null; /** Id of the model, see core/machines */ plotter: string | null; problem?: string }
 export interface JobState { phase: JobPhase; progress: number; label: string; step: number; steps: number; error?: string; startedAt?: number; needs?: 'pen' | 'blade' }
 
 const TOOL_NAMES: Record<string, string> = { 0: 'empty', 1: 'ratchet', 2: 'autoblade', 3: 'deepcut', 4: 'kraft', 5: 'rotary', 7: 'pen', 255: 'error' };
@@ -15,7 +16,7 @@ const STATES: Record<string, MachineStatus> = { 0: 'ready', 1: 'moving', 2: 'unl
 class Cancelled extends Error {}
 
 export class Machine extends EventEmitter {
-  state: MachineState = { status: 'offline', model: '', kind: null, version: '', tool: null };
+  state: MachineState = { status: 'offline', model: '', kind: null, version: '', tool: null, plotter: null };
   job: JobState = { phase: 'idle', progress: 0, label: '', step: 0, steps: 0 };
   private link: Transport | null = null;
   private timer?: NodeJS.Timeout;
@@ -35,7 +36,7 @@ export class Machine extends EventEmitter {
     if (this.busy) throw new Error('Während des Schneidens nicht möglich / not possible while cutting');
     this.connect = connect;
     await this.drop();
-    this.setState({ status: 'offline', model: '', kind: null, version: '', tool: null });
+    this.setState({ status: 'offline', model: '', kind: null, version: '', tool: null, plotter: null });
     await this.poll();
   }
 
@@ -52,10 +53,10 @@ export class Machine extends EventEmitter {
     try {
       if (!this.link) {
         this.link = await this.connect();
-        if (!this.link) return this.setState({ status: 'offline', model: '', kind: null, problem: undefined });
-        const { model, kind } = this.link;
+        if (!this.link) return this.setState({ status: 'offline', model: '', kind: null, plotter: null, problem: undefined });
+        const { model, kind, plotter } = this.link;
         await this.link.write(INIT);
-        this.setState({ model, kind, problem: undefined, version: (await this.ask(VERSION, 3000)) ?? '' });
+        this.setState({ model, kind, plotter: plotter?.id ?? null, problem: undefined, version: (await this.ask(VERSION, 3000)) ?? '' });
       }
       await this.readTool();
       this.setState({ status: await this.status() });
@@ -76,6 +77,8 @@ export class Machine extends EventEmitter {
     throw new Error('Maschine antwortet nicht / machine does not respond');
   }
   private async readTool() {
+    // The Cameo 3 does not know this question and would leave it unanswered.
+    if (this.link?.plotter?.dialect === 3) return this.setState({ tool: null });
     const r = await this.ask(TOOLS, 1000), first = r?.split(',')[0].trim();
     this.setState({ tool: first !== undefined ? TOOL_NAMES[first] ?? null : null });
   }
@@ -93,7 +96,7 @@ export class Machine extends EventEmitter {
       await link.write(INIT);
       await this.ready(true);
       await this.readTool();
-      await link.write(encode(setupCommands(plan.mat)));
+      await link.write(encode(setupCommands(plan.mat, link.plotter)));
       let origin: Pt = [0, 0];
       if (plan.regmarks) {
         await link.write(encode(regmarkCommands(plan.regmarks, search)));
@@ -119,12 +122,12 @@ export class Machine extends EventEmitter {
         }
         this.setJob({ step: i + 1, label: step.name });
         const auto = this.state.tool === null || this.state.tool === 'autoblade' || this.state.tool === 'empty';
-        const cmds = [...toolCommands(step.settings, step.kind, auto), ...pathCommands(step.paths, origin)];
+        const cmds = [...toolCommands(step.settings, step.kind, auto, link.plotter), ...pathCommands(step.paths, origin)];
         const send = async (p: string) => {
           await link.write(p);
           sent += (p.match(/M/g) ?? []).length;
           // Asking all the time makes the panel flicker, so ask only once the packet can be done.
-          await this.rest((cutLength(p) / (Math.min(30, Math.max(1, step.settings.speed)) * 10)) * 800 * (link.pace ?? 1));
+          await this.rest((cutLength(p) / (Math.min(link.plotter?.maxSpeed ?? 30, Math.max(1, step.settings.speed)) * 10)) * 800 * (link.pace ?? 1));
           await this.ready();
           this.setJob({ progress: Math.min(1, sent / total) });
         };
@@ -187,4 +190,4 @@ export class Machine extends EventEmitter {
   }
   dismiss() { if (!this.busy) this.setJob({ phase: 'idle', progress: 0, error: undefined }); }
 }
-export const simulatorSource = (scale = 1) => { const s = new Simulator(scale); return async () => s; };
+export const simulatorSource = (scale = 1, plotter?: Plotter) => { const s = new Simulator(scale, plotter); return async () => s; };

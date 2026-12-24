@@ -53,7 +53,7 @@ export const DEFAULT_TEXT: TextParams = { text: 'Text', font: 'Pacifico', size: 
 export function emptyDoc(name = 'Unbenannt'): Doc {
   return {
     version: 1, name, objects: [],
-    layers: [{ id: 'cut', name: 'Schneiden', color: LAYER_COLORS[0], action: 'cut', visible: true, locked: false }],
+    layers: [{ id: 'cut', name: 'Motiv', color: LAYER_COLORS[0], action: 'cut', visible: true, locked: false }],
     job: { materialId: 'vinyl-gloss', mirror: false, mat: '12x12', media: { w: 304.8, h: 304.8 }, weedBox: false, weedMargin: 5, weedLines: 0, regmarks: false, regInset: 10, perforation: { cut: 3, gap: 1 } },
   };
 }

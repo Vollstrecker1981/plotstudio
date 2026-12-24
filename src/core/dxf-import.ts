@@ -151,12 +151,12 @@ function spline(e: Entity, m: Matrix, budget: { samples: number }): Contour | nu
 interface Raw { contour: Contour; color: string; name: string }
 
 function parsePairs(source: string): Pair[] {
-  if (source.startsWith('AutoCAD Binary DXF') || source.includes('\0')) throw new Error('Binary DXF is not supported, please save as ASCII DXF');
+  if (source.startsWith('AutoCAD Binary DXF') || source.includes('\0')) throw new Error('Binäres DXF geht nicht, bitte als ASCII-DXF speichern / Binary DXF is not supported, please save as ASCII DXF');
   const lines = source.replace(/^\uFEFF/, '').split(/\r\n|\r|\n/);
   const out: Pair[] = [];
   for (let i = 0; i + 1 < lines.length; i += 2) {
     const code = lines[i].trim();
-    if (!/^\d+$/.test(code)) throw new Error(`Invalid DXF: bad group code in line ${i + 1}`);
+    if (!/^\d+$/.test(code)) throw new Error(`Diese DXF-Datei ist beschädigt / Invalid DXF: bad group code in line ${i + 1}`);
     out.push([Number(code), lines[i + 1].trim()]);
   }
   return out;
@@ -337,7 +337,7 @@ export function importDxf(source: string): ImportResult {
 
   const joined = chain(raw);
   const box = boxOfContours(joined.map((r) => r.contour));
-  if (!box) throw new Error(`DXF contains no supported entities${warnings.size ? ` (${[...warnings].join(', ')})` : ''}`);
+  if (!box) throw new Error(`In dieser DXF-Datei gibt es nichts zu schneiden / DXF contains no supported entities${warnings.size ? ` (${[...warnings].join(', ')})` : ''}`);
   const shift = translate(-box.x, -box.y);
   const items: ImportedItem[] = joined.map((r) => ({ contours: transformContours([r.contour], shift), color: r.color, name: r.name }));
   return { items, width: box.w, height: box.h, warnings: [...warnings] };

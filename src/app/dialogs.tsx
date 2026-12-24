@@ -5,7 +5,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { trace, type TraceOptions, type Raster } from '../core/trace';
 import { contoursToPath } from '../core/geometry';
 import type { Config, CutRequest } from '../engine/engine';
-import { act, app, importFile, t, toast, pickLang } from './api';
+import { PLOTTERS } from '../core/machines';
+import { act, app, importFile, t, toast, pickLang, plotter } from './api';
 import { select, ui } from './ui';
 import { Calibrate } from './Calibrate';
 import { Dialog, Num, Slider, Toggle } from './controls';
@@ -46,9 +47,9 @@ export function ImportDialog({ file }: { file: File }) {
           {img && <svg viewBox={`-2 -2 104 ${100 * img.ratio + 4}`}><image href={img.url} width={100} height={100 * img.ratio} opacity={mode === 'print' ? 1 : 0.25} />{result.map((r, i) => <path key={i} d={contoursToPath(mode === 'print' && border > 0 ? offsetContours(r.contours, (border * 100) / width, 'round', true) : r.contours)} fill={mode === 'colors' ? r.color : 'var(--cut)'} fillOpacity={mode === 'colors' ? 0.85 : 0.2} fillRule="evenodd" stroke={mode === 'colors' ? 'none' : 'var(--cut)'} strokeWidth={1.5} vectorEffect="non-scaling-stroke" />)}</svg>}
         </div>
         <div className="trace-opts">
-          <div className="radios" role="radiogroup">{([['silhouette', t('Form', 'Shape'), t('Dunkle Flächen mit Löchern', 'Dark areas including holes')], ['outline', t('Außenkontur', 'Outer edge'), t('Nur der Umriss, gut für Sticker', 'Just the silhouette, good for stickers')], ['colors', t('Nach Farben', 'By colour'), t('Eine Ebene je Folienfarbe', 'One layer per vinyl colour')], ['print', t('Drucken und schneiden', 'Print and cut'), t('Bedruckte Aufkleber und Sublimation', 'Printed stickers and sublimation')]] as const).map(([k, n, h]) => <label key={k} className={mode === k ? 'on' : ''}><input type="radio" name="mode" checked={mode === k} onChange={() => setMode(k)} /><b>{n}</b><small>{h}</small></label>)}</div>
+          <div className="radios" role="radiogroup">{([['silhouette', t('Form', 'Shape'), t('Dunkle Flächen mit Löchern', 'Dark areas including holes')], ['outline', t('Außenkontur', 'Outer edge'), t('Nur der Umriss, gut für Sticker', 'Just the silhouette, good for stickers')], ['colors', t('Nach Farben', 'By colour'), t('Eine Ebene je Farbe', 'One layer per colour')], ['print', t('Drucken und schneiden', 'Print and cut'), t('Bedruckte Aufkleber und Sublimation', 'Printed stickers and sublimation')]] as const).map(([k, n, h]) => <label key={k} className={mode === k ? 'on' : ''}><input type="radio" name="mode" checked={mode === k} onChange={() => setMode(k)} /><b>{n}</b><small>{h}</small></label>)}</div>
           {(mode === 'silhouette' || mode === 'outline') && <><Slider label={t('Helligkeitsschwelle', 'Threshold')} min={1} max={254} value={threshold ?? 128} onChange={setThreshold} /><Toggle label={t('Umkehren', 'Invert')} checked={invert} onChange={setInvert} /></>}
-          {mode === 'colors' && <Slider label={t('Farben mit Hintergrund', 'Colours incl. background')} min={2} max={8} value={colors} onChange={setColors} />}
+          {mode === 'colors' && <Slider label={t('Anzahl Farben (mit Hintergrund)', 'Number of colours (incl. background)')} min={2} max={8} value={colors} onChange={setColors} />}
           {mode !== 'print' && <Slider label={t('Glätten', 'Smoothing')} min={0} max={5} value={smooth} onChange={setSmooth} />}
           {mode === 'print' && <><Toggle label={t('Schnittlinie um das Bild', 'Cut line around the picture')} hint={t('PlotStudio schaltet dazu die Passermarken ein', 'PlotStudio turns on the registration marks for this')} checked={line} onChange={setLine} />{line && <><Num label={t('Weißer Rand', 'White border')} value={border} min={0} max={50} step={0.5} onChange={setBorder} />{!nodes && <p className="note">{t('Kein freier Hintergrund erkannt. Geschnitten wird am Bildrand.', 'No clear background found. The cut follows the edge of the picture.')}</p>}</>}</>}
           <Num label={t('Breite', 'Width')} value={width} min={5} max={600} onChange={setWidth} />
@@ -64,10 +65,10 @@ type PairedCutter = BluetoothDevice & { le: boolean };
 function PairClassic({ cutter }: { cutter: PairedCutter }) {
   const to = classicAddress(cutter.address) ?? '00:1B:41:…';
   return <>
-    <p className="note warn">{t('Linux hat die Cameo über Bluetooth LE gekoppelt. Zum Schneiden braucht PlotStudio klassisches Bluetooth.', 'Linux paired the Cameo over Bluetooth LE. PlotStudio needs classic Bluetooth to cut.')}</p>
-    <p className="note">{t('Entferne die Kopplung im Terminal, schalte die Cameo aus und wieder ein und öffne das Bluetooth-Programm:', 'Remove the pairing in a terminal, turn the Cameo off and on again and open the Bluetooth tool:')}</p>
+    <p className="note warn">{t('Linux hat den Plotter über Bluetooth LE gekoppelt. Zum Schneiden braucht PlotStudio klassisches Bluetooth.', 'Linux paired the cutter over Bluetooth LE. PlotStudio needs classic Bluetooth to cut.')}</p>
+    <p className="note">{t('Entferne die Kopplung im Terminal, schalte den Plotter aus und wieder ein und öffne das Bluetooth-Programm:', 'Remove the pairing in a terminal, turn the cutter off and on again and open the Bluetooth tool:')}</p>
     <pre className="code" style={{ whiteSpace: 'pre-wrap', margin: 0 }}>{`bluetoothctl remove ${cutter.address}\nbluetoothctl`}</pre>
-    <p className="note">{t('Gib darin die Suche ein, warte auf die Cameo und kopple sie dann:', 'In there start the search, wait for the Cameo, then pair it:')}</p>
+    <p className="note">{t('Gib darin die Suche ein, warte auf den Plotter und kopple ihn dann:', 'In there start the search, wait for the cutter, then pair it:')}</p>
     <pre className="code" style={{ whiteSpace: 'pre-wrap', margin: 0 }}>{`scan bredr\npair ${to}`}</pre>
   </>;
 }
@@ -79,20 +80,22 @@ export function SettingsDialog({ start }: { start: SettingsTab }) {
   if (!config) return null;
   const set = (p: Partial<Config>) => void act('config', { simulator: config.simulator, aiCut: config.aiCut, lang: config.lang, theme: config.theme, ...p });
   const copy = (x: string) => void navigator.clipboard.writeText(x).then(() => toast(t('Kopiert', 'Copied')));
-  const udev = `echo 'SUBSYSTEM=="usb", ATTR{idVendor}=="0b4d", TAG+="uaccess", MODE="0660", GROUP="lp"' | sudo tee /etc/udev/rules.d/70-plotstudio.rules && sudo udevadm control --reload && sudo udevadm trigger`;
+  const udev = `echo 'SUBSYSTEM=="usb", ATTR{idVendor}=="0b4d|3844", TAG+="uaccess", MODE="0660", GROUP="lp"' | sudo tee /etc/udev/rules.d/70-plotstudio.rules && sudo udevadm control --reload && sudo udevadm trigger`;
   const mcp = `claude mcp add --transport http plotstudio ${location.origin}/mcp`;
   return (
     <Dialog title={t('Einstellungen', 'Settings')} onClose={close} actions={<button type="button" className="primary" onClick={close}>{t('Fertig', 'Done')}</button>}>
-      <div className="tabs" role="tablist">{([['machine', 'Cameo'], ['calibrate', t('Kalibrieren', 'Calibrate')], ['ai', t('KI', 'AI')], ['look', t('Darstellung', 'Appearance')]] as const).map(([k, n]) => <button type="button" role="tab" key={k} aria-selected={tab === k} onClick={() => setTab(k)}>{n}</button>)}</div>
+      <div className="tabs" role="tablist">{([['machine', t('Plotter', 'Cutter')], ['calibrate', t('Kalibrieren', 'Calibrate')], ['ai', t('KI', 'AI')], ['look', t('Darstellung', 'Appearance')]] as const).map(([k, n]) => <button type="button" role="tab" key={k} aria-selected={tab === k} onClick={() => setTab(k)}>{n}</button>)}</div>
       {tab === 'machine' && <>
-      <p className="note">{machine.kind ? `${machine.model}${machine.version ? ` · ${machine.version}` : ''}${machine.tool ? ` · ${t('Halter 1', 'Holder 1')}: ${{ empty: t('leer', 'empty'), autoblade: 'AutoBlade', ratchet: t('Ratschenmesser', 'ratchet blade'), pen: t('Stift', 'pen'), deepcut: t('Tiefschnittmesser', 'deep cut blade'), kraft: t('Kraftmesser', 'kraft blade'), rotary: t('Rollmesser', 'rotary blade') }[machine.tool] ?? machine.tool}` : ''}` : t('Keine Cameo gefunden. Ist sie eingeschaltet und per USB verbunden?', 'No Cameo found. Is it on and connected by USB?')}{machine.problem ? ` (${machine.problem})` : ''}</p>
+      <p className="note">{machine.kind ? `${machine.model}${machine.version ? ` · ${machine.version}` : ''}${machine.tool ? ` · ${t('Eingesetzt', 'Inserted')}: ${{ empty: t('nichts', 'nothing'), autoblade: 'AutoBlade', ratchet: t('Ratschenmesser', 'ratchet blade'), pen: t('Stift', 'pen'), deepcut: t('Tiefschnittmesser', 'deep cut blade'), kraft: t('Kraftmesser', 'kraft blade'), rotary: t('Rollmesser', 'rotary blade') }[machine.tool] ?? machine.tool}` : ''}` : t('Kein Plotter gefunden. Ist er eingeschaltet und per USB oder Bluetooth verbunden?', 'No cutter found. Is it on and connected by USB or Bluetooth?')}{machine.problem ? ` (${pickLang(machine.problem)})` : ''}</p>
       {machine.status !== 'ready' && <details open={machine.status === 'no-permission'}><summary>{t('Zugriff unter Linux einrichten', 'Set up access on Linux')}</summary><p className="note">{t('Führe das einmal im Terminal aus und stecke danach das USB-Kabel neu ein:', 'Run this once in a terminal, then replug the USB cable:')}</p><button type="button" className="code" onClick={() => copy(udev)}>{udev}</button></details>}
-      <Toggle label={t('Virtuelle Cameo', 'Virtual Cameo')} hint={t('Zum Ausprobieren ohne Maschine', 'Try everything without a machine')} checked={config.simulator} onChange={(simulator) => set({ simulator })} />
+      {(!machine.kind || machine.kind === 'simulator') && <label className="field"><span>{t('Dein Plotter', 'Your cutter')}</span><select value={plotter().id} onChange={(e) => void act('config', { plotter: e.target.value })}>{PLOTTERS.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}</select></label>}
+      {!plotter().tested && <p className="note warn">{t(`Auf der ${plotter().name} ist PlotStudio noch nicht erprobt. Mach den ersten Schnitt mit einem Rest und bleib dabei. `, `PlotStudio has not been tried on a ${plotter().name} yet. Make the first cut on a leftover piece and stay with it. `)}<a href="https://github.com/Vollstrecker1981/plotstudio/issues" target="_blank" rel="noreferrer">{t('Sag uns, ob es klappt', 'Tell us whether it works')}</a></p>}
+      <Toggle label={t('Virtueller Plotter', 'Virtual cutter')} hint={t('Zum Ausprobieren ohne Maschine', 'Try everything without a machine')} checked={config.simulator} onChange={(simulator) => set({ simulator })} />
       <h3>Bluetooth</h3>
       {config.bluetooth ? <><p className="note">{t(`Ohne USB-Kabel verbindet sich PlotStudio mit „${config.bluetooth.name}“.`, `Without a USB cable PlotStudio connects to “${config.bluetooth.name}”.`)}{machine.problem && !machine.kind ? ` ${pickLang(machine.problem)}` : ''}</p><button type="button" onClick={() => void act('config', { bluetooth: null })}>{t('Bluetooth nicht mehr verwenden', 'Stop using Bluetooth')}</button></>
-        : <><p className="note">{t('Schalte Bluetooth an der Cameo ein und koppele sie zuerst in den Einstellungen von Linux.', 'Turn on Bluetooth on the Cameo and pair it in the Linux settings first.')}</p>
-          <button type="button" onClick={() => void act<PairedCutter[]>('bluetooth.list').then((l) => l && setCutters(l))}>{t('Gekoppelte Cameo suchen', 'Find a paired Cameo')}</button>
-          {cutters && (cutters.some((c) => !c.le) ? <div className="chips">{cutters.filter((c) => !c.le).map(({ le: _, ...c }) => <button type="button" key={c.address} onClick={() => { setCutters(null); void act('config', { bluetooth: c }); }}>{c.name}</button>)}</div> : cutters.length ? <PairClassic cutter={cutters[0]} /> : <p className="note warn">{t('Keine gekoppelte Cameo gefunden.', 'No paired Cameo found.')}</p>)}</>}
+        : <><p className="note">{t('Schalte Bluetooth am Plotter ein und koppele ihn zuerst in den Einstellungen von Linux.', 'Turn on Bluetooth on the cutter and pair it in the Linux settings first.')}</p>
+          <button type="button" onClick={() => void act<PairedCutter[]>('bluetooth.list').then((l) => l && setCutters(l))}>{t('Gekoppelten Plotter suchen', 'Find a paired cutter')}</button>
+          {cutters && (cutters.some((c) => !c.le) ? <div className="chips">{cutters.filter((c) => !c.le).map(({ le: _, ...c }) => <button type="button" key={c.address} onClick={() => { setCutters(null); void act('config', { bluetooth: c }); }}>{c.name}</button>)}</div> : cutters.length ? <PairClassic cutter={cutters[0]} /> : <p className="note warn">{t('Kein gekoppelter Plotter gefunden.', 'No paired cutter found.')}</p>)}</>}
       </>}
       {tab === 'calibrate' && <Calibrate close={close} />}
       {tab === 'ai' && <>
@@ -116,8 +119,8 @@ export function RequestDialog({ request }: { request: CutRequest }) {
     <Dialog tone="cut" title={request.kind === 'cut' ? t(`„${request.by}“ möchte jetzt schneiden`, `“${request.by}” wants to cut now`) : t(`„${request.by}“ möchte einen Testschnitt machen`, `“${request.by}” wants to make a test cut`)} onClose={() => answer(false)} actions={<><button type="button" onClick={() => answer(false)}>{t('Nicht schneiden', 'Do not cut')}</button><button type="button" className="go" onClick={() => answer(true)}>{t('Schneiden', 'Cut')}</button></>}>
       {request.kind !== 'cut' && <p>{t(`Der Test beginnt ${((request.at?.[0] ?? 5) / 10).toLocaleString('de')} cm von links und ${((request.at?.[1] ?? 5) / 10).toLocaleString('de')} cm von oben und braucht ${{ test: '1 × 1', matrix: '5,2 × 3,8', fine: '3,8 × 2,4', position: '1 × 1' }[request.kind]} cm.`, `The test starts ${(request.at?.[0] ?? 5) / 10} cm from the left and ${(request.at?.[1] ?? 5) / 10} cm from the top and needs ${{ test: '1 × 1', matrix: '5.2 × 3.8', fine: '3.8 × 2.4', position: '1 × 1' }[request.kind]} cm.`)}</p>}
       {request.ids && <p>{t(`Geschnitten werden nur ${request.ids.length} von ${doc?.objects.length} Objekten.`, `Only ${request.ids.length} of ${doc?.objects.length} objects will be cut.`)}</p>}
-      {request.layer && <p>{t(`Geschnitten wird nur „${doc?.layers.find((l) => l.id === request.layer)?.name}“. Lege dafür die passende Folie ein.`, `Only “${doc?.layers.find((l) => l.id === request.layer)?.name}” will be cut. Load the matching material.`)}</p>}
-      <p>{t(`Projekt „${doc?.name}“ auf ${machine.model || 'der Cameo'}. Prüfe, ob das richtige Material eingelegt ist und nichts im Weg liegt.`, `Project “${doc?.name}” on ${machine.model || 'the Cameo'}. Make sure the right material is loaded and nothing is in the way.`)}</p>
+      {request.layer && <p>{t(`Geschnitten wird nur „${doc?.layers.find((l) => l.id === request.layer)?.name}“. Lege dafür das passende Material ein.`, `Only “${doc?.layers.find((l) => l.id === request.layer)?.name}” will be cut. Load the matching material.`)}</p>}
+      <p>{t(`Projekt „${doc?.name}“ auf ${machine.model || 'dem Plotter'}. Prüfe, ob das richtige Material eingelegt ist und nichts im Weg liegt.`, `Project “${doc?.name}” on ${machine.model || 'the cutter'}. Make sure the right material is loaded and nothing is in the way.`)}</p>
     </Dialog>
   );
 }

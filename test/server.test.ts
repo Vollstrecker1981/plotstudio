@@ -227,7 +227,7 @@ describe('projects and tabs', () => {
     const { objects, layers } = e.doc;
     e.newDoc('Ziel');
     for (let i = 0; i < 2; i++) e.dispatch({ type: 'add', objects, layers });
-    expect(e.doc.layers.map((l) => l.name)).toEqual(['Schneiden', 'Rot']);
+    expect(e.doc.layers.map((l) => l.name)).toEqual(['Motiv', 'Rot']);
     expect(new Set(e.doc.objects.map((o) => o.layerId))).toEqual(new Set([e.doc.layers[1].id]));
     expect(new Set(e.doc.objects.map((o) => o.groupId)).size).toBe(2);
     e.undo(); e.undo();

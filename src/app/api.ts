@@ -1,3 +1,4 @@
+import { findPlotter } from '../core/machines';
 import { useSyncExternalStore } from 'react';
 import type { Doc } from '../core/types';
 import type { Command } from '../core/commands';
@@ -46,9 +47,14 @@ export function createStore<T extends object>(init: T) {
 const IDLE: JobState = { phase: 'idle', progress: 0, label: '', step: 0, steps: 0 };
 export const app = createStore<AppState>({
   online: false, doc: null, revision: 0, tab: '', tabs: [], unsaved: false, history: { undo: false, redo: false },
-  machine: { status: 'offline', model: '', kind: null, version: '', tool: null }, job: IDLE, anyJob: IDLE, jobTab: null,
+  machine: { status: 'offline', model: '', kind: null, version: '', tool: null, plotter: null }, job: IDLE, anyJob: IDLE, jobTab: null,
   pausing: false, request: null, testCells: [], running: 'cut', runLayer: null, runParts: null, cutLayers: [], config: null, mcpClients: 0, fonts: [],
 });
+
+/** The cutter the program works for: the connected one, else the last or chosen one */
+export const plotter = () => findPlotter(app.get().config?.plotter);
+/** Shortcut in the words of the keyboard */
+export const ctrl = (keys: string, sep = ' ') => `${t('Strg', 'Ctrl')}${sep}${keys.replace('Umschalt', t('Umschalt', 'Shift'))}`;
 
 export type ToastKind = 'info' | 'error';
 export const toasts = createStore<{ list: { id: number; kind: ToastKind; text: string }[] }>({ list: [] });
@@ -114,7 +120,7 @@ export async function importFile(file: File, options?: ImportOptions): Promise<s
   const r = await act<{ created: string[]; warnings: string[] }>('import', { name: file.name, data: url.slice(url.indexOf(',') + 1), options });
   if (!r) return [];
   const say: Record<string, string> = {
-    text: t('Text in der Datei wurde übersprungen. Wandle ihn vorher in Pfade um.', 'Text in the file was skipped. Convert it to paths first.'),
+    text: t('Text in der Datei wurde übersprungen. Wandle ihn vorher in Pfade um (Inkscape: Pfad, Objekt in Pfad umwandeln).', 'Text in the file was skipped. Convert it to paths first (Inkscape: Path, Object to Path).'),
     image: t('Eingebettete Pixelbilder wurden übersprungen.', 'Embedded pixel images were skipped.'),
     scaled: t('Das Motiv war größer als das Material und wurde verkleinert.', 'The design was larger than the material and has been scaled down.'),
   };

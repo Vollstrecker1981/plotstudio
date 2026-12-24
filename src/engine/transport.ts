@@ -2,10 +2,13 @@ import { constants, existsSync, readdirSync, readFileSync, realpathSync } from '
 import { open, type FileHandle } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
+import { DEFAULT_PLOTTER, oldModel, plotterByUsb, type Plotter } from '../core/machines';
 
 export interface Transport {
   kind: 'usb' | 'lp' | 'bluetooth' | 'simulator';
   model: string;
+  /** What the machine can do */
+  plotter?: Plotter;
   /** The simulator may run faster than a real machine */
   pace?: number;
   write(data: string): Promise<void>;
@@ -15,15 +18,16 @@ export interface Transport {
 }
 export class PermissionError extends Error {}
 
-/** Models that speak the Cameo 4 dialect. Only the Cameo 4 is a first class target so far. */
-const MODELS: Record<number, string> = { 0x1137: 'Cameo 4', 0x1138: 'Cameo 4 Plus', 0x1139: 'Cameo 4 Pro', 0x1140: 'Cameo 5', 0x1141: 'Cameo 5 Plus', 0x113a: 'Portrait 3', 0x113f: 'Portrait 4' };
-const VENDOR = 0x0b4d;
 
 export async function findDevice(): Promise<Transport | null> {
   const { usb } = await import('usb');
-  const dev = (await usb.getDevices()).find((d) => d.vendorId === VENDOR && MODELS[d.productId]);
-  if (!dev) return null;
-  const model = `Silhouette ${MODELS[dev.productId]}`;
+  const all = await usb.getDevices(), dev = all.find((d) => plotterByUsb(d.vendorId, d.productId));
+  if (!dev) {
+    const old = all.map((d) => oldModel(d.vendorId, d.productId)).find(Boolean);
+    if (old) throw new Error(`Die Silhouette ${old} wird noch nicht unterstützt / the Silhouette ${old} is not supported yet`);
+    return null;
+  }
+  const plotter = plotterByUsb(dev.vendorId, dev.productId)!, model = `Silhouette ${plotter.name}`;
   try {
     await dev.open();
     // The kernel treats the plotter as a printer and holds the interface until asked to let go.
@@ -34,7 +38,7 @@ export async function findDevice(): Promise<Transport | null> {
     const ends = dev.configuration?.interfaces[0]?.alternate.endpoints ?? [];
     const epOut = ends.find((e: USBEndpoint) => e.direction === 'out')?.endpointNumber ?? 1, epIn = ends.find((e: USBEndpoint) => e.direction === 'in')?.endpointNumber ?? 2;
     return {
-      kind: 'usb', model,
+      kind: 'usb', model, plotter,
       async write(data) {
         const b = Buffer.from(data, 'latin1');
         for (let o = 0; o < b.length;) {
@@ -59,7 +63,7 @@ export async function findDevice(): Promise<Transport | null> {
       },
     };
   } catch (e) {
-    const lp = await openLp(model).catch(() => null);
+    const lp = await openLp(model, plotter).catch(() => null);
     if (lp) return lp;
     if (/permission|access|EACCES|denied/i.test(String(e))) throw new PermissionError(model);
     throw e;
@@ -67,16 +71,16 @@ export async function findDevice(): Promise<Transport | null> {
 }
 
 /** Fallback through the usblp driver for systems where only the "lp" group may talk to the plotter. */
-async function openLp(model: string): Promise<Transport | null> {
+async function openLp(model: string, plotter: Plotter): Promise<Transport | null> {
   const sys = '/sys/class/usbmisc';
   if (!existsSync(sys)) return null;
   for (const n of readdirSync(sys).filter((x) => x.startsWith('lp'))) {
     const usbDir = dirname(realpathSync(join(sys, n, 'device')));
-    if (parseInt(readFileSync(join(usbDir, 'idVendor'), 'utf8'), 16) !== VENDOR) continue;
+    if (parseInt(readFileSync(join(usbDir, 'idVendor'), 'utf8'), 16) !== plotter.usb[0]) continue;
     const f: FileHandle = await open(`/dev/usb/${n}`, constants.O_RDWR | constants.O_NONBLOCK);
     const again = (e: unknown) => (e as NodeJS.ErrnoException).code === 'EAGAIN';
     return {
-      kind: 'lp', model,
+      kind: 'lp', model, plotter,
       async write(data) {
         const b = Buffer.from(data, 'latin1');
         for (let o = 0; o < b.length;) try { o += (await f.write(b, o)).bytesWritten; } catch (e) { if (!again(e)) throw e; await sleep(20); }
@@ -95,10 +99,10 @@ async function openLp(model: string): Promise<Transport | null> {
   return null;
 }
 
-/** A pretend Cameo 4: lets people explore the app without hardware and drives the test suite. */
+/** A pretend cutter: lets people explore the app without hardware and drives the test suite. */
 export class Simulator implements Transport {
   kind = 'simulator' as const;
-  model = 'Virtuelle Cameo 4';
+  model: string;
   pace: number;
   log = '';
   loaded = true;
@@ -109,7 +113,7 @@ export class Simulator implements Transport {
   private busyUntil = 0;
   private pos = [0, 0];
   private speed = 5;
-  constructor(private timeScale = 1) { this.pace = timeScale; }
+  constructor(private timeScale = 1, readonly plotter: Plotter = DEFAULT_PLOTTER) { this.pace = timeScale; this.model = `Silhouette ${plotter.name}`; }
 
   async write(data: string) {
     this.log += data;
@@ -117,7 +121,7 @@ export class Simulator implements Transport {
       if (m === '\x1b\x04') this.busyUntil = 0;
       else if (m === '\x1b\x05') this.replies.push(`${!this.loaded ? 2 : Date.now() < this.busyUntil ? 1 : 0}\x03`);
       else if (m === '\x1b\x15') this.replies.push(`${this.tools}\x03`);
-      else if (m === 'FG\x03') this.replies.push('CAMEO 4 V1.00 (Sim)\x03');
+      else if (m === 'FG\x03') this.replies.push(`${this.plotter.name.toUpperCase()} V1.00 (Sim)\x03`);
       else if (m.startsWith('TB123')) this.replies.push(this.regmarksVisible ? '    0\x03' : '    1\x03');
       else if (m[0] === '!') this.speed = parseInt(m.slice(1), 10);
       else if (/^[MD]\d/.test(m)) {
