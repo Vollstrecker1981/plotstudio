@@ -84,6 +84,9 @@ kbd { margin-left: auto; font: inherit; font-size: 12px; color: var(--muted); pa
 .left-out { fill: none; stroke: var(--muted); stroke-width: 1.2; stroke-dasharray: 3 3; opacity: .8; } .qr { display: grid; grid-template-columns: 190px 1fr; gap: 18px; align-items: start; } .qr svg { width: 190px; height: 190px; background: #fff; border-radius: 10px; } .qr > div { display: grid; gap: 10px; }
 .version { user-select: text; text-align: center; }
 .version a { color: inherit; text-underline-offset: 3px; }
+.version .link { font: inherit; color: inherit; min-height: 0; }
+p:has(+ .licenses) a { color: inherit; text-underline-offset: 3px; }
+.licenses { margin: 0; padding: 12px; height: 44vh; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; font-size: 12px; line-height: 1.5; background: var(--field, var(--panel)); border-radius: 8px; }
 .rim text { fill: #fff; fill-opacity: .8; } .rim .main { fill-opacity: 1; font-weight: 650; } .extent { fill: none; stroke: var(--cut); stroke-width: 1.2; }
 .reg-zone { fill: #e79a1b; fill-opacity: .13; }
 .rulers rect { fill: var(--panel); } .rulers path { stroke: var(--line); fill: none; } .rulers text { font-size: 10px; fill: var(--muted); }

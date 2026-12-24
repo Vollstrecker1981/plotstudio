@@ -1,7 +1,7 @@
 {
   "name": "plotstudio",
   "productName": "PlotStudio",
-  "version": "0.7.1",
+  "version": "0.7.2",
   "description": "Cutting studio for Silhouette plotters on Linux, with a built-in MCP server",
   "license": "GPL-3.0-or-later",
   "type": "module",
@@ -15,7 +15,7 @@
   },
   "scripts": {
     "dev": "concurrently -k \"tsx watch src/engine/cli.ts --no-open\" \"vite\"",
-    "build": "vite build && node scripts/build.mjs",
+    "build": "vite build && node scripts/build.mjs && node scripts/licenses.mjs",
     "start": "node dist/engine/cli.js",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",

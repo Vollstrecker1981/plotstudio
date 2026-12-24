@@ -1,7 +1,7 @@
 appId: io.github.plotstudio
 productName: PlotStudio
 directories: { output: release }
-files: [dist/**, assets/**, packaging/icon.png, package.json, '!**/*.map']
+files: [dist/**, assets/**, packaging/icon.png, package.json, LICENSE, '!**/*.map']
 # Fonts and the USB driver have to stay real files on disk.
 asar: false
 npmRebuild: false

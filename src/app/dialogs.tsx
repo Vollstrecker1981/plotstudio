@@ -76,12 +76,14 @@ export type SettingsTab = 'machine' | 'calibrate' | 'ai' | 'look';
 export function SettingsDialog({ start }: { start: SettingsTab }) {
   const [tab, setTab] = useState(start);
   const [cutters, setCutters] = useState<PairedCutter[] | null>(null);
+  const [licenses, setLicenses] = useState(false);
   const { config, machine } = app.use();
   if (!config) return null;
   const set = (p: Partial<Config>) => void act('config', { simulator: config.simulator, aiCut: config.aiCut, lang: config.lang, theme: config.theme, ...p });
   const copy = (x: string) => void navigator.clipboard.writeText(x).then(() => toast(t('Kopiert', 'Copied')));
   const udev = `echo 'SUBSYSTEM=="usb", ATTR{idVendor}=="0b4d|3844", TAG+="uaccess", MODE="0660", GROUP="lp"' | sudo tee /etc/udev/rules.d/70-plotstudio.rules && sudo udevadm control --reload && sudo udevadm trigger`;
   const mcp = `claude mcp add --transport http plotstudio ${location.origin}/mcp`;
+  if (licenses) return <Licenses back={() => setLicenses(false)} />;
   return (
     <Dialog title={t('Einstellungen', 'Settings')} onClose={close} actions={<button type="button" className="primary" onClick={close}>{t('Fertig', 'Done')}</button>}>
       <div className="tabs" role="tablist">{([['machine', t('Plotter', 'Cutter')], ['calibrate', t('Kalibrieren', 'Calibrate')], ['ai', t('KI', 'AI')], ['look', t('Darstellung', 'Appearance')]] as const).map(([k, n]) => <button type="button" role="tab" key={k} aria-selected={tab === k} onClick={() => setTab(k)}>{n}</button>)}</div>
@@ -108,7 +110,18 @@ export function SettingsDialog({ start }: { start: SettingsTab }) {
       <label className="field"><span>{t('Farbschema', 'Theme')}</span><select value={config.theme ?? ''} onChange={(e) => set({ theme: (e.target.value || null) as Config['theme'] })}><option value="">{t('Wie das System', 'System')}</option><option value="light">{t('Hell', 'Light')}</option><option value="dark">{t('Dunkel', 'Dark')}</option></select></label>
       <label className="field"><span>{t('Zahlen auf deiner Matte', 'Numbers on your mat')}</span><select value={config.matUnit} onChange={(e) => set({ matUnit: e.target.value as Config['matUnit'] })}><option value="in">{t('Zoll', 'Inches')}</option><option value="cm">{t('Zentimeter', 'Centimetres')}</option></select></label>
       </>}
-      <p className="note version">PlotStudio {VERSION} · <a href="https://buymeacoffee.com/plotstudio" target="_blank" rel="noreferrer">{t('Einen Kaffee ausgeben', 'Buy me a coffee')}</a></p>
+      <p className="note version">PlotStudio {VERSION} · <a href="https://buymeacoffee.com/plotstudio" target="_blank" rel="noreferrer">{t('Einen Kaffee ausgeben', 'Buy me a coffee')}</a> · <button type="button" className="link" onClick={() => setLicenses(true)}>{t('Lizenzen', 'Licences')}</button></p>
+    </Dialog>
+  );
+}
+
+function Licenses({ back }: { back: () => void }) {
+  const [text, setText] = useState('');
+  useEffect(() => { void fetch('/licenses.txt').then((r) => (r.ok ? r.text() : Promise.reject())).then(setText, () => setText(t('Die Lizenztexte lassen sich nicht laden. Du findest sie auch auf GitHub.', 'The licence texts cannot be loaded. You also find them on GitHub.'))); }, []);
+  return (
+    <Dialog title={t('Lizenzen', 'Licences')} onClose={back} actions={<button type="button" className="primary" onClick={back}>{t('Zurück', 'Back')}</button>}>
+      <p>{t('PlotStudio ist freie Software unter der GPL, Version 3 oder neuer. Du darfst es nutzen, ändern und weitergeben. Es kommt ohne jede Garantie, soweit das Gesetz es erlaubt.', 'PlotStudio is free software under the GPL, version 3 or later. You may use, change and share it. It comes with no warranty, to the extent permitted by law.')} <a href={`https://github.com/Vollstrecker1981/plotstudio/tree/v${VERSION}`} target="_blank" rel="noreferrer">{t('Quellcode dieser Version', 'Source code of this version')}</a></p>
+      <pre className="licenses" tabIndex={0} aria-label={t('Lizenztexte', 'Licence texts')}>{text}</pre>
     </Dialog>
   );
 }

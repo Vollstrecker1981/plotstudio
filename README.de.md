@@ -100,4 +100,4 @@ Für Bluetooth muss der Plotter über klassisches Bluetooth gekoppelt sein, nich
 
 PlotStudio ist kostenlos. Wenn es dir hilft, freue ich mich über einen [Kaffee](https://buymeacoffee.com/plotstudio). ☕
 
-Lizenz: GPL-3.0-or-later. Mitgelieferte Schriften: SIL OFL (siehe `assets/fonts`). Das Maschinenprotokoll ist dank der Notizen des Projekts [inkscape-silhouette](https://github.com/fablabnbg/inkscape-silhouette) bekannt. PlotStudio ist unabhängig und steht in keiner Verbindung zu Silhouette America.
+Lizenz: [GPL-3.0-or-later](LICENSE). Die Lizenztexte aller mitgelieferten Bausteine liegen jedem Download bei, siehe Einstellungen, Lizenzen. Das Maschinenprotokoll ist dank der Notizen des Projekts [inkscape-silhouette](https://github.com/fablabnbg/inkscape-silhouette) bekannt. PlotStudio ist unabhängig und steht in keiner Verbindung zu Silhouette America.

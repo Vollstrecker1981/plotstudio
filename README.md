@@ -99,4 +99,4 @@ Then try: *“Make 12 round stickers, 4 cm across, with ‘Grandma's jam’ on a
 
 PlotStudio is free. If it helps you, you can [buy me a coffee](https://buymeacoffee.com/plotstudio). ☕
 
-License: GPL-3.0-or-later. Bundled fonts: SIL OFL (see `assets/fonts`). The machine protocol is known thanks to the notes of the [inkscape-silhouette](https://github.com/fablabnbg/inkscape-silhouette) project. PlotStudio is independent and not affiliated with Silhouette America.
+License: [GPL-3.0-or-later](LICENSE). The license texts of all bundled parts come with every download, see Settings, Licences. The machine protocol is known thanks to the notes of the [inkscape-silhouette](https://github.com/fablabnbg/inkscape-silhouette) project. PlotStudio is independent and not affiliated with Silhouette America.
