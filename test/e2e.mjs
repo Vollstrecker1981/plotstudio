@@ -352,6 +352,15 @@ try {
   await page.getByText('Alles in Ordnung.').waitFor();
   await shot('24-schachtel-schneiden');
 
+  // The report for testers opens from the settings and goes to the clipboard.
+  await page.getByRole('button', { name: 'Einstellungen' }).click();
+  await page.getByText('Bericht über Plotter und System erstellen').click();
+  await page.locator('pre.facts', { hasText: 'PlotStudio: ' }).waitFor();
+  assert.match(await page.locator('pre.facts').innerText(), /Cutter: .*nothing was really cut/);
+  await shot('26-bericht');
+  await page.getByRole('button', { name: 'Zurück' }).click();
+  await page.getByRole('button', { name: 'Fertig' }).click();
+
   // With pattern and name: too large for the marks at first, shrunk with one click, then ready to print and cut.
   await page.locator('.tabs-bar button').first().click();
   await page.getByRole('button', { name: /^Schachteln/ }).click();

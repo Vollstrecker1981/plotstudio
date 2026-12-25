@@ -77,7 +77,7 @@ export type SettingsTab = 'machine' | 'calibrate' | 'ai' | 'look';
 export function SettingsDialog({ start }: { start: SettingsTab }) {
   const [tab, setTab] = useState(start);
   const [cutters, setCutters] = useState<PairedCutter[] | null>(null);
-  const [licenses, setLicenses] = useState(false);
+  const [licenses, setLicenses] = useState(false), [reporting, setReporting] = useState(false);
   const { config, machine } = app.use(), update = useUpdate();
   if (!config) return null;
   const set = (p: Partial<Config>) => void act('config', { simulator: config.simulator, aiCut: config.aiCut, lang: config.lang, theme: config.theme, ...p });
@@ -85,6 +85,7 @@ export function SettingsDialog({ start }: { start: SettingsTab }) {
   const udev = `echo 'SUBSYSTEM=="usb", ATTR{idVendor}=="0b4d|3844", TAG+="uaccess", MODE="0660", GROUP="lp"' | sudo tee /etc/udev/rules.d/70-plotstudio.rules && sudo udevadm control --reload && sudo udevadm trigger`;
   const mcp = `claude mcp add --transport http plotstudio ${location.origin}/mcp`;
   if (licenses) return <Licenses back={() => setLicenses(false)} />;
+  if (reporting) return <Report back={() => setReporting(false)} />;
   return (
     <Dialog title={t('Einstellungen', 'Settings')} onClose={close} actions={<button type="button" className="primary" onClick={close}>{t('Fertig', 'Done')}</button>}>
       <div className="tabs" role="tablist">{([['machine', t('Plotter', 'Cutter')], ['calibrate', t('Kalibrieren', 'Calibrate')], ['ai', t('KI', 'AI')], ['look', t('Darstellung', 'Appearance')]] as const).map(([k, n]) => <button type="button" role="tab" key={k} aria-selected={tab === k} onClick={() => setTab(k)}>{n}</button>)}</div>
@@ -92,13 +93,14 @@ export function SettingsDialog({ start }: { start: SettingsTab }) {
       <p className="note">{machine.kind ? `${machine.model}${machine.version ? ` · ${machine.version}` : ''}${machine.tool ? ` · ${t('Eingesetzt', 'Inserted')}: ${{ empty: t('nichts', 'nothing'), autoblade: 'AutoBlade', ratchet: t('Ratschenmesser', 'ratchet blade'), pen: t('Stift', 'pen'), deepcut: t('Tiefschnittmesser', 'deep cut blade'), kraft: t('Kraftmesser', 'kraft blade'), rotary: t('Rollmesser', 'rotary blade') }[machine.tool] ?? machine.tool}` : ''}` : t('Kein Plotter gefunden. Ist er eingeschaltet und per USB oder Bluetooth verbunden?', 'No cutter found. Is it on and connected by USB or Bluetooth?')}{machine.problem ? ` (${pickLang(machine.problem)})` : ''}</p>
       {machine.status !== 'ready' && <details open={machine.status === 'no-permission'}><summary>{t('Zugriff unter Linux einrichten', 'Set up access on Linux')}</summary><p className="note">{t('Führe das einmal im Terminal aus und stecke danach das USB-Kabel neu ein:', 'Run this once in a terminal, then replug the USB cable:')}</p><button type="button" className="code" onClick={() => copy(udev)}>{udev}</button></details>}
       {(!machine.kind || machine.kind === 'simulator') && <label className="field"><span>{t('Dein Plotter', 'Your cutter')}</span><select value={plotter().id} onChange={(e) => void act('config', { plotter: e.target.value })}>{PLOTTERS.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}</select></label>}
-      {!plotter().tested && <p className="note warn">{t(`Auf der ${plotter().name} ist PlotStudio noch nicht erprobt. Mach den ersten Schnitt mit einem Rest und bleib dabei. `, `PlotStudio has not been tried on a ${plotter().name} yet. Make the first cut on a leftover piece and stay with it. `)}<a href="https://github.com/Vollstrecker1981/plotstudio/issues" target="_blank" rel="noreferrer">{t('Sag uns, ob es klappt', 'Tell us whether it works')}</a></p>}
+      {!plotter().tested && <p className="note warn">{t(`Auf der ${plotter().name} ist PlotStudio noch nicht erprobt. Mach den ersten Schnitt mit einem Rest und bleib dabei. `, `PlotStudio has not been tried on a ${plotter().name} yet. Make the first cut on a leftover piece and stay with it. `)}<button type="button" className="link" onClick={() => setReporting(true)}>{t('Sag uns, ob es klappt', 'Tell us whether it works')}</button></p>}
       <Toggle label={t('Virtueller Plotter', 'Virtual cutter')} hint={t('Zum Ausprobieren ohne Maschine', 'Try everything without a machine')} checked={config.simulator} onChange={(simulator) => set({ simulator })} />
       <h3>Bluetooth</h3>
       {config.bluetooth ? <><p className="note">{t(`Ohne USB-Kabel verbindet sich PlotStudio mit „${config.bluetooth.name}“.`, `Without a USB cable PlotStudio connects to “${config.bluetooth.name}”.`)}{machine.problem && !machine.kind ? ` ${pickLang(machine.problem)}` : ''}</p><button type="button" onClick={() => void act('config', { bluetooth: null })}>{t('Bluetooth nicht mehr verwenden', 'Stop using Bluetooth')}</button></>
         : <><p className="note">{t('Schalte Bluetooth am Plotter ein und koppele ihn zuerst in den Einstellungen von Linux.', 'Turn on Bluetooth on the cutter and pair it in the Linux settings first.')}</p>
           <button type="button" onClick={() => void act<PairedCutter[]>('bluetooth.list').then((l) => l && setCutters(l))}>{t('Gekoppelten Plotter suchen', 'Find a paired cutter')}</button>
           {cutters && (cutters.some((c) => !c.le) ? <div className="chips">{cutters.filter((c) => !c.le).map(({ le: _, ...c }) => <button type="button" key={c.address} onClick={() => { setCutters(null); void act('config', { bluetooth: c }); }}>{c.name}</button>)}</div> : cutters.length ? <PairClassic cutter={cutters[0]} /> : <p className="note warn">{t('Kein gekoppelter Plotter gefunden.', 'No paired cutter found.')}</p>)}</>}
+      <button type="button" className="link" onClick={() => setReporting(true)}>{t('Bericht über Plotter und System erstellen', 'Create a report on cutter and system')}</button>
       </>}
       {tab === 'calibrate' && <Calibrate close={close} />}
       {tab === 'ai' && <>
@@ -113,6 +115,21 @@ export function SettingsDialog({ start }: { start: SettingsTab }) {
       <Toggle label={t('Neue Versionen melden', 'Tell me about new versions')} hint={t('Fragt einmal am Tag bei GitHub nach. Installiert wird nichts.', 'Asks GitHub once a day. Nothing is installed.')} checked={config.updates} onChange={(updates) => void act('config', { updates })} />
       </>}
       <p className="note version">PlotStudio {VERSION} · {update && <><a href={releasePage(update.version)} target="_blank" rel="noreferrer">{t(`${update.version} ist da`, `${update.version} is out`)}</a> · </>}<a href="https://buymeacoffee.com/plotstudio" target="_blank" rel="noreferrer">{t('Einen Kaffee ausgeben', 'Buy me a coffee')}</a> · <button type="button" className="link" onClick={() => setLicenses(true)}>{t('Lizenzen', 'Licences')}</button></p>
+    </Dialog>
+  );
+}
+
+const ISSUE = 'https://github.com/Vollstrecker1981/plotstudio/issues/new';
+/** Everything somebody else needs to know about this cutter and computer, to read first and then pass on */
+function Report({ back }: { back: () => void }) {
+  const [facts, setFacts] = useState(''), [note, setNote] = useState(''), { machine } = app.use();
+  useEffect(() => { void act<string>('report').then((r) => r && setFacts(r)); }, []);
+  const all = `${note.trim() || t('(Beschreibe kurz, was geklappt hat und was nicht.)', '(Say briefly what worked and what did not.)')}\n\n\`\`\`\n${facts}\n\`\`\`\n`, title = machine.kind && machine.kind !== 'simulator' ? machine.model : 'PlotStudio';
+  return (
+    <Dialog title={t('Bericht zum Weitergeben', 'Report to pass on')} onClose={back} actions={<><button type="button" onClick={back}>{t('Zurück', 'Back')}</button><button type="button" disabled={!facts} onClick={() => open(`${ISSUE}?title=${encodeURIComponent(title)}&body=${encodeURIComponent(all)}`)}>{t('Auf GitHub melden', 'Report on GitHub')}</button><button type="button" className="primary" disabled={!facts} onClick={() => void navigator.clipboard.writeText(all).then(() => toast(t('Kopiert', 'Copied')))}>{t('Kopieren', 'Copy')}</button></>}>
+      <p className="note">{t('Hilft, wenn etwas nicht klappt oder du PlotStudio mit einem anderen Plotter ausprobierst. Namen und Projekte stehen nicht darin. Es wird nichts verschickt, bevor du es selbst tust.', 'Helps when something does not work or you try PlotStudio with another cutter. It contains no names and no projects. Nothing is sent until you send it yourself.')}</p>
+      <label className="field stack"><span>{t('Was ist passiert?', 'What happened?')}</span><textarea rows={3} value={note} onChange={(e) => setNote(e.target.value)} placeholder={t('Zum Beispiel: Verbindung klappt, der Schnitt sitzt 2 mm zu weit rechts.', 'For example: it connects, the cut is 2 mm too far to the right.')} /></label>
+      <pre className="licenses facts" tabIndex={0} aria-label={t('Technische Angaben', 'Technical details')}>{facts}</pre>
     </Dialog>
   );
 }

@@ -137,6 +137,7 @@ export async function startServer(engine: Engine, wanted = DEFAULT_PORT): Promis
       case 'import': { const { name, data, options } = p as { name: string; data: string; options?: ImportOptions }; return engine.importFile(name, Buffer.from(data, 'base64'), options); }
       case 'export': return (p as { format: string }).format === 'gpgl' ? engine.gpgl() : exportSvg(engine.doc);
       case 'cut': { const { kind, at, layer, ids } = p as { kind: CutRequest['kind']; at?: [number, number]; layer?: string; ids?: string[] }; return engine.cut(kind, at, layer, ids); }
+      case 'report': return engine.report();
       case 'bluetooth.list': return listBluetooth();
       case 'colours.reset': return engine.resetColours();
       case 'cancel': return engine.machine.cancel();

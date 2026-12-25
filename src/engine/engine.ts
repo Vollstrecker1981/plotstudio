@@ -23,6 +23,7 @@ import { trace, type TraceOptions, type Raster } from '../core/trace';
 import { FontLibrary } from './fonts';
 import { paintMotif, paintSvg } from './render';
 import { buildLabels, countLabels, fillProject, fitName, MAX_NAMES, namePath, type LabelItem } from '../core/labels';
+import { report, type Trouble } from './report';
 import { Library, readJson, writeText } from './library';
 import { Machine, simulatorSource } from './machine';
 import { findDevice } from './transport';
@@ -124,6 +125,7 @@ export class Engine extends EventEmitter {
     if (!session && opts.restore !== false) this.flush();
     this.machine = opts.machine ?? new Machine(this.source());
     this.machine.on('change', () => {
+      this.note(this.machine.job.error ?? this.machine.state.problem ?? '');
       // The program works for the cutter that is really there, also after it has been unplugged.
       const { plotter, kind } = this.machine.state;
       if (plotter && kind !== 'simulator' && plotter !== this.config.plotter) this.setConfig({ plotter });
@@ -296,6 +298,19 @@ export class Engine extends EventEmitter {
     this.flush();
     const same = this.library.find(data);
     if (same) this.openProject(same); else this.activate({ ...tabOf(data), born: '' });
+  }
+
+  private troubles: Trouble[] = [];
+  private lastTrouble = '';
+  /** Remembers the last few problems, each one once in a row. */
+  private note(text: string) {
+    if (text && text !== this.lastTrouble) this.troubles = [...this.troubles.slice(-4), { at: Date.now(), text }];
+    this.lastTrouble = text;
+  }
+  /** Facts about cutter and computer that somebody can post when asking for help */
+  report() {
+    const { custom, plotter, offset, search, printer, bluetooth } = this.config;
+    return report({ machine: this.machine.state, job: this.machine.job, running: this.running, doc: (this.open.find((x) => x.id === this.jobTab) ?? this.cur).doc, custom, plotter, offset, search, printer, troubles: this.troubles, hasBluetooth: !!bluetooth });
   }
 
   /** USB comes first, Bluetooth only fills in. */
