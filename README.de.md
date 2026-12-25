@@ -90,10 +90,11 @@ Danach zum Beispiel: *„Mach mir 12 runde Aufkleber mit 4 cm Durchmesser und �
 | Modell | Stand |
 |---|---|
 | **Cameo 4** | an der echten Maschine erprobt, per USB und Bluetooth |
-| Cameo 4 Plus, Cameo 4 Pro, Cameo 5, 5 Plus, 5 Alpha, 5 Alpha Plus, Cameo Pro MK-II, Cameo 3, Portrait 3, Portrait 4 | eingerichtet nach veröffentlichten Notizen, noch an keiner echten Maschine erprobt |
+| **Cameo 5 Alpha** | aus der Community bestätigt: Schneiden verschiedener Materialien und Zeichnen mit Stift |
+| Cameo 4 Plus, Cameo 4 Pro, Cameo 5, 5 Plus, 5 Alpha Plus, Cameo Pro MK-II, Cameo 3, Portrait 3, Portrait 4 | eingerichtet nach veröffentlichten Notizen, noch an keiner echten Maschine erprobt |
 | Cameo 1 und 2, Portrait 1 und 2 | noch nicht unterstützt |
 
-PlotStudio erkennt das Modell beim Anschließen und stellt Breite, Matten und Befehle darauf ein. Hast du ein Modell aus der zweiten Zeile, mach den ersten Schnitt mit einem Reststück und [schreib uns](https://github.com/Vollstrecker1981/plotstudio/issues), wie es lief.
+PlotStudio erkennt das Modell beim Anschließen und stellt Breite, Matten und Befehle darauf ein. Hast du ein noch nicht erprobtes Modell, mach den ersten Schnitt mit einem Reststück und [schreib uns](https://github.com/Vollstrecker1981/plotstudio/issues), wie es lief.
 
 Für Bluetooth muss der Plotter über klassisches Bluetooth gekoppelt sein, nicht über Bluetooth LE. PlotStudio erkennt das und zeigt die Schritte.
 

@@ -49,7 +49,7 @@ Ein kleiner Dienst auf dem eigenen Rechner besitzt das Dokument und die Maschine
 - [x] Aufkleber mit Schnittlinie und gespiegelter Druck für Sublimation
 - [x] Foto direkt vom Handy an PlotStudio schicken (0.8)
 - [x] Weitere Modelle von Cameo 3 bis 5 und Portrait 3 und 4 (0.6)
-- [ ] Weitere Modelle an echten Maschinen erproben, Werkzeughalter 2
+- [ ] Weitere Modelle an echten Maschinen erproben (Cameo 5 Alpha aus der Community bestätigt), Werkzeughalter 2
 - [x] PDF-Import (0.8)
 
 **Übersicht geht vor Umfang**

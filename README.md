@@ -80,12 +80,13 @@ PlotStudio then opens in your browser. `npm run app` starts the app window inste
 | Model | State |
 |---|---|
 | **Cameo 4** | tried on the real machine, over USB and Bluetooth |
-| Cameo 4 Plus, Cameo 4 Pro, Cameo 5, 5 Plus, 5 Alpha, 5 Alpha Plus, Cameo Pro MK-II, Cameo 3, Portrait 3, Portrait 4 | set up from published notes, not tried on a real machine yet |
+| **Cameo 5 Alpha** | confirmed by a user: cutting several materials and drawing with a pen |
+| Cameo 4 Plus, Cameo 4 Pro, Cameo 5, 5 Plus, 5 Alpha Plus, Cameo Pro MK-II, Cameo 3, Portrait 3, Portrait 4 | set up from published notes, not tried on a real machine yet |
 | Cameo 1 and 2, Portrait 1 and 2 | not supported yet |
 
 PlotStudio recognises the model when you connect it and sets width, mats and commands to match.
 
-**Do you have a model from the second row?** Make the first cut on a piece of scrap, stay with the machine and [tell us how it went](https://github.com/Vollstrecker1981/plotstudio/issues). That is the most helpful thing you can do for this project.
+**Do you have a model that has not been tried yet?** Make the first cut on a piece of scrap, stay with the machine and [tell us how it went](https://github.com/Vollstrecker1981/plotstudio/issues). That is the most helpful thing you can do for this project.
 
 For Bluetooth the cutter has to be paired over classic Bluetooth, not Bluetooth LE. PlotStudio notices the difference and shows the steps.
 
