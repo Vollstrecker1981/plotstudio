@@ -1,12 +1,15 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   AlignCenterHorizontal, AlignCenterVertical, AlignEndHorizontal, AlignEndVertical, AlignStartHorizontal, AlignStartVertical, AlignHorizontalSpaceAround, AlignVerticalSpaceAround,
   Combine, Copy, Eye, EyeOff, FlipHorizontal2, FlipVertical2, Grid3x3, Group, Lock, LockOpen, PackageOpen, Plus, Split, SquaresExclude, SquaresIntersect, SquaresSubtract, SquareDashedBottom, Trash2, Ungroup, Blocks, Focus, TextAlignStart, TextAlignCenter, TextAlignEnd,
 } from 'lucide-react';
-import type { DesignObject, Layer, LayerAction, ShapeParams, TextParams } from '../core/types';
+import type { DesignObject, Layer, LayerAction, PenFill, ShapeParams, TextParams } from '../core/types';
 import { matrixAngle, mul, rotateAbout, scaleAbout, translate } from '../core/geometry';
 import { selectionBox, units, type Edge } from '../core/commands';
 import { MATS } from '../core/machines';
+import { cleanFill, DEFAULT_FILL } from '../core/hatch';
+import { isPen } from '../core/plan';
+import { onlyLines } from '../core/shapes';
 import { app, dispatch, plotter, t } from './api';
 import { currentLayer, run, select, ui } from './ui';
 import { IconBtn, Num, Rename, Slider, Toggle } from './controls';
@@ -65,7 +68,7 @@ function Sheet() {
 export function SheetSize({ children }: { children?: ReactNode }) {
   const { job } = app.use().doc!, set = (w: number, h: number) => void dispatch({ type: 'job', patch: { media: { w, h } } });
   const mine = plotter(), widest = Math.max(mine.feed, ...mine.mats.map((m) => MATS[m].w));
-  const presets = [['A4', 210, 297], [t('A4 quer', 'A4 landscape'), 297, 210], ...mine.mats.map((m) => [MATS[m].name, MATS[m].w, MATS[m].h] as const)].filter(([, w]) => (w as number) <= widest) as [string, number, number][];
+  const presets = [['A4', 210, 297], [t('A4 quer', 'A4 landscape'), 297, 210], [t('Umschlag DIN lang', 'Envelope DL'), 220, 110], [t('Umschlag C6', 'Envelope C6'), 162, 114], ...mine.mats.map((m) => [MATS[m].name, MATS[m].w, MATS[m].h] as const)].filter(([, w]) => (w as number) <= widest) as [string, number, number][];
   const at = presets.findIndex(([, w, h]) => Math.abs(job.media.w - w) < 0.05 && Math.abs(job.media.h - h) < 0.05), [own, setOwn] = useState(false), free = own || at < 0;
   return <>
     <div className="row2">
@@ -88,6 +91,7 @@ function Selection({ objs }: { objs: DesignObject[] }) {
   return <>
     {word?.type === 'text' && <TextProps key={word.id} id={word.id} p={word.text} />}
     {one?.type === 'shape' && <ShapeProps id={one.id} s={one.shape} />}
+    <Fill objs={objs} />
     {b && <section>
       <header><h3>{t('Größe und Lage', 'Size and position')}</h3></header>
       <div className="row2">
@@ -141,27 +145,38 @@ function Selection({ objs }: { objs: DesignObject[] }) {
   </>;
 }
 
+/** The pen fonts share a prefix that says nothing to a person. */
+const short = (font: string) => font.replace(/^EMS /, '');
 /** Wide enough to hold, narrow enough to read */
 const bridgeFor = (size: number) => Math.round(Math.max(0.6, Math.min(4, size * 0.045)) * 10) / 10;
 
 function TextProps({ id, p }: { id: string; p: TextParams }) {
   const { fonts } = app.use(), { focusText } = ui.use(), ref = useRef<HTMLTextAreaElement>(null);
   const [text, setText] = useState(p.text), [query, setQuery] = useState<string | null>(null);
-  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined), closing = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => { if (document.activeElement !== ref.current) setText(p.text); }, [p.text]);
   // The counter is a one-shot request and is reset here, so selecting a text later does not steal the focus.
   useEffect(() => { if (focusText) { ref.current?.focus(); ref.current?.select(); ui.set({ focusText: 0 }); } }, [focusText]);
   const set = (patch: Partial<TextParams>) => void dispatch({ type: 'text', id, patch });
   const type = (v: string) => { setText(v); clearTimeout(timer.current); timer.current = setTimeout(() => { if (v.trim()) set({ text: v }); }, 250); };
-  const list = fonts.filter((f) => !query || f.name.toLowerCase().includes(query.toLowerCase())).slice(0, 80);
+  const { doc, config } = app.use(), o = doc!.objects.find((x) => x.id === id)!, layer = doc!.layers.find((l) => l.id === o.layerId)!, pen = isPen(doc!, layer, config?.custom), lines = onlyLines(o);
+  const found = fonts.filter((f) => !query || f.name.toLowerCase().includes(query.toLowerCase())), forPen: [string, typeof fonts] = [t('Für den Stift, aus einer Linie', 'For a pen, single line'), found.filter((f) => f.pen)];
+  const own: [string, typeof fonts] = [t('Mitgeliefert', 'Included'), found.filter((f) => f.bundled && !f.pen)], groups = [...(pen ? [forPen, own] : [own, forPen]), [t('Auf diesem Computer', 'On this computer'), found.filter((f) => !f.bundled).slice(0, 80)] as typeof own].filter(([, l]) => l.length);
+  const list = groups.flatMap(([, l]) => l), [at, setAt] = useState(-1), ul = useRef<HTMLUListElement>(null);
+  useEffect(() => { setAt(-1); }, [query]);
+  useEffect(() => { ul.current?.querySelector('.at')?.scrollIntoView({ block: 'nearest' }); }, [at]);
+  const take = (font: string) => { set({ font }); setQuery(null); (document.activeElement as HTMLElement)?.blur(); };
   return (
     <section>
       <header><h3>Text</h3></header>
       <textarea ref={ref} rows={Math.min(5, text.split('\n').length + 1)} value={text} aria-label="Text" onChange={(e) => type(e.target.value)} onBlur={() => { clearTimeout(timer.current); if (text.trim() && text !== p.text) set({ text }); }} />
       <div className="font-pick">
-        <input aria-label={t('Schriftart suchen', 'Search fonts')} value={query ?? p.font} style={{ fontFamily: `"${p.font}"` }} onFocus={(e) => { setQuery(''); e.target.select(); }} onBlur={() => setTimeout(() => setQuery(null), 150)} onChange={(e) => setQuery(e.target.value)} placeholder={t('Schriftart suchen', 'Search fonts')} />
-        {query !== null && <ul>{list.map((f) => <li key={f.name}><button type="button" onPointerDown={(e) => { e.preventDefault(); set({ font: f.name }); setQuery(null); (document.activeElement as HTMLElement)?.blur(); }} style={{ fontFamily: `"${f.name}", sans-serif` }}>{f.name}</button></li>)}{!list.length && <li className="note">{t('Keine Schrift gefunden', 'No font found')}</li>}</ul>}
+        <input aria-label={t('Schriftart suchen', 'Search fonts')} value={query ?? short(p.font)} style={lines ? undefined : { fontFamily: `"${p.font}"` }} onFocus={(e) => { clearTimeout(closing.current); setQuery(''); e.target.select(); }} onBlur={() => { closing.current = setTimeout(() => setQuery(null), 150); }} onChange={(e) => setQuery(e.target.value)}
+          onKeyDown={(e) => { if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); setAt((at + (e.key === 'ArrowDown' ? 1 : at < 0 ? 0 : -1) + list.length) % (list.length || 1)); } else if (e.key === 'Enter') { const f = list[Math.max(0, at)]; if (f && (query || at >= 0)) take(f.name); } else if (e.key === 'Escape') { setQuery(null); e.currentTarget.blur(); } }} placeholder={t('Schriftart suchen', 'Search fonts')} />
+        {query !== null && <ul ref={ul}>{groups.map(([title, l]) => <Fragment key={title}><li><h4>{title}</h4></li>{l.map((f) => <li key={f.name}><button type="button" tabIndex={-1} className={f === list[at] ? 'at' : ''} aria-label={short(f.name)} onPointerDown={(e) => { e.preventDefault(); take(f.name); }} style={f.pen ? undefined : { fontFamily: `"${f.name}", sans-serif` }}>{f.pen ? <svg viewBox={`-1 -20 ${f.pen.w + 2} 28`} aria-hidden><path d={f.pen.d} vectorEffect="non-scaling-stroke" /></svg> : f.name}</button></li>)}</Fragment>)}{!list.length && <li className="note">{t('Keine Schrift gefunden', 'No font found')}</li>}</ul>}
       </div>
+      {lines && !pen && layer.action !== 'print' && <div className="note warn">{t('Diese Schrift ist zum Schreiben mit dem Stift. Ihre Ebene wird aber geschnitten.', 'This font is for writing with a pen, but its layer will be cut.')} <button type="button" className="link" onClick={() => void dispatch({ type: 'draw', ids: [id] })}>{t('Mit dem Stift zeichnen', 'Draw it with the pen')}</button></div>}
+      {!lines && pen && !o.fill && fonts.some((f) => f.pen) && <p className="note">{t('Der Stift zieht hier nur den Rand der Buchstaben nach. In der Liste gibt es Schriften, die er wie von Hand schreibt.', 'The pen only traces the edge of these letters. The list has fonts that it writes like a hand.')}</p>}
       <div className="row2">
         <Num label={t('Schriftgröße', 'Font size')} value={p.size} min={1} max={1000} onChange={(size) => set({ size })} />
         <Num label={t('Zeichenabstand', 'Letter spacing')} value={p.letterSpacing} step={0.1} digits={2} min={-50} max={200} onChange={(letterSpacing) => set({ letterSpacing })} />
@@ -169,9 +184,31 @@ function TextProps({ id, p }: { id: string; p: TextParams }) {
         <div className="btn-row end">{([['left', TextAlignStart], ['center', TextAlignCenter], ['right', TextAlignEnd]] as const).map(([a, I]) => <IconBtn key={a} active={p.align === a} label={{ left: t('Linksbündig', 'Left'), center: t('Zentriert', 'Centred'), right: t('Rechtsbündig', 'Right') }[a]} onClick={() => set({ align: a })}><I /></IconBtn>)}</div>
       </div>
       <Slider label={t('Text biegen', 'Curve text')} unit="°" min={-340} max={340} value={p.bend} onChange={(bend) => set({ bend })} />
-      <Toggle label={t('Buchstaben verschmelzen', 'Weld letters')} hint={t('Schreibschrift wird in einem Stück geschnitten', 'Script fonts cut as one piece')} checked={p.weld} onChange={(weld) => set({ weld })} />
+      {!lines && <><Toggle label={t('Buchstaben verschmelzen', 'Weld letters')} hint={t('Schreibschrift wird in einem Stück geschnitten', 'Script fonts cut as one piece')} checked={p.weld} onChange={(weld) => set({ weld })} />
       <Toggle label={t('Stege für Schablonen', 'Stencil bridges')} hint={t('Das Innere von a, e und o bleibt hängen', 'The inside of a, e and o stays attached')} checked={!!p.bridge} onChange={(on) => set({ bridge: on ? bridgeFor(p.size) : 0 })} />
-      {!!p.bridge && <Num label={t('Breite der Stege', 'Bridge width')} value={p.bridge} step={0.1} min={0.3} max={20} onChange={(bridge) => set({ bridge })} />}
+      {!!p.bridge && <Num label={t('Breite der Stege', 'Bridge width')} value={p.bridge} step={0.1} min={0.3} max={20} onChange={(bridge) => set({ bridge })} />}</>}
+    </section>
+  );
+}
+
+/** Colouring in. It only shows where a pen draws and there is something closed to fill. */
+function Fill({ objs }: { objs: DesignObject[] }) {
+  const { doc, config } = app.use(), pens = new Set(doc!.layers.filter((l) => isPen(doc!, l, config?.custom)).map((l) => l.id));
+  const l = objs.filter((o) => pens.has(o.layerId) && o.type !== 'image' && o.contours.some((c) => c.closed));
+  if (!l.length) return null;
+  const ids = l.map((o) => o.id), first = l.find((o) => o.fill)?.fill, f = first && cleanFill(first), set = (fill: Partial<PenFill> | null) => void dispatch({ type: 'fill', ids, fill });
+  const kinds: [PenFill['kind'], string][] = [['lines', t('Linien', 'Lines')], ['cross', t('Gitter', 'Crossed')], ['rings', t('Ringe', 'Rings')]];
+  return (
+    <section>
+      <Toggle label={t('Ausmalen', 'Colour in')} hint={t('Der Stift füllt die Fläche mit Linien', 'The pen fills the area with lines')} checked={!!f} onChange={(on) => set(on ? DEFAULT_FILL : null)} />
+      {f && <div className="sub">
+        <div className="chips" role="group" aria-label={t('Muster', 'Pattern')}>{kinds.map(([k, name]) => <button type="button" key={k} aria-pressed={f.kind === k} className={f.kind === k ? 'on' : ''} onClick={() => set({ kind: k })}>{name}</button>)}</div>
+        <div className="row2">
+          <Num label={t('Abstand', 'Distance')} value={f.gap} step={0.1} min={0.2} max={50} onChange={(gap) => set({ gap })} />
+          {f.kind !== 'rings' && <Num label={t('Winkel', 'Angle')} unit="°" value={f.angle} step={15} min={-360} max={360} onChange={(angle) => set({ angle })} />}
+        </div>
+        <label className="check"><input type="checkbox" checked={f.outline} onChange={(e) => set({ outline: e.target.checked })} />{t('Rand mitzeichnen', 'Draw the edge too')}</label>
+      </div>}
     </section>
   );
 }

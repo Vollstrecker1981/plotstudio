@@ -2,6 +2,7 @@ import type { Box, CutSettings, Doc, JobSetup, Layer, Pt } from './types';
 import { boxOfPts, flatten, insideRings, polyArea, polyLength, polyToContour } from './geometry';
 import { booleanRings, clipLinesOutside, closedRings, offsetRings } from './boolean';
 import { objectContours } from './shapes';
+import { fillPaths, nearest } from './hatch';
 import { markPaths, regionInDesign, shapeInDesign, within } from './region';
 import { findMaterial, PEN_SETTINGS, type Material } from './materials';
 
@@ -38,6 +39,9 @@ export function layerSettings(doc: Doc, layer: Layer, custom: Material[] = []): 
   return { ...findMaterial(doc.job.materialId, custom).settings, ...doc.job.overrides, ...layer.settings };
 }
 
+/** Drawn, not cut: a pen layer, or any cut layer while the whole job is set to the pen */
+export const isPen = (doc: Doc, layer: Layer, custom: Material[] = []) => layer.action === 'pen' || (layer.action === 'cut' && layerSettings(doc, layer, custom).bladeOffset === 0);
+
 const ORDER = { pen: 0, perforate: 1, cut: 2, print: 9 } as const;
 
 export function buildPlan(doc: Doc, custom: Material[] = [], printer?: Printer | null): Plan {
@@ -48,21 +52,24 @@ export function buildPlan(doc: Doc, custom: Material[] = [], printer?: Printer |
   const cutRings: Pt[][] = [];
   let marks = markPaths(doc);
   for (const layer of layers) {
+    const settings = layerSettings(doc, layer, custom), pen = isPen(doc, layer, custom), fills: Pt[][][] = [];
     let lines: Pt[][] = [];
     for (const o of doc.objects) {
       if (o.layerId !== layer.id || o.type === 'image') continue;
       const cs = objectContours(o);
-      for (const c of cs) { const p = flatten(c); if (polyLength(p) > 0.05) lines.push(p); }
+      const fill = pen ? fillPaths(o) : [];
+      fills.push(fill);
+      for (const c of cs) { if (fill.length && c.closed && o.fill!.outline === false) continue; const p = flatten(c); if (polyLength(p) > 0.05) lines.push(p); }
       if (layer.action === 'cut') cutRings.push(...closedRings(cs, 0.05));
     }
-    if (!lines.length) continue;
+    if (!lines.length && !fills.some((f) => f.length)) continue;
     // Colours cut in one go share the material and need the crosses only once.
     if (layer.action === 'cut' && marks.length) { lines.push(...marks); cutRings.push(...marks); marks = []; }
-    const settings = layerSettings(doc, layer, custom);
     const kind = layer.action === 'pen' || settings.bladeOffset === 0 ? 'pen' : 'blade';
     lines = orderPaths(lines.map(mx));
     if (layer.action === 'perforate') lines = lines.flatMap((p) => dash(p, job.perforation.cut, job.perforation.gap));
-    else lines = lines.map((p) => repeat(p, settings.passes, kind === 'blade' ? settings.overcut : 0));
+    // Colouring in comes first, then the outline tidies up the ends of its lines.
+    else lines = [...nearest(fills).map(mx), ...lines].map((p) => repeat(p, settings.passes, kind === 'blade' ? settings.overcut : 0));
     steps.push({ layerId: layer.id, name: layer.name, color: layer.color, kind, settings, paths: lines });
   }
   const weed = weedPaths(job, cutRings);

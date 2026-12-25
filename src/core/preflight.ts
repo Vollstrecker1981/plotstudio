@@ -1,9 +1,9 @@
 import type { Doc, Pt } from './types';
 import { boxOfContours, boxOfPts, flatten, insideRings, polyArea, polyLength, translate } from './geometry';
 import { booleanRings, closedRings, ringsArea } from './boolean';
-import { objectContours } from './shapes';
+import { objectContours, onlyLines } from './shapes';
 import { findMaterial, type Material } from './materials';
-import { buildPlan, layerSettings, REG, shiftPlan, type Printer } from './plan';
+import { buildPlan, isPen, layerSettings, REG, shiftPlan, type Printer } from './plan';
 import { canUse, DEFAULT_PLOTTER, MATS, reach, sheetLimit, type Plotter } from './machines';
 import type { Command } from './commands';
 import { onShape, placeOnMaterial, region, runLayers, within } from './region';
@@ -84,12 +84,13 @@ export function preflight(doc: Doc, custom: Material[] = [], tool: string | null
       fix: at.w <= far.w && at.h <= far.h ? { label: { de: 'Motiv verschieben', en: 'Move the design' }, commands: [{ type: 'transform', ids: doc.objects.map((o) => o.id), matrix: translate(job.mirror ? -dx : dx, dy) }] } : undefined,
     });
   }
-  if (mat.mirrored && !job.mirror) {
+  const blade = plan.steps.some((s) => s.kind === 'blade');
+  if (blade && mat.mirrored && !job.mirror) {
     out.push({ id: 'mirror', level: 'error', text: { de: 'Dieses Material muss gespiegelt geschnitten werden, sonst ist das Motiv am Ende verkehrt herum.', en: 'This material has to be cut mirrored, otherwise the design ends up reversed.' }, fix: { label: { de: 'Spiegeln einschalten', en: 'Turn on mirroring' }, commands: [{ type: 'job', patch: { mirror: true } }] } });
   } else if (!mat.mirrored && job.mirror && mat.group !== 'custom') {
     out.push({ id: 'mirror-off', level: 'warning', text: { de: 'Spiegeln ist an, für dieses Material aber unüblich.', en: 'Mirroring is on, which is unusual for this material.' }, fix: { label: { de: 'Spiegeln ausschalten', en: 'Turn off mirroring' }, commands: [{ type: 'job', patch: { mirror: false } }] } });
   }
-  if (mat.needsMat && job.mat === 'none') out.push({ id: 'mat', level: 'warning', text: { de: 'Dieses Material braucht eine Schneidematte, ohne sie schneidet das Messer in den Plotter.', en: 'This material needs a cutting mat. Without it the blade cuts into the cutter itself.' }, fix: { label: { de: `Matte ${MATS[usual].name} verwenden`, en: `Use the ${MATS[usual].name} mat` }, commands: [{ type: 'job', patch: { mat: usual } }] } });
+  if (blade && mat.needsMat && job.mat === 'none') out.push({ id: 'mat', level: 'warning', text: { de: 'Dieses Material braucht eine Schneidematte, ohne sie schneidet das Messer in den Plotter.', en: 'This material needs a cutting mat. Without it the blade cuts into the cutter itself.' }, fix: { label: { de: `Matte ${MATS[usual].name} verwenden`, en: `Use the ${MATS[usual].name} mat` }, commands: [{ type: 'job', patch: { mat: usual } }] } });
 
   if (plan.regmarks) {
     if (Math.min(job.media.w, job.media.h) > 297 || Math.max(job.media.w, job.media.h) > 420) out.push({ id: 'reg-paper', level: 'warning', text: { de: 'Das Blatt ist größer als A3. Ein normaler Drucker verkleinert es, und die Passermarken liegen dann falsch.', en: 'The sheet is larger than A3. A normal printer shrinks it, which puts the registration marks in the wrong place.' }, fix: { label: { de: 'Blattgröße A4 verwenden', en: 'Use an A4 sheet' }, commands: [{ type: 'job', patch: { media: { w: 210, h: 297 } } }] } });
@@ -107,7 +108,7 @@ export function preflight(doc: Doc, custom: Material[] = [], tool: string | null
   }
 
   // Unwelded overlaps would cut right through the neighbour.
-  const cut = objs.filter((o) => active.get(o.layerId)!.action === 'cut');
+  const drawn = new Set([...active.values()].filter((l) => isPen(doc, l, custom)).map((l) => l.id)), cut = objs.filter((o) => active.get(o.layerId)!.action === 'cut' && !drawn.has(o.layerId));
   const geo = cut.slice(0, 150).map((o) => { const cs = objectContours(o); return { o, cs, b: boxOfContours(cs)!, closed: cs.some((c) => c.closed) }; }).filter((g) => g.closed);
   const over = new Set<string>(), dup = new Set<string>();
   for (let i = 0; i < geo.length; i++) for (let j = i + 1; j < geo.length; j++) {
@@ -130,7 +131,9 @@ export function preflight(doc: Doc, custom: Material[] = [], tool: string | null
   }));
   if (tiny.length) out.push({ id: 'tiny', level: 'warning', objects: tiny.map((g) => g.o.id), text: { de: 'Einige Teile sind kleiner als 1,2 mm. Sie lösen sich beim Entgittern leicht mit ab.', en: 'Some parts are smaller than 1.2 mm and tend to lift off while weeding.' } });
 
-  const open = cut.filter((o) => o.contours.some((c) => !c.closed && polyLength(flatten(c)) > 2));
+  const written = objs.filter((o) => o.type === 'text' && onlyLines(o) && !drawn.has(o.layerId));
+  if (written.length) out.push({ id: 'pen-text', level: 'warning', objects: written.map((o) => o.id), text: { de: 'Diese Schrift ist zum Schreiben mit dem Stift gedacht. Das Messer würde nur feine Schlitze ins Material ritzen.', en: 'This writing is meant for a pen. The blade would only slit fine lines into the material.' }, fix: { label: { de: 'Mit dem Stift zeichnen', en: 'Draw it with the pen' }, commands: [{ type: 'draw', ids: written.map((o) => o.id) }] } });
+  const open = cut.filter((o) => !written.includes(o) && o.contours.some((c) => !c.closed && polyLength(flatten(c)) > 2));
   if (open.length) out.push({ id: 'open', level: 'info', objects: open.map((o) => o.id), text: { de: 'Offene Linien werden geschnitten, lösen aber kein Teil heraus.', en: 'Open lines will be cut but do not release a piece.' } });
 
   for (const l of active.values()) {
@@ -138,10 +141,14 @@ export function preflight(doc: Doc, custom: Material[] = [], tool: string | null
     if (s.force > 33 || s.force < 1 || s.speed < 1 || s.speed > machine.maxSpeed || (s.depth !== null && (s.depth < 0 || s.depth > 10))) out.push({ id: `range-${l.id}`, level: 'error', text: { de: `Ebene „${l.name}“: Kraft 1–33, Tempo 1–${machine.maxSpeed} und Tiefe 0–10 sind erlaubt.`, en: `Layer “${l.name}”: force must be 1–33, speed 1–${machine.maxSpeed} and depth 0–10.` } });
   }
   if (plan.steps[0].kind === 'blade' && tool === 'empty') out.push({ id: 'holder-empty', level: 'warning', text: { de: `Der Plotter meldet, dass kein Messer eingesetzt ist. Setz es ${machine.holders === 2 ? 'links ' : ''}bis zum Anschlag ein und verriegle es.`, en: `The cutter reports that no blade is inserted. Push it all the way into the ${machine.holders === 2 ? 'left ' : ''}holder and lock it.` } });
-  if (plan.steps.some((s) => s.kind === 'blade') && tool === 'ratchet') out.push({ id: 'ratchet', level: 'info', text: { de: 'Ratschenmesser erkannt: Stell die Tiefe am Messer selbst ein, der Regler für die Messertiefe wirkt hier nicht.', en: 'Ratchet blade detected: set the depth on the blade itself, the blade depth slider has no effect.' } });
+  if (blade && tool === 'ratchet') out.push({ id: 'ratchet', level: 'info', text: { de: 'Ratschenmesser erkannt: Stell die Tiefe am Messer selbst ein, der Regler für die Messertiefe wirkt hier nicht.', en: 'Ratchet blade detected: set the depth on the blade itself, the blade depth slider has no effect.' } });
   const colours = runLayers(doc).filter((l) => l.action === 'cut');
   if (!job.separate && !job.regmarks && new Set(colours.map((l) => l.color.toLowerCase())).size > 1) out.push({ id: 'colors', level: 'info', text: { de: `Das Motiv hat ${colours.length} Farben, sie würden alle aus demselben Material geschnitten. Sollen es verschiedene werden, schneide Farbe für Farbe.`, en: `The design has ${colours.length} colours, which would all be cut from the same material. For different materials, cut one colour at a time.` }, fix: { label: { de: 'Farbe für Farbe', en: 'Colour by colour' }, commands: [{ type: 'job', patch: { separate: true, colorMarks: true } }] } });
-  if (new Set(plan.steps.map((s) => s.kind)).size > 1) out.push({ id: 'toolchange', level: 'info', text: { de: 'Der Auftrag nutzt Stift und Messer. PlotStudio hält zwischendurch an, damit du wechseln kannst.', en: 'This job uses pen and blade. PlotStudio pauses in between so you can swap them.' } });
+  const holder = machine.holders === 2 ? { de: 'in den linken Halter', en: 'into the left holder' } : { de: 'in den Halter', en: 'into the holder' };
+  if (plan.steps[0].kind === 'pen') out.push({ id: 'pen', level: 'info', text: { de: `Setz den Stift ${holder.de}, wo sonst das Messer sitzt, und verriegle ihn. Dünne Stifte brauchen dafür einen Stiftadapter.`, en: `Put the pen ${holder.en}, where the blade usually sits, and lock it. Thin pens need a pen adapter for this.` } });
+  if (new Set(plan.steps.map((s) => s.kind)).size > 1) out.push({ id: 'toolchange', level: 'info', text: { de: 'Erst wird gezeichnet, dann geschnitten. Dazwischen hält PlotStudio an, damit du den Stift gegen das Messer tauschen kannst. Das Material bleibt dabei eingelegt.', en: 'Drawing comes first, then cutting. PlotStudio pauses in between so you can swap the pen for the blade. Leave the material loaded.' } });
+  const pens = runLayers(doc).filter((l) => l.action === 'pen');
+  if (!job.separate && new Set(pens.map((l) => l.color.toLowerCase())).size > 1) out.push({ id: 'pens', level: 'info', text: { de: `Es gibt ${pens.length} Ebenen zum Zeichnen in verschiedenen Farben. Sie werden alle mit demselben Stift gezeichnet. Willst du den Stift wechseln, zeichne Farbe für Farbe.`, en: `There are ${pens.length} layers to draw in different colours. They are all drawn with the same pen. To change pens, draw one colour at a time.` }, fix: { label: { de: 'Farbe für Farbe', en: 'Colour by colour' }, commands: [{ type: 'job', patch: { separate: true } }] } });
   if (job.mat === 'none' && job.media.w < machine.width - 60) out.push({ id: 'narrow', level: 'info', text: { de: 'Schmales Material ohne Matte: Prüfe, ob beide Andruckrollen das Material greifen.', en: 'Narrow material without a mat: make sure both pinch rollers grip it.' } });
   return out.sort((a, b) => 'ewi'.indexOf(a.level[0]) - 'ewi'.indexOf(b.level[0]));
 }

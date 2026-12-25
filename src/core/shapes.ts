@@ -30,4 +30,6 @@ function ring(n: number, r: (i: number) => number): Contour {
     }),
   };
 }
+/** Consists of lines only, like writing in a single-line font: nothing to cut out, nothing to print as an area */
+export const onlyLines = (o: DesignObject) => o.type !== 'image' && o.contours.length > 0 && o.contours.every((c) => !c.closed);
 export const objectContours = (o: DesignObject): Contour[] => transformContours(o.contours, o.matrix);

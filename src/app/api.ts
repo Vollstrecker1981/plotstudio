@@ -30,7 +30,7 @@ export interface AppState {
   cutLayers: string[];
   config: Config | null;
   mcpClients: number;
-  fonts: { name: string; bundled?: string }[];
+  fonts: { name: string; bundled?: string; pen?: { d: string; w: number } }[];
 }
 
 export function createStore<T extends object>(init: T) {

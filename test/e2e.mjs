@@ -383,6 +383,43 @@ try {
   await page.getByRole('tab', { name: 'Schneiden' }).click();
   await page.getByText('Alles in Ordnung.').waitFor();
 
+  // An envelope written with the pen, only with the keyboard in the font list. The hint moves the writing off the cutting layer.
+  await page.locator('.tabs-bar').getByRole('button', { name: 'Neuer Tab' }).click();
+  await page.getByLabel('Größe').selectOption({ label: 'Umschlag DIN lang' });
+  await page.getByRole('button', { name: 'Text schreiben' }).click();
+  await page.locator('textarea').fill('Käthe Groß\nWeg 5');
+  const fontBox = page.getByLabel('Schriftart suchen');
+  await fontBox.fill('capitol');
+  await fontBox.press('ArrowDown');
+  await fontBox.press('Enter');
+  await page.getByText('Diese Schrift ist zum Schreiben mit dem Stift.').waitFor();
+  assert.equal(await fontBox.inputValue(), 'Capitol');
+  assert.equal(await page.getByText('Buchstaben verschmelzen').count(), 0);
+  await page.getByRole('button', { name: 'Mit dem Stift zeichnen' }).click();
+  await page.getByText('Diese Schrift ist zum Schreiben mit dem Stift.').waitFor({ state: 'detached' });
+  assert.equal(await page.getByText('Ausmalen').count(), 0, 'single lines have nothing to colour in');
+  await page.getByRole('button', { name: 'Mittig aufs Material' }).click();
+  await fontBox.fill('pacifico');
+  await fontBox.press('Enter');
+  const colourIn = page.getByRole('switch', { name: /Ausmalen/ });
+  await colourIn.focus();
+  await colourIn.press('Space');
+  await page.locator('.pen-fill').waitFor();
+  const linesAt = await page.locator('.pen-fill').getAttribute('d');
+  await page.getByLabel(/^Abstand/).first().fill('2');
+  await page.getByLabel(/^Abstand/).first().press('Enter');
+  await page.waitForFunction((d) => document.querySelector('.pen-fill').getAttribute('d').length < d, linesAt.length);
+  await page.getByRole('button', { name: 'Ringe', exact: true }).click();
+  await page.getByLabel('Winkel').waitFor({ state: 'detached' });
+  await shot('27-umschlag');
+  await page.getByRole('tab', { name: 'Schneiden' }).click();
+  await page.getByRole('heading', { name: 'Stift', exact: true }).waitFor();
+  assert.equal(await page.getByRole('heading', { name: 'Messer', exact: true }).count(), 0);
+  await page.getByText('Setz den Stift in den linken Halter').waitFor();
+  await page.getByText('Alles in Ordnung.').waitFor();
+  await page.getByRole('button', { name: 'Zeichnen simulieren' }).waitFor();
+  await shot('28-umschlag-zeichnen');
+
   // Losing the engine must be announced without covering any button. Checked in the smallest window.
   const quiet = [...errors];
   await page.setViewportSize({ width: 900, height: 600 });

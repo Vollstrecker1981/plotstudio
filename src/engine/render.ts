@@ -1,7 +1,9 @@
 import { Resvg } from '@resvg/resvg-js';
 import type { Template } from '../core/labels';
 import type { Doc } from '../core/types';
-import { contoursToPath, unionBox } from '../core/geometry';
+import { contoursToPath, matrixScale, unionBox } from '../core/geometry';
+import { fillPaths } from '../core/hatch';
+import { onlyLines } from '../core/shapes';
 import { objectBox } from '../core/commands';
 import { buildPlan, REG, type Printer } from '../core/plan';
 import { matSize } from '../core/machines';
@@ -40,7 +42,9 @@ function objects(doc: Doc, only: (action: string) => boolean): string {
   return doc.layers.filter((l) => l.visible && only(l.action)).reverse().map((l) => doc.objects.filter((o) => o.layerId === l.id).map((o) => {
     const t = `transform="matrix(${o.matrix.join(' ')})"`;
     if (o.type === 'image') return `<image href="${esc(o.image.href)}" width="${o.image.w}" height="${o.image.h}" preserveAspectRatio="none" ${t}/>`;
-    const d = contoursToPath(o.contours);
+    const fill = l.action === 'pen' ? fillPaths(o) : [], d = contoursToPath(fill.length && o.fill!.outline === false ? o.contours.filter((c) => !c.closed) : o.contours);
+    if (l.action === 'print' && onlyLines(o)) return `<path d="${d}" fill="none" stroke="${esc(l.color)}" stroke-width="${0.5 / matrixScale(o.matrix)}" stroke-linecap="round" stroke-linejoin="round" ${t}/>`;
+    if (fill.length) return `<path d="${fill.map((p) => `M${p.map((q) => q.map((v) => v.toFixed(2)).join(' ')).join('L')}`).join('')}" fill="none" stroke="${esc(l.color)}" stroke-opacity=".7" stroke-width=".4"/><path d="${d}" fill="none" stroke="${esc(l.color)}" stroke-width="1.6" vector-effect="non-scaling-stroke" ${t}/>`;
     return l.action === 'print' ? `<path d="${d}" fill="${esc(l.color)}" fill-rule="evenodd" ${t}/>`
       : `<path d="${d}" fill="${l.action === 'cut' ? esc(l.color) : 'none'}" fill-opacity=".12" fill-rule="evenodd" stroke="${esc(l.color)}" stroke-width="1.6" vector-effect="non-scaling-stroke" ${l.action === 'perforate' ? 'stroke-dasharray="6 3"' : ''} ${t}/>`;
   }).join('')).join('');

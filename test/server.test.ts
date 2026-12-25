@@ -325,6 +325,21 @@ describe('server and MCP', () => {
     expect(JSON.stringify(tools.map((t) => t.inputSchema))).not.toMatch(/aiCut|config/i);
   });
 
+  it('writes with a pen font and colours in', async () => {
+    fresh();
+    const { pen } = JSON.parse((await call('list_fonts')).content[0].text!);
+    expect(pen).toContain('EMS Neato');
+    engine.dispatch({ type: 'layer.update', id: 'cut', patch: { action: 'pen' } });
+    await ok('add_text', { text: 'Grüße', font: 'EMS Neato' });
+    const [r] = (await addRect(100, 120)).created;
+    await ok('edit_objects', { ids: [r.id], penFill: { gap: 2, kind: 'cross' } });
+    expect(engine.doc.objects[1].fill).toEqual({ kind: 'cross', gap: 2, angle: 45, outline: true });
+    expect(JSON.stringify(await ok('get_document'))).toContain('"penFill":{"kind":"cross"');
+    await ok('edit_objects', { ids: [r.id], penFill: null });
+    expect(engine.doc.objects[1].fill).toBeUndefined();
+    expect((await call('edit_objects', { ids: [r.id], penFill: { gap: 0 } })).isError).toBe(true);
+  });
+
   it('adds text and shapes, edits, combines and renders', async () => {
     fresh();
     await ok('add_text', { text: 'Hallo', font: 'Pacifico', x: 20, y: 30 });

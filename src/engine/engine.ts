@@ -233,7 +233,7 @@ export class Engine extends EventEmitter {
     let doc = this.doc;
     const created: string[] = [], notes: string[] = [];
     for (const c of Array.isArray(cmds) ? cmds : [cmds]) {
-      const r = applyCommand(doc, c, { layoutText: this.fonts.layout });
+      const r = applyCommand(doc, c.type === 'draw' && !c.name ? { ...c, name: this.word('Stift') } : c, { layoutText: this.fonts.layout });
       doc = r.doc; created.push(...r.created);
       if (r.note) notes.push(r.note);
     }
@@ -488,7 +488,7 @@ export function isDoc(d: unknown): d is Doc {
 }
 
 const UNTITLED = { de: 'Unbenannt', en: 'Untitled' };
-const WORDS: Record<string, string> = { Motiv: 'Design', Druck: 'Print', Kontur: 'Outline', Schrift: 'Lettering', 'Weiße Schrift': 'White lettering', Rand: 'Border', Schwarz: 'Black', Weiß: 'White', Grau: 'Grey', Braun: 'Brown', Rot: 'Red', Gelb: 'Yellow', Grün: 'Green', Türkis: 'Turquoise', Blau: 'Blue', Violett: 'Purple', Falzen: 'Fold', Muster: 'Pattern' };
+const WORDS: Record<string, string> = { Motiv: 'Design', Druck: 'Print', Kontur: 'Outline', Schrift: 'Lettering', 'Weiße Schrift': 'White lettering', Rand: 'Border', Schwarz: 'Black', Weiß: 'White', Grau: 'Grey', Braun: 'Brown', Rot: 'Red', Gelb: 'Yellow', Grün: 'Green', Türkis: 'Turquoise', Blau: 'Blue', Violett: 'Purple', Falzen: 'Fold', Muster: 'Pattern', Stift: 'Pen' };
 /** Readable layer names for imported colours; people can rename them. */
 function colorName(hex: string): string {
   const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255), hi = Math.max(r, g, b), lo = Math.min(r, g, b), d = hi - lo;

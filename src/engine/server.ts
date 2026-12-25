@@ -114,7 +114,7 @@ export async function startServer(engine: Engine, wanted = DEFAULT_PORT): Promis
       try { ws.send(JSON.stringify({ id: m.id, result: (await call(m.method, m.params)) ?? null })); }
       catch (e) { ws.send(JSON.stringify({ id: m.id, error: (e as Error).message })); }
     });
-    void engine.fonts.ready.then(() => { ws.send(docMsg()); ws.send(machineMsg()); ws.send(JSON.stringify({ event: 'fonts', fonts: engine.fonts.list().map((f) => ({ name: f.name, bundled: f.bundled })) })); });
+    void engine.fonts.ready.then(() => { ws.send(docMsg()); ws.send(machineMsg()); ws.send(JSON.stringify({ event: 'fonts', fonts: engine.fonts.list().map((f) => ({ name: f.name, bundled: f.bundled, pen: f.pen })) })); });
   });
 
   async function call(method: string, p: unknown): Promise<unknown> {

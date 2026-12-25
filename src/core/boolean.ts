@@ -1,6 +1,6 @@
 import C, { type Paths } from 'clipper-lib';
 import type { Contour, Pt } from './types';
-import { fitContour, flatten, polyArea } from './geometry';
+import { boxOfPts, fitContour, flatten, insideRings, polyArea } from './geometry';
 
 const S = 10000; // 0.1 µm integer grid
 const FINE = 0.004;
@@ -51,6 +51,32 @@ export function offsetContours(cs: Contour[], d: number, join: 'round' | 'miter'
   let r = offsetRings(cs, d, join);
   if (outerOnly) r = r.filter((p) => polyArea(p) > 0);
   return refit(r);
+}
+
+/** Separate pieces of an area (even-odd), each with its holes. Smaller jobs, and the pen finishes one before the next. */
+export function pieces(rings: Pt[][]): Pt[][][] {
+  const all = fromPaths(C.Clipper.SimplifyPolygons(toPaths(rings), C.PolyFillType.pftEvenOdd)).map((p) => ({ p, a: polyArea(p), b: boxOfPts([p])! }));
+  const outer = all.filter((x) => x.a > 0).sort((x, y) => x.a - y.a).map((x) => ({ ...x, holes: [] as Pt[][] }));
+  for (const h of all) if (h.a < 0) {
+    const [x, y] = h.p[0];
+    outer.find(({ p, a, b }) => a > -h.a && x >= b.x && y >= b.y && x <= b.x + b.w && y <= b.y + b.h && insideRings(h.p[0][0], h.p[0][1], [p]))?.holes.push(h.p);
+  }
+  return outer.map((x) => [x.p, ...x.holes]);
+}
+/** Rings further and further inside: the first at `first`, then every `step` until nothing is left. */
+export function insetSteps(rings: Pt[][], first: number, step: number): Pt[][][] {
+  const out: Pt[][][] = [];
+  let now = C.Clipper.CleanPolygons(toPaths(rings), 0.02 * S);
+  while (out.length < 5000) {
+    const o = new C.ClipperOffset(4, 0.02 * S), next: Paths = [];
+    o.AddPaths(now, C.JoinType.jtRound, C.EndType.etClosedPolygon);
+    o.Execute(next, -(out.length ? step : first) * S);
+    // Without cleaning, every step adds points to the arcs of the one before.
+    now = C.Clipper.CleanPolygons(next, 0.02 * S).filter((p) => p.length > 2);
+    if (!now.length) break;
+    out.push(fromPaths(now).map((p) => [...p, p[0]]));
+  }
+  return out;
 }
 
 /** Parts of open lines that lie outside the given closed areas. */

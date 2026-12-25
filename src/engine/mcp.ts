@@ -12,6 +12,7 @@ import type { DesignObject, Layer, ShapeParams } from '../core/types';
 import { applyCommand, objectBox, selectionBox, type Command } from '../core/commands';
 import { rotateAbout, scaleAbout, translate, mul, parsePath, boxOfContours, IDENTITY } from '../core/geometry';
 import { allMaterials, findMaterial } from '../core/materials';
+import { DEFAULT_FILL, FILL_KINDS } from '../core/hatch';
 import { layerSettings } from '../core/plan';
 import { BOXES, findBox, PAPERS, type BoxKind } from '../core/boxes';
 import { MAT_KINDS, matSize } from '../core/machines';
@@ -24,6 +25,7 @@ const INSTRUCTIONS = `PlotStudio is a cutting studio for Silhouette plotters. Yo
 Units are millimetres. The origin is the top left corner of the material, y points down. x/y arguments always mean the top left corner of an object's bounding box.
 Typical flow: get_document -> set_job (material, sheet size) -> add_text / add_shape / import_file -> arrange -> render_preview (look at it!) -> check_job -> test_cut -> start_cut.
 Layers decide what happens: "cut", "perforate", "pen" (draw) or "print" (never cut). Use one layer per vinyl colour.
+Writing with a pen: add_text with one of the pen fonts from list_fonts on a layer with action "pen". Those letters are single strokes; other fonts are drawn as outlines, which edit_objects penFill can colour in. Pen and cut layers go in one job: drawing comes first, then the machine waits for the person to swap pen and blade.
 Heat transfer film (htv-*) must be mirrored: use set_job mirror=true, never mirror the design itself.
 Several projects can be open as tabs. All tools work on the one the person is looking at; use the projects tool to list, open or start one.
 start_cut and test_cut move a real blade. The person confirms them in the app; never retry after a refusal.`;
@@ -38,7 +40,7 @@ export function createMcpServer(engine: Engine): McpServer {
   const describe = (o: DesignObject) => {
     const b = objectBox(o);
     return {
-      id: o.id, type: o.type, name: o.name || undefined, layer: o.layerId, group: o.groupId,
+      id: o.id, type: o.type, name: o.name || undefined, layer: o.layerId, group: o.groupId, penFill: o.fill,
       box: b && { x: round(b.x), y: round(b.y), w: round(b.w), h: round(b.h) },
       ...(o.type === 'text' ? { text: o.text } : o.type === 'shape' ? { shape: o.shape } : {}),
     };
@@ -101,10 +103,10 @@ export function createMcpServer(engine: Engine): McpServer {
 
   tool('list_materials', 'All materials with their cut settings and hints.', {}, () => text(allMaterials(engine.config.custom).map((m) => ({ id: m.id, name: m.name.en, group: m.group, mirrored: m.mirrored, needsMat: m.needsMat, ...m.settings }))), RO);
 
-  tool('list_fonts', 'Installed fonts. Bundled ones work on every computer.', { query: z.string().optional() }, async ({ query }) => {
+  tool('list_fonts', 'Installed fonts. Bundled ones work on every computer. Pen fonts are single strokes for writing with a pen; use them on layers with action "pen".', { query: z.string().optional() }, async ({ query }) => {
     await engine.fonts.ready;
     const l = engine.fonts.list().filter((f) => !query || f.name.toLowerCase().includes(query.toLowerCase()));
-    return text({ total: l.length, bundled: l.filter((f) => f.bundled).map((f) => f.name), installed: l.filter((f) => !f.bundled).slice(0, 150).map((f) => f.name) });
+    return text({ total: l.length, bundled: l.filter((f) => f.bundled && !f.pen).map((f) => f.name), pen: l.filter((f) => f.pen).map((f) => f.name), installed: l.filter((f) => !f.bundled).slice(0, 150).map((f) => f.name) });
   }, RO);
 
   tool('set_job', 'Choose material, sheet size, mat, mirroring, weeding help and registration marks.', {
@@ -126,7 +128,7 @@ export function createMcpServer(engine: Engine): McpServer {
   });
 
   tool('add_text', 'Add editable text. Letters are welded by default so script fonts cut in one piece. bend curves the line (degrees, positive = arch).', {
-    text: z.string().min(1).max(2000), font: z.string().optional().describe('Default Pacifico'), size: z.number().positive().max(1000).optional().describe('Font size (em) in mm, default 25'),
+    text: z.string().min(1).max(2000), font: z.string().optional().describe('Default Pacifico. For writing with a pen use a pen font from list_fonts'), size: z.number().positive().max(1000).optional().describe('Font size (em) in mm, default 25'),
     letterSpacing: z.number().optional(), align: z.enum(['left', 'center', 'right']).optional(), bend: z.number().min(-350).max(350).optional(), weld: z.boolean().optional(), bridge: z.number().min(0).max(20).optional().describe('Width in mm of stencil bridges, so that the inside of a, e or o does not fall out when the letters are cut out of a sheet; 0 = none'),
     x: z.number().optional(), y: z.number().optional(), layer: z.string().optional(),
   }, async ({ x, y, layer, font, ...t }) => {
@@ -181,11 +183,16 @@ export function createMcpServer(engine: Engine): McpServer {
     return text({ ok: true, warnings: r.warnings, count: r.created.length, created: show(r.created) });
   });
 
-  tool('edit_objects', 'Move, resize, rotate, rename objects or put them on another layer. Position and size refer to the common bounding box of all given objects. Giving only width or height keeps the proportions.', {
+  tool('edit_objects', 'Move, resize, rotate, rename objects, put them on another layer or colour them in with the pen. Position and size refer to the common bounding box of all given objects. Giving only width or height keeps the proportions.', {
     ids, x: z.number().optional(), y: z.number().optional(), dx: z.number().optional(), dy: z.number().optional(), width: z.number().positive().optional(), height: z.number().positive().optional(), rotate: z.number().optional().describe('Degrees clockwise around the centre'), flip: z.enum(['horizontal', 'vertical']).optional(), layer: z.string().optional(), name: z.string().optional(),
+    penFill: z.object({
+      kind: z.enum(FILL_KINDS).optional().describe('lines = parallel, cross = crossed lines, rings = outlines inside each other'), gap: z.number().min(0.2).max(50).optional().describe(`Distance of the lines in mm, about the width of the pen, default ${DEFAULT_FILL.gap}`),
+      angle: z.number().min(-360).max(360).optional().describe(`Degrees, default ${DEFAULT_FILL.angle}`), outline: z.boolean().optional().describe('Also draw the edge, default true'),
+    }).nullable().optional().describe('Fill closed shapes with pen lines. Stays editable and only works on layers with action "pen"; null removes it'),
   }, (a) => {
     const l = expand(a.ids), b = selectionBox(engine.doc, l), cmds: Command[] = [];
     if (a.layer || a.name !== undefined) cmds.push({ type: 'update', ids: l, patch: { layerId: a.layer, name: a.name } });
+    if (a.penFill !== undefined) cmds.push({ type: 'fill', ids: l, fill: a.penFill && defined(a.penFill) });
     if (b) {
       let m = translate(0, 0);
       const cx = b.x + b.w / 2, cy = b.y + b.h / 2;

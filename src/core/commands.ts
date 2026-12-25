@@ -1,9 +1,10 @@
 import { regionInDesign } from './region';
-import type { Box, Contour, DesignObject, Doc, JobSetup, Layer, Matrix, Pt, ShapeParams, TextParams } from './types';
+import type { Box, Contour, DesignObject, Doc, JobSetup, Layer, Matrix, PenFill, Pt, ShapeParams, TextParams } from './types';
 import { boxOfPts, applyPt, boxOfContours, flatten, IDENTITY, insideRings, mul, rotateAbout, translate, unionBox } from './geometry';
 import { booleanOp, offsetContours, type BooleanOp } from './boolean';
-import { objectContours, shapeContours } from './shapes';
+import { objectContours, onlyLines, shapeContours } from './shapes';
 import { nest } from './nest';
+import { cleanFill, sheetAngle } from './hatch';
 
 export type Edge = 'left' | 'hcenter' | 'right' | 'top' | 'vcenter' | 'bottom' | 'center' | 'inside';
 export type NewObject = Partial<DesignObject> & { type: DesignObject['type'] };
@@ -13,6 +14,10 @@ export type Command =
   /** `layers`: where the objects came from, when they are pasted from another project */
   | { type: 'add'; objects: NewObject[]; layers?: Layer[] }
   | { type: 'update'; ids: string[]; patch: { name?: string; layerId?: string } }
+  /** Colour in with the pen; null = only the outline */
+  | { type: 'fill'; ids: string[]; fill: Partial<PenFill> | null }
+  /** Draw with the pen from now on. The layer turns into a pen layer, unless something else on it is still to be cut. */
+  | { type: 'draw'; ids: string[]; name?: string }
   | { type: 'transform'; ids: string[]; matrix: Matrix }
   | { type: 'text'; id: string; patch: Partial<TextParams> }
   | { type: 'shape'; id: string; shape: ShapeParams }
@@ -71,6 +76,8 @@ export function units(objs: DesignObject[]): DesignObject[][] {
   return [...g.values()];
 }
 
+/** The fill of an object whose turning moves into its outline */
+const flat = (o: DesignObject) => (o.fill ? { fill: { ...o.fill, angle: sheetAngle(o, o.fill.angle) } } : {});
 const finite = (m: Matrix) => { if (!Array.isArray(m) || m.length !== 6 || !m.every(Number.isFinite) || Math.abs(m[0] * m[3] - m[1] * m[2]) < 1e-9) throw new CommandError('Ungültige Transformation / invalid transform'); return m; };
 const clone = (o: DesignObject, groups: Map<string, string>): DesignObject => {
   let groupId = o.groupId;
@@ -101,7 +108,7 @@ export function applyCommand(doc: Doc, cmd: Command, ctx: CommandContext): Comma
       const group = (g?: string) => { if (!g || !cmd.layers) return g; if (!groups.has(g)) groups.set(g, newId('g')); return groups.get(g); };
       const add = cmd.objects.map((raw): DesignObject => {
         const known = from.get(raw.layerId ?? '') ?? raw.layerId, layerId = layers.some((l) => l.id === known) ? known! : (doc.layers.find((l) => l.action !== 'print' && l.visible) ?? doc.layers[0]).id;
-        const base = { id: newId('o'), name: raw.name ?? '', layerId, groupId: group(raw.groupId), matrix: finite(raw.matrix ?? IDENTITY), contours: raw.contours ?? [] };
+        const base = { id: newId('o'), name: raw.name ?? '', layerId, groupId: group(raw.groupId), matrix: finite(raw.matrix ?? IDENTITY), contours: raw.contours ?? [], ...(raw.fill ? { fill: cleanFill(raw.fill) } : {}) };
         created.push(base.id);
         if (raw.type === 'text') { const text = { ...DEFAULT_TEXT, ...raw.text }; return { ...base, type: 'text', text, contours: ctx.layoutText(text) }; }
         if (raw.type === 'shape') return { ...base, type: 'shape', shape: raw.shape!, contours: shapeContours(raw.shape!) };
@@ -120,6 +127,23 @@ export function applyCommand(doc: Doc, cmd: Command, ctx: CommandContext): Comma
       objects = objects.map((o) => (s.has(o.id) ? { ...o, ...patch } : o));
       return done();
     }
+    case 'fill': {
+      const s = new Set(pick(cmd.ids).filter((o) => o.type !== 'image').map((o) => o.id));
+      objects = objects.map((o) => { if (!s.has(o.id)) return o; const { fill, ...rest } = o; return cmd.fill ? { ...rest, fill: cleanFill({ ...fill, ...cmd.fill }) } as DesignObject : rest as DesignObject; });
+      return done();
+    }
+    case 'draw': {
+      const l = pick(cmd.ids).filter((o) => o.type !== 'image'), s = new Set<DesignObject>(l), from = new Set(l.map((o) => o.layerId));
+      let to = doc.layers.find((x) => x.action === 'pen' && x.visible && !x.locked), layers = doc.layers;
+      if (!to && !objects.some((o) => from.has(o.layerId) && !s.has(o))) layers = layers.map((x) => (from.has(x.id) ? { ...x, action: 'pen', settings: undefined } : x));
+      else {
+        // On top, because a card below would otherwise catch every click.
+        if (!to) { to = { id: newId('l'), name: cmd.name ?? 'Stift', color: LAYER_COLORS.find((c) => !layers.some((x) => x.color === c)) ?? LAYER_COLORS[1], action: 'pen', visible: true, locked: false }; layers = [to, ...layers]; }
+        const { id } = to;
+        objects = objects.map((o) => (s.has(o) ? { ...o, layerId: id } : o));
+      }
+      return done({ layers });
+    }
     case 'transform': {
       const m = finite(cmd.matrix);
       moveMany(new Map(pick(cmd.ids).map((o) => [o.id, m])));
@@ -136,8 +160,8 @@ export function applyCommand(doc: Doc, cmd: Command, ctx: CommandContext): Comma
         if (t.type !== 'shape') throw new CommandError('Keine Form / not a shape');
         next = { ...t, shape: cmd.shape, contours: shapeContours(cmd.shape) };
       } else {
-        const { id, name, layerId, groupId, matrix } = t;
-        next = { id, name, layerId, groupId, matrix, type: 'path', contours: cmd.contours };
+        const { id, name, layerId, groupId, matrix, fill } = t;
+        next = { id, name, layerId, groupId, matrix, ...(fill ? { fill } : {}), type: 'path', contours: cmd.contours };
       }
       objects = objects.map((o) => (o === t ? next : o));
       return done();
@@ -163,11 +187,12 @@ export function applyCommand(doc: Doc, cmd: Command, ctx: CommandContext): Comma
       const l = pick(cmd.ids).filter((o) => o.type !== 'image');
       const [first, ...rest] = l;
       if (!first || (!rest.length && cmd.op !== 'union')) throw new CommandError('Mindestens 2 Objekte nötig / needs at least 2 objects');
+      if (cmd.op !== 'union' && l.some(onlyLines)) throw new CommandError('Einzelne Linien haben keine Fläche. Dafür braucht es geschlossene Formen. / single lines have no area, this needs closed shapes');
       // Open lines have no area; they stay as they are instead of vanishing.
       const open = (cmd.op === 'union' ? l : [first]).flatMap((o) => objectContours(o).filter((c) => !c.closed));
       const contours = [...booleanOp(cmd.op, objectContours(first), rest.map(objectContours)), ...open];
       if (!contours.length) throw new CommandError('Das Ergebnis wäre leer / the result would be empty');
-      const s = new Set(l.map((o) => o.id)), o: DesignObject = { type: 'path', id: newId('o'), name: first.name, layerId: first.layerId, matrix: IDENTITY, contours };
+      const s = new Set(l.map((o) => o.id)), o: DesignObject = { type: 'path', id: newId('o'), name: first.name, layerId: first.layerId, matrix: IDENTITY, contours, ...flat(first) };
       created.push(o.id);
       objects = objects.flatMap((x) => (x === first ? [o] : s.has(x.id) ? [] : [x]));
       return done();
@@ -190,7 +215,7 @@ export function applyCommand(doc: Doc, cmd: Command, ctx: CommandContext): Comma
         if (!l.includes(o) || o.type === 'image' || o.contours.length < 2) return [o];
         const parts = islands(objectContours(o));
         if (parts.length < 2) return [o];
-        return parts.map((contours, i) => { const id = newId('o'); created.push(id); return { type: 'path', id, name: `${o.name || 'Teil'} ${i + 1}`, layerId: o.layerId, matrix: IDENTITY, contours }; });
+        return parts.map((contours, i) => { const id = newId('o'); created.push(id); return { type: 'path', id, name: `${o.name || 'Teil'} ${i + 1}`, layerId: o.layerId, matrix: IDENTITY, contours, ...flat(o) }; });
       });
       if (!created.length) throw new CommandError('Besteht nur aus einem Teil / consists of a single part');
       return done();
@@ -259,8 +284,9 @@ export function applyCommand(doc: Doc, cmd: Command, ctx: CommandContext): Comma
       return done({ layers: [...doc.layers, layer] });
     }
     case 'layer.update': {
+      // The force of a blade is far too much for a pen and the other way round.
       if (!doc.layers.some((l) => l.id === cmd.id)) throw new CommandError('Ebene nicht gefunden / layer not found');
-      return done({ layers: doc.layers.map((l) => (l.id === cmd.id ? { ...l, ...cmd.patch, id: l.id } : l)) });
+      return done({ layers: doc.layers.map((l) => (l.id === cmd.id ? { ...l, ...(cmd.patch.action && (cmd.patch.action === 'pen') !== (l.action === 'pen') ? { settings: undefined } : {}), ...cmd.patch, id: l.id } : l)) });
     }
     case 'layer.delete': {
       if (!doc.layers.some((l) => l.id === cmd.id)) throw new CommandError('Ebene nicht gefunden / layer not found');

@@ -37,6 +37,17 @@ export interface Layer {
   settings?: Partial<CutSettings>;
 }
 
+/** Lines with which the pen colours in a closed shape. Only used where the object is drawn. */
+export interface PenFill {
+  kind: 'lines' | 'cross' | 'rings';
+  /** Distance of the lines in mm */
+  gap: number;
+  /** Degrees, relative to the object */
+  angle: number;
+  /** Also draw the edge of the shape */
+  outline: boolean;
+}
+
 export interface TextParams {
   text: string;
   font: string;
@@ -69,6 +80,7 @@ export interface BaseObject {
   matrix: Matrix;
   /** Outline in local coordinates. Regenerated from params for text and shapes. */
   contours: Contour[];
+  fill?: PenFill;
 }
 export type DesignObject =
   | (BaseObject & { type: 'path' })
