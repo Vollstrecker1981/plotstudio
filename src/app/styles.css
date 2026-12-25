@@ -85,6 +85,7 @@ kbd { margin-left: auto; font: inherit; font-size: 12px; color: var(--muted); pa
 .version { user-select: text; text-align: center; }
 .version a { color: inherit; text-underline-offset: 3px; }
 .version .link { font: inherit; color: inherit; min-height: 0; }
+.phone { display: grid; grid-template-columns: 200px 1fr; gap: 22px; align-items: start; } .phone > div { display: grid; gap: 10px; justify-items: start; } .phone details { width: 100%; }
 pre.facts { height: auto; max-height: 40vh; }
 p:has(+ .licenses) a { color: inherit; text-underline-offset: 3px; }
 .licenses { margin: 0; padding: 12px; height: 44vh; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; font-size: 12px; line-height: 1.5; background: var(--field, var(--panel)); border-radius: 8px; }

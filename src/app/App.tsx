@@ -3,6 +3,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type DragEvent }
 import { ChevronDown, Circle, FilePlus2, FolderOpen, Heart, Hexagon, ImageDown, Maximize, Minus, MousePointer2, PenTool, Printer, QrCode, Redo2, Save, Settings, Shapes, Spline, Square, Star, Package, Tags, Type, Undo2, FileCode2 } from 'lucide-react';
 import { buildPlan } from '../core/plan';
 import { BoxDialog } from './Box';
+import { PhoneDialog } from './Phone';
 import { findPlotter } from '../core/machines';
 import { preflight, type Issue } from '../core/preflight';
 import { translate } from '../core/geometry';
@@ -105,6 +106,7 @@ export function App() {
       {u.dialog === 'labels' && <LabelsDialog />}
       {u.dialog === 'box' && <BoxDialog />}
       {u.dialog && typeof u.dialog === 'object' && 'fill' in u.dialog && <FillDialog project={u.dialog.fill} />}
+      {u.dialog === 'phone' && <PhoneDialog />}
       {u.dialog && typeof u.dialog === 'object' && 'photo' in u.dialog && <PhotoDialog file={u.dialog.photo} />}
       {u.dialog && typeof u.dialog === 'object' && 'file' in u.dialog && <ImportDialog file={u.dialog.file} />}
       {s.request && <RequestDialog key={s.request.id} request={s.request} />}

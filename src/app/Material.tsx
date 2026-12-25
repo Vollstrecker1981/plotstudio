@@ -1,4 +1,4 @@
-import { Camera, Check, Crop, RotateCcw } from 'lucide-react';
+import { Camera, Check, Smartphone, Crop, RotateCcw } from 'lucide-react';
 import { boxOfPts } from '../core/geometry';
 import { matSize } from '../core/machines';
 import type { Box, Layer, Scrap as Piece } from '../core/types';
@@ -26,6 +26,7 @@ export function Scrap() {
       onChange={(on) => { void setScrap(on ? { x: 0, y: 0, w: Math.min(150, job.media.w), h: 100 } : null); ui.set({ placing: on ? 'scrap' : null }); }} />
     {s && <div className="sub scrap">
       {job.mat !== 'none' && <button type="button" onClick={pick}><Camera />{photo ? t('Neues Foto der Matte', 'New photo of the mat') : t('Aus Foto erkennen', 'Find it in a photo')}</button>}
+      {job.mat !== 'none' && <button type="button" onClick={() => ui.set({ dialog: 'phone' })}><Smartphone />{t('Mit dem Handy fotografieren', 'Take the photo with your phone')}</button>}
       {photo && <>
         <p className="note">{photo.pieces.length ? t('Erkannte Stücke, wähle eines:', 'Pieces found, choose one:') : t('Kein Stück sicher erkannt. Zieh es auf dem Foto selbst auf.', 'No piece found for sure. Draw it on the photo yourself.')}</p>
         <div className="chips">{photo.pieces.map((p, i) => { const b = (p.shape && boxOfPts(p.shape)) || p; return <button type="button" key={i} className={p.x === s.x && p.y === s.y && p.w === s.w && p.h === s.h ? 'on' : ''} onClick={() => { ui.set({ placing: null }); void setScrap(p); }}>{i + 1}: {(b.w / 10).toFixed(1).replace('.', t(',', '.'))} × {(b.h / 10).toFixed(1).replace('.', t(',', '.'))} cm</button>; })}</div>

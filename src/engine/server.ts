@@ -1,3 +1,4 @@
+import { PhoneDoor } from './phone';
 import { randomUUID } from 'node:crypto';
 import { createReadStream, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
@@ -89,6 +90,7 @@ export async function startServer(engine: Engine, wanted = DEFAULT_PORT): Promis
     return t.handleRequest(req, res, body);
   }
 
+  const phone = new PhoneDoor();
   const wss = new WebSocketServer({ noServer: true, maxPayload: 100e6 });
   http.on('upgrade', (req, sock, head) => {
     if (!isLocal(req) || req.url !== '/ws') { sock.destroy(); return; }
@@ -105,7 +107,7 @@ export async function startServer(engine: Engine, wanted = DEFAULT_PORT): Promis
   wss.on('connection', (ws: WebSocket) => {
     engine.viewers = wss.clients.size;
     ws.on('error', () => {});
-    ws.on('close', () => { engine.viewers = wss.clients.size; });
+    ws.on('close', () => { engine.viewers = wss.clients.size; if (!wss.clients.size) phone.close(); });
     ws.on('message', async (raw) => {
       let m: Rpc;
       try { m = JSON.parse(String(raw)) as Rpc; } catch { return; }
@@ -137,6 +139,9 @@ export async function startServer(engine: Engine, wanted = DEFAULT_PORT): Promis
       case 'import': { const { name, data, options } = p as { name: string; data: string; options?: ImportOptions }; return engine.importFile(name, Buffer.from(data, 'base64'), options); }
       case 'export': return (p as { format: string }).format === 'gpgl' ? engine.gpgl() : exportSvg(engine.doc);
       case 'cut': { const { kind, at, layer, ids } = p as { kind: CutRequest['kind']; at?: [number, number]; layer?: string; ids?: string[] }; return engine.cut(kind, at, layer, ids); }
+      case 'phone.open': return phone.open((p as { lang: 'de' | 'en' }).lang);
+      case 'phone.wait': return phone.wait();
+      case 'phone.close': return phone.close();
       case 'report': return engine.report();
       case 'bluetooth.list': return listBluetooth();
       case 'colours.reset': return engine.resetColours();
@@ -164,6 +169,7 @@ export async function startServer(engine: Engine, wanted = DEFAULT_PORT): Promis
     async close() {
       engine.off('doc', onDoc); engine.off('machine', onMachine);
       rmSync(RUNTIME, { force: true });
+      phone.close();
       for (const c of wss.clients) c.terminate();
       for (const s of sessions.values()) await s.close().catch(() => {});
       await engine.close();

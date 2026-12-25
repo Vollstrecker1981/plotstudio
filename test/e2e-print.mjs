@@ -39,6 +39,21 @@ try {
   await page.getByText('Reststück verwenden').click();
   // Grid from 200/100 to 1000/900 px: 2.625 px per mm; pieces at 30/40 (100 x 80 mm) and 180/160 (70 x 90 mm)
   const photo = await paint('matte.png', 1200, 1000, `g.fillStyle='#555';g.fillRect(0,0,1200,1000);g.fillStyle='#8fc4bb';g.fillRect(160,60,880,880);g.strokeStyle='#fff';for(let i=0;i<=30;i++){const p=i*26.25;g.beginPath();g.moveTo(200+p,100);g.lineTo(200+p,900);g.moveTo(200,100+p);g.lineTo(1000,100+p);g.stroke();}g.fillStyle='#c22338';g.fillRect(278.7,205,262.5,210);g.fillStyle='#20304f';g.fillRect(672.4,520,183.7,236);`);
+  // The same photo once by phone: the code leads to a small page, the picture appears on the computer.
+  await page.evaluate(() => { const s = WebSocket.prototype.send; WebSocket.prototype.send = function (d) { if (!this.seen) { this.seen = true; this.addEventListener('message', (e) => { const m = JSON.parse(e.data); if (m.result?.urls) window.phoneUrl = m.result.urls[0]; }); } return s.call(this, d); }; });
+  await btn('Mit dem Handy fotografieren').click();
+  await page.locator('.phone svg path').waitFor();
+  await page.getByText('Die Seite öffnet sich nicht?').click();
+  await shot('19-handy-code');
+  const phone = await browser.newPage({ viewport: { width: 390, height: 800 }, isMobile: true, hasTouch: true });
+  await phone.goto(await page.evaluate(() => window.phoneUrl));
+  if (shots) await phone.screenshot({ path: join(shots, '19-handy.png') });
+  await phone.locator('input[type=file]').setInputFiles(photo);
+  await phone.getByText('Angekommen').waitFor();
+  await phone.close();
+  await page.locator('.corners > svg circle').first().waitFor();
+  await page.keyboard.press('Escape');
+  await page.locator('.corners').waitFor({ state: 'detached' });
   await choose(() => btn('Aus Foto erkennen').click(), photo);
   const svg = page.locator('.corners > svg');
   await svg.locator('circle').first().waitFor();
