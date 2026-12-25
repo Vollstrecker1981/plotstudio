@@ -7,6 +7,7 @@ import { findPlotter } from '../core/machines';
 import { preflight, type Issue } from '../core/preflight';
 import { translate } from '../core/geometry';
 import { act, app, call, ctrl, dispatch, download, importFile, lang, t, toast, toasts } from './api';
+import { checkForUpdate } from './updates';
 import { closeTab, copy, newProject, paste, removeSelected, resetFor, run, saveProject, select, selectAll, showTab, ui, nextColour, type Tool } from './ui';
 import { ContextMenu } from './ContextMenu';
 import { Home } from './Home';
@@ -53,6 +54,8 @@ export function App() {
   const issues = useMemo(() => (!runDoc || u.mode !== 'cut' ? [] : parts && !parts.length ? [PICK] : preflight(runDoc, s.config?.custom, s.machine.tool, s.config?.offset, s.config?.printer, findPlotter(s.config?.plotter))), [runDoc, parts, s.config, s.machine.tool, u.mode]);
   useShortcuts();
   useEffect(() => { document.documentElement.lang = lang(); document.documentElement.dataset.theme = s.config?.theme ?? ''; }, [s.config]);
+  const updates = s.config?.updates;
+  useEffect(() => { if (!updates) return; void checkForUpdate(); const timer = setInterval(() => void checkForUpdate(), 36e5); return () => clearInterval(timer); }, [updates]);
   const speaks = s.config && s.online ? lang() : null;
   useEffect(() => { if (speaks) void act('lang', { lang: speaks }); }, [speaks]);
   // Objects can vanish through undo or through an assistant; the selection must follow.

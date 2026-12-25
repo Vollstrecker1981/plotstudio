@@ -36,6 +36,8 @@ export interface Config {
   theme: 'light' | 'dark' | null;
   /** Unit printed at the top and left of the person's mat */
   matUnit: 'in' | 'cm';
+  /** Ask GitHub once a day whether there is a newer version */
+  updates: boolean;
   /** Position correction in mm, found with the measuring cross */
   offset: { x: number; y: number };
   /** Where the search for registration marks starts, relative to the usual spot */
@@ -51,7 +53,7 @@ export const MAX_OFFSET = 20;
 export interface CutRequest { id: string; kind: 'cut' | TestKind; by: string; at?: Pt; layer?: string; ids?: string[] }
 export interface ImportOptions { layerMode?: 'single' | 'colors'; trace?: Omit<TraceOptions, 'width'>; asImage?: boolean; width?: number; /** With asImage: cut line around the picture at this distance in mm */ border?: number }
 
-const DEFAULTS: Config = { custom: [], simulator: false, aiCut: 'ask', lang: null, theme: null, matUnit: 'in', offset: { x: 0, y: 0 }, search: { x: 0, y: 0 }, printer: null, bluetooth: null, plotter: null };
+const DEFAULTS: Config = { custom: [], simulator: false, aiCut: 'ask', lang: null, theme: null, matUnit: 'in', updates: true, offset: { x: 0, y: 0 }, search: { x: 0, y: 0 }, printer: null, bluetooth: null, plotter: null };
 const writeJson = (dir: string, name: string, data: unknown) => writeText(dir, name, JSON.stringify(data));
 
 const MAX_SHEETS = 12;

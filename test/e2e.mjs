@@ -15,6 +15,7 @@ for (let i = 0; i < 100; i++) { try { await fetch(`${url}/health`); break; } cat
 const browser = await chromium.launch();
 try {
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, locale: 'de-DE', deviceScaleFactor: shots ? 2 : 1 });
+  await page.route('https://api.github.com/**', (r) => r.fulfill({ json: { tag_name: 'v99.0.0', assets: [{ name: 'PlotStudio.AppImage' }] } }));
   page.setDefaultTimeout(6000);
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
@@ -255,6 +256,10 @@ try {
   await item('Text bearbeiten').click();
   assert.equal(await page.evaluate(() => document.activeElement?.tagName), 'TEXTAREA');
   await btn('Startseite').click();
+  assert.match(await page.locator('.update a').getAttribute('href'), /\/plotstudio\/releases\/tag\/v99\.0\.0$/);
+  await shot('update');
+  await btn('Hinweis schließen').click();
+  assert.equal(await page.locator('.update').count(), 0);
   await btn('Aufkleber öffnen').waitFor();
   await page.waitForFunction(() => [...document.querySelectorAll('.project img')].every((i) => i.complete && i.naturalWidth > 0));
   await shot('20-startseite');
@@ -288,6 +293,10 @@ try {
   await btn('Zurück').click();
   await page.getByRole('tab', { name: 'Darstellung' }).click();
   await page.getByLabel('Farbschema').selectOption('dark');
+  await page.locator('.version', { hasText: '99.0.0 ist da' }).waitFor();
+  await page.getByRole('switch', { name: /Neue Versionen melden/ }).click();
+  await page.locator('.version', { hasText: '99.0.0' }).waitFor({ state: 'detached' });
+  await shot('look');
   await btn('Fertig').click();
   await page.waitForTimeout(300);
   await shot('9-dunkel');

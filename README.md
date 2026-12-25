@@ -47,6 +47,8 @@ echo 'SUBSYSTEM=="usb", ATTR{idVendor}=="0b4d|3844", TAG+="uaccess", MODE="0660"
 
 **`.deb`:** install and start it, USB access is already set up.
 
+PlotStudio asks GitHub once a day whether there is a newer version and shows a hint on the start page. It installs nothing by itself, and you can switch this off under Settings, Appearance.
+
 ### From source
 
 You need Node.js 20 or newer.

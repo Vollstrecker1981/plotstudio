@@ -1,6 +1,7 @@
 import { classicAddress, type BluetoothDevice } from '../core/bluetooth';
 import { offsetContours } from '../core/boolean';
 import { VERSION } from '../version';
+import { releasePage, useUpdate } from './updates';
 import { useEffect, useMemo, useState } from 'react';
 import { trace, type TraceOptions, type Raster } from '../core/trace';
 import { contoursToPath } from '../core/geometry';
@@ -77,7 +78,7 @@ export function SettingsDialog({ start }: { start: SettingsTab }) {
   const [tab, setTab] = useState(start);
   const [cutters, setCutters] = useState<PairedCutter[] | null>(null);
   const [licenses, setLicenses] = useState(false);
-  const { config, machine } = app.use();
+  const { config, machine } = app.use(), update = useUpdate();
   if (!config) return null;
   const set = (p: Partial<Config>) => void act('config', { simulator: config.simulator, aiCut: config.aiCut, lang: config.lang, theme: config.theme, ...p });
   const copy = (x: string) => void navigator.clipboard.writeText(x).then(() => toast(t('Kopiert', 'Copied')));
@@ -109,8 +110,9 @@ export function SettingsDialog({ start }: { start: SettingsTab }) {
       <label className="field"><span>{t('Sprache', 'Language')}</span><select value={config.lang ?? ''} onChange={(e) => set({ lang: (e.target.value || null) as Config['lang'] })}><option value="">{t('Wie das System', 'System')}</option><option value="de">Deutsch</option><option value="en">English</option></select></label>
       <label className="field"><span>{t('Farbschema', 'Theme')}</span><select value={config.theme ?? ''} onChange={(e) => set({ theme: (e.target.value || null) as Config['theme'] })}><option value="">{t('Wie das System', 'System')}</option><option value="light">{t('Hell', 'Light')}</option><option value="dark">{t('Dunkel', 'Dark')}</option></select></label>
       <label className="field"><span>{t('Zahlen auf deiner Matte', 'Numbers on your mat')}</span><select value={config.matUnit} onChange={(e) => set({ matUnit: e.target.value as Config['matUnit'] })}><option value="in">{t('Zoll', 'Inches')}</option><option value="cm">{t('Zentimeter', 'Centimetres')}</option></select></label>
+      <Toggle label={t('Neue Versionen melden', 'Tell me about new versions')} hint={t('Fragt einmal am Tag bei GitHub nach. Installiert wird nichts.', 'Asks GitHub once a day. Nothing is installed.')} checked={config.updates} onChange={(updates) => void act('config', { updates })} />
       </>}
-      <p className="note version">PlotStudio {VERSION} · <a href="https://buymeacoffee.com/plotstudio" target="_blank" rel="noreferrer">{t('Einen Kaffee ausgeben', 'Buy me a coffee')}</a> · <button type="button" className="link" onClick={() => setLicenses(true)}>{t('Lizenzen', 'Licences')}</button></p>
+      <p className="note version">PlotStudio {VERSION} · {update && <><a href={releasePage(update.version)} target="_blank" rel="noreferrer">{t(`${update.version} ist da`, `${update.version} is out`)}</a> · </>}<a href="https://buymeacoffee.com/plotstudio" target="_blank" rel="noreferrer">{t('Einen Kaffee ausgeben', 'Buy me a coffee')}</a> · <button type="button" className="link" onClick={() => setLicenses(true)}>{t('Lizenzen', 'Licences')}</button></p>
     </Dialog>
   );
 }

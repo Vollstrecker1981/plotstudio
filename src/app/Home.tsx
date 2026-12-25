@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type MouseEvent } from 'react';
-import { CopyPlus, Ellipsis, FilePlus2, FolderOpen, Pencil, Save, Search, Tags, Trash2 } from 'lucide-react';
+import { CopyPlus, Ellipsis, FilePlus2, FolderOpen, Pencil, Save, Search, Tags, Trash2, X } from 'lucide-react';
 import type { Doc } from '../core/types';
 import type { ProjectInfo } from '../engine/library';
 import { boxPieces, piecePaths, type BoxSpec } from '../core/boxes';
@@ -9,6 +9,7 @@ import { Motif } from './Labels';
 import { act, app, lang, t } from './api';
 import { newProject, saveProject, ui } from './ui';
 import { Dialog, Popup, Rename } from './controls';
+import { hideUpdate, releasePage, useUpdate } from './updates';
 
 const day = (ms: number) => {
   const at = new Date(ms), now = new Date(), days = Math.round((new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime() - new Date(at.getFullYear(), at.getMonth(), at.getDate()).getTime()) / 864e5);
@@ -38,7 +39,7 @@ function Makers() {
 }
 
 export function Home({ onOpen }: { onOpen: () => void }) {
-  const { tabs, revision } = app.use();
+  const { tabs, revision } = app.use(), update = useUpdate();
   const [list, setList] = useState<ProjectInfo[] | null>(null), [find, setFind] = useState('');
   const [menu, setMenu] = useState<{ x: number; y: number; p: ProjectInfo } | null>(null), [naming, setNaming] = useState<string | null>(null), [gone, setGone] = useState<ProjectInfo | null>(null);
   const load = async () => { const l = await act<ProjectInfo[]>('projects'); if (l) setList(l); };
@@ -55,6 +56,7 @@ export function Home({ onOpen }: { onOpen: () => void }) {
           <button type="button" onClick={onOpen}><FolderOpen />{t('Datei öffnen', 'Open file')}</button>
         </div>
         <Makers />
+        {update && !update.hidden && <p className="update" role="status">{t(`PlotStudio ${update.version} ist da.`, `PlotStudio ${update.version} is out.`)} <a href={releasePage(update.version)} target="_blank" rel="noreferrer">{t('Ansehen und herunterladen', 'View and download')}</a><button type="button" className="icon-btn" aria-label={t('Hinweis schließen', 'Close hint')} onClick={hideUpdate}><X /></button></p>}
         {list && list.length > 0 && <>
           <header><h2>{t('Deine Projekte', 'Your projects')}</h2>{list.length > 8 && <label className="find"><Search /><input type="search" aria-label={t('Projekt suchen', 'Search projects')} placeholder={t('Suchen', 'Search')} value={find} onChange={(e) => setFind(e.target.value)} /></label>}</header>
           {!shown.length && <p className="note">{t(`Kein Projekt heißt so ähnlich wie „${find.trim()}“.`, `No project is called anything like “${find.trim()}”.`)}</p>}

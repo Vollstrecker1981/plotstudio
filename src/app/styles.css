@@ -185,6 +185,7 @@ dialog.wide { width: min(1040px, calc(100vw - 40px)); max-width: none; } dialog.
 
 /* Helpers on the start page: their results lie on the cutting mat */
 .home .home-start { margin-bottom: 28px; }
+.update { display: flex; align-items: center; gap: 8px; width: fit-content; margin: -20px 0 36px; padding: 4px 4px 4px 14px; background: var(--panel); border-radius: 10px; } .update a { color: inherit; font-weight: 600; text-underline-offset: 3px; }
 .makers { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 18px; max-width: 780px; margin-bottom: 48px; }
 .makers > button, .makers > button:not(.on):hover:not(:disabled) { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: start; gap: 1px; padding: 0; background: none; text-align: left; font-weight: 400; border-radius: 12px; }
 .makers b { font-size: 16px; font-weight: 650; margin-top: 10px; } .makers small { font-size: 13.5px; color: var(--muted); }

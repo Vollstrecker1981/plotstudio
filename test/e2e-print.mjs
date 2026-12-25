@@ -14,6 +14,7 @@ for (let i = 0; i < 100; i++) { try { await fetch(`${url}/health`); break; } cat
 const browser = await chromium.launch();
 try {
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, locale: 'de-DE', deviceScaleFactor: shots ? 2 : 1 });
+  await page.route('https://api.github.com/**', (r) => r.fulfill({ json: {} }));
   page.setDefaultTimeout(6000);
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));

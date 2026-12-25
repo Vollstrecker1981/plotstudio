@@ -61,6 +61,7 @@ Ein kleiner Dienst auf dem eigenen Rechner besitzt das Dokument und die Maschine
 - [x] Verbindungswarnungen, die keine Schalter verdecken (0.4)
 - [x] 94 Motive nach Themen, auch für Gläser und Töpfe, mit Menge je Schild, jedes in Farbe und Schwarz-Weiß (0.5)
 - [x] Schachteln nach Maß, sechzehn Arten (0.6, 0.7)
+- [x] Hinweis auf neue Versionen, abschaltbar
 - [ ] Schachteln an echtem Karton falten und kleben
 - [ ] Einzelne Innenlinien eines Motivs vom Schnitt ausnehmen
 
