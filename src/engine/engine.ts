@@ -280,7 +280,7 @@ export class Engine extends EventEmitter {
   }
   private fresh(name?: string): Doc { const d = emptyDoc(name), mat = this.plotter.mats[0]; return { ...d, layers: [{ ...d.layers[0], name: this.word(d.layers[0].name) }], job: { ...d.job, mat, media: matSize(mat) } }; }
   /** Same material and sheet as before, everything else fresh */
-  private blankDoc = (name = UNTITLED[this.lang]): Doc => ({ ...this.fresh(name), job: { ...this.doc.job, overrides: undefined, scrap: null, separate: false, colorMarks: false } });
+  private blankDoc = (name = UNTITLED[this.lang]): Doc => ({ ...this.fresh(name), job: { ...this.doc.job, overrides: undefined, scrap: null, separate: false, colorMarks: false, regmarks: false } });
   newDoc(name?: string) { this.activate(tabOf(this.blankDoc(name))); }
   /** Opens one project per sheet with a label for every name, either from the motifs or from a project of the person. */
   createLabels(q: { items?: LabelItem[]; size?: number; project?: string; textId?: string; names?: string[]; title: string; colour?: boolean }) {

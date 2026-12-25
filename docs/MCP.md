@@ -25,14 +25,14 @@ Aus dem Quellcode: `"command": "node", "args": ["/pfad/zu/plotstudio/dist/engine
 | Werkzeug | Zweck |
 |---|---|
 | `get_document`, `render_preview` | Entwurf lesen und als Bild ansehen (auch mit echtem Messerweg) |
-| `list_fonts`, `list_materials` | Schriften und Materialien |
+| `list_fonts`, `list_materials` | Schriften und Materialien. Schriften für den Stift stehen unter `pen` und gehören mit `add_text` auf eine Ebene mit der Aktion `pen` |
 | `add_qr` | QR-Code für Text, Link oder WLAN |
 | `set_job` | Material, Blattgröße, Matte, Spiegeln, Entgittern, Passermarken, Farbe für Farbe (`separate`) mit Passkreuzen (`colorMarks`), Reststück (`scrap`). `remember` merkt sich Kraft und Tempo für dieses Material |
 | `add_text`, `add_shape`, `add_path`, `import_file` | Inhalte anlegen oder importieren |
 | `create_labels` | Etiketten und Schilder aus fertigen Motiven oder aus einem eigenen Projekt, als neuer Druckbogen |
 | `create_box` | Schachtel zum Falten und Kleben nach Innenmaßen, auf Wunsch mit Muster und Namen bedruckt (`print`), ein neues Projekt je Bogen |
 | `split_design` | Großes Motiv auf mehrere Bögen teilen, je Bogen ein neues Projekt |
-| `edit_objects`, `edit_text`, `delete_objects` | Ändern und löschen |
+| `edit_objects`, `edit_text`, `delete_objects` | Ändern und löschen. `penFill` malt eine Fläche mit dem Stift aus |
 | `combine`, `offset_outline`, `arrange` | Verschmelzen, Konturen, Ausrichten, Raster, Platz sparen |
 | `set_layer` | Ebenen und ihre Aktion |
 | `check_job` | Prüfung samt Reparaturen und Zeitschätzung |

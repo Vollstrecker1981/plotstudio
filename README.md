@@ -17,12 +17,12 @@
 | **Labels and signs** | Type a list, pick your motifs and get a sheet to print and cut, in colour or for black and white printers. 94 motifs, from a plain tag with a hole to labels for jars, bottles, herb pots and garden beds, each in any number. Or fill a project of your own from a list |
 | **Boxes** | Sixteen kinds to fold: tuck box, box with lid, gable box, handbag box without glue, pillow box, exploding box, polygon box, drawer box, round box, little house, pyramid, basket, card wallet, bow box, heart box and gift bag. Type the size, add a window, and the parts lie on your sheet with cut and fold lines. Print a pattern and a name on them if you like |
 | **Stencils** | Bridges hold the inside of a, e and o in place, with one switch |
-| **Import** | SVG, DXF, PDF, PNG and JPG. Pictures are traced as a shape, as an outer edge or with one layer per vinyl colour |
+| **Import** | SVG, DXF, PDF, PNG and JPG. A PDF keeps its true size, and with several pages you choose one. Pictures are traced as a shape, as an outer edge or with one layer per vinyl colour |
 | **Several colours** | Cut colour by colour, with matching alignment crosses on every vinyl for layering them exactly |
 | **Saving material** | Draw your leftover piece on the mat, or photograph the mat with your phone: scan a QR code and the picture lands in PlotStudio, which finds the pieces, crooked ones too. Plus grids, filling a sheet and nesting by true shape |
 | **Cutting** | 18 materials with starting values, good settings can be kept, your own materials, weeding box and helper cuts, perforation, multiple passes, registration marks for print and cut |
 | **Large designs** | Wall decals and lettering wider than your mat are split over several sheets, with seams in the gaps where possible |
-| **Writing and drawing** | With a pen in the cutter: fonts made of a single line for cards and envelopes, shapes filled with strokes |
+| **Writing and drawing** | With a pen in the cutter: seven fonts made of a single line for cards and envelopes, shapes coloured in with lines, crossed lines or rings. Drawing and cutting go in one job |
 | **Printed stickers** | Load a picture, PlotStudio draws the cut line around it, prints registration marks and cuts along them. If your printer shrinks the page, measure it once and every cut fits. Sublimation mirrors print and cut together |
 | **QR codes** | For links or your Wi-Fi, ready to cut |
 | **Touching up** | Cut single parts again, calibrate the position on the mat and your printer once |
