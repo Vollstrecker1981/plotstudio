@@ -3,7 +3,7 @@ import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename } from 'node:path';
 
 const read = (f) => readFileSync(f, 'utf8').replace(/\r/g, '').trim(), own = 'packaging/licenses';
-const BUNDLED = ['react', 'react-dom', 'scheduler', 'lucide-react', '@fontsource-variable/hanken-grotesk'];
+const BUNDLED = ['react', 'react-dom', 'scheduler', 'lucide-react', 'pdfjs-dist', '@fontsource-variable/hanken-grotesk'];
 /** Packages that name their license but do not carry the text */
 const TEXT = { 'clipper-lib': `${own}/clipper-lib.txt`, 'qrcode-generator': `${own}/qrcode-generator.txt` };
 const PARENT = [[/^@node-usb\//, 'node_modules/usb'], [/^@resvg\//, 'node_modules/@resvg/resvg-js']];
@@ -16,6 +16,12 @@ for (const [dir, p] of Object.entries(JSON.parse(read('package-lock.json')).pack
   if (!dir || (p.dev && !BUNDLED.includes(dir.slice(13))) || !existsSync(dir)) continue;
   const parent = PARENT.find(([r]) => r.test(name))?.[1], file = TEXT[name] ?? inside(dir) ?? (parent && inside(parent));
   if (file) add(`${name} ${p.version} (${p.license})`, read(file)); else missing.push(name);
+}
+// Fonts, colour tables and decoders that come along with pdf.js
+for (const dir of ['cmaps', 'standard_fonts', 'iccs', 'wasm']) {
+  const files = readdirSync(`dist/pdf/${dir}`).filter((f) => /^licen[cs]e/i.test(f));
+  if (!files.length) missing.push(`pdfjs-dist/${dir}`);
+  for (const f of files) add(`pdfjs-dist/${dir}${f.slice(7).toLowerCase().replaceAll('_', ' ')}`, read(`dist/pdf/${dir}/${f}`));
 }
 if (missing.length) throw new Error(`No license text for ${missing.join(', ')}. Add it to packaging/licenses.`);
 for (const f of readdirSync('assets/fonts').filter((x) => x.endsWith('-LICENSE.txt'))) add(`${basename(f, '-LICENSE.txt')} (font)`, read(`assets/fonts/${f}`));

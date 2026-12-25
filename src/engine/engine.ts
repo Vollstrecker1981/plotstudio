@@ -19,6 +19,7 @@ import { preflight } from '../core/preflight';
 import type { Material } from '../core/materials';
 import { importSvg, type ImportResult } from '../core/svg-import';
 import { importDxf } from '../core/dxf-import';
+import { readPdf, type PdfPage } from './pdf';
 import { trace, type TraceOptions, type Raster } from '../core/trace';
 import { FontLibrary } from './fonts';
 import { paintMotif, paintSvg } from './render';
@@ -53,7 +54,9 @@ export interface Config {
 }
 export const MAX_OFFSET = 20;
 export interface CutRequest { id: string; kind: 'cut' | TestKind; by: string; at?: Pt; layer?: string; ids?: string[] }
-export interface ImportOptions { layerMode?: 'single' | 'colors'; trace?: Omit<TraceOptions, 'width'>; asImage?: boolean; width?: number; /** With asImage: cut line around the picture at this distance in mm */ border?: number }
+export interface ImportOptions { layerMode?: 'single' | 'colors'; trace?: Omit<TraceOptions, 'width'>; asImage?: boolean; width?: number; /** With asImage: cut line around the picture at this distance in mm */ border?: number; /** Page of a PDF, from 1 */ page?: number }
+/** A PDF can come back with a question instead: which page, or how to trace a page that is only a picture (PNG in base64, true width in mm). */
+export interface ImportAnswer { created: string[]; warnings: string[]; pages?: PdfPage[]; picture?: { data: string; width: number } }
 
 const DEFAULTS: Config = { custom: [], simulator: false, aiCut: 'ask', lang: null, theme: null, matUnit: 'in', updates: true, offset: { x: 0, y: 0 }, search: { x: 0, y: 0 }, printer: null, bluetooth: null, plotter: null };
 const writeJson = (dir: string, name: string, data: unknown) => writeText(dir, name, JSON.stringify(data));
@@ -340,12 +343,22 @@ export class Engine extends EventEmitter {
     if (this.config.simulator !== sim || (model && sim) || (bt && !this.config.simulator)) void this.machine.setSource(this.source());
   }
 
-  /** SVG, DXF and pixel images. Everything lands on the sheet, scaled down only if it would not fit. */
-  importFile(name: string, data: Buffer, o: ImportOptions = {}): { created: string[]; warnings: string[] } {
+  /** SVG, PDF, DXF and pixel images. Everything lands on the sheet, scaled down only if it would not fit. */
+  async importFile(name: string, data: Buffer, o: ImportOptions = {}): Promise<ImportAnswer> {
+    if (!/\.pdf$/i.test(name)) return this.place(name, data, o);
+    const tab = this.tab, r = await readPdf(data, o.page);
+    if ('pages' in r) return { created: [], warnings: [], pages: r.pages };
+    if (tab !== this.tab) throw new CommandError('Das Projekt wurde inzwischen gewechselt. Zieh die PDF noch einmal hinein. / the project was changed in the meantime, add the PDF again');
+    if ('lines' in r) return this.place(name, data, o, r.lines);
+    if (!o.trace) return { created: [], warnings: [], picture: { data: r.picture.png.toString('base64'), width: r.picture.width } };
+    return this.place(name.replace(/\.\w+$/, '.png'), r.picture.png, { ...o, width: o.width ?? r.picture.width });
+  }
+  private place(name: string, data: Buffer, o: ImportOptions, read?: ImportResult): ImportAnswer {
     const ext = name.toLowerCase().split('.').pop() ?? '', title = name.replace(/^.*[\\/]/, '').replace(/\.\w+$/, '');
     const { media, regmarks, regInset } = this.doc.job, pad = regmarks ? regInset + 2 : 5;
     let res: ImportResult, objects: NewObject[] = [], single = false;
-    if (ext === 'svg') res = importSvg(data.toString('utf8'));
+    if (read) res = read;
+    else if (ext === 'svg') res = importSvg(data.toString('utf8'));
     else if (ext === 'dxf') res = importDxf(data.toString('utf8'));
     else if (['png', 'jpg', 'jpeg'].includes(ext)) {
       const img = ext === 'png' ? PNG.sync.read(data) : jpeg.decode(data, { useTArray: true, maxMemoryUsageInMB: 1024 });
@@ -362,7 +375,7 @@ export class Engine extends EventEmitter {
       const items = trace(img, { mode: 'silhouette', ...o.trace, width });
       res = { items: items.map((i) => ({ ...i, name: title })), width, height: (width * img.height) / img.width, warnings: [] };
       single = o.trace?.mode !== 'colors';
-    } else throw new CommandError(`Dateityp .${ext} wird nicht unterstützt (SVG, DXF, PNG, JPG) / unsupported file type`);
+    } else throw new CommandError(`Dateityp .${ext} wird nicht unterstützt (SVG, PDF, DXF, PNG, JPG) / unsupported file type`);
     if (!res.items.length) throw new CommandError('Keine Konturen gefunden / no outlines found');
 
     const box = unionBox(res.items.map((i) => boxOfContours(i.contours)))!;
@@ -370,7 +383,7 @@ export class Engine extends EventEmitter {
     let k = Math.min(1, mw / box.w, mh / box.h);
     if (!Number.isFinite(k)) k = 1;
     if (k < 1) warnings.push('scaled');
-    const inPlace = k === 1 && box.x >= 0 && box.y >= 0 && box.x + box.w <= media.w && box.y + box.h <= media.h && (ext === 'svg');
+    const inPlace = k === 1 && box.x >= 0 && box.y >= 0 && box.x + box.w <= media.w && box.y + box.h <= media.h && (ext === 'svg' || ext === 'pdf');
     const m = inPlace ? translate(0, 0) : mul(translate(pad + (mw - box.w * k) / 2, pad + (mh - box.h * k) / 2), [k, 0, 0, k, -box.x * k, -box.y * k]);
     const colors = [...new Set(res.items.map((i) => i.color))];
     const split = !single && (o.layerMode ?? 'colors') === 'colors' && colors.length > 1 && colors.length <= 12;

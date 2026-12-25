@@ -15,10 +15,10 @@ import { Dialog, Num, Slider, Toggle } from './controls';
 const close = () => ui.set({ dialog: null });
 
 /** Live tracing preview on a reduced copy; the engine traces the original afterwards. */
-export function ImportDialog({ file }: { file: File }) {
+export function ImportDialog({ file, width: real }: { file: File; width?: number }) {
   const [img, setImg] = useState<{ r: Raster; url: string; ratio: number; scale: number } | null>(null);
   const [mode, setMode] = useState<TraceOptions['mode'] | 'print'>('silhouette'), [threshold, setThreshold] = useState<number | null>(null);
-  const [colors, setColors] = useState(4), [smooth, setSmooth] = useState(1), [invert, setInvert] = useState(false), [width, setWidth] = useState(80), [border, setBorder] = useState(2), [line, setLine] = useState(true), [busy, setBusy] = useState(false);
+  const [colors, setColors] = useState(4), [smooth, setSmooth] = useState(1), [invert, setInvert] = useState(false), [width, setWidth] = useState(real ? Math.max(5, Math.min(600, Math.round(real * 10) / 10)) : 80), [border, setBorder] = useState(2), [line, setLine] = useState(true), [busy, setBusy] = useState(false);
   useEffect(() => {
     const url = URL.createObjectURL(file), im = new Image();
     im.onload = () => {

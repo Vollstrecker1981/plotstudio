@@ -1,3 +1,4 @@
+import type { PdfPage } from '../engine/pdf';
 import type { Box, DesignObject, Doc, Layer, Pt, Scrap, ShapeParams } from '../core/types';
 import type { Tried } from '../core/advice';
 import { selectionBox } from '../core/commands';
@@ -21,7 +22,7 @@ export interface UiState {
   /** 0..1 position of the cut simulation, null = everything */
   sim: number | null;
   playing: boolean;
-  dialog: null | 'settings' | 'calibrate' | 'qr' | 'labels' | 'box' | 'phone' | { fill: ProjectInfo } | { photo: File } | { file: File };
+  dialog: null | 'settings' | 'calibrate' | 'qr' | 'labels' | 'box' | 'phone' | { fill: ProjectInfo } | { photo: File } | { file: File; /** True width in mm if it is known */ width?: number } | { pdf: File; pages: PdfPage[] };
   focusText: number;
   /** Top left corner of the next test cut */
   testAt: Pt;
