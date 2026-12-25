@@ -1,3 +1,4 @@
+import { ImagePlus } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { contoursToPath } from '../core/geometry';
 import { qrContours } from '../core/qr';
@@ -10,6 +11,7 @@ type Door = { urls: string[]; port: number };
 export function PhoneDialog() {
   const [door, setDoor] = useState<Door | null>(null), [at, setAt] = useState(0), [round, setRound] = useState(0), [problem, setProblem] = useState('');
   const close = () => ui.set({ dialog: null });
+  const pick = () => { const i = document.createElement('input'); i.type = 'file'; i.accept = 'image/jpeg,image/png,image/webp'; i.onchange = () => { if (i.files?.[0]) ui.set({ dialog: { photo: i.files[0] } }); }; i.click(); };
   useEffect(() => {
     let live = true;
     setDoor(null); setProblem('');
@@ -30,7 +32,7 @@ export function PhoneDialog() {
   const url = door?.urls[at] ?? '', code = useMemo(() => (url ? qrContours(url, 100).contours : null), [url]);
   const rule = `sudo ufw allow ${door?.port ?? 4748}/tcp`, copy = (x: string) => void navigator.clipboard.writeText(x).then(() => toast(t('Kopiert', 'Copied')));
   return (
-    <Dialog title={t('Foto vom Handy', 'Photo from your phone')} onClose={close} actions={<button type="button" onClick={close}>{t('Abbrechen', 'Cancel')}</button>}>
+    <Dialog title={t('Foto der Matte', 'Photo of the mat')} onClose={close} actions={<><button type="button" className="first" onClick={pick}><ImagePlus />{t('Foto von diesem Computer', 'Photo from this computer')}</button><button type="button" onClick={close}>{t('Abbrechen', 'Cancel')}</button></>}>
       <div className="phone">
         <svg viewBox="-8 -8 116 116" role="img" aria-label={t('QR-Code für das Handy', 'QR code for the phone')}><rect x="-8" y="-8" width="116" height="116" rx="5" fill="#fff" />{code && <path d={contoursToPath(code)} fill="#111" fillRule="evenodd" />}</svg>
         <div>

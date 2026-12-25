@@ -7,7 +7,7 @@ import { findMaterial, type Material } from './materials';
 import { buildPlan, layerSettings, REG, shiftPlan, type Printer } from './plan';
 import { canUse, DEFAULT_PLOTTER, MATS, reach, sheetLimit, type Plotter } from './machines';
 import type { Command } from './commands';
-import { onShape, placeOnMaterial, region, runLayers, within } from './region';
+import { onShape, placeOnMaterial, shrinkOntoMaterial, region, runLayers, within } from './region';
 
 export interface Issue {
   id: string;
@@ -48,8 +48,9 @@ export function preflight(doc: Doc, custom: Material[] = [], tool: string | null
     const shape = !job.regmarks && job.scrap?.shape;
     if (plan.bounds && !within(plan.bounds, region(job)) && !(shape && onShape(plan.steps.flatMap((s) => s.paths), shape))) {
       const p = placeOnMaterial(doc), r = region(job), what = job.scrap ? { de: 'Der Schnitt liegt nicht ganz auf dem Reststück.', en: 'The cut is not entirely on the leftover piece.' } : { de: 'Die Passkreuze liegen neben dem Material.', en: 'The alignment crosses are off the material.' };
-      const need = p && !p.commands ? shape ? { de: ' Es passt auch gedreht nicht auf die Form des Stücks. Verkleinere das Motiv.', en: ' It does not fit the shape of the piece, not even turned. Make the design smaller.' } : { de: ` Das Motiv braucht ${dc(p.need.w)} × ${dc(p.need.h)} cm${job.colorMarks ? ' mit Passkreuzen' : ''}, da sind nur ${dc(r.w)} × ${dc(r.h)} cm.`, en: ` The design needs ${cm(p.need.w)} × ${cm(p.need.h)} cm${job.colorMarks ? ' with its crosses' : ''}, there are only ${cm(r.w)} × ${cm(r.h)} cm.` } : { de: '', en: '' };
-      out.push({ id: 'place', level: 'error', text: { de: what.de + need.de, en: what.en + need.en }, fix: p?.commands ? { label: job.scrap ? { de: 'Motiv hineinsetzen', en: 'Place the design on it' } : { de: 'Motiv verschieben', en: 'Move the design' }, commands: p.commands } : undefined });
+      const need = p && !p.commands ? shape ? { de: ' Es passt auch gedreht nicht auf die Form des Stücks.', en: ' It does not fit the shape of the piece, not even turned.' } : { de: ` Das Motiv braucht ${dc(p.need.w)} × ${dc(p.need.h)} cm${job.colorMarks ? ' mit Passkreuzen' : ''}, da sind nur ${dc(r.w)} × ${dc(r.h)} cm.`, en: ` The design needs ${cm(p.need.w)} × ${cm(p.need.h)} cm${job.colorMarks ? ' with its crosses' : ''}, there are only ${cm(r.w)} × ${cm(r.h)} cm.` } : { de: '', en: '' };
+      const less = p && !p.commands ? shrinkOntoMaterial(doc, p.need) : null;
+      out.push({ id: 'place', level: 'error', text: { de: what.de + need.de, en: what.en + need.en }, fix: p?.commands ? { label: job.scrap ? { de: 'Motiv hineinsetzen', en: 'Place the design on it' } : { de: 'Motiv verschieben', en: 'Move the design' }, commands: p.commands } : less ? { label: { de: 'Passend verkleinern', en: 'Shrink to fit' }, commands: less } : undefined });
     }
   } else if (outside.length) {
     // Printed parts move along, otherwise the cut would no longer match them.

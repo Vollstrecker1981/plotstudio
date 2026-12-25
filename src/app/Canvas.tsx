@@ -8,7 +8,7 @@ import { matSize } from '../core/machines';
 import { markPaths, region, regionInDesign, shapeInDesign } from '../core/region';
 import { setScrap } from './Material';
 import { app, dispatch, t } from './api';
-import { activeLayer, expandGroups, run, select, ui, cuttableIds } from './ui';
+import { activeLayer, expandGroups, run, select, ui, cuttableIds, type UiState } from './ui';
 
 const RULER = 22;
 type Drag =
@@ -63,7 +63,7 @@ const ringsPath = (rings: Pt[][]) => rings.map((r) => `M${r.map((p) => p.join(' 
 const asPrinted = (job: JobSetup) => { const p = printScale(job, app.get().config?.printer), i = job.regInset; return p ? `translate(${i} ${i}) scale(${p.x} ${p.y}) translate(${-i} ${-i})` : undefined; };
 const rectOf = (b: Box) => ({ x: b.x, y: b.y, width: b.w, height: b.h });
 
-const Mat = memo(function Mat({ doc, design, dense, cut, inch, print }: { doc: Doc; design: boolean; dense: boolean; cut: Plan['bounds']; inch: boolean; print?: string }) {
+const Mat = memo(function Mat({ doc, design, dense, cut, inch, print, wanted }: { /** Everything is out of bounds until the leftover piece is shown */ wanted: boolean; doc: Doc; design: boolean; dense: boolean; cut: Plan['bounds']; inch: boolean; print?: string }) {
   const [fine, bold] = inch ? [6.35, 25.4] : [10, 50];
   const { mat, media, regmarks, regInset: i } = doc.job, m = matSize(mat), H = mat === 'none' ? media.h : m.h, a = REG.arm, W = media.w, h = media.h, scrap = doc.job.scrap && !regmarks, r = design ? regionInDesign(doc.job) : region(doc.job), shape = design ? shapeInDesign(doc.job) : scrap ? doc.job.scrap!.shape : null;
   const crosses = useMemo(() => (design ? markPaths(doc) : []), [doc, design]);
@@ -79,7 +79,7 @@ const Mat = memo(function Mat({ doc, design, dense, cut, inch, print }: { doc: D
       {mat !== 'none' && <rect width={m.w} height={H} fill="url(#mat-grid)" />}
       {mat !== 'none' && dense && <path d={`M${m.w / 2 - 4} -7.6L${m.w / 2} -11L${m.w / 2 + 4} -7.6Z`} className="mat-arrow" />}
       {mat !== 'none' && <Rim w={m.w} h={H} dense={dense} inch={inch} />}
-      {scrap && <rect width={W} height={h} className="no-sheet" />}
+      {(scrap || wanted) && <rect width={W} height={h} className="no-sheet" />}
       {shape ? <><path d={ringsPath(shape)} className="sheet" fillRule="evenodd" /><path d={ringsPath(shape)} fill="url(#paper-grid)" fillRule="evenodd" /></> : <><rect {...rectOf(r)} className="sheet" /><rect {...rectOf(r)} fill="url(#paper-grid)" /></>}
       {crosses.map((p, i) => <path key={i} className="cross" d={`M${p.map((q) => q.join(' ')).join('L')}Z`} />)}
       {cut && <path className="extent" d={`M${cut.x} -.6h${cut.w}M-.6 ${cut.y}v${cut.h}`} />}
@@ -115,7 +115,7 @@ function TestFigure({ x, y, label, area, cross }: { x: number; y: number; label:
 }
 
 /** Tool path as the machine will drive it, revealed up to `sim`. */
-function Toolpath({ plan, sim, k }: { plan: Plan; sim: number | null; k: number }) {
+function Toolpath({ plan, sim, k, onMat }: { plan: Plan; sim: number | null; k: number; /** Lines may lie on the green mat, where only a light edge makes them visible */ onMat: boolean }) {
   const list = useMemo(() => {
     let at = 0, last: Pt = [0, 0];
     const items = plan.steps.flatMap((s) => s.paths.map((p) => {
@@ -138,6 +138,7 @@ function Toolpath({ plan, sim, k }: { plan: Plan; sim: number | null; k: number 
     }
     const done = local >= it.len;
     return <g key={i}>
+      {onMat && <path d={it.d} fill="none" stroke="#fff" strokeWidth={4.6} strokeOpacity={0.9} vectorEffect="non-scaling-stroke" />}
       {sim !== null && <path d={it.d} className="ghost" vectorEffect="non-scaling-stroke" />}
       {sim !== null && local > -it.travel && it.travel > 0.5 && <path d={`M${it.from.join(' ')}L${it.p[0].join(' ')}`} className="travel" vectorEffect="non-scaling-stroke" />}
       {local > 0 && <path d={it.d} fill="none" stroke={it.color} strokeWidth={1.8} vectorEffect="non-scaling-stroke" strokeDasharray={done ? undefined : `${local * k} ${1e6}`} />}
@@ -160,15 +161,17 @@ export function Canvas({ plan }: { plan: Plan | null }) {
   const layers = useMemo(() => new Map(doc.layers.map((l) => [l.id, l])), [doc.layers]);
   const design = mode === 'design';
 
+  const fitted = useRef<UiState['view'] | null>(null);
   const fit = useCallback(() => {
     const r = ref.current!.getBoundingClientRect(), { media, mat } = app.get().doc!.job;
     const w = mat === 'none' ? media.w : matSize(mat).w, h = mat === 'none' ? Math.min(media.h, 600) : matSize(mat).h;
     if (r.width < 50) return;
     const k = Math.min((r.width - RULER - 40) / (w + 28), (r.height - RULER - 40) / (h + 28));
-    ui.set({ view: { k, x: w / 2 - (r.width + RULER) / 2 / k, y: h / 2 - (r.height + RULER) / 2 / k } });
+    fitted.current = { k, x: w / 2 - (r.width + RULER) / 2 / k, y: h / 2 - (r.height + RULER) / 2 / k };
+    ui.set({ view: fitted.current });
   }, []);
   useLayoutEffect(() => {
-    const el = ref.current!, ro = new ResizeObserver(() => setSize({ w: el.clientWidth, h: el.clientHeight }));
+    const el = ref.current!, ro = new ResizeObserver(() => { setSize({ w: el.clientWidth, h: el.clientHeight }); /* The mat keeps filling the window until somebody zooms or moves it. */ if (ui.get().view === fitted.current) fit(); });
     ro.observe(el); fit();
     return () => ro.disconnect();
   }, [fit]);
@@ -403,14 +406,14 @@ export function Canvas({ plan }: { plan: Plan | null }) {
     <svg ref={ref} className={`canvas tool-${!design && u.placing && !space ? 'draw' : !design && u.parts && !space ? 'select' : space || !design ? 'pan' : tool === 'select' || tool === 'nodes' ? 'select' : 'draw'}`} role="application" aria-label={t('Arbeitsfläche', 'Canvas')}
       onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={() => setDrag(null)} onContextMenu={onMenu}>
       <g transform={`scale(${view.k}) translate(${-view.x} ${-view.y})`}>
-        <Mat print={design ? undefined : asPrinted(doc.job)} inch={app.get().config?.matUnit !== 'cm'} doc={doc} design={design} dense={view.k >= 2} cut={design ? null : plan?.bounds ?? null} />
+        <Mat wanted={u.scrapping && !design && !doc.job.scrap} print={design ? undefined : asPrinted(doc.job)} inch={app.get().config?.matUnit !== 'cm'} doc={doc} design={design} dense={view.k >= 2} cut={design ? null : plan?.bounds ?? null} />
         {!design && u.photo && u.photo.h === matSize(doc.job.mat).h && !doc.job.regmarks && doc.job.scrap && <g className="mat-photo">
           <image href={u.photo.url} width={u.photo.w} height={u.photo.h} preserveAspectRatio="none" />
           {u.photo.pieces.map((b, i) => <g key={i}>{b.shape ? <path d={ringsPath(b.shape)} vectorEffect="non-scaling-stroke" /> : <rect {...rectOf(b)} vectorEffect="non-scaling-stroke" />}<text x={b.x + 3} y={b.y + 18 * px} fontSize={16 * px}>{i + 1}</text></g>)}
           {doc.job.scrap.shape ? <path d={ringsPath(doc.job.scrap.shape)} className="on" vectorEffect="non-scaling-stroke" /> : <rect {...rectOf(doc.job.scrap)} className="on" vectorEffect="non-scaling-stroke" />}
         </g>}
         {design ? sorted.map(({ l, objs }) => objs.map((o) => <g key={o.id} transform={live && selSet.has(o.id) ? `matrix(${live.join(' ')})` : undefined}><Obj o={o} layer={l} k={view.k} dim={!!nodeObj && nodeObj.id !== o.id} /></g>))
-          : <><g opacity={0.32} transform={`${asPrinted(doc.job) ?? ''}${doc.job.mirror ? ` matrix(-1 0 0 1 ${doc.job.media.w} 0)` : ''}`}>{sorted.filter(({ l }) => l.action === 'print').map(({ l, objs }) => objs.map((o) => <Obj key={o.id} o={o} layer={l} k={view.k} dim={false} />))}</g>{parts && doc.objects.filter((o) => !parts.includes(o.id) && cuttableIds(doc).includes(o.id)).map((o) => <path key={o.id} className="left-out" transform={doc.job.mirror ? `matrix(-1 0 0 1 ${doc.job.media.w} 0)` : undefined} d={contoursToPath(objectContours(o))} vectorEffect="non-scaling-stroke" />)}{plan && <Toolpath plan={plan} sim={cutting ?? u.sim} k={view.k} />}{testing ? testCells.map((c) => <TestFigure key={`${c.row}-${c.col}`} x={c.x} y={c.y} cross={running === 'position'} label={testCells.length > 1 ? String(c.force) : ''} />) : u.placing === 'test' && <TestFigure x={u.testAt[0]} y={u.testAt[1]} area label="Test" />}</>}
+          : <><g opacity={0.32} transform={`${asPrinted(doc.job) ?? ''}${doc.job.mirror ? ` matrix(-1 0 0 1 ${doc.job.media.w} 0)` : ''}`}>{sorted.filter(({ l }) => l.action === 'print').map(({ l, objs }) => objs.map((o) => <Obj key={o.id} o={o} layer={l} k={view.k} dim={false} />))}</g>{parts && doc.objects.filter((o) => !parts.includes(o.id) && cuttableIds(doc).includes(o.id)).map((o) => <path key={o.id} className="left-out" transform={doc.job.mirror ? `matrix(-1 0 0 1 ${doc.job.media.w} 0)` : undefined} d={contoursToPath(objectContours(o))} vectorEffect="non-scaling-stroke" />)}{plan && <Toolpath plan={plan} sim={cutting ?? u.sim} k={view.k} onMat={!!doc.job.scrap} />}{testing ? testCells.map((c) => <TestFigure key={`${c.row}-${c.col}`} x={c.x} y={c.y} cross={running === 'position'} label={testCells.length > 1 ? String(c.force) : ''} />) : u.placing === 'test' && <TestFigure x={u.testAt[0]} y={u.testAt[1]} area label="Test" />}</>}
         {drag?.kind === 'shape' && drag.shape && <path d={contoursToPath(shapeContours(drag.shape))} transform={`matrix(${drag.m.join(' ')})`} className="preview" vectorEffect="non-scaling-stroke" />}
         {drag?.kind === 'scrap' && drag.box && <g className="scrap-box"><rect {...rectOf(drag.box)} vectorEffect="non-scaling-stroke" /><text x={drag.box.x + drag.box.w / 2} y={drag.box.y + drag.box.h / 2} textAnchor="middle" fontSize={14 * px}>{`${(drag.box.w / 10).toFixed(1)} × ${(drag.box.h / 10).toFixed(1)} cm`}</text></g>}
         {drag?.kind === 'marquee' && <rect className="marquee" x={Math.min(drag.from[0], drag.to[0])} y={Math.min(drag.from[1], drag.to[1])} width={Math.abs(drag.to[0] - drag.from[0])} height={Math.abs(drag.to[1] - drag.from[1])} vectorEffect="non-scaling-stroke" />}

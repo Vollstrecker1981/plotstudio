@@ -63,9 +63,12 @@ describe('leftover piece', () => {
     expect(placeOnMaterial(sq)!.commands).toBeNull();
   });
   it('says what is needed if it does not fit', () => {
-    const i = preflight(job(design(), { scrap: { x: 0, y: 0, w: 40, h: 40 } })).find((q) => q.id === 'place')!;
-    expect(i.fix).toBeUndefined();
+    const d = job(design(), { scrap: { x: 0, y: 0, w: 40, h: 40 } }), i = preflight(d).find((q) => q.id === 'place')!;
     expect(i.text.de).toContain('6,4 × 3,4 cm');
+    expect(i.fix!.label.de).toBe('Passend verkleinern');
+    const small = run(d, ...i.fix!.commands), b = buildPlan(small).bounds!;
+    expect(preflight(small).some((q) => q.id === 'place')).toBe(false);
+    expect(b.w).toBeGreaterThan(30);
   });
   it('keeps the colours in register when they are moved', () => {
     const d = job(design(), { separate: true, scrap: { x: 20, y: 150, w: 80, h: 60 } }), e = run(d, ...placeOnMaterial(d)!.commands!);

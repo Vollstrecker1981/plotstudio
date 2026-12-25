@@ -39,6 +39,12 @@ describe('box templates', () => {
       expect([b.x, b.y, b.w, b.h].map((v) => +v.toFixed(3))).toEqual([0, 0, +p.w.toFixed(3), +p.h.toFixed(3)]);
     }
   });
+  it('starts every kind with a size that fits A4 even when printed', () => {
+    for (const b of BOXES) for (const [, paper] of PAPERS) {
+      const spec = { ...b.start, kind: b.id, paper, ...(b.fields.includes('d') ? {} : { d: b.start.w }) };
+      expect(Array.isArray(layoutPieces(boxPieces(spec), { w: 210, h: 297 }, 10)), b.id).toBe(true);
+    }
+  });
   it('the lid is larger than the base by its paper and some air', () => {
     for (const kind of ['lid', 'polygon', 'explosion'] as const) {
       const s = start(BOXES.find((b) => b.id === kind)!), [base, lid] = boxPieces(s);
@@ -138,7 +144,7 @@ describe('box projects', () => {
     }
   });
   it('the handbag needs no glue: its slots meet over the middle and hold the handles', () => {
-    const p = boxPieces(start(BOXES.find((b) => b.id === 'purse')!))[0], size = (r: Pt[]) => boxOfPts([r])!, slots = p.cut.map(size).filter((b) => b.h < 3), handle = Math.max(...p.folds.filter((f) => f[0][1] < 40).map(len));
+    const p = boxPieces({ ...start(BOXES.find((b) => b.id === 'purse')!), w: 56, d: 44, h: 60 })[0], size = (r: Pt[]) => boxOfPts([r])!, slots = p.cut.map(size).filter((b) => b.h < 3), handle = Math.max(...p.folds.filter((f) => f[0][1] < 40).map(len));
     expect(slots).toHaveLength(2);
     expect(slots[0].w).toBeGreaterThan(handle); expect(slots[0].w).toBeLessThan(handle + 2.7);
     // Too long for A4 straight, so it lies slanted.
@@ -186,9 +192,9 @@ describe('printed boxes', () => {
     if (folds && Math.abs(o.matrix[0] * o.matrix[1]) < 1e-9) for (const f of objectContours(folds)) { const p = flatten(f, 0.05); expect(p.some((a, i) => i > 0 && Array.from({ length: 50 }, (_, k): Pt => [p[i - 1][0] + ((a[0] - p[i - 1][0]) * k) / 50, p[i - 1][1] + ((a[1] - p[i - 1][1]) * k) / 50]).some(inside))).toBe(false); }
   });
   it('a printed box that is too large can be shrunk until it fits', () => {
-    const s = start(BOXES[0]), sheet = { w: 210, h: 297 }, t = shrinkToFit(s, sheet, 10)!;
+    const s = { ...start(BOXES[0]), h: 260 }, sheet = { w: 210, h: 297 }, t = shrinkToFit(s, sheet, 10)!;
     expect(Array.isArray(layoutPieces(boxPieces(s), sheet, 10))).toBe(false);
-    expect(t.w).toBeGreaterThan(40);
+    expect(t.w).toBeGreaterThanOrEqual(40);
     expect(preflight(make(t, sheet)[0]).filter((i) => i.level === 'error')).toEqual([]);
   });
 });

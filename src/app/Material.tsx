@@ -1,4 +1,4 @@
-import { Camera, Check, Smartphone, Crop, RotateCcw } from 'lucide-react';
+import { Camera, Check, Crop, RotateCcw } from 'lucide-react';
 import { boxOfPts } from '../core/geometry';
 import { matSize } from '../core/machines';
 import type { Box, Layer, Scrap as Piece } from '../core/types';
@@ -18,24 +18,26 @@ export async function setScrap(scrap: Piece | null) {
 }
 
 export function Scrap() {
-  const { job } = app.use().doc!, { placing, photo } = ui.use(), s = job.scrap;
-  const pick = () => { const i = document.createElement('input'); i.type = 'file'; i.accept = 'image/jpeg,image/png,image/webp'; i.onchange = () => { if (i.files?.[0]) ui.set({ dialog: { photo: i.files[0] } }); }; i.click(); };
-  const num = (label: string, k: keyof Box, min: number) => <Num label={label} value={s![k]} min={min} max={k === 'x' || k === 'w' ? job.media.w : job.media.h} onChange={(v) => void setScrap({ ...s!, shape: undefined, [k]: v })} />;
+  const { job } = app.use().doc!, { placing, photo, scrapping } = ui.use(), s = job.scrap, v = s ?? { x: 0, y: 0, w: 100, h: 100 };
+  const num = (label: string, k: keyof Box, min: number) => <Num label={label} value={v[k]} min={min} max={k === 'x' || k === 'w' ? job.media.w : job.media.h} onChange={(n) => { ui.set({ placing: null }); void setScrap({ ...v, shape: undefined, [k]: n }); }} />;
   return <>
-    <Toggle label={t('Reststück verwenden', 'Use a leftover piece')} hint={t('Zeig PlotStudio, wo das Stück auf der Matte liegt', 'Show PlotStudio where the piece lies on the mat')} checked={!!s}
-      onChange={(on) => { void setScrap(on ? { x: 0, y: 0, w: Math.min(150, job.media.w), h: 100 } : null); ui.set({ placing: on ? 'scrap' : null }); }} />
-    {s && <div className="sub scrap">
-      {job.mat !== 'none' && <button type="button" onClick={pick}><Camera />{photo ? t('Neues Foto der Matte', 'New photo of the mat') : t('Aus Foto erkennen', 'Find it in a photo')}</button>}
-      {job.mat !== 'none' && <button type="button" onClick={() => ui.set({ dialog: 'phone' })}><Smartphone />{t('Mit dem Handy fotografieren', 'Take the photo with your phone')}</button>}
+    <Toggle label={t('Reststück verwenden', 'Use a leftover piece')} hint={t('Zeig PlotStudio, wo das Stück auf der Matte liegt', 'Show PlotStudio where the piece lies on the mat')} checked={!!s || scrapping}
+      onChange={(on) => { if (!on && s) void setScrap(null); ui.set({ scrapping: on, placing: on ? 'scrap' : null, ...(!on && { photo: null }) }); }} />
+    {(s || scrapping) && <div className="scrap">
       {photo && <>
         <p className="note">{photo.pieces.length ? t('Erkannte Stücke, wähle eines:', 'Pieces found, choose one:') : t('Kein Stück sicher erkannt. Zieh es auf dem Foto selbst auf.', 'No piece found for sure. Draw it on the photo yourself.')}</p>
-        <div className="chips">{photo.pieces.map((p, i) => { const b = (p.shape && boxOfPts(p.shape)) || p; return <button type="button" key={i} className={p.x === s.x && p.y === s.y && p.w === s.w && p.h === s.h ? 'on' : ''} onClick={() => { ui.set({ placing: null }); void setScrap(p); }}>{i + 1}: {(b.w / 10).toFixed(1).replace('.', t(',', '.'))} × {(b.h / 10).toFixed(1).replace('.', t(',', '.'))} cm</button>; })}</div>
-        <button type="button" className="link" onClick={() => ui.set({ photo: null })}>{t('Foto ausblenden', 'Hide the photo')}</button>
+        <div className="chips">{photo.pieces.map((p, i) => { const b = (p.shape && boxOfPts(p.shape)) || p; return <button type="button" key={i} className={p.x === s?.x && p.y === s.y && p.w === s.w && p.h === s.h ? 'on' : ''} onClick={() => { ui.set({ placing: null }); void setScrap(p); }}>{i + 1}: {(b.w / 10).toFixed(1).replace('.', t(',', '.'))} × {(b.h / 10).toFixed(1).replace('.', t(',', '.'))} cm</button>; })}</div>
       </>}
-      <button type="button" className={placing === 'scrap' ? 'on' : ''} aria-pressed={placing === 'scrap'} onClick={() => ui.set({ placing: placing === 'scrap' ? null : 'scrap' })}><Crop />{t('Auf der Matte aufziehen', 'Draw it on the mat')}</button>
-      {placing === 'scrap' && <p className="note">{t('Lies an den Zahlen der Matte ab, wo das Stück liegt, und zieh dort ein Rechteck auf. Bleib bei schiefen Kanten innerhalb des Stücks.', 'Read the numbers on your mat to see where the piece lies and draw a rectangle there. Stay inside crooked edges.')}</p>}
-      {s.shape && placing !== 'scrap' ? <p className="note">{t('PlotStudio nutzt die ganze Form des Stücks. Passt das Motiv nicht gerade hinein, dreht „Motiv hineinsetzen“ es passend.', 'PlotStudio uses the whole shape of the piece. If the design does not fit upright, “Place the design on it” turns it.')}</p> : <><div className="row2">{num(t('Von links', 'From left'), 'x', 0)}{num(t('Von oben', 'From top'), 'y', 0)}</div>
-      <div className="row2">{num(t('Breite', 'Width'), 'w', 10)}{num(t('Länge', 'Length'), 'h', 10)}</div></>}
+      <div className="row2">
+        {job.mat !== 'none' && <button type="button" onClick={() => ui.set({ dialog: 'phone' })}><Camera />{photo ? t('Neues Foto', 'New photo') : t('Per Foto', 'By photo')}</button>}
+        <button type="button" className={placing === 'scrap' ? 'on' : ''} aria-pressed={placing === 'scrap'} onClick={() => ui.set({ placing: placing === 'scrap' ? null : 'scrap' })}><Crop />{t('Aufziehen', 'Draw it')}</button>
+      </div>
+      {placing === 'scrap' ? <p className="note">{t('Zieh auf der Matte ein Rechteck auf, wo das Stück liegt.', 'Draw a rectangle on the mat where the piece lies.')}</p>
+        : s?.shape && <p className="note">{t('PlotStudio nutzt die ganze Form des Stücks und dreht das Motiv, wenn es sonst nicht passt.', 'PlotStudio uses the whole shape of the piece and turns the design if it does not fit otherwise.')}</p>}
+      {photo && <button type="button" className="link" onClick={() => ui.set({ photo: null })}>{t('Foto ausblenden', 'Hide the photo')}</button>}
+      {!s?.shape && <details><summary>{t('Maße eintippen', 'Type the size')}</summary>
+        <div className="row2">{num(t('Von links', 'From left'), 'x', 0)}{num(t('Von oben', 'From top'), 'y', 0)}</div>
+        <div className="row2">{num(t('Breite', 'Width'), 'w', 10)}{num(t('Länge', 'Length'), 'h', 10)}</div></details>}
     </div>}
   </>;
 }

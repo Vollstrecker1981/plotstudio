@@ -27,6 +27,8 @@ export interface UiState {
   testAt: Pt;
   /** What is being placed on the mat with the mouse */
   placing: null | 'test' | 'scrap';
+  /** A leftover piece is wanted, but PlotStudio does not know yet where it lies */
+  scrapping: boolean;
   /** Layer picked for the next run of a colour by colour job */
   colour: string | null;
   /** Flattened photo of the mat and the pieces of material found on it */
@@ -35,7 +37,7 @@ export interface UiState {
   parts: string[] | null;
   tried: (Tried & { key: string })[];
 }
-export const ui = createStore<UiState>({ home: false, menu: null, mode: 'design', tool: 'select', sel: [], layer: null, view: { x: -20, y: -20, k: 2 }, fit: 0, sim: null, playing: false, dialog: null, focusText: 0, testAt: [5, 5], placing: null, colour: null, parts: null, photo: null, tried: [] });
+export const ui = createStore<UiState>({ home: false, menu: null, mode: 'design', tool: 'select', sel: [], layer: null, view: { x: -20, y: -20, k: 2 }, fit: 0, sim: null, playing: false, scrapping: false, dialog: null, focusText: 0, testAt: [5, 5], placing: null, colour: null, parts: null, photo: null, tried: [] });
 
 /** The colour that is cut next: the picked one, else the first that is not done yet. */
 export function nextColour(doc: Doc, picked: string | null, done: string[]): Layer | null {
@@ -86,7 +88,7 @@ const modes = new Map<string, UiState['mode']>();
 /** A different project came to the front: nothing that referred to the old one may stay. */
 export function resetFor(tab: string, before: string) {
   modes.set(before, ui.get().mode);
-  ui.set({ mode: modes.get(tab) ?? 'design', tool: 'select', sel: [], layer: null, sim: null, playing: false, placing: null, colour: null, parts: null, photo: null, menu: null, focusText: 0 });
+  ui.set({ mode: modes.get(tab) ?? 'design', tool: 'select', sel: [], layer: null, sim: null, playing: false, placing: null, scrapping: false, colour: null, parts: null, photo: null, menu: null, focusText: 0 });
 }
 export async function showTab(id: string) { ui.set({ home: false }); if (id !== app.get().tab) await act('tab.show', { id }); }
 export async function closeTab(id: string) { const last = app.get().tabs.length < 2; await act('tab.close', { id }); if (last) ui.set({ home: true }); }

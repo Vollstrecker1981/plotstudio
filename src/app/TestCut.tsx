@@ -27,10 +27,10 @@ export function nextSpot([x, y]: Pt): Pt {
 
 export function TestCut({ busy, cur, over, material, changed, onSave }: { busy: boolean; cur: CutSettings; over: (p: Partial<CutSettings>) => void; material: Material; changed: boolean; onSave: () => void }) {
   const { testCells, job, running, machine, doc } = app.use(), { testAt, placing, tried } = ui.use(), ref = useRef<HTMLElement>(null);
-  const [advice, setAdvice] = useState<Advice | null>(null), clean = tried.at(-1)?.outcome === 'clean', through = !!material.needsMat;
+  const [advice, setAdvice] = useState<Advice | null>(null), [picked, setPicked] = useState(false), clean = tried.at(-1)?.outcome === 'clean', through = !!material.needsMat;
   const done = job.phase === 'done' && running !== 'cut' && running !== 'position' && testCells.length > 0, grid = done && testCells.length > 1, cols = Math.max(0, ...testCells.map((c) => c.col)) + 1;
   // The question is the next thing to do, so it comes into view by itself.
-  useEffect(() => { if (done) { setAdvice(null); ref.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }); } }, [done]);
+  useEffect(() => { if (done) { setAdvice(null); setPicked(false); ref.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }); } }, [done]);
 
   const cut = (kind: TestKind) => { setAdvice(null); ui.set({ placing: null }); void act('cut', { kind, at: testAt }); };
   const judge = (o: Outcome) => {
@@ -56,7 +56,7 @@ export function TestCut({ busy, cur, over, material, changed, onSave }: { busy: 
       <header><h3>{t('Testschnitt', 'Test cut')}</h3></header>
       {grid ? <>
         <p className="note">{through ? t('Welches Kästchen löst sich sauber, ohne dass die Matte tief angeschnitten ist? Tippe es an.', 'Which square lifts off cleanly without cutting deep into the mat? Tap it.') : t('Welches Kästchen lässt sich sauber abziehen, ohne dass der Träger angeschnitten ist? Tippe es an.', 'Which square peels cleanly without cutting the backing? Tap it.')}</p>
-        <div className="matrix" style={{ gridTemplateColumns: `repeat(${cols}, 1fr)` }}>{testCells.map((c) => <button type="button" key={`${c.row}-${c.col}`} className={c.force === cur.force && c.speed === cur.speed ? 'on' : ''} onClick={() => over({ force: c.force, speed: c.speed })}><svg viewBox="0 0 10 10" aria-hidden><path d="M.5 .5h9v9h-9ZM5 2.5 7.5 7.5H2.5Z" /></svg>{t('Kraft', 'Force')} {c.force}<small>{t('Tempo', 'Speed')} {c.speed}</small></button>)}</div>
+        <div className="matrix" style={{ gridTemplateColumns: `repeat(${cols}, 1fr)` }}>{testCells.map((c) => <button type="button" key={`${c.row}-${c.col}`} aria-pressed={picked && c.force === cur.force && c.speed === cur.speed} className={picked && c.force === cur.force && c.speed === cur.speed ? 'on' : ''} onClick={() => { setPicked(true); over({ force: c.force, speed: c.speed }); }}><svg viewBox="0 0 10 10" aria-hidden><path d="M.5 .5h9v9h-9ZM5 2.5 7.5 7.5H2.5Z" /></svg>{t('Kraft', 'Force')} {c.force}<small>{t('Tempo', 'Speed')} {c.speed}{!picked && c.force === cur.force && c.speed === cur.speed && t(', bisher', ', current')}</small></button>)}</div>
         <div className="acts"><button type="button" onClick={moveOn}>{t('Weiter testen', 'Test again')}</button><button type="button" disabled={!changed} onClick={() => { void act('dismiss'); onSave(); }}>{t('Werte merken', 'Keep settings')}</button></div>
       </> : done && !advice ? <>
         <p className="note">{through ? t('Heb das Kästchen heraus. Wie sieht der Schnitt aus?', 'Lift the square out. What does the cut look like?') : t('Zieh das Material um das Kästchen ab. Wie sieht der Schnitt aus?', 'Peel the material around the square. What does the cut look like?')}</p>
@@ -65,7 +65,7 @@ export function TestCut({ busy, cur, over, material, changed, onSave }: { busy: 
         <p className="advice" role="status">{say(advice.text)}</p>
         <div className="acts one">
           {advice.change ? <button type="button" className="primary" onClick={() => { over(advice.change!); moveOn(); }}><Check />{t(`${words(advice.change)} übernehmen`, `Use ${words(advice.change)}`)}</button>
-            : <button type="button" className="primary" onClick={() => { void act('dismiss'); if (clean && changed) onSave(); }}><Check />{clean && changed ? t('Werte für dieses Material merken', 'Keep settings for this material') : t('Verstanden', 'Got it')}</button>}
+            : <button type="button" className="primary" onClick={() => { void act('dismiss'); if (clean && changed) onSave(); }}><Check />{clean && changed ? t('Werte merken', 'Keep settings') : t('Verstanden', 'Got it')}</button>}
           <button type="button" className="link" onClick={() => setAdvice(null)}>{t('Anders beurteilen', 'Judge again')}</button>
         </div>
       </> : <>
