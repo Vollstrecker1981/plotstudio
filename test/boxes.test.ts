@@ -83,6 +83,10 @@ describe('box templates', () => {
   it('the bow has two equal halves and a band that goes around both', () => {
     const s = start(BOXES.find((b) => b.id === 'bow')!), [box, band] = boxPieces(s), waist = box.folds.filter((f) => Math.abs(f[0][1] - f[1][1]) < 1e-6 && Math.abs(len(f) - s.w * 0.2) < 1e-6);
     expect(waist).toHaveLength(2);
+    // Every wall has a flap at the bottom: three to glue on and the floor itself
+    const bottom = Math.max(...box.folds.flat().map((p) => p[1])), low = box.folds.filter((f) => f.every((p) => Math.abs(p[1] - bottom) < 1e-6));
+    expect(low.reduce((sum, f) => sum + len(f), 0)).toBeCloseTo(2 * (s.w + s.d), 0);
+    expect(box.h - bottom).toBeGreaterThan(s.d - 1); expect(box.h - bottom).toBeLessThanOrEqual(s.d);
     expect(band.w).toBeGreaterThan(2 * len(waist[0]) + 8);
   });
   it('the heart box is as wide as asked, both hearts match and the wall is as long as its sides', () => {

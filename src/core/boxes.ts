@@ -24,7 +24,7 @@ export const BOXES: Kind[] = [
   { id: 'pyramid', name: { de: 'Pyramide', en: 'Pyramid' }, hint: { de: 'Hält mit einem Band, ohne Kleber', en: 'Held by a ribbon, without glue' }, start: { w: 60, d: 60, h: 80 }, fields: ['w', 'h'], window: true, how: { de: 'Stell die Seiten auf, die Laschen nach innen, und bind sie mit einem Band durch die Löcher zusammen.', en: 'Raise the sides with the tabs inside and tie them together with a ribbon through the holes.' } },
   { id: 'basket', name: { de: 'Körbchen', en: 'Basket' }, hint: { de: 'Offen, mit Henkel', en: 'Open, with a handle' }, start: { w: 80, d: 60, h: 40 }, fields: ['w', 'd', 'h'], how: { de: 'Klebe die Laschen innen an und dann die Enden des Henkels innen an die schmalen Seiten.', en: 'Glue the tabs inside, then the ends of the handle inside the narrow sides.' } },
   { id: 'card', name: { de: 'Gutscheinbox', en: 'Card wallet' }, hint: { de: 'Flach, für Karten und Gutscheine, ohne Kleber', en: 'Flat, for cards and vouchers, without glue' }, start: { w: 90, d: 6, h: 58 }, fields: ['w', 'h', 'd'], how: { de: 'Falte erst die linke und rechte Klappe ein, dann die untere. Die Lasche der oberen Klappe steckst du in den Schlitz.', en: 'Fold in the left and right flap, then the bottom one. Push the tongue of the top flap into the slit.' } },
-  { id: 'bow', name: { de: 'Schleifenbox', en: 'Bow box' }, hint: { de: 'Oben mit einer Schleife aus Papier', en: 'With a paper bow on top' }, start: { w: 60, d: 45, h: 50 }, fields: ['w', 'd', 'h'], window: true, how: { de: 'Klebe den Streifen und steck den Boden ein. Klapp oben erst die Seiten ein, dann die beiden Schleifenhälften hoch, und kleb das Band als Ring um ihre Mitte.', en: 'Glue the strip and tuck in the bottom. At the top fold in the sides first, then stand both halves of the bow up and glue the band around their middle.' } },
+  { id: 'bow', name: { de: 'Schleifenbox', en: 'Bow box' }, hint: { de: 'Oben mit einer Schleife aus Papier', en: 'With a paper bow on top' }, start: { w: 60, d: 45, h: 50 }, fields: ['w', 'd', 'h'], window: true, how: { de: 'Klebe den Streifen. Klapp unten die drei Laschen ein und kleb den Boden von außen darauf. Klapp oben erst die Seiten ein, dann die beiden Schleifenhälften hoch, und kleb das Band als Ring um ihre Mitte.', en: 'Glue the strip. At the bottom fold in the three tabs and glue the floor onto them from outside. At the top fold in the sides first, then stand both halves of the bow up and glue the band around their middle.' } },
   { id: 'heart', name: { de: 'Herzbox', en: 'Heart box' }, hint: { de: 'Herz zum Befüllen, oben offen', en: 'A heart to fill, open at the top' }, start: { w: 110, d: 25, h: 110 }, fields: ['w', 'd'], window: true, how: { de: 'Klapp beide Herzen übereinander und klebe die Laschen des schmalen Streifens innen an Wand und Herz.', en: 'Fold both hearts over each other and glue the tabs of the narrow strip inside the wall and the heart.' } },
   { id: 'bag', name: { de: 'Geschenktüte', en: 'Gift bag' }, hint: { de: 'Klappe mit Wellenrand', en: 'With a scalloped flap' }, start: { w: 80, d: 40, h: 110 }, fields: ['w', 'd', 'h'], window: true, how: { de: 'Klebe den Streifen, dann den Boden. Drück oben die Seiten nach innen, klapp die Wellen nach vorn und kleb einen Sticker darauf.', en: 'Glue the strip, then the bottom. Push the sides in at the top, fold the scallops to the front and close them with a sticker.' } },
 ];
@@ -187,6 +187,12 @@ function tuckFloor(n: Net, x: number[], w: number, d: number, h: number) {
   n.rect(x[2] + f, h, w - 2 * f, d).fold([x[2], h], [x[3], h]).add(tongue(x[2] + 1, h + d, w - 2, Math.min(18, d * 0.7), false)).fold([x[2] + f, h + d], [x[3] - f, h + d]);
   for (const [p, q] of [[x[1], x[2]], [x[3], x[4]]]) n.tab([q, h], [p, h], Math.min(d * 0.75, w / 2 - 1), Math.min(4, d / 6));
 }
+/** A floor to glue: tabs on the front and on both sides, the whole floor on the back goes over them. */
+function gluedFloor(n: Net, x: number[], w: number, d: number, h: number) {
+  const f = 0.4;
+  n.rect(x[2] + f, h, w - 2 * f, d - 0.5).fold([x[2], h], [x[3], h]).tab([x[1], h], [x[0], h], Math.min(18, d * 0.5), Math.min(6, d / 5));
+  for (const [p, q] of [[x[1], x[2]], [x[3], x[4]]]) n.tab([q, h], [p, h], Math.min(d * 0.75, w / 2 - 1), Math.min(4, d / 6));
+}
 function house({ w, d, h, paper, window }: BoxSpec): Piece {
   const n = new Net(), a = d - Math.min(0.5, paper), top = w / 2, r = w / Math.SQRT2, g = Math.min(8, w / 6), x = [0, w, w + d, 2 * w + d, 2 * w + d + a];
   n.rect(0, 0, x[4], h).tab([0, h], [0, 0], glue(d * 0.6), 4);
@@ -250,7 +256,7 @@ function bow({ w, d, h, paper, window }: BoxSpec): Piece[] {
     n.add(bowEdge(w).map(([px, py]): Pt => [m + px, -half - py])).fold([m - knot / 2, -half], [m + knot / 2, -half]);
   }
   for (const [p, q] of [[x[1], x[2]], [x[3], x[4]]]) n.tab([p, 0], [q, 0], Math.min(d * 0.75, w / 2 - 1), Math.min(4, d / 6));
-  tuckFloor(n, x, w, d, h);
+  gluedFloor(n, x, w, d, h);
   const q = windowAt(window, w / 2, h / 2, w, h);
   if (q) n.hole(q);
   const long = 2 * knot + 4 * paper + 10, wide = tall * 0.3;
