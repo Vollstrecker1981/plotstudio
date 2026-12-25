@@ -53,7 +53,7 @@ PlotStudio fragt einmal am Tag bei GitHub nach, ob es eine neue Version gibt, un
 
 ### Aus dem Quellcode
 
-Du brauchst Node.js 20 oder neuer.
+Du brauchst Node.js 22.13 oder neuer.
 
 ```bash
 npm ci

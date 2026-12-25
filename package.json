@@ -11,7 +11,7 @@
     "plotstudio-mcp": "dist/engine/mcp-stdio.js"
   },
   "engines": {
-    "node": ">=20"
+    "node": ">=22.13"
   },
   "scripts": {
     "dev": "concurrently -k \"tsx watch src/engine/cli.ts --no-open\" \"vite\"",
