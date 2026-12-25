@@ -129,6 +129,27 @@ try {
   await page.getByText('„Meine Folie“ gespeichert').waitFor();
   assert.equal(await page.getByLabel('Material', { exact: true }).locator('option:checked').innerText(), 'Meine Folie');
 
+  // A design wider than the mat is spread over several sheets.
+  await page.getByRole('button', { name: 'Neuer Tab' }).click();
+  await page.getByRole('button', { name: 'Weitere Formen' }).click();
+  await page.getByRole('menuitem', { name: 'Herz' }).click();
+  await page.mouse.move(400, 300); await page.mouse.down(); await page.mouse.move(520, 420, { steps: 3 }); await page.mouse.up();
+  await page.getByRole('button', { name: 'Datei', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Auf mehrere Bögen teilen' }).click();
+  await page.getByText('Das Motiv passt auf einen Bogen.').waitFor();
+  await page.getByLabel('Breite des fertigen Motivs').fill('700');
+  await page.getByLabel('Breite des fertigen Motivs').press('Enter');
+  await page.getByRole('button', { name: /^[78] Bögen anlegen$/ }).waitFor();
+  await shot('6d-teilen');
+  await page.getByLabel('Blatt').selectOption('none');
+  await btn('3 Bögen anlegen').click();
+  await page.getByText('3 Bögen, jeder in einem eigenen Tab.', { exact: false }).waitFor();
+  await page.locator('.tabs-bar').getByText('3/3').waitFor();
+  await shot('6e-bogen');
+  for (const n of [3, 2, 1]) await btn(`Unbenannt ${n}/3 schließen`).click();
+  await btn('Unbenannt schließen').last().click();
+  await btn('Unbenannt schließen').nth(1).waitFor({ state: 'detached' });
+
   // Tracing a picture
   await page.getByRole('tab', { name: 'Gestalten' }).click();
   const png = await page.evaluate(() => { const c = document.createElement('canvas'); c.width = 600; c.height = 500; const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, 600, 500); g.fillStyle = '#e0452f'; g.beginPath(); g.ellipse(300, 260, 190, 170, 0, 0, 7); g.fill(); g.fillStyle = '#fff'; for (const [x, y] of [[230, 220], [370, 210], [300, 310], [200, 310], [390, 320]]) { g.beginPath(); g.arc(x, y, 28, 0, 7); g.fill(); } g.fillStyle = '#2b7a3d'; g.fillRect(285, 40, 30, 70); return c.toDataURL().split(',')[1]; });

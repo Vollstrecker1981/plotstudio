@@ -113,7 +113,7 @@ function IssueItem({ i }: { i: Issue }) {
   return <li className={i.level}>
               {i.level === 'error' ? <CircleAlert /> : i.level === 'warning' ? <TriangleAlert /> : <Info />}
               <div><p>{say(i.text)}</p>
-                {i.fix && <button type="button" onClick={() => void dispatch(...i.fix!.commands)}>{say(i.fix.label)}</button>}
+                {i.fix && <button type="button" onClick={() => (i.fix!.open ? ui.set({ dialog: i.fix!.open }) : void dispatch(...i.fix!.commands))}>{say(i.fix.label)}</button>}
                 {i.objects?.length ? <button type="button" className="link" onClick={() => { ui.set({ mode: 'design', tool: 'select' }); select(i.objects!); }}>{t('Zeigen', 'Show')}</button> : null}
               </div></li>;
 }

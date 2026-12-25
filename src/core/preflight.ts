@@ -1,3 +1,4 @@
+import { hasPrint } from './tiles';
 import type { Doc, Pt } from './types';
 import { boxOfContours, boxOfPts, flatten, insideRings, polyArea, polyLength, translate } from './geometry';
 import { booleanRings, closedRings, ringsArea } from './boolean';
@@ -15,7 +16,7 @@ export interface Issue {
   text: { de: string; en: string };
   objects?: string[];
   /** One click repair */
-  fix?: { label: { de: string; en: string }; commands: Command[] };
+  fix?: { label: { de: string; en: string }; commands: Command[]; /** Needs a decision, so the window opens a dialog instead of repairing right away */ open?: 'split' };
 }
 
 /** Whether lines or closed shapes reach into one of the squares of side `a` */
@@ -57,7 +58,7 @@ export function preflight(doc: Doc, custom: Material[] = [], tool: string | null
     out.push({
       id: 'outside', level: 'error', objects: outside.map((o) => o.id),
       text: { de: `${outside.length === 1 ? 'Ein Objekt ragt' : `${outside.length} Objekte ragen`} über das Material hinaus.`, en: `${outside.length === 1 ? 'One object extends' : `${outside.length} objects extend`} past the material.` },
-      fix: fits ? { label: { de: 'Auf das Material schieben', en: 'Move onto material' }, commands: [{ type: 'align', ids, edge: 'inside', to: 'media' }] } : undefined,
+      fix: fits ? { label: { de: 'Auf das Material schieben', en: 'Move onto material' }, commands: [{ type: 'align', ids, edge: 'inside', to: 'media' }] } : !hasPrint(doc) ? { label: { de: 'Auf mehrere Bögen teilen', en: 'Split over several sheets' }, commands: [], open: 'split' } : undefined,
     });
   }
   const usual = machine.mats[0];
