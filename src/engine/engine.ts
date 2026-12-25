@@ -8,10 +8,11 @@ import { PNG } from 'pngjs';
 import type { Doc, MatKind, Pt } from '../core/types';
 import { findMaterial } from '../core/materials';
 import { applyCommand, emptyDoc, newId, CommandError, type Command, type NewObject } from '../core/commands';
-import { boxOfContours, mul, translate, unionBox } from '../core/geometry';
+import { boxOfContours, contoursToPath, mul, transformContours, translate, unionBox } from '../core/geometry';
 import { buildPlan, buildTestPlan, regSize, shiftPlan, type Printer, type TestCell, type TestKind } from '../core/plan';
 import { forRun, region, runLayers, within } from '../core/region';
-import { buildBox, FOLD_DASH, type BoxSpec } from '../core/boxes';
+import { buildBox, FOLD_DASH, type BoxPrint, type BoxSpec } from '../core/boxes';
+import { isInk } from '../core/pattern';
 import { planToGpgl } from '../core/gpgl';
 import { findPlotter, matSize, PLOTTERS, reach, sheetLimit } from '../core/machines';
 import { preflight } from '../core/preflight';
@@ -20,8 +21,8 @@ import { importSvg, type ImportResult } from '../core/svg-import';
 import { importDxf } from '../core/dxf-import';
 import { trace, type TraceOptions, type Raster } from '../core/trace';
 import { FontLibrary } from './fonts';
-import { paintMotif } from './render';
-import { buildLabels, countLabels, fillProject, MAX_NAMES, namePath, type LabelItem } from '../core/labels';
+import { paintMotif, paintSvg } from './render';
+import { buildLabels, countLabels, fillProject, fitName, MAX_NAMES, namePath, type LabelItem } from '../core/labels';
 import { Library, readJson, writeText } from './library';
 import { Machine, simulatorSource } from './machine';
 import { findDevice } from './transport';
@@ -91,13 +92,15 @@ export class Engine extends EventEmitter {
   private saveTimer?: NodeJS.Timeout;
   get plotter() { return findPlotter(this.config.plotter); }
   /** The parts of a folded box, one project per sheet. The mat follows from the sheet. */
-  createBox(q: { box: BoxSpec; sheet: { w: number; h: number }; material?: string; title: string }) {
+  createBox(q: { box: BoxSpec; sheet: { w: number; h: number }; material?: string; title: string; print?: BoxPrint }) {
+    const print = q.print && (q.print.pattern || q.print.name?.trim()) ? q.print : undefined;
+    if (print && !isInk(print.color)) throw new CommandError('Ungültige Farbe / invalid colour');
     const { mat: now } = this.doc.job, all = this.plotter.mats, holds = (m: MatKind) => { const s = sheetLimit(m, this.plotter); return q.sheet.w <= s.w + 0.01 && q.sheet.h <= s.h + 0.01; };
     const mat = [now, ...all].find((m) => m !== 'none' && all.includes(m) && holds(m));
     if (!mat) throw new CommandError(`Dieses Blatt passt auf keine Matte der ${this.plotter.name} / this sheet does not fit any mat of the ${this.plotter.name}`);
     const job = { ...emptyDoc().job, materialId: findMaterial(q.material ?? 'cardstock', this.config.custom).id, mat, media: { w: q.sheet.w, h: q.sheet.h }, perforation: FOLD_DASH };
     let docs: Doc[];
-    try { docs = buildBox(q.box, job, String(q.title).slice(0, 180), this.lang); } catch (e) { throw new CommandError((e as Error).message); }
+    try { docs = buildBox(q.box, job, String(q.title).slice(0, 180), this.lang, print && { ...print, layout: this.fonts.layout, paint: paintSvg }); } catch (e) { throw new CommandError((e as Error).message); }
     return { sheets: this.openSheets(docs), mat };
   }
   /** Opens one tab per sheet and shows the first one */
@@ -276,6 +279,11 @@ export class Engine extends EventEmitter {
     } catch (e) { throw new CommandError((e as Error).message); }
     if (docs.length > MAX_SHEETS) throw new CommandError(`Das wären ${docs.length} Bögen. Teile die Liste auf oder mach die Stücke kleiner. / that would be ${docs.length} sheets, split the list or use smaller labels`);
     return { sheets: this.openSheets(docs), labels: q.project ? q.names!.length : countLabels(q.items!) };
+  }
+  /** A text as large as it fits into the given room, centred on 0 / 0, for previews */
+  fitText(q: { text: string; font: string; w: number; h: number }) {
+    const f = fitName(String(q.text).slice(0, 60), { font: q.font, x: 0, y: 0, w: q.w, h: q.h, white: false }, this.fonts.layout), b = f && boxOfContours(f.contours);
+    return f && b ? { d: contoursToPath(transformContours(f.contours, f.matrix)), w: b.w, h: b.h } : null;
   }
   /** Outlines of the names for the preview */
   labelNames(items: LabelItem[]) { return items.slice(0, MAX_NAMES).map((i) => namePath(i, this.fonts.layout)); }
@@ -457,7 +465,7 @@ export function isDoc(d: unknown): d is Doc {
 }
 
 const UNTITLED = { de: 'Unbenannt', en: 'Untitled' };
-const WORDS: Record<string, string> = { Motiv: 'Design', Druck: 'Print', Kontur: 'Outline', Schrift: 'Lettering', 'Weiße Schrift': 'White lettering', Rand: 'Border', Schwarz: 'Black', Weiß: 'White', Grau: 'Grey', Braun: 'Brown', Rot: 'Red', Gelb: 'Yellow', Grün: 'Green', Türkis: 'Turquoise', Blau: 'Blue', Violett: 'Purple', Falzen: 'Fold' };
+const WORDS: Record<string, string> = { Motiv: 'Design', Druck: 'Print', Kontur: 'Outline', Schrift: 'Lettering', 'Weiße Schrift': 'White lettering', Rand: 'Border', Schwarz: 'Black', Weiß: 'White', Grau: 'Grey', Braun: 'Brown', Rot: 'Red', Gelb: 'Yellow', Grün: 'Green', Türkis: 'Turquoise', Blau: 'Blue', Violett: 'Purple', Falzen: 'Fold', Muster: 'Pattern' };
 /** Readable layer names for imported colours; people can rename them. */
 function colorName(hex: string): string {
   const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255), hi = Math.max(r, g, b), lo = Math.min(r, g, b), d = hi - lo;

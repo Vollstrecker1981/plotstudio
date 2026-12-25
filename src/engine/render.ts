@@ -29,6 +29,12 @@ export function paintMotif(t: Template, size: number): string {
   return url;
 }
 
+/** Any drawing as a PNG with 300 dpi. `box` is the part of it to paint, in mm. */
+export function paintSvg(inner: string, box: { x: number; y: number; w: number; h: number }): string {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${box.x} ${box.y} ${box.w} ${box.h}">${inner}</svg>`;
+  return `data:image/png;base64,${Buffer.from(new Resvg(svg, { fitTo: { mode: 'width', value: Math.round(Math.min(5000, (box.w / 25.4) * 300)) }, font: { loadSystemFonts: false } }).render().asPng()).toString('base64')}`;
+}
+
 /** As on the screen, the first layer of the list lies on top. */
 function objects(doc: Doc, only: (action: string) => boolean): string {
   return doc.layers.filter((l) => l.visible && only(l.action)).reverse().map((l) => doc.objects.filter((o) => o.layerId === l.id).map((o) => {

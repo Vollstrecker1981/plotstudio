@@ -1,4 +1,4 @@
-import type { Doc } from './types';
+import type { Doc, Pt } from './types';
 import { boxOfContours, boxOfPts, flatten, insideRings, polyArea, polyLength, translate } from './geometry';
 import { booleanRings, closedRings, ringsArea } from './boolean';
 import { objectContours } from './shapes';
@@ -18,6 +18,14 @@ export interface Issue {
   fix?: { label: { de: string; en: string }; commands: Command[] };
 }
 
+/** Whether lines or closed shapes reach into one of the squares of side `a` */
+function inZones(lines: Pt[][], closed: boolean, zones: number[][], a: number): boolean {
+  return zones.some(([x, y]) => lines.some((l) => l.some(([px, py], i) => {
+    const [qx, qy] = i ? l[i - 1] : [px, py], n = Math.max(1, Math.ceil(Math.hypot(px - qx, py - qy)));
+    for (let k = 0; k <= n; k++) { const u = qx + ((px - qx) * k) / n, v = qy + ((py - qy) * k) / n; if (u > x && u < x + a && v > y && v < y + a) return true; }
+    return false;
+  })) || (closed && insideRings(x + a / 2, y + a / 2, lines)));
+}
 /** `offset`: position correction of the machine. `tool`: what the machine reports for holder 1, if a machine is connected */
 export function preflight(doc: Doc, custom: Material[] = [], tool: string | null = null, offset: { x: number; y: number } = { x: 0, y: 0 }, printer?: Printer | null, machine: Plotter = DEFAULT_PLOTTER): Issue[] {
   const out: Issue[] = [], { job } = doc, mat = findMaterial(job.materialId, custom);
@@ -90,7 +98,10 @@ export function preflight(doc: Doc, custom: Material[] = [], tool: string | null
     const zones = [[i, i], [W - i - a, i], [i, H - i - a]];
     const hit = objs.filter((o) => {
       const c = boxOfContours(objectContours(o))!, b = job.mirror ? { ...c, x: W - c.x - c.w } : c;
-      return b.x < i || b.y < i || b.x + b.w > W - i || b.y + b.h > H - i || zones.some(([x, y]) => b.x < x + a && b.x + b.w > x && b.y < y + a && b.y + b.h > y);
+      if (b.x < i || b.y < i || b.x + b.w > W - i || b.y + b.h > H - i) return true;
+      const near = zones.filter(([x, y]) => b.x < x + a && b.x + b.w > x && b.y < y + a && b.y + b.h > y);
+      // Only the shape itself counts: a large box may leave the corners free although its rectangle does not.
+      return near.length > 0 && inZones(objectContours(o).map((q) => flatten(q, 0.05).map(([x, y]): Pt => [job.mirror ? W - x : x, y])), objectContours(o).every((q) => q.closed), near, a);
     });
     if (hit.length) out.push({ id: 'reg-zone', level: 'error', objects: hit.map((o) => o.id), text: { de: 'Objekte liegen im Bereich der Passermarken. Der Sensor würde sie falsch lesen.', en: 'Objects overlap the registration mark area. The sensor would misread the marks.' } });
   }

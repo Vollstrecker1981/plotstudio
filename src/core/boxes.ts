@@ -1,8 +1,11 @@
-import type { Contour, DesignObject, Doc, JobSetup, Pt } from './types';
-import { boxOfPts, contoursToPath, flatten, polyArea, polyToContour, transformContours, translate } from './geometry';
+import type { Contour, DesignObject, Doc, JobSetup, Matrix, Pt, TextParams } from './types';
+import { boxOfPts, contoursToPath, flatten, IDENTITY, insideRings, mul, polyArea, polyToContour, rotateAbout, transformContours, translate } from './geometry';
 import { booleanRings } from './boolean';
 import { shapeContours } from './shapes';
 import { emptyDoc, newId } from './commands';
+import { fitName, type Slot } from './labels';
+import { artSvg, BLEED, PLATE_PAD, type PatternId, type Plate } from './pattern';
+import { REG } from './plan';
 
 export type BoxKind = 'tuck' | 'lid' | 'explosion' | 'gable' | 'pillow' | 'polygon' | 'purse' | 'drawer' | 'round' | 'house' | 'pyramid' | 'basket' | 'card' | 'bow' | 'heart' | 'bag';
 export type Window = 'none' | 'rect' | 'circle' | 'heart';
@@ -30,17 +33,22 @@ export const BOXES: Kind[] = [
 ];
 export const findBox = (id: string) => BOXES.find((b) => b.id === id);
 
-/** One piece of paper: closed cut lines and open fold lines */
-export interface Piece { name: Text; cut: Pt[][]; folds: Pt[][]; w: number; h: number }
+/** Panel that can carry a name: its middle, its size and which way it is turned on the flat sheet */
+export interface Panel { x: number; y: number; w: number; h: number; angle: number }
+/** One piece of paper: closed cut lines and open fold lines. `base` is the piece before it was turned to fit the sheet, `m` that turn. */
+export interface Piece { name: Text; cut: Pt[][]; folds: Pt[][]; w: number; h: number; panel?: Panel; base?: Piece; m?: Matrix }
 
 /** Collects panels. Their union is the outline, so slits and corners take care of themselves. */
 class Net {
   private polys: Pt[][] = [];
   private holes: Pt[][] = [];
   private folds: Pt[][] = [];
+  private panel?: Panel;
   add(p: Pt[]) { this.polys.push(p); return this; }
   rect(x: number, y: number, w: number, h: number) { return this.add([[x, y], [x + w, y], [x + w, y + h], [x, y + h]]); }
   hole(p: Pt[]) { this.holes.push(p); return this; }
+  /** Where a name goes, seen from outside on the finished box */
+  sign(x: number, y: number, w: number, h: number, angle = 0) { this.panel = { x, y, w, h, angle }; return this; }
   fold(...p: Pt[]) { this.folds.push(p); return this; }
   /** A tab outside of the edge a→b of a clockwise panel. `lean`: how far it gets narrower on each side. */
   tab(a: Pt, b: Pt, depth: number, lean = depth) {
@@ -54,7 +62,7 @@ class Net {
     if (this.holes.length) rings = booleanRings('subtract', area(rings), this.holes.map((h) => area([h])));
     rings = rings.filter((r) => Math.abs(polyArea(r)) > 0.5);
     const b = boxOfPts(rings)!, move = (p: Pt): Pt => [p[0] - b.x, p[1] - b.y];
-    return { name, cut: rings.map((r) => r.map(move)), folds: this.folds.map((f) => f.map(move)), w: b.w, h: b.h };
+    return { name, cut: rings.map((r) => r.map(move)), folds: this.folds.map((f) => f.map(move)), w: b.w, h: b.h, ...(this.panel && { panel: { ...this.panel, x: this.panel.x - b.x, y: this.panel.y - b.y } }) };
   }
 }
 /** Flat arc through a and b, bulging by `rise` to the left of the way from a to b (up when going right) */
@@ -82,7 +90,7 @@ export function windowAt(kind: Window | undefined, x: number, y: number, w: numb
 /** Glue tabs: easy to hold, but never wider than the walls allow */
 const glue = (...limits: number[]) => Math.max(4, Math.min(12, ...limits));
 
-function tray(name: Text, w: number, d: number, h: number, win?: Window, notch = false): Piece {
+function tray(name: Text, w: number, d: number, h: number, win?: Window, notch = false, sign?: 'top' | 'wall'): Piece {
   const n = new Net(), g = glue(d / 2 - 1, h * 0.9);
   n.rect(0, 0, w, d).rect(0, -h, w, h).rect(0, d, w, h).rect(-h, 0, h, d).rect(w, 0, h, d);
   n.fold([0, 0], [w, 0]).fold([0, d], [w, d]).fold([0, 0], [0, d]).fold([w, 0], [w, d]);
@@ -90,6 +98,8 @@ function tray(name: Text, w: number, d: number, h: number, win?: Window, notch =
   const q = windowAt(win, w / 2, d / 2, w, d);
   if (q) n.hole(q);
   if (notch) n.hole(circle(w / 2, d + h, Math.min(9, w / 6, h / 2)));
+  // The walls of a lid hang down, those of a basket stand up.
+  if (sign === 'wall') n.sign(w / 2, -h / 2, w, h); else if (sign) { if (q) n.sign(w / 2, d + h / 2, w, h); else n.sign(w / 2, d / 2, w, d); }
   return n.piece(name);
 }
 const BASE: Text = { de: 'Boden', en: 'Base' }, LID: Text = { de: 'Deckel', en: 'Lid' }, ONE: Text = { de: 'Schachtel', en: 'Box' };
@@ -109,6 +119,7 @@ function tuck({ w, d, h, paper, window }: BoxSpec): Piece {
   n.hole(circle(w / 2, 0, Math.min(9, w / 6)));
   const q = windowAt(window, w / 2, h / 2, w, h);
   if (q) n.hole(q);
+  n.sign((q ? x[2] : 0) + w / 2, h / 2, w, h);
   return n.piece(ONE);
 }
 
@@ -130,6 +141,7 @@ function gable({ w, d, h, paper, window }: BoxSpec): Piece {
   }
   const q = windowAt(window, w / 2, h / 2, w, h);
   if (q) n.hole(q);
+  n.sign((q ? x[2] : 0) + w / 2, h / 2, w, h);
   return n.piece(ONE);
 }
 
@@ -142,8 +154,9 @@ function pillow({ w, d, h, window }: BoxSpec): Piece {
   }
   // Room for a finger on the outer flaps
   for (const y of [-b, h + b]) n.hole(circle(w / 2, y, Math.min(8, b * 0.7)));
-  const q = windowAt(window, w / 2, h / 2, w, h - 2 * d);
+  const q = windowAt(window, w / 2, h / 2, w, h - 2 * d), m = (q ? 1.5 : 0.5) * w;
   if (q) n.hole(q);
+  if (h - 2 * d > w) n.sign(m, h / 2, h - 2 * d, w, -90); else n.sign(m, h / 2, w, h - 2 * d);
   return n.piece(ONE);
 }
 
@@ -178,6 +191,7 @@ function purse({ w, d, h, paper, window }: BoxSpec): Piece {
   }
   const q = windowAt(window, m, d + h * 0.48, w, h * 0.9);
   if (q) n.hole(q);
+  n.sign(m, -h * 0.48, w * 1.1, h * 0.9);
   return n.piece(ONE);
 }
 
@@ -204,6 +218,7 @@ function house({ w, d, h, paper, window }: BoxSpec): Piece {
   tuckFloor(n, x, w, d, h);
   const q = windowAt(window, top, h * 0.45, w, h);
   if (q) n.hole(q);
+  n.sign((q ? x[2] : 0) + top, h * 0.45, w, h);
   return n.piece(ONE);
 }
 /** Star of a square and four triangles. Two of them carry tabs that keep the edges closed. */
@@ -219,6 +234,7 @@ function pyramid({ w, h, window }: BoxSpec): Piece {
   }
   const q = windowAt(window, m, -l * 0.3, w * 0.75, l * 0.5);
   if (q) n.hole(q);
+  if (q) n.sign(m, w + l * 0.26, w * 0.72, l * 0.4, 180); else n.sign(m, -l * 0.26, w * 0.72, l * 0.4);
   return n.piece(ONE);
 }
 /** Half the thickness of a card wallet's flaps: how far the top one reaches down */
@@ -235,7 +251,7 @@ function card({ w, d, h, paper }: BoxSpec): Piece {
   // Where the tongue lands when both flaps lie on the front
   const y = h + d + (h - top);
   n.hole([[(w - tw) / 2 - 0.6, y - thick / 2], [(w + tw) / 2 + 0.6, y - thick / 2], [(w + tw) / 2 + 0.6, y + thick / 2], [(w - tw) / 2 - 0.6, y + thick / 2]]);
-  return n.piece(ONE);
+  return n.sign(w / 2, h / 2, w, h).piece(ONE);
 }
 /** Sizes of the bow: width and height of one half, width of the knot it stands on */
 export const bowSize = (w: number) => ({ wide: Math.min(w - 4, 90), tall: Math.max(20, Math.min(35, w * 0.4)), knot: w * 0.2 });
@@ -259,6 +275,7 @@ function bow({ w, d, h, paper, window }: BoxSpec): Piece[] {
   gluedFloor(n, x, w, d, h);
   const q = windowAt(window, w / 2, h / 2, w, h);
   if (q) n.hole(q);
+  n.sign((q ? x[2] : 0) + w / 2, h / 2, w, h);
   const long = 2 * knot + 4 * paper + 10, wide = tall * 0.3;
   return [n.piece(ONE), new Net().rect(0, 0, long, wide).piece({ de: 'Band', en: 'Band' })];
 }
@@ -277,6 +294,7 @@ function heart({ w, d, window }: BoxSpec): Piece {
   // The window stands upright when the point of the heart is at the bottom.
   const m = s / 2, q = windowAt(window, 0, 0, s, s);
   if (q) n.hole(q.map(([x, y]): Pt => [far - m + (x - y) * Math.SQRT1_2, m + (x + y) * Math.SQRT1_2]));
+  if (q) n.sign(m, m, s, s * 0.6, -45); else n.sign(far - m, m, s, s * 0.6, 45);
   return n.piece(ONE);
 }
 export const bagFlap = (h: number) => Math.min(35, h * 0.28);
@@ -299,6 +317,7 @@ function bag({ w, d, h, paper, window }: BoxSpec): Piece {
   for (const [p, depth] of [[x[0], d], [x[2], d * 0.7]]) n.rect(p + 0.4, h, w - 0.8, depth);
   const q = windowAt(window, x[2] + w / 2, h * 0.62, w, h * 0.6);
   if (q) n.hole(q);
+  if (q) n.sign(w / 2, h * 0.5, w, h * 0.8); else n.sign(x[2] + w / 2, h * 0.66, w, h * 0.6);
   return n.piece(ONE);
 }
 const HANDLE: Text = { de: 'Henkel', en: 'Handle' };
@@ -311,16 +330,18 @@ function sleeve(w: number, d: number, h: number, win?: Window): Piece {
   for (const x of [w, w + h, 2 * w + h]) n.fold([x, 0], [x, d]);
   const q = windowAt(win, w / 2, d / 2, w, d);
   if (q) n.hole(q);
+  n.sign(q ? w + h + w / 2 : w / 2, d / 2, w, d);
   return n.piece({ de: 'Hülle', en: 'Sleeve' });
 }
 /** Wall with teeth, and the disc that goes onto them */
-function drum(name: Text, w: number, h: number, paper: number, win?: Window): Piece[] {
+function drum(name: Text, w: number, h: number, paper: number, win?: Window, sign = false): Piece[] {
   const n = new Net(), l = Math.PI * w, g = Math.min(7, w / 6), count = Math.round(l / 8), s = l / count;
   // The notches end just short of the fold, so the ring stays whole there.
   n.rect(0, 0, l, h + 0.5).tab([0, h], [0, 0], glue(w / 5), Math.min(3, h / 5)).fold([0, h], [l, h]);
   for (let i = 0; i < count; i++) n.add([[i * s, h + 0.45], [(i + 1) * s, h + 0.45], [(i + 0.72) * s, h + g], [(i + 0.28) * s, h + g]]);
   const r = w / 2 + paper, disc = new Net().add(Array.from({ length: 120 }, (_, i): Pt => [r * Math.cos((i * Math.PI) / 60), r * Math.sin((i * Math.PI) / 60)])), q = windowAt(win, 0, 0, w - 2 * g, w - 2 * g);
   if (q) disc.hole(q);
+  if (sign) { if (q) n.sign(l / 2, h / 2, w, h, 180); else disc.sign(0, 0, w * 0.9, w * 0.7); }
   return [n.piece(name), disc.piece({ de: `Scheibe ${name.de}`, en: `Disc ${name.en}` })];
 }
 
@@ -335,7 +356,7 @@ function cross(name: Text, s: number, h: number): Piece {
 
 export const sideOf = (w: number, sides: number) => w * Math.tan(Math.PI / sides);
 /** A strip of walls with the floor hanging on one of them. `w` is measured from side to side. */
-function prism(name: Text, sides: number, w: number, h: number, win?: Window): Piece {
+function prism(name: Text, sides: number, w: number, h: number, win?: Window, sign = false): Piece {
   const n = new Net(), a = sideOf(w, sides), g = glue(a / 4, h * 0.8), k = Math.floor((sides - 1) / 2), step = (2 * Math.PI) / sides;
   n.rect(0, 0, a * sides, h).tab([0, h], [0, 0], g, Math.min(4, h / 5));
   for (let i = 1; i < sides; i++) n.fold([i * a, 0], [i * a, h]);
@@ -347,6 +368,7 @@ function prism(name: Text, sides: number, w: number, h: number, win?: Window): P
   for (let i = 1; i < sides; i++) n.tab(floor[i], floor[(i + 1) % sides], g, lean);
   const q = windowAt(win, (k + 0.5) * a, h + w / 2, w, w);
   if (q) n.hole(q);
+  if (sign) { if (q) n.sign((k + 0.5) * a, h / 2, a, h, 180); else n.sign((k + 0.5) * a, h + w / 2, w * 0.95, w * 0.7); }
   return n.piece(name);
 }
 
@@ -394,69 +416,121 @@ export function boxPieces(s: BoxSpec): Piece[] {
   if (s.kind === 'heart') return [heart(s)];
   if (s.kind === 'bag') return [bag(s)];
   if (s.kind === 'pyramid') return [pyramid(s)];
-  if (s.kind === 'basket') return [tray({ de: 'Korb', en: 'Basket' }, s.w, s.d, s.h), strap(s.w, s.d, s.h)];
-  if (s.kind === 'round') return [...drum(BASE, s.w, s.h, s.paper), ...drum(LID, s.w + more + 2 * s.paper, lid, s.paper, s.window)];
+  if (s.kind === 'basket') return [tray({ de: 'Korb', en: 'Basket' }, s.w, s.d, s.h, undefined, false, 'wall'), strap(s.w, s.d, s.h)];
+  if (s.kind === 'round') return [...drum(BASE, s.w, s.h, s.paper), ...drum(LID, s.w + more + 2 * s.paper, lid, s.paper, s.window, true)];
   if (s.kind === 'drawer') return [sleeve(s.w + more, s.d, s.h + more, s.window), tray({ de: 'Schublade', en: 'Drawer' }, s.w, s.d, s.h, undefined, true)];
-  if (s.kind === 'lid') return [tray(BASE, s.w, s.d, s.h), tray(LID, s.w + more, s.d + more, lid, s.window)];
-  if (s.kind === 'polygon') { const n = s.sides ?? 6; return [prism(BASE, n, s.w, s.h), prism(LID, n, s.w + more, lid, s.window)]; }
+  if (s.kind === 'lid') return [tray(BASE, s.w, s.d, s.h), tray(LID, s.w + more, s.d + more, lid, s.window, false, 'top')];
+  if (s.kind === 'polygon') { const n = s.sides ?? 6; return [prism(BASE, n, s.w, s.h), prism(LID, n, s.w + more, lid, s.window, true)]; }
   // Loose walls lean outwards a little, so this lid needs more air.
   const wide = s.w + over(s, 2), layers = s.layers ?? 1;
-  return [...Array.from({ length: layers }, (_, i) => cross(i ? { de: `Lage ${i + 1}`, en: `Layer ${i + 1}` } : BASE, s.w - STEP * i, s.h - (STEP / 2) * i)), tray(LID, wide, wide, lid)];
+  return [...Array.from({ length: layers }, (_, i) => cross(i ? { de: `Lage ${i + 1}`, en: `Layer ${i + 1}` } : BASE, s.w - STEP * i, s.h - (STEP / 2) * i)), tray(LID, wide, wide, lid, undefined, false, 'top')];
 }
 
 /** Papers that hold a fold, with their thickness in mm */
 export const PAPERS = [['paper-medium', 0.2], ['cardstock', 0.3], ['cardstock-heavy', 0.4]] as const;
 
 const EDGE = 4, SPACE = 4;
-const turned = (p: Piece): Piece => { const t = (q: Pt[]) => q.map(([x, y]): Pt => [p.h - y, x]); return { ...p, cut: p.cut.map(t), folds: p.folds.map(t), w: p.h, h: p.w }; };
+/** Printed sheets: the marks stand at `inset`, and the print around a piece keeps clear of them. */
+const PRINT_EDGE = 2, KEEP = REG.arm + PRINT_EDGE + 1;
+const move = (p: Piece, m: Matrix): Pick<Piece, 'base' | 'm'> => ({ base: p.base ?? p, m: mul(m, p.m ?? IDENTITY) });
+const turned = (p: Piece): Piece => { const t = (q: Pt[]) => q.map(([x, y]): Pt => [p.h - y, x]); return { ...p, ...move(p, [0, 1, -1, 0, p.h, 0]), cut: p.cut.map(t), folds: p.folds.map(t), w: p.h, h: p.w }; };
 /** Turned by any angle. Long pieces often fit a sheet only slanted. */
 function slanted(p: Piece, deg: number): Piece {
-  const c = Math.cos((deg * Math.PI) / 180), s = Math.sin((deg * Math.PI) / 180), t = (q: Pt[]) => q.map(([x, y]): Pt => [x * c - y * s, x * s + y * c]), cut = p.cut.map(t), b = boxOfPts(cut)!, move = (q: Pt[]) => q.map(([x, y]): Pt => [x - b.x, y - b.y]);
-  return { ...p, cut: cut.map(move), folds: p.folds.map(t).map(move), w: b.w, h: b.h };
+  const c = Math.cos((deg * Math.PI) / 180), s = Math.sin((deg * Math.PI) / 180), t = (q: Pt[]) => q.map(([x, y]): Pt => [x * c - y * s, x * s + y * c]), cut = p.cut.map(t), b = boxOfPts(cut)!, to = (q: Pt[]) => q.map(([x, y]): Pt => [x - b.x, y - b.y]);
+  return { ...p, ...move(p, [c, s, -s, c, -b.x, -b.y]), cut: cut.map(to), folds: p.folds.map(t).map(to), w: b.w, h: b.h };
 }
 export interface Placed { piece: Piece; x: number; y: number }
-/** Puts the pieces on as few sheets as possible, long pieces first. Returns the first piece that is too large instead. */
-export function layoutPieces(pieces: Piece[], sheet: { w: number; h: number }): Placed[][] | Piece {
-  const W = sheet.w - 2 * EDGE, H = sheet.h - 2 * EDGE, fits = (p: Piece) => p.w <= W + 1e-6 && p.h <= H + 1e-6;
-  // `free` holds the largest empty rectangles of a sheet, they may overlap.
-  const out: { free: { x: number; y: number; w: number; h: number }[]; list: Placed[] }[] = [];
+type Room = { x: number; y: number; w: number; h: number };
+/** Largest empty rectangles once `r` is taken; they may overlap. */
+function take(free: Room[], r: Room): Room[] {
+  const x1 = r.x + r.w, y1 = r.y + r.h, cut = free.flatMap((f) => (r.x >= f.x + f.w || x1 <= f.x || r.y >= f.y + f.h || y1 <= f.y ? [f] : [
+    { ...f, w: r.x - f.x }, { ...f, x: x1, w: f.x + f.w - x1 }, { ...f, h: r.y - f.y }, { ...f, y: y1, h: f.y + f.h - y1 }].filter((e) => e.w > 5 && e.h > 5)));
+  return cut.filter((f, k) => !cut.some((e, j) => j !== k && e.x <= f.x && e.y <= f.y && e.x + e.w >= f.x + f.w && e.y + e.h >= f.y + f.h && (j < k || e.w > f.w || e.h > f.h)));
+}
+/** A spot where the outline itself stays out of the corners, for pieces whose rectangle does not */
+function dodge(p: Piece, W: number, H: number, corners: Room[]): Pt | null {
+  const pts = p.cut.flatMap((r) => r.flatMap(([x, y], i): Pt[] => { const [u, v] = r[(i + 1) % r.length], n = Math.max(1, Math.ceil(Math.hypot(u - x, v - y))); return Array.from({ length: n }, (_, k) => [x + ((u - x) * k) / n, y + ((v - y) * k) / n]); }));
+  const free = (x: number, y: number) => corners.every((c) => !pts.some(([u, v]) => u + x > c.x && u + x < c.x + c.w && v + y > c.y && v + y < c.y + c.h) && !insideRings(c.x + c.w / 2 - x, c.y + c.h / 2 - y, p.cut));
+  for (let y = 0; y <= H - p.h + 1e-6; y += 2) for (let x = 0; x <= W - p.w + 1e-6; x += 2) if (free(x, y)) return [x, y];
+  return null;
+}
+/** Puts the pieces on as few sheets as possible, long pieces first. Returns the first piece that is too large instead. `inset`: where the registration marks of a printed sheet stand. */
+export function layoutPieces(pieces: Piece[], sheet: { w: number; h: number }, inset?: number): Placed[][] | Piece {
+  const edge = inset === undefined ? EDGE : inset + PRINT_EDGE, W = sheet.w - 2 * edge, H = sheet.h - 2 * edge, k = KEEP - PRINT_EDGE + BLEED, fits = (p: Piece) => p.w <= W + 1e-6 && p.h <= H + 1e-6;
+  const corners: Room[] = inset === undefined ? [] : [{ x: 0, y: 0, w: k, h: k }, { x: W - k, y: 0, w: k, h: k }, { x: 0, y: H - k, w: k, h: k }], blank = corners.reduce(take, [{ x: 0, y: 0, w: W, h: H }]);
+  const out: { free: Room[]; list: Placed[] }[] = [];
   for (const p of [...pieces].sort((a, b) => Math.max(b.w, b.h) - Math.max(a.w, a.h))) {
-    let ways = [p, turned(p)].filter(fits);
-    if (!ways.length) {
-      const room = (q: Piece) => Math.min(W - q.w, H - q.h);
-      ways = Array.from({ length: 59 }, (_, i) => slanted(p, (i + 1) * 3)).filter(fits).sort((a, b) => room(b) - room(a)).slice(0, 1);
-    }
+    const upright = [p, turned(p)].filter(fits), room = (q: Piece) => Math.min(W - q.w, H - q.h);
+    const slant = () => Array.from({ length: 59 }, (_, i) => slanted(p, (i + 1) * 3)).filter(fits).sort((a, b) => room(b) - room(a));
+    const ways = upright.length ? upright : slant().slice(0, 1);
     if (!ways.length) return p;
     for (let i = 0; ; i++) {
-      const sheetNow = (out[i] ??= { free: [{ x: 0, y: 0, w: W, h: H }], list: [] });
-      const best = ways.flatMap((q) => sheetNow.free.filter((f) => q.w <= f.w + 1e-6 && q.h <= f.h + 1e-6).map((f) => ({ q, f, left: Math.min(f.w - q.w, f.h - q.h) }))).sort((a, b) => a.left - b.left)[0];
-      if (!best) continue;
-      const { q, f: { x, y } } = best, r = x + q.w + SPACE, u = y + q.h + SPACE;
-      sheetNow.list.push({ piece: q, x: EDGE + x, y: EDGE + y });
-      const cut = sheetNow.free.flatMap((f) => (x >= f.x + f.w || r <= f.x || y >= f.y + f.h || u <= f.y ? [f] : [
-        { ...f, w: x - SPACE - f.x }, { ...f, x: r, w: f.x + f.w - r }, { ...f, h: y - SPACE - f.y }, { ...f, y: u, h: f.y + f.h - u }].filter((e) => e.w > 5 && e.h > 5)));
-      sheetNow.free = cut.filter((f, k) => !cut.some((e, j) => j !== k && e.x <= f.x && e.y <= f.y && e.x + e.w >= f.x + f.w && e.y + e.h >= f.y + f.h && (j < k || e.w > f.w || e.h > f.h)));
+      const fresh = !out[i], now = (out[i] ??= { free: blank, list: [] });
+      const best = ways.flatMap((q) => now.free.filter((f) => q.w <= f.w + 1e-6 && q.h <= f.h + 1e-6).map((f) => ({ q, x: f.x, y: f.y, left: Math.min(f.w - q.w, f.h - q.h) }))).sort((a, b) => a.left - b.left)[0]
+        ?? (fresh ? [...upright, ...upright.map((q) => turned(turned(q))), ...slant()].map((q) => ({ q, at: dodge(q, W, H, corners) })).flatMap(({ q, at }) => (at ? [{ q, x: at[0], y: at[1] }] : []))[0] : undefined);
+      if (!best) { if (fresh) return p; continue; }
+      const { q, x, y } = best;
+      now.list.push({ piece: q, x: edge + x, y: edge + y });
+      now.free = take(now.free, { x: x - SPACE, y: y - SPACE, w: q.w + 2 * SPACE, h: q.h + 2 * SPACE });
       break;
     }
   }
   return out.map((o) => o.list);
 }
+/** The largest version of the same box that fits the sheet, null if none does */
+export function shrinkToFit(s: BoxSpec, sheet: { w: number; h: number }, inset?: number): BoxSpec | null {
+  const kind = findBox(s.kind)!;
+  for (let k = 0.98; k > 0.2; k -= 0.02) {
+    const r = (v: number) => Math.floor(v * k), t: BoxSpec = { ...s, w: r(s.w), h: r(s.h), d: s.kind === 'card' ? s.d : kind.fields.includes('d') ? r(s.d) : r(s.w), ...(s.lid && { lid: r(s.lid) }) };
+    if (checkBox(t)) return null;
+    if (Array.isArray(layoutPieces(boxPieces(t), sheet, inset))) return t;
+  }
+  return null;
+}
+
+/** What is printed on the box. Without a pattern the paper stays white. */
+export interface BoxPrint { pattern?: PatternId; color: string; name?: string }
+export const NAME_FONT = 'Pacifico';
+/** Room for the name on a panel, around the middle of that panel */
+export const nameSlot = (p: Panel): Slot => ({ font: NAME_FONT, x: 0, y: 0, w: p.w * 0.7 - 2 * PLATE_PAD, h: Math.min(p.h * 0.6, p.w * 0.45) - 2 * PLATE_PAD, white: false });
+/** Drawing for the outside of a piece that has not been turned, `BLEED` larger on every side */
+export function pieceArt(p: Piece, print: BoxPrint, uid: string, name?: { w: number; h: number }): string {
+  if (!print.pattern) return '';
+  const plate: Plate | undefined = p.panel && name && { ...p.panel, w: name.w, h: name.h };
+  return artSvg(p.cut, p.w, p.h, print.pattern, print.color, uid, plate, Math.abs(p.panel?.angle ?? 0) === 45 ? p.panel!.angle : 0);
+}
+/** Turns a drawing with its viewBox into a PNG data URL */
+export type PaintSvg = (inner: string, box: Room) => string;
 
 export const FOLD_COLOR = '#0077c8';
 const open = (p: Pt[]): Contour => polyToContour(p, false);
 /** Finished projects, one per sheet. `job` carries material, mat and sheet. */
-export function buildBox(spec: BoxSpec, job: JobSetup, title: string, lang: 'de' | 'en' = 'de'): Doc[] {
-  const placed = layoutPieces(boxPieces(spec), job.media);
-  if (!Array.isArray(placed)) throw new Error(`Das Teil „${placed.name.de}“ braucht ${Math.ceil(placed.w + 2 * EDGE)} × ${Math.ceil(placed.h + 2 * EDGE)} mm. Nimm ein größeres Blatt oder kleinere Maße. / the piece “${placed.name.en}” needs ${Math.ceil(placed.w + 2 * EDGE)} × ${Math.ceil(placed.h + 2 * EDGE)} mm, use a larger sheet or smaller sizes`);
-  const base = emptyDoc(title), layer = (id: string, name: string, color: string, action: 'cut' | 'perforate') => ({ id, name, color, action, visible: true, locked: false });
+export function buildBox(spec: BoxSpec, setup: JobSetup, title: string, lang: 'de' | 'en' = 'de', print?: BoxPrint & { layout: (t: TextParams) => Contour[]; paint: PaintSvg }): Doc[] {
+  const job = print ? { ...setup, regmarks: true, scrap: null } : setup, inset = print && job.regInset, pieces = boxPieces(spec), placed = layoutPieces(pieces, job.media, inset), e = 2 * (inset === undefined ? EDGE : inset + PRINT_EDGE);
+  if (!Array.isArray(placed) && print) throw new Error(`Bedruckt passt das Teil „${placed.name.de}“ nicht auf dieses Blatt, weil die Passermarken Platz brauchen. Nimm ein größeres Blatt oder kleinere Maße. / printed, the piece “${placed.name.en}” does not fit this sheet, because the registration marks need room; use a larger sheet or smaller sizes`);
+  if (!Array.isArray(placed)) throw new Error(`Das Teil „${placed.name.de}“ braucht ${Math.ceil(placed.w + e)} × ${Math.ceil(placed.h + e)} mm. Nimm ein größeres Blatt oder kleinere Maße. / the piece “${placed.name.en}” needs ${Math.ceil(placed.w + e)} × ${Math.ceil(placed.h + e)} mm, use a larger sheet or smaller sizes`);
+  const base = emptyDoc(title), layer = (id: string, name: string, color: string, action: 'cut' | 'perforate' | 'print') => ({ id, name, color, action, visible: true, locked: false });
+  const word = print?.name?.trim().slice(0, 60), panel = word ? pieces.find((p) => p.panel)?.panel : undefined, name = panel && fitName(word!, nameSlot(panel), print!.layout);
+  if (panel && !name) throw new Error(`„${word}“ lässt sich mit dieser Schrift nicht schreiben / “${word}” cannot be written in this font`);
+  const ink = name ? boxOfPts(name.contours.map((c) => flatten(c, 0.05)))! : undefined;
+  /** Pattern and name of a piece, moved and turned like the piece */
+  const printed = (piece: Piece, x: number, y: number, groupId: string): DesignObject[] => {
+    if (!print) return [];
+    const flat = piece.base ?? piece, m = mul(translate(x, y), piece.m ?? IDENTITY), own = flat.panel === panel ? panel : undefined, box = { x: -BLEED, y: -BLEED, w: flat.w + 2 * BLEED, h: flat.h + 2 * BLEED };
+    const art = pieceArt(flat, print, 'c', own && ink), label = piece.name[lang], out: DesignObject[] = [];
+    if (art) out.push({ id: newId('o'), type: 'image', name: `${label} ${lang === 'en' ? 'pattern' : 'Muster'}`, layerId: 'art', groupId, matrix: mul(m, translate(-BLEED, -BLEED)), contours: [], image: { href: print.paint(art, box), w: box.w, h: box.h } });
+    if (own && name) out.push({ id: newId('o'), type: 'text', name: word!, layerId: 'name', groupId, matrix: mul(m, mul(translate(own.x, own.y), mul(rotateAbout(own.angle, 0, 0), name.matrix))), text: name.text, contours: name.contours });
+    return out;
+  };
   return placed.map((sheet, i) => ({
     ...base, name: placed.length > 1 ? `${title} ${i + 1}/${placed.length}` : title, job,
-    layers: [layer('fold', 'Falzen', FOLD_COLOR, 'perforate'), layer('cut', 'Kontur', '#d6006d', 'cut')],
+    layers: [...(name ? [layer('name', 'Name', print!.color, 'print')] : []), layer('fold', 'Falzen', FOLD_COLOR, 'perforate'), layer('cut', 'Kontur', '#d6006d', 'cut'), ...(print?.pattern ? [layer('art', 'Muster', print.color, 'print')] : [])],
     objects: sheet.flatMap(({ piece, x, y }): DesignObject[] => {
       const groupId = newId('g'), matrix = translate(x, y), name = piece.name[lang];
       const cut: DesignObject = { id: newId('o'), type: 'path', name, layerId: 'cut', groupId, matrix, contours: piece.cut.map((r) => polyToContour(r, true)) };
-      if (!piece.folds.length) return [{ ...cut, groupId: undefined }];
-      return [cut, { id: newId('o'), type: 'path', name: `${name} ${lang === 'en' ? 'folds' : 'Falze'}`, layerId: 'fold', groupId, matrix, contours: piece.folds.map(open) }];
+      const art = printed(piece, x, y, groupId);
+      if (!piece.folds.length) return [...art, { ...cut, groupId: art.length ? groupId : undefined }];
+      return [...art, cut, { id: newId('o'), type: 'path', name: `${name} ${lang === 'en' ? 'folds' : 'Falze'}`, layerId: 'fold', groupId, matrix, contours: piece.folds.map(open) }];
     }),
   }));
 }

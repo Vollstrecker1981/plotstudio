@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { bagFlap, heartOutline, heartSide, BOXES, boxPieces, buildBox, checkBox, FOLD_DASH, layoutPieces, lidOf, PAPERS, sideOf, type BoxSpec, type Piece } from '../src/core/boxes';
+import { bagFlap, heartOutline, heartSide, BOXES, boxPieces, buildBox, checkBox, FOLD_DASH, layoutPieces, lidOf, PAPERS, shrinkToFit, sideOf, type BoxSpec, type Piece } from '../src/core/boxes';
 import { boxView } from '../src/core/boxview';
-import { emptyDoc } from '../src/core/commands';
-import { boxOfPts, insideRings, polyArea } from '../src/core/geometry';
+import { emptyDoc, objectBox } from '../src/core/commands';
+import { boxOfPts, flatten, insideRings, mul, translate, polyArea } from '../src/core/geometry';
 import { buildPlan } from '../src/core/plan';
 import { preflight } from '../src/core/preflight';
 import { findMaterial } from '../src/core/materials';
-import type { Pt } from '../src/core/types';
+import { objectContours } from '../src/core/shapes';
+import type { Contour, Pt, TextParams } from '../src/core/types';
 
 const job = { ...emptyDoc().job, materialId: 'cardstock', media: { w: 210, h: 297 }, mat: '12x12' as const, perforation: FOLD_DASH };
 const start = (k: typeof BOXES[number]): BoxSpec => ({ kind: k.id, ...k.start, paper: 0.3 });
@@ -154,4 +155,40 @@ describe('box projects', () => {
   it('names the piece and the sheet it needs when it is too large', () => { expect(() => buildBox({ kind: 'lid', w: 200, d: 200, h: 80, paper: 0.3 }, job, 'Box')).toThrow(/Boden.*368 × 368 mm/); });
   it('papers are known materials', () => { for (const [id] of PAPERS) expect(findMaterial(id).id).toBe(id); });
   it('draws every box without broken numbers', () => { for (const k of BOXES) for (const window of ['none', 'rect', 'circle', 'heart'] as const) expect(boxView({ ...start(k), window }).map((f) => f.d).join('')).not.toMatch(/NaN|Infinity/); });
+});
+
+describe('printed boxes', () => {
+  // A stand-in for the font library: every letter is a square.
+  const layout = (t: TextParams): Contour[] => t.text.split('\n').flatMap((l, r) => [...l].map((_, i): Contour => ({ closed: true, nodes: ([[0, 0], [1, 0], [1, 1], [0, 1]] as Pt[]).map(([x, y]) => ({ x: (i + x * 0.8) * t.size, y: (r - y) * t.size })) })));
+  const signs: string[] = [];
+  const make = (s: BoxSpec, media = { w: 297, h: 420 }) => buildBox(s, { ...job, media, mat: '12x24' }, 'Test', 'de', { pattern: 'dots', color: '#c22f3d', name: 'Mia', layout, paint: (svg, b) => { if (svg.includes('fill="#fff"')) signs.push(svg); return `data:image/png;base64,${b.w.toFixed(1)}`; } });
+  it.each(BOXES.flatMap((k) => (k.window ? ['none', 'rect'] as const : ['none'] as const).map((w) => [k.id, w, { ...start(k), window: w }] as const)))('%s (window: %s): pattern covers the paper, name stands on it, marks stay clear', (_, _w, s) => {
+    const docs = make(s), names = docs.flatMap((d) => d.objects.filter((o) => o.layerId === 'name').map((o) => ({ d, o })));
+    expect(names).toHaveLength(1);
+    for (const d of docs) {
+      expect(d.job.regmarks).toBe(true);
+      expect(preflight(d).filter((i) => i.level === 'error')).toEqual([]);
+      for (const o of d.objects.filter((x) => x.layerId === 'cut')) {
+        // The picture is placed with the same turn as the outline, so its middle is the middle of the outline.
+        const art = d.objects.find((x) => x.layerId === 'art' && x.groupId === o.groupId)!, m = art.matrix, c = objectBox(art)!, b = objectBox(o)!;
+        expect(Math.hypot(m[0], m[1])).toBeCloseTo(1, 6);
+        if (Math.abs(m[0] * m[1]) < 1e-9) { expect(c.x + c.w / 2).toBeCloseTo(b.x + b.w / 2, 1); expect(c.w - b.w).toBeCloseTo(3, 1); expect(c.h - b.h).toBeCloseTo(3, 1); }
+      }
+    }
+    // The white sign lies behind the name.
+    const art = names[0].d.objects.find((x) => x.layerId === 'art' && x.groupId === names[0].o.groupId)!, sign = /translate\(([-\d.]+) ([-\d.]+)\) rotate\([-\d.]+\)"><path/.exec(signs.at(-1)!)!, place = mul(art.matrix, translate(1.5 + Number(sign[1]), 1.5 + Number(sign[2]))), mid = objectBox(names[0].o)!;
+    expect(Math.hypot(place[4] - mid.x - mid.w / 2, place[5] - mid.y - mid.h / 2)).toBeLessThan(2);
+    const { d, o } = names[0], paper = d.objects.find((x) => x.layerId === 'cut' && x.groupId === o.groupId)!, rings = objectContours(paper).map((q) => flatten(q, 0.05)), folds = d.objects.find((x) => x.layerId === 'fold' && x.groupId === o.groupId);
+    const text = objectContours(o).flatMap((q) => flatten(q, 0.05));
+    expect(text.every(([x, y]) => insideRings(x, y, rings))).toBe(true);
+    // No fold and no window runs through the name.
+    const hull = boxOfPts([text])!, inside = ([x, y]: Pt) => x > hull.x && x < hull.x + hull.w && y > hull.y && y < hull.y + hull.h;
+    if (folds && Math.abs(o.matrix[0] * o.matrix[1]) < 1e-9) for (const f of objectContours(folds)) { const p = flatten(f, 0.05); expect(p.some((a, i) => i > 0 && Array.from({ length: 50 }, (_, k): Pt => [p[i - 1][0] + ((a[0] - p[i - 1][0]) * k) / 50, p[i - 1][1] + ((a[1] - p[i - 1][1]) * k) / 50]).some(inside))).toBe(false); }
+  });
+  it('a printed box that is too large can be shrunk until it fits', () => {
+    const s = start(BOXES[0]), sheet = { w: 210, h: 297 }, t = shrinkToFit(s, sheet, 10)!;
+    expect(Array.isArray(layoutPieces(boxPieces(s), sheet, 10))).toBe(false);
+    expect(t.w).toBeGreaterThan(40);
+    expect(preflight(make(t, sheet)[0]).filter((i) => i.level === 'error')).toEqual([]);
+  });
 });

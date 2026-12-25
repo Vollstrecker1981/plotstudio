@@ -1,4 +1,5 @@
 import { qrContours, wifiText } from '../core/qr';
+import { PATTERNS, type PatternId } from '../core/pattern';
 import { advise } from '../core/advice';
 import { VERSION } from '../version';
 import { readFileSync, statSync, writeFileSync } from 'node:fs';
@@ -288,8 +289,9 @@ export function createMcpServer(engine: Engine): McpServer {
     kind: z.enum(BOXES.map((b) => b.id) as [BoxKind, ...BoxKind[]]), w: z.number().min(15).max(500), d: z.number().min(3).max(500).optional().describe('Depth; same as w where the kind has none. At least 15, except the thickness of a card wallet (3 to 30)'), h: z.number().min(15).max(500).optional().describe('Height; needed unless the kind has none'), lid: z.number().min(8).optional().describe('Height of the lid'),
     window: z.enum(['none', 'rect', 'circle', 'heart']).default('none'), sides: z.number().int().min(5).max(8).optional(), layers: z.number().int().min(1).max(3).optional().describe('Boxes inside each other, explosion only'),
     sheet: z.object({ w: z.number().positive(), h: z.number().positive() }).default({ w: 210, h: 297 }).describe('Paper size in mm, default A4'), material: z.enum(PAPERS.map((p) => p[0]) as ['paper-medium', ...typeof PAPERS[number][0][]]).default('cardstock'), title: z.string().max(180).default('Box'),
-  }, ({ sheet, material, title, ...b }) => {
-    const r = engine.createBox({ box: { ...b, d: b.d ?? b.w, h: b.h ?? b.w, paper: PAPERS.find((p) => p[0] === material)![1] }, sheet, material, title });
+    print: z.object({ pattern: z.enum(PATTERNS.map((p) => p.id) as [PatternId, ...PatternId[]]).optional(), name: z.string().max(60).optional().describe('Name on the front, stays editable text'), color: z.string().regex(/^#[0-9a-f]{6}$/i).default('#c22f3d') }).optional().describe('Pattern and/or name printed on the outside. The sheet gets registration marks: print it at 100 %, then cut. Needs more room, so use A4 or A3 and smaller boxes'),
+  }, ({ sheet, material, title, print, ...b }) => {
+    const r = engine.createBox({ box: { ...b, d: b.d ?? b.w, h: b.h ?? b.w, paper: PAPERS.find((p) => p[0] === material)![1] }, sheet, material, title, print });
     return text({ ok: true, ...r, id: engine.tab, open: engine.tabs, assembly: findBox(b.kind)!.how.en });
   });
 

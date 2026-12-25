@@ -132,6 +132,7 @@ export async function startServer(engine: Engine, wanted = DEFAULT_PORT): Promis
       case 'project.delete': return engine.deleteProject((p as { id: string }).id);
       case 'labels': return engine.createLabels(p as Parameters<Engine['createLabels']>[0]);
       case 'box': return engine.createBox(p as Parameters<Engine['createBox']>[0]);
+      case 'text.fit': return engine.fitText(p as Parameters<Engine['fitText']>[0]);
       case 'labels.names': return engine.labelNames((p as { items: LabelItem[] }).items);
       case 'import': { const { name, data, options } = p as { name: string; data: string; options?: ImportOptions }; return engine.importFile(name, Buffer.from(data, 'base64'), options); }
       case 'export': return (p as { format: string }).format === 'gpgl' ? engine.gpgl() : exportSvg(engine.doc);

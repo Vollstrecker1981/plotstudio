@@ -352,6 +352,21 @@ try {
   await page.getByText('Alles in Ordnung.').waitFor();
   await shot('24-schachtel-schneiden');
 
+  // With pattern and name: too large for the marks at first, shrunk with one click, then ready to print and cut.
+  await page.locator('.tabs-bar button').first().click();
+  await page.getByRole('button', { name: /^Schachteln/ }).click();
+  await page.getByRole('button', { name: 'Herzen', exact: true }).click();
+  await page.getByLabel('Name auf der Schachtel').fill('Mia');
+  await page.getByRole('button', { name: /^Verkleinern auf/ }).click();
+  await page.locator('.box-sheets .cut.printed').waitFor();
+  await shot('25-schachtel-bedruckt');
+  await page.getByRole('button', { name: 'Schachtel anlegen' }).click();
+  await page.locator('.layers').getByText('Muster').waitFor();
+  assert.equal(await page.locator('.canvas image[data-id]').count(), 1);
+  assert.equal(new Set(await page.locator('.canvas [data-id]').evaluateAll((l) => l.map((e) => e.dataset.id))).size, 4, 'pattern, name, folds and outline');
+  await page.getByRole('tab', { name: 'Schneiden' }).click();
+  await page.getByText('Alles in Ordnung.').waitFor();
+
   // Losing the engine must be announced without covering any button. Checked in the smallest window.
   const quiet = [...errors];
   await page.setViewportSize({ width: 900, height: 600 });
