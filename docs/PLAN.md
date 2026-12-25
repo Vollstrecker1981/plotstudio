@@ -47,10 +47,10 @@ Ein kleiner Dienst auf dem eigenen Rechner besitzt das Dokument und die Maschine
 - [x] Einzelne Teile schneiden, Messkreuz mit Positionskorrektur, QR-Codes
 - [x] Folienreste auf einem Foto der Matte erkennen
 - [x] Aufkleber mit Schnittlinie und gespiegelter Druck für Sublimation
-- [ ] Foto direkt vom Handy an PlotStudio schicken
+- [x] Foto direkt vom Handy an PlotStudio schicken (0.8)
 - [x] Weitere Modelle von Cameo 3 bis 5 und Portrait 3 und 4 (0.6)
 - [ ] Weitere Modelle an echten Maschinen erproben, Werkzeughalter 2
-- [ ] PDF-Import
+- [x] PDF-Import (0.8)
 
 **Übersicht geht vor Umfang**
 - [x] Startseite mit den letzten Projekten und Vorschaubildern
@@ -62,9 +62,11 @@ Ein kleiner Dienst auf dem eigenen Rechner besitzt das Dokument und die Maschine
 - [x] 94 Motive nach Themen, auch für Gläser und Töpfe, mit Menge je Schild, jedes in Farbe und Schwarz-Weiß (0.5)
 - [x] Schachteln nach Maß, sechzehn Arten (0.6, 0.7)
 - [x] Hinweis auf neue Versionen, abschaltbar
+- [x] Schachteln mit Muster und Namen bedrucken, Bericht für Tester, bewährte Werte merken, große Motive auf mehrere Bögen teilen (0.8)
+- [x] Zeichnen mit Stift: Schriften aus einer Linie, Flächen ausmalen (0.8)
 - [ ] Schachteln an echtem Karton falten und kleben (Schleifenbox gebaut, Boden danach zum Kleben geändert)
 - [ ] Einzelne Innenlinien eines Motivs vom Schnitt ausnehmen
 
 **Später**
-- [ ] Strass-Schablonen, Schraffuren für Stifte, Text an Pfad, Import von `.studio3`
+- [ ] Strass-Schablonen, Text an Pfad, Import von `.studio3`
 - [ ] Flatpak

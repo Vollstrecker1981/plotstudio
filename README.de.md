@@ -6,7 +6,7 @@
 
 ![Gestalten](docs/img/de/design.jpg)
 
-> **Stand: Version 0.7.** Bis 0.1.6 hieß das Programm „Klinge“. An einer echten Cameo 4 erprobt sind Schneiden per USB und Bluetooth, Testschnitt, mehrere Farben, Reststücke, gedruckte Aufkleber mit Passermarken und die Bedienung per KI. Anhalten, Sublimation und der Wechsel zwischen Stift und Messer sind dort noch nicht bestätigt. Mach bei jedem neuen Material einen Testschnitt auf einem Reststück und bleib daneben stehen. Rückmeldungen sind sehr willkommen.
+> **Stand: Version 0.8.** Bis 0.1.6 hieß das Programm „Klinge“. An einer echten Cameo 4 erprobt sind Schneiden per USB und Bluetooth, Testschnitt, mehrere Farben, Reststücke, gedruckte Aufkleber mit Passermarken und die Bedienung per KI. Anhalten, Sublimation, bedruckte Schachteln und der Wechsel zwischen Stift und Messer sind dort noch nicht bestätigt. Mach bei jedem neuen Material einen Testschnitt auf einem Reststück und bleib daneben stehen. Rückmeldungen sind sehr willkommen.
 
 ## Was PlotStudio kann
 
@@ -15,12 +15,14 @@
 | **Projekte** | Startseite mit Vorschaubildern, mehrere Projekte in Tabs, jedes mit eigenem Rückgängig. Gespeichert wird von selbst |
 | **Gestalten** | Text mit allen installierten Schriften (Schreibschrift wird automatisch verschweißt, Text im Bogen), Formen, Zeichenfeder, Punktbearbeitung, Verschmelzen, Abziehen, Konturen mit Abstand, Ausrichten, magnetische Hilfslinien |
 | **Etiketten und Schilder** | Texte eintippen, Motive wählen, fertig ist der Druckbogen mit Schnittlinien, in Farbe oder für Schwarz-Weiß-Drucker. 94 Motive nach Themen, vom schlichten Anhänger mit Loch bis zum Dinosaurier, mit Etiketten für Gläser, Flaschen, Kräutertöpfe und Beete, jedes in beliebiger Menge, dazu Schriftzüge aus Folie. Oder ein eigenes Projekt mit einer Liste füllen |
-| **Schachteln** | Sechzehn Arten zum Falten: Faltschachtel, Schachtel mit Deckel, Tragebox, Henkelbox ohne Kleber, Kissenschachtel, Explosionsbox, Vieleckschachtel, Schubladenbox, runde Dose, Häuschen, Pyramide, Körbchen, Gutscheinbox, Schleifenbox, Herzbox und Geschenktüte mit Wellenrand. Innenmaße eintippen, Fenster dazu, und die Teile liegen mit Schnitt- und Falzlinien auf dem Blatt, wenn nötig schräg |
+| **Schachteln** | Sechzehn Arten zum Falten: Faltschachtel, Schachtel mit Deckel, Tragebox, Henkelbox ohne Kleber, Kissenschachtel, Explosionsbox, Vieleckschachtel, Schubladenbox, runde Dose, Häuschen, Pyramide, Körbchen, Gutscheinbox, Schleifenbox, Herzbox und Geschenktüte mit Wellenrand. Innenmaße eintippen, Fenster dazu, und die Teile liegen mit Schnitt- und Falzlinien auf dem Blatt, wenn nötig schräg. Mit Muster und Namen bedrucken geht auch |
 | **Schablonen** | Stege halten das Innere von a, e und o fest, mit einem Schalter beim Text |
-| **Importieren** | SVG, DXF, PNG und JPG. Bilder werden nachgezeichnet: als Form, als Außenkontur oder mit einer Ebene je Folienfarbe |
+| **Importieren** | SVG, DXF, PDF, PNG und JPG. Bilder werden nachgezeichnet: als Form, als Außenkontur oder mit einer Ebene je Folienfarbe |
 | **Mehrere Farben** | Farbe für Farbe schneiden, mit gleichen Passkreuzen auf jeder Folie zum genauen Übereinanderkleben |
-| **Material sparen** | Reststücke: Stück auf der Matte aufziehen, PlotStudio setzt das Motiv hinein. Oder ein Foto der Matte laden, PlotStudio findet die Stücke und nutzt auch krumme ganz aus. Dazu Raster, Material füllen, platzsparendes Anordnen nach echter Form |
-| **Schneiden** | 18 Materialien mit Startwerten, eigene Materialien, Entgitterrahmen und Hilfsschnitte, Perforieren, Zeichnen mit Stift, mehrere Durchgänge, Passermarken für Print & Cut |
+| **Material sparen** | Reststücke: Stück auf der Matte aufziehen, PlotStudio setzt das Motiv hinein. Oder die Matte mit dem Handy fotografieren: QR-Code scannen, das Bild landet direkt in PlotStudio. Es findet die Stücke und nutzt auch krumme ganz aus. Dazu Raster, Material füllen, platzsparendes Anordnen nach echter Form |
+| **Schneiden** | 18 Materialien mit Startwerten, bewährte Werte merkt sich PlotStudio, eigene Materialien, Entgitterrahmen und Hilfsschnitte, Perforieren, mehrere Durchgänge, Passermarken für Print & Cut |
+| **Große Motive** | Wandtattoos und Schriftzüge, die breiter sind als die Matte, teilt PlotStudio auf mehrere Bögen. Die Nähte liegen möglichst in Lücken |
+| **Schreiben und Zeichnen** | Mit einem Stift im Plotter: Schriften aus einer einzigen Linie für Karten und Umschläge, Flächen mit Strichen ausmalen |
 | **Bedruckte Aufkleber** | Bild laden, PlotStudio zieht die Schnittlinie darum, druckt Passermarken mit und schneidet danach. Verkleinert dein Drucker das Blatt, misst du ihn einmal in den Einstellungen, und jeder Schnitt passt dazu. Für Sublimation werden Druck und Schnitt gemeinsam gespiegelt |
 | **QR-Codes** | Für Links oder das WLAN, direkt als Schnittmotiv |
 | **Nachbessern** | Einzelne Teile noch einmal schneiden, Position auf der Matte und Drucker einmal kalibrieren |
@@ -69,7 +71,7 @@ PlotStudio öffnet sich dann im Browser. `npm run app` startet stattdessen das P
 
 1. Text tippen (Taste `T`) oder eine Datei ins Fenster ziehen.
 2. Oben auf **Schneiden** wechseln und das Material wählen.
-3. Hinweise unter **Prüfung** mit einem Klick beheben.
+3. Steht über dem Knopf ein Hinweis, behebst du ihn mit einem Klick.
 4. Material auf die Matte kleben, Matte einlegen, am Plotter laden.
 5. **Testschnitt**, dann **Jetzt schneiden**.
 
