@@ -1,9 +1,10 @@
 import { forRun } from '../core/region';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type DragEvent } from 'react';
-import { ChevronDown, Circle, FilePlus2, FolderOpen, Heart, Hexagon, ImageDown, Maximize, Minus, MousePointer2, PenTool, Printer, QrCode, Redo2, Save, Settings, Shapes, Spline, Square, Star, Package, Tags, Type, Undo2, FileCode2 } from 'lucide-react';
+import { ChevronDown, Circle, FilePlus2, FolderOpen, Heart, Hexagon, ImageDown, Grid2x2, Maximize, Minus, MousePointer2, PenTool, Printer, QrCode, Redo2, Save, Settings, Shapes, Spline, Square, Star, Package, Tags, Type, Undo2, FileCode2 } from 'lucide-react';
 import { buildPlan } from '../core/plan';
 import { BoxDialog } from './Box';
 import { PhoneDialog } from './Phone';
+import { SplitDialog } from './Tiles';
 import { findPlotter } from '../core/machines';
 import { preflight, type Issue } from '../core/preflight';
 import { translate } from '../core/geometry';
@@ -43,6 +44,8 @@ const PROJECT = '.plotstudio,.klinge', IMPORT = `.svg,.dxf,.png,.jpg,.jpeg,${PRO
 
 const PICK: Issue = { id: 'parts', level: 'error', text: { de: 'Klicke auf der Matte die Teile an, die geschnitten werden sollen.', en: 'Click the parts on the mat that should be cut.' } };
 
+const WHERE: Issue = { id: 'scrap', level: 'error', text: { de: 'Zeig zuerst, wo dein Reststück liegt.', en: 'First show where your leftover piece lies.' } };
+
 export function App() {
   const s = app.use(), u = ui.use(), { list } = toasts.use();
   const [over, setOver] = useState(false);
@@ -52,7 +55,7 @@ export function App() {
   const only = live && s.doc?.job.separate && s.runLayer ? s.runLayer : colour?.id;
   const runDoc = useMemo(() => s.doc && forRun(s.doc, only, parts), [s.doc, only, parts]);
   const plan = useMemo(() => (runDoc && u.mode === 'cut' ? buildPlan(runDoc, s.config?.custom, s.config?.printer) : null), [runDoc, s.config?.custom, s.config?.printer, u.mode]);
-  const issues = useMemo(() => (!runDoc || u.mode !== 'cut' ? [] : parts && !parts.length ? [PICK] : preflight(runDoc, s.config?.custom, s.machine.tool, s.config?.offset, s.config?.printer, findPlotter(s.config?.plotter))), [runDoc, parts, s.config, s.machine.tool, u.mode]);
+  const issues = useMemo(() => (!runDoc || u.mode !== 'cut' ? [] : parts && !parts.length ? [PICK] : u.scrapping && !runDoc.job.scrap ? [WHERE] : preflight(runDoc, s.config?.custom, s.machine.tool, s.config?.offset, s.config?.printer, findPlotter(s.config?.plotter))), [runDoc, parts, s.config, s.machine.tool, u.mode, u.scrapping]);
   useShortcuts();
   useEffect(() => { document.documentElement.lang = lang(); document.documentElement.dataset.theme = s.config?.theme ?? ''; }, [s.config]);
   const updates = s.config?.updates;
@@ -106,6 +109,7 @@ export function App() {
       {u.dialog === 'labels' && <LabelsDialog />}
       {u.dialog === 'box' && <BoxDialog />}
       {u.dialog && typeof u.dialog === 'object' && 'fill' in u.dialog && <FillDialog project={u.dialog.fill} />}
+      {u.dialog === 'split' && <SplitDialog />}
       {u.dialog === 'phone' && <PhoneDialog />}
       {u.dialog && typeof u.dialog === 'object' && 'photo' in u.dialog && <PhotoDialog file={u.dialog.photo} />}
       {u.dialog && typeof u.dialog === 'object' && 'file' in u.dialog && <ImportDialog file={u.dialog.file} />}
@@ -131,6 +135,7 @@ function Header() {
         <button type="button" role="menuitem" onClick={() => saveProject()}><Save />{t('Als Datei speichern', 'Save as file')}<kbd>{ctrl('S')}</kbd></button>
         <hr />
         <button type="button" role="menuitem" onClick={() => pickFiles(IMPORT)}><ImageDown />{t('Motiv importieren', 'Import artwork')}<kbd>{ctrl('I')}</kbd></button>
+        <button type="button" role="menuitem" disabled={!doc.objects.length} onClick={() => ui.set({ dialog: 'split' })}><Grid2x2 />{t('Auf mehrere Bögen teilen', 'Split over several sheets')}</button>
         <button type="button" role="menuitem" onClick={() => void exp('svg')}><FileCode2 />{t('Als SVG exportieren', 'Export as SVG')}</button>
         <button type="button" role="menuitem" onClick={() => void exp('gpgl')}><FileCode2 />{t('Schneidedaten exportieren', 'Export cutting data')}</button>
         <button type="button" role="menuitem" disabled={!printable} title={printable ? undefined : t('Dafür braucht es eine Ebene mit „Nur drucken“ oder Passermarken', 'This needs a layer set to “Print only” or registration marks')} onClick={() => open('/print')}><Printer />{t('Druckbogen drucken', 'Print the sheet')}</button>

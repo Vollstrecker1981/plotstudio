@@ -51,6 +51,17 @@ describe('engine', () => {
     e.setConfig({ custom: [] });
     expect(findMaterial('vinyl-gloss', e.config.custom).settings).toEqual(usual);
   });
+  it('splits a large design into tabs and keeps the original', () => {
+    const e = offline();
+    e.dispatch(rect(100, 40));
+    const tab = e.tab, before = e.doc;
+    expect(e.splitDesign({ width: 900, sheet: { mat: 'none', media: { w: 300, h: 1000 } } })).toMatchObject({ sheets: 2, turned: true });
+    expect(e.tabs.map((x) => x.name).slice(-2)).toEqual([`${before.name} 1/2`, `${before.name} 2/2`]);
+    e.showTab(tab!);
+    expect(e.doc).toEqual(before);
+    expect(() => offline().splitDesign({ width: 500 })).toThrow('nichts zu teilen');
+    expect(() => e.splitDesign({ width: 5000, sheet: { mat: '12x12', media: { w: 304.8, h: 304.8 } } })).toThrow('Bögen');
+  });
   it('undo, redo and atomic dispatch', () => {
     const e = offline();
     e.dispatch(rect());

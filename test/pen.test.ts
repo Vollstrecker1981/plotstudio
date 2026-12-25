@@ -2,8 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { FontLibrary } from '../src/engine/fonts';
 import { applyCommand, DEFAULT_TEXT, emptyDoc, type Command } from '../src/core/commands';
 import { cleanFill, DEFAULT_FILL, fillPaths, hatch, tour } from '../src/core/hatch';
-import { boxOfContours, boxOfPts, insideRings, polyLength } from '../src/core/geometry';
+import { boxOfContours, boxOfPts, flatten, insideRings, polyLength } from '../src/core/geometry';
 import { buildPlan, layerSettings } from '../src/core/plan';
+import { objectContours } from '../src/core/shapes';
+import { buildTiles, planTiles } from '../src/core/tiles';
 import { preflight } from '../src/core/preflight';
 import { exportSvg } from '../src/core/svg-export';
 import { printSvg, thumbPng } from '../src/engine/render';
@@ -144,6 +146,18 @@ describe('filling with the pen', () => {
     expect(run(d, { type: 'contours', id, contours: d.objects[0].contours }).doc.objects[0].fill).toEqual(FILL);
     const two = run(d, rect(5, 5, 100, 100)).doc, one = run(two, { type: 'boolean', op: 'union', ids: two.objects.map((o) => o.id) }).doc;
     expect(run(one, { type: 'split', ids: [one.objects[0].id] }).doc.objects.map((o) => o.fill)).toEqual([FILL, FILL]);
+  });
+  it('stays when a large design is split over sheets, in the same direction on every sheet', () => {
+    const d = run(penDoc(), { type: 'job', patch: { media: { w: 200, h: 200 } } }, rect(300, 100, 150, 100, { fill: { ...FILL, angle: 30 } })).doc;
+    const turned = run(d, { type: 'transform', ids: [d.objects[0].id], matrix: [0, 1, -1, 0, 200, 0] }).doc, plan = planTiles(turned, undefined, 0)!;
+    const sheets = buildTiles(turned, plan);
+    expect(sheets.length).toBeGreaterThan(1);
+    for (const s of sheets) {
+      const [p, q] = fillPaths(s.objects[0])[0], a = ((Math.atan2(q[1] - p[1], q[0] - p[0]) * 180) / Math.PI + 360) % 180;
+      expect(a).toBeCloseTo(plan.turned ? 30 : 120, 2);
+      const b = boxOfPts(s.objects.flatMap((o) => objectContours(o).map((c) => flatten(c, 0.05))))!;
+      for (const [x, y] of fillPaths(s.objects[0]).flat()) expect(x > b.x - 0.01 && y > b.y - 0.01 && x < b.x + b.w + 0.01 && y < b.y + b.h + 0.01).toBe(true);
+    }
   });
   it('copes with nonsense and with files that know nothing of it', () => {
     expect(cleanFill({ gap: 0, angle: NaN, kind: 'x' as never })).toEqual({ ...DEFAULT_FILL, gap: 0.2 });

@@ -65,17 +65,25 @@ export function IconBtn({ label, keys, onClick, children, active, disabled }: { 
 }
 
 export function Menu({ button, children, label, align = 'left' }: { button: ReactNode; children: ReactNode; label: string; align?: 'left' | 'right' | 'side' }) {
-  const [open, setOpen] = useState(false), ref = useRef<HTMLDivElement>(null);
+  const [open, setOpen] = useState(false), ref = useRef<HTMLDivElement>(null), btn = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     if (!open) return;
-    const out = (e: Event) => { if (e instanceof KeyboardEvent ? e.key === 'Escape' : !ref.current?.contains(e.target as Node)) setOpen(false); };
-    addEventListener('pointerdown', out); addEventListener('keydown', out);
-    return () => { removeEventListener('pointerdown', out); removeEventListener('keydown', out); };
+    const out = (e: Event) => { if (!ref.current?.contains(e.target as Node)) setOpen(false); };
+    const key = (e: KeyboardEvent) => {
+      const l = [...ref.current!.querySelectorAll<HTMLButtonElement>('.menu-pop button:not(:disabled)')], i = l.indexOf(document.activeElement as HTMLButtonElement);
+      if (e.key === 'Escape') { setOpen(false); btn.current?.focus(); }
+      else if (e.key === 'ArrowDown') l[(i + 1) % l.length]?.focus();
+      else if (e.key === 'ArrowUp') l[(Math.max(i, 0) - 1 + l.length) % l.length]?.focus();
+      else return;
+      e.preventDefault(); e.stopImmediatePropagation();
+    };
+    addEventListener('pointerdown', out); addEventListener('keydown', key, true);
+    return () => { removeEventListener('pointerdown', out); removeEventListener('keydown', key, true); };
   }, [open]);
   return (
     <div className="menu" ref={ref}>
-      <button type="button" className="menu-btn" aria-haspopup="menu" aria-expanded={open} title={label} aria-label={label} onClick={() => setOpen(!open)}>{button}</button>
-      {open && <div className={`menu-pop ${align}`} role="menu" onClick={(e) => { if ((e.target as Element).closest('button')) setOpen(false); }}>{children}</div>}
+      <button type="button" ref={btn} className="menu-btn" aria-haspopup="menu" aria-expanded={open} title={label} aria-label={label} onClick={() => setOpen(!open)}>{button}</button>
+      {open && <div className={`menu-pop ${align}`} role="menu" onClick={(e) => { if ((e.target as Element).closest('button')) { btn.current?.focus({ preventScroll: true }); setOpen(false); } }}>{children}</div>}
     </div>
   );
 }
@@ -113,7 +121,8 @@ export function Rename({ value, label, onDone }: { value: string; label: string;
 
 export function Dialog({ title, onClose, children, actions, tone }: { title: string; onClose?: () => void; children: ReactNode; actions: ReactNode; tone?: 'cut' | 'wide' }) {
   const ref = useRef<HTMLDialogElement>(null);
-  useEffect(() => { ref.current?.showModal(); }, []);
+  // Closing gives the focus back to where it was.
+  useEffect(() => { const from = document.activeElement as HTMLElement | null; ref.current?.showModal(); return () => { if (from?.isConnected) from.focus({ preventScroll: true }); }; }, []);
   return (
     <dialog ref={ref} className={tone} onCancel={(e) => { e.preventDefault(); onClose?.(); }} aria-label={title}>
       <h2>{title}</h2>

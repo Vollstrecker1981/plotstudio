@@ -68,7 +68,7 @@ function Sheet() {
 export function SheetSize({ children }: { children?: ReactNode }) {
   const { job } = app.use().doc!, set = (w: number, h: number) => void dispatch({ type: 'job', patch: { media: { w, h } } });
   const mine = plotter(), widest = Math.max(mine.feed, ...mine.mats.map((m) => MATS[m].w));
-  const presets = [['A4', 210, 297], [t('A4 quer', 'A4 landscape'), 297, 210], [t('Umschlag DIN lang', 'Envelope DL'), 220, 110], [t('Umschlag C6', 'Envelope C6'), 162, 114], ...mine.mats.map((m) => [MATS[m].name, MATS[m].w, MATS[m].h] as const)].filter(([, w]) => (w as number) <= widest) as [string, number, number][];
+  const presets = [['A4', 210, 297], [t('A4 quer', 'A4 landscape'), 297, 210], [t('Umschlag DL', 'Envelope DL'), 220, 110], [t('Umschlag C6', 'Envelope C6'), 162, 114], ...mine.mats.map((m) => [MATS[m].name, MATS[m].w, MATS[m].h] as const)].filter(([, w]) => (w as number) <= widest) as [string, number, number][];
   const at = presets.findIndex(([, w, h]) => Math.abs(job.media.w - w) < 0.05 && Math.abs(job.media.h - h) < 0.05), [own, setOwn] = useState(false), free = own || at < 0;
   return <>
     <div className="row2">
@@ -120,16 +120,18 @@ function Selection({ objs }: { objs: DesignObject[] }) {
     </section>}
     {(!one || one.type !== 'image') && <section>
       <header><h3>{t('Form', 'Outline')}</h3></header>
-      <div className="acts">
-        <button type="button" disabled={objs.length < 2} onClick={() => void run({ type: 'boolean', op: 'union', ids })}><Combine />{t('Verschmelzen', 'Weld')}</button>
-        <button type="button" title={t('Das obere Objekt schneidet ein Loch in das untere', 'The upper object cuts a hole into the lower one')} disabled={objs.length < 2} onClick={() => void run({ type: 'boolean', op: 'subtract', ids })}><SquaresSubtract />{t('Ausstanzen', 'Subtract')}</button>
-        <button type="button" title={t('Nur die Überlappung bleibt', 'Keeps only the overlap')} disabled={objs.length < 2} onClick={() => void run({ type: 'boolean', op: 'intersect', ids })}><SquaresIntersect />{t('Schnittmenge', 'Intersect')}</button>
-        <button type="button" title={t('Nur die Überlappung verschwindet', 'Removes only the overlap')} disabled={objs.length < 2} onClick={() => void run({ type: 'boolean', op: 'xor', ids })}><SquaresExclude />{t('Ausschließen', 'Exclude')}</button>
-        <button type="button" disabled={objs.every((o) => o.contours.length < 2)} onClick={() => void run({ type: 'split', ids })}><Split />{t('Zerlegen', 'Break apart')}</button>
-        {one?.groupId || (objs.length > 1 && groups === 1) ? <button type="button" onClick={() => void dispatch({ type: 'ungroup', ids })}><Ungroup />{t('Gruppe lösen', 'Ungroup')}</button>
-          : <button type="button" disabled={objs.length < 2} onClick={() => void dispatch({ type: 'group', ids })}><Group />{t('Gruppieren', 'Group')}</button>}
-      </div>
       <div className="inline"><Num label={t('Kontur mit Abstand', 'Offset outline')} value={off} min={-50} max={50} step={0.5} onChange={setOff} /><button type="button" onClick={() => void run({ type: 'offset', ids, distance: off, outerOnly: off > 0 })}><SquareDashedBottom />{t('Erstellen', 'Create')}</button></div>
+      {(objs.length > 1 || !!one?.groupId || objs.some((o) => o.contours.length > 1)) && <div className="acts">
+        {objs.length > 1 && <>
+          <button type="button" onClick={() => void run({ type: 'boolean', op: 'union', ids })}><Combine />{t('Verschmelzen', 'Weld')}</button>
+          <button type="button" title={t('Das obere Objekt schneidet ein Loch in das untere', 'The upper object cuts a hole into the lower one')} onClick={() => void run({ type: 'boolean', op: 'subtract', ids })}><SquaresSubtract />{t('Ausstanzen', 'Subtract')}</button>
+          <button type="button" title={t('Nur die Überlappung bleibt', 'Keeps only the overlap')} onClick={() => void run({ type: 'boolean', op: 'intersect', ids })}><SquaresIntersect />{t('Schnittmenge', 'Intersect')}</button>
+          <button type="button" title={t('Nur die Überlappung verschwindet', 'Removes only the overlap')} onClick={() => void run({ type: 'boolean', op: 'xor', ids })}><SquaresExclude />{t('Ausschließen', 'Exclude')}</button>
+        </>}
+        {objs.some((o) => o.contours.length > 1) && <button type="button" onClick={() => void run({ type: 'split', ids })}><Split />{t('Zerlegen', 'Break apart')}</button>}
+        {one?.groupId || (objs.length > 1 && groups === 1) ? <button type="button" onClick={() => void dispatch({ type: 'ungroup', ids })}><Ungroup />{t('Gruppe lösen', 'Ungroup')}</button>
+          : objs.length > 1 && <button type="button" onClick={() => void dispatch({ type: 'group', ids })}><Group />{t('Gruppieren', 'Group')}</button>}
+      </div>}
     </section>}
     <section>
       <header><h3>{t('Vervielfältigen', 'Copies')}</h3></header>

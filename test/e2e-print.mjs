@@ -41,7 +41,7 @@ try {
   const photo = await paint('matte.png', 1200, 1000, `g.fillStyle='#555';g.fillRect(0,0,1200,1000);g.fillStyle='#8fc4bb';g.fillRect(160,60,880,880);g.strokeStyle='#fff';for(let i=0;i<=30;i++){const p=i*26.25;g.beginPath();g.moveTo(200+p,100);g.lineTo(200+p,900);g.moveTo(200,100+p);g.lineTo(1000,100+p);g.stroke();}g.fillStyle='#c22338';g.fillRect(278.7,205,262.5,210);g.fillStyle='#20304f';g.fillRect(672.4,520,183.7,236);`);
   // The same photo once by phone: the code leads to a small page, the picture appears on the computer.
   await page.evaluate(() => { const s = WebSocket.prototype.send; WebSocket.prototype.send = function (d) { if (!this.seen) { this.seen = true; this.addEventListener('message', (e) => { const m = JSON.parse(e.data); if (m.result?.urls) window.phoneUrl = m.result.urls[0]; }); } return s.call(this, d); }; });
-  await btn('Mit dem Handy fotografieren').click();
+  await btn('Per Foto').click();
   await page.locator('.phone svg path').waitFor();
   await page.getByText('Die Seite öffnet sich nicht?').click();
   await shot('19-handy-code');
@@ -54,7 +54,7 @@ try {
   await page.locator('.corners > svg circle').first().waitFor();
   await page.keyboard.press('Escape');
   await page.locator('.corners').waitFor({ state: 'detached' });
-  await choose(() => btn('Aus Foto erkennen').click(), photo);
+  await choose(async () => { await btn('Per Foto').click(); await btn('Foto von diesem Computer').click(); }, photo);
   const svg = page.locator('.corners > svg');
   await svg.locator('circle').first().waitFor();
   for (const [i, x, y] of [[0, 200, 100], [1, 1000, 100], [2, 1000, 900], [3, 200, 900]]) {
@@ -66,7 +66,7 @@ try {
   await page.getByText('Erkannte Stücke, wähle eines:').waitFor();
   assert.equal(await page.locator('.scrap .chips button').count(), 2);
   assert.match(await page.locator('.scrap .chips button.on').innerText(), /^1: 9,\d × 7,\d cm$/, 'the larger piece is chosen');
-  await page.getByText('PlotStudio nutzt die ganze Form des Stücks.').waitFor();
+  await page.getByText('PlotStudio nutzt die ganze Form des Stücks', { exact: false }).waitFor();
   await btn('Motiv hineinsetzen').click();
   await page.waitForTimeout(300);
   await shot('21-foto-matte');
@@ -129,7 +129,7 @@ try {
   await real.getByText(`War der Schnitt gut? Dann merkt sich PlotStudio Kraft ${kept} für „`).waitFor({ timeout: 40000 });
   if (shots) await real.screenshot({ path: join(shots, '26-werte-merken.png') });
   await real.getByRole('button', { name: 'Ja, merken' }).click();
-  await real.getByRole('button', { name: 'Mitgelieferte Werte' }).waitFor();
+  await real.getByRole('button', { name: 'Auf Original zurücksetzen' }).waitFor();
   assert.equal(await real.getByRole('slider', { name: /^Kraft/ }).inputValue(), kept);
   assert.deepEqual(errors, []);
   console.log('e2e print ok');

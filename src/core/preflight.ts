@@ -1,3 +1,4 @@
+import { hasPrint } from './tiles';
 import type { Doc, Pt } from './types';
 import { boxOfContours, boxOfPts, flatten, insideRings, polyArea, polyLength, translate } from './geometry';
 import { booleanRings, closedRings, ringsArea } from './boolean';
@@ -6,7 +7,7 @@ import { findMaterial, type Material } from './materials';
 import { buildPlan, isPen, layerSettings, REG, shiftPlan, type Printer } from './plan';
 import { canUse, DEFAULT_PLOTTER, MATS, reach, sheetLimit, type Plotter } from './machines';
 import type { Command } from './commands';
-import { onShape, placeOnMaterial, region, runLayers, within } from './region';
+import { onShape, placeOnMaterial, shrinkOntoMaterial, region, runLayers, within } from './region';
 
 export interface Issue {
   id: string;
@@ -15,7 +16,7 @@ export interface Issue {
   text: { de: string; en: string };
   objects?: string[];
   /** One click repair */
-  fix?: { label: { de: string; en: string }; commands: Command[] };
+  fix?: { label: { de: string; en: string }; commands: Command[]; /** Needs a decision, so the window opens a dialog instead of repairing right away */ open?: 'split' };
 }
 
 /** Whether lines or closed shapes reach into one of the squares of side `a` */
@@ -47,8 +48,9 @@ export function preflight(doc: Doc, custom: Material[] = [], tool: string | null
     const shape = !job.regmarks && job.scrap?.shape;
     if (plan.bounds && !within(plan.bounds, region(job)) && !(shape && onShape(plan.steps.flatMap((s) => s.paths), shape))) {
       const p = placeOnMaterial(doc), r = region(job), what = job.scrap ? { de: 'Der Schnitt liegt nicht ganz auf dem Reststück.', en: 'The cut is not entirely on the leftover piece.' } : { de: 'Die Passkreuze liegen neben dem Material.', en: 'The alignment crosses are off the material.' };
-      const need = p && !p.commands ? shape ? { de: ' Es passt auch gedreht nicht auf die Form des Stücks. Verkleinere das Motiv.', en: ' It does not fit the shape of the piece, not even turned. Make the design smaller.' } : { de: ` Das Motiv braucht ${dc(p.need.w)} × ${dc(p.need.h)} cm${job.colorMarks ? ' mit Passkreuzen' : ''}, da sind nur ${dc(r.w)} × ${dc(r.h)} cm.`, en: ` The design needs ${cm(p.need.w)} × ${cm(p.need.h)} cm${job.colorMarks ? ' with its crosses' : ''}, there are only ${cm(r.w)} × ${cm(r.h)} cm.` } : { de: '', en: '' };
-      out.push({ id: 'place', level: 'error', text: { de: what.de + need.de, en: what.en + need.en }, fix: p?.commands ? { label: job.scrap ? { de: 'Motiv hineinsetzen', en: 'Place the design on it' } : { de: 'Motiv verschieben', en: 'Move the design' }, commands: p.commands } : undefined });
+      const need = p && !p.commands ? shape ? { de: ' Es passt auch gedreht nicht auf die Form des Stücks.', en: ' It does not fit the shape of the piece, not even turned.' } : { de: ` Das Motiv braucht ${dc(p.need.w)} × ${dc(p.need.h)} cm${job.colorMarks ? ' mit Passkreuzen' : ''}, da sind nur ${dc(r.w)} × ${dc(r.h)} cm.`, en: ` The design needs ${cm(p.need.w)} × ${cm(p.need.h)} cm${job.colorMarks ? ' with its crosses' : ''}, there are only ${cm(r.w)} × ${cm(r.h)} cm.` } : { de: '', en: '' };
+      const less = p && !p.commands ? shrinkOntoMaterial(doc, p.need) : null;
+      out.push({ id: 'place', level: 'error', text: { de: what.de + need.de, en: what.en + need.en }, fix: p?.commands ? { label: job.scrap ? { de: 'Motiv hineinsetzen', en: 'Place the design on it' } : { de: 'Motiv verschieben', en: 'Move the design' }, commands: p.commands } : less ? { label: { de: 'Passend verkleinern', en: 'Shrink to fit' }, commands: less } : undefined });
     }
   } else if (outside.length) {
     // Printed parts move along, otherwise the cut would no longer match them.
@@ -57,7 +59,7 @@ export function preflight(doc: Doc, custom: Material[] = [], tool: string | null
     out.push({
       id: 'outside', level: 'error', objects: outside.map((o) => o.id),
       text: { de: `${outside.length === 1 ? 'Ein Objekt ragt' : `${outside.length} Objekte ragen`} über das Material hinaus.`, en: `${outside.length === 1 ? 'One object extends' : `${outside.length} objects extend`} past the material.` },
-      fix: fits ? { label: { de: 'Auf das Material schieben', en: 'Move onto material' }, commands: [{ type: 'align', ids, edge: 'inside', to: 'media' }] } : undefined,
+      fix: fits ? { label: { de: 'Auf das Material schieben', en: 'Move onto material' }, commands: [{ type: 'align', ids, edge: 'inside', to: 'media' }] } : !hasPrint(doc) ? { label: { de: 'Auf mehrere Bögen teilen', en: 'Split over several sheets' }, commands: [], open: 'split' } : undefined,
     });
   }
   const usual = machine.mats[0];

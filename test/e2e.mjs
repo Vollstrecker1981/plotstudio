@@ -66,10 +66,12 @@ try {
   await shot('3-punkte');
   await page.keyboard.press('Escape'); await page.keyboard.press('Escape');
 
+  const more = async () => { if (await page.locator('details.more').getAttribute('open') === null) await page.getByText('Weitere Einstellungen').click(); };
   // Cut mode: heat transfer film mirrors by itself, switching it off is caught by the check
   await page.getByRole('tab', { name: 'Schneiden' }).click();
   await page.getByLabel('Material', { exact: true }).selectOption('htv-smooth');
   await page.getByText('Gespiegelte Ansicht').waitFor();
+  await more();
   await page.getByRole('switch', { name: /Gespiegelt schneiden/ }).click();
   await btn('Spiegeln einschalten').click();
   await page.getByText('Gespiegelte Ansicht').waitFor();
@@ -117,17 +119,38 @@ try {
   await btn('Ein Kästchen').click();
   await page.getByRole('button', { name: /^Sauber/ }).click({ timeout: 30000 });
   // Good values stay with the material; the original ones are one click away.
-  await btn('Werte für dieses Material merken').click();
+  await btn('Werte merken').first().click();
   await page.getByText('Gemerkt für „').waitFor();
   assert.equal(await page.getByRole('slider', { name: /^Kraft/ }).inputValue(), String(force));
-  await btn('Mitgelieferte Werte').click();
-  await btn('Mitgelieferte Werte').waitFor({ state: 'detached' });
+  await btn('Auf Original zurücksetzen').click();
+  await btn('Auf Original zurücksetzen').waitFor({ state: 'detached' });
   await page.getByRole('slider', { name: /^Kraft/ }).press('ArrowRight');
-  await btn('Als neues Material speichern').click();
+  await btn('Als neues Material').click();
   await page.getByLabel('Name des Materials').fill('Meine Folie');
   await btn('Speichern').click();
   await page.getByText('„Meine Folie“ gespeichert').waitFor();
   assert.equal(await page.getByLabel('Material', { exact: true }).locator('option:checked').innerText(), 'Meine Folie');
+
+  // A design wider than the mat is spread over several sheets.
+  await page.getByRole('button', { name: 'Neuer Tab' }).click();
+  await page.getByRole('button', { name: 'Weitere Formen' }).click();
+  await page.getByRole('menuitem', { name: 'Herz' }).click();
+  await page.mouse.move(400, 300); await page.mouse.down(); await page.mouse.move(520, 420, { steps: 3 }); await page.mouse.up();
+  await page.getByRole('button', { name: 'Datei', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Auf mehrere Bögen teilen' }).click();
+  await page.getByText('Das Motiv passt auf einen Bogen.').waitFor();
+  await page.getByLabel('Breite des fertigen Motivs').fill('700');
+  await page.getByLabel('Breite des fertigen Motivs').press('Enter');
+  await page.getByRole('button', { name: /^[78] Bögen anlegen$/ }).waitFor();
+  await shot('6d-teilen');
+  await page.getByLabel('Blatt').selectOption('none');
+  await btn('3 Bögen anlegen').click();
+  await page.getByText('3 Bögen, jeder in einem eigenen Tab.', { exact: false }).waitFor();
+  await page.locator('.tabs-bar').getByText('3/3').waitFor();
+  await shot('6e-bogen');
+  for (const n of [3, 2, 1]) await btn(`Unbenannt ${n}/3 schließen`).click();
+  await btn('Unbenannt schließen').last().click();
+  await btn('Unbenannt schließen').nth(1).waitFor({ state: 'detached' });
 
   // Tracing a picture
   await page.getByRole('tab', { name: 'Gestalten' }).click();
@@ -164,11 +187,14 @@ try {
   await btn('Farbe für Farbe').click();
   await page.getByRole('radio', { name: /^Blau/ }).waitFor();
   await page.getByText('Reststück verwenden').click();
+  await page.getByText('Zeig zuerst, wo dein Reststück liegt.').waitFor();
+  assert.ok(await page.locator('.go').isDisabled(), 'nothing is cut before the place is known');
   const mat = await page.locator('.canvas .no-sheet').boundingBox(), mm = mat.width / 304.8;
   await page.mouse.move(mat.x + 30 * mm, mat.y + 40 * mm); await page.mouse.down(); await page.mouse.move(mat.x + 130 * mm, mat.y + 120 * mm, { steps: 6 });
   await shot('10-rest-aufziehen');
   await page.mouse.up();
   await page.waitForTimeout(300);
+  await page.getByText('Maße eintippen').click();
   assert.ok(Math.abs(Number((await page.getByLabel('Von links').inputValue()).replace(',', '.')) - 30) <= 1, 'the scrap starts where it was drawn');
   await btn('Motiv hineinsetzen').click();
   await page.waitForTimeout(400);
@@ -183,6 +209,7 @@ try {
   await shot('13-fertig');
   // One part again: click it on the mat, everything else stays out
   await btn('Schließen').click();
+  await more();
   await page.getByText('Nur einzelne Teile schneiden').click();
   await page.getByText('Klicke auf der Matte die Teile an').waitFor();
   const part = await page.locator('.left-out').last().boundingBox();
@@ -338,7 +365,7 @@ try {
   await page.getByText('Stege für Schablonen').click();
   await page.getByLabel('Breite der Stege').waitFor();
   await page.getByRole('tab', { name: 'Schneiden' }).click();
-  await page.getByText('Alles in Ordnung.').waitFor();
+  await page.locator('.cutbar li.error').waitFor({ state: 'detached' });
 
   // A folded box: sizes that cannot work are explained, the rest becomes a project with folds and outline.
   await page.locator('.tabs-bar button').first().click();
@@ -356,7 +383,7 @@ try {
   await page.locator('.layers').getByText('Falzen').waitFor();
   await page.locator('.layers').getByText('Kontur').waitFor();
   await page.getByRole('tab', { name: 'Schneiden' }).click();
-  await page.getByText('Alles in Ordnung.').waitFor();
+  await page.locator('.cutbar li.error').waitFor({ state: 'detached' });
   await shot('24-schachtel-schneiden');
 
   // The report for testers opens from the settings and goes to the clipboard.
@@ -371,6 +398,8 @@ try {
   // With pattern and name: too large for the marks at first, shrunk with one click, then ready to print and cut.
   await page.locator('.tabs-bar button').first().click();
   await page.getByRole('button', { name: /^Schachteln/ }).click();
+  await page.locator('.box-form').getByLabel(/^Höhe/).fill('260');
+  await page.locator('.box-form').getByLabel(/^Höhe/).press('Enter');
   await page.getByRole('button', { name: 'Herzen', exact: true }).click();
   await page.getByLabel('Name auf der Schachtel').fill('Mia');
   await page.getByRole('button', { name: /^Verkleinern auf/ }).click();
@@ -381,11 +410,11 @@ try {
   assert.equal(await page.locator('.canvas image[data-id]').count(), 1);
   assert.equal(new Set(await page.locator('.canvas [data-id]').evaluateAll((l) => l.map((e) => e.dataset.id))).size, 4, 'pattern, name, folds and outline');
   await page.getByRole('tab', { name: 'Schneiden' }).click();
-  await page.getByText('Alles in Ordnung.').waitFor();
+  await page.locator('.cutbar li.error').waitFor({ state: 'detached' });
 
   // An envelope written with the pen, only with the keyboard in the font list. The hint moves the writing off the cutting layer.
   await page.locator('.tabs-bar').getByRole('button', { name: 'Neuer Tab' }).click();
-  await page.getByLabel('Größe').selectOption({ label: 'Umschlag DIN lang' });
+  await page.getByLabel('Größe').selectOption({ label: 'Umschlag DL' });
   await page.getByRole('button', { name: 'Text schreiben' }).click();
   await page.locator('textarea').fill('Käthe Groß\nWeg 5');
   const fontBox = page.getByLabel('Schriftart suchen');
@@ -415,9 +444,11 @@ try {
   await page.getByRole('tab', { name: 'Schneiden' }).click();
   await page.getByRole('heading', { name: 'Stift', exact: true }).waitFor();
   assert.equal(await page.getByRole('heading', { name: 'Messer', exact: true }).count(), 0);
+  // A new project keeps the marks of the job before; an envelope has no room for them.
+  const marks = page.getByRole('switch', { name: /^Passermarken/ });
+  if (await marks.isVisible() && await marks.isChecked()) await marks.click();
   await page.getByText('Setz den Stift in den linken Halter').waitFor();
-  await page.getByText('Alles in Ordnung.').waitFor();
-  await page.getByRole('button', { name: 'Zeichnen simulieren' }).waitFor();
+  await page.locator('button.go:enabled', { hasText: 'Zeichnen simulieren' }).waitFor();
   await shot('28-umschlag-zeichnen');
 
   // Losing the engine must be announced without covering any button. Checked in the smallest window.

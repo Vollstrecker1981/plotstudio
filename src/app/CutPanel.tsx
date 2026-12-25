@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { CircleAlert, CircleCheck, Info, Pause, PenLine, Play, Printer, Scissors, Square, TriangleAlert, X } from 'lucide-react';
+import { CircleAlert, Info, Pause, PenLine, Play, Printer, Scissors, Square, Trash2, TriangleAlert, X } from 'lucide-react';
 import type { CutSettings, Layer, MatKind } from '../core/types';
 import { canUse, MATS } from '../core/machines';
 import { allMaterials, builtIn, findMaterial, MATERIALS, type Material } from '../core/materials';
@@ -13,7 +13,7 @@ import { percent, size } from './Calibrate';
 import { SheetSize } from './DesignPanel';
 import { runLayers } from '../core/region';
 import { Colours, Parts, Scrap } from './Material';
-import { Num, Slider, Toggle } from './controls';
+import { Dialog, Num, Slider, Toggle } from './controls';
 import { TestCut, words } from './TestCut';
 
 const GROUPS: Record<Material['group'], () => string> = { custom: () => t('Eigene', 'Custom'), vinyl: () => t('Klebefolien', 'Adhesive vinyl'), htv: () => t('Zum Aufpressen', 'Heat press'), paper: () => t('Papier und Karton', 'Paper and card'), special: () => t('Sonstiges', 'Other'), pen: () => t('Zeichnen', 'Drawing') };
@@ -42,8 +42,9 @@ export function CutPanel({ plan, issues, colour }: { plan: Plan; issues: Issue[]
   const over = (p: Partial<CutSettings>) => setJob({ overrides: { ...job.overrides, ...p } });
   const pickMaterial = (id: string) => { const m = findMaterial(id, custom); setJob({ materialId: id, overrides: undefined, mirror: !!m.mirrored, ...(m.needsMat && job.mat === 'none' ? { mat: machine.mats[0] } : {}) }); };
   const all = allMaterials(custom), kept = custom.some((m) => m.id === mat.id && builtIn(m.id)), busy = !['idle', 'done', 'cancelled', 'error'].includes(s.job.phase);
-  // What blocks the cut is shown right above the button that it blocks.
-  const block = issues.find((i) => i.level === 'error') ?? null;
+  // The most important remark stands right above the button, where nobody can miss it.
+  const lead = issues.find((i) => i.level === 'error') ?? issues.find((i) => i.level === 'warning') ?? null, rest = issues.filter((i) => i !== lead), { parts, scrapping } = ui.use();
+  const [more, setMore] = useState<boolean | null>(null), [removing, setRemoving] = useState(false);
   // Pen layers have values of their own, those of the material belong to the blade.
   const penLayers = runLayers(s.doc!).filter((l) => l.action === 'pen' && plan.steps.some((x) => x.layerId === l.id)), draws = plan.steps.length > 0 && plan.steps.every((x) => x.kind === 'pen'), onlyPens = penLayers.length > 0 && penLayers.length === plan.steps.length;
   const ink = penLayers.length ? layerSettings(s.doc!, penLayers[0], custom) : null, setInk = (p: Partial<CutSettings> | undefined) => void dispatch(...penLayers.map((l) => ({ type: 'layer.update' as const, id: l.id, patch: { settings: p && { ...l.settings, ...p } } })));
@@ -65,28 +66,32 @@ export function CutPanel({ plan, issues, colour }: { plan: Plan; issues: Issue[]
     <aside className="panel cut" aria-label={t('Schneiden', 'Cut')}>
       <fieldset disabled={busy}>
         <section>
-          <header><h3>{t('Material', 'Material')}</h3>{mat.group === 'custom' && !onlyPens && <button type="button" className="link" onClick={() => { pickMaterial(MATERIALS[0].id); void act('material.delete', { id: mat.id }); }}>{t('Entfernen', 'Remove')}</button>}</header>
+          <header><h3>{t('Material', 'Material')}</h3>{mat.group === 'custom' && !onlyPens && <button type="button" className="link" onClick={() => setRemoving(true)}>{t('Material löschen', 'Delete material')}</button>}</header>
+          {removing && <Dialog title={t(`„${say(mat.name)}“ löschen?`, `Delete “${say(mat.name)}”?`)} onClose={() => setRemoving(false)} actions={<><button type="button" onClick={() => setRemoving(false)}>{t('Behalten', 'Keep')}</button><button type="button" className="danger" onClick={() => { setRemoving(false); pickMaterial(MATERIALS[0].id); void act('material.delete', { id: mat.id }); }}><Trash2 />{t('Löschen', 'Delete')}</button></>}><p>{t(`Die Werte dieses Materials sind dann weg: ${words(mat.settings)}.`, `The settings of this material will be gone: ${words(mat.settings)}.`)}</p></Dialog>}
           {!onlyPens && <><select className="big" aria-label={t('Material', 'Material')} value={mat.id} onChange={(e) => pickMaterial(e.target.value)}>
             {(Object.keys(GROUPS) as Material['group'][]).map((g) => { const l = all.filter((m) => m.group === g); return l.length ? <optgroup key={g} label={GROUPS[g]()}>{l.map((m) => <option key={m.id} value={m.id}>{say(m.name)}</option>)}</optgroup> : null; })}
           </select>
           {mat.tip && <p className="note tip">{say(mat.tip)}</p>}</>}
           {!job.scrap || job.regmarks ? <SheetSize>{matPick}</SheetSize> : matPick}
           {!job.regmarks && <Scrap />}
-          {plan.bounds && <p className="note where">{position(plan.bounds, draws)}</p>}
+          {plan.bounds && !job.scrap && !scrapping && <p className="note where">{position(plan.bounds, draws)}</p>}
         </section>
         <Colours runs={runLayers(s.doc!)} current={colour} busy={busy} />
-        <Parts busy={busy} />
+        {rest.length > 0 && <section>
+          <header><h3>{t('Hinweise', 'Notes')}</h3></header>
+          <ul className="issues">{rest.map((i) => <IssueItem key={i.id} i={i} />)}</ul>
+        </section>}
+        {!draws && <TestCut busy={busy} cur={cur} over={over} material={mat} changed={changed} onSave={remember} />}
         {ink && <section>
           <header><h3>{t('Stift', 'Pen')}</h3>{penLayers.some((l) => l.settings && Object.keys(l.settings).length > 0) && <button type="button" className="link" onClick={() => setInk(undefined)}>{t('Zurücksetzen', 'Reset')}</button>}</header>
           <div className="sliders">
-            <Slider label={t('Kraft', 'Force')} min={1} max={33} value={ink.force} onChange={(force) => setInk({ force })} hint={t('Wie fest der Stift drückt', 'How hard the pen presses')} />
+            <Slider label={t('Kraft', 'Force')} min={1} max={33} value={ink.force} onChange={(force) => setInk({ force })} hint={t('Mehr, wenn die Linie aussetzt', 'More if the line has gaps')} />
             <Slider label={t('Tempo', 'Speed')} min={1} max={machine.maxSpeed} value={ink.speed} onChange={(speed) => setInk({ speed })} hint={t('Langsamer, wenn der Stift nicht nachkommt', 'Slower if the ink cannot keep up')} />
           </div>
-          <p className="note">{t('Setzt die Linie aus, gib etwas mehr Kraft oder zeichne langsamer.', 'If the line has gaps, use a little more force or draw more slowly.')}</p>
         </section>}
         {!onlyPens && <section>
           <header><h3>{pen ? t('Stift', 'Pen') : t('Messer', 'Blade')}</h3>{changed && <button type="button" className="link" onClick={() => setJob({ overrides: undefined })}>{t('Zurücksetzen', 'Reset')}</button>}
-            {!changed && kept && <button type="button" className="link" title={t('Du hast eigene Werte für dieses Material gemerkt', 'You keep settings of your own for this material')} onClick={() => void act('material.delete', { id: mat.id })}>{t('Mitgelieferte Werte', 'Original values')}</button>}</header>
+            {!changed && kept && <button type="button" className="link" title={t('Du hast eigene Werte für dieses Material gemerkt', 'You keep settings of your own for this material')} onClick={() => void act('material.delete', { id: mat.id })}>{t('Auf Original zurücksetzen', 'Back to original')}</button>}</header>
           <div className="sliders">
             <Slider label={t('Kraft', 'Force')} min={1} max={33} value={cur.force} onChange={(force) => over({ force })} hint={pen ? t('Wie fest der Stift drückt', 'How hard the pen presses') : t('Wie fest das Messer drückt', 'How hard the blade presses')} />
             <Slider label={t('Tempo', 'Speed')} min={1} max={machine.maxSpeed} value={cur.speed} onChange={(speed) => over({ speed })} hint={t('Bei feinen Motiven langsamer', 'Slower for fine details')} />
@@ -96,26 +101,22 @@ export function CutPanel({ plan, issues, colour }: { plan: Plan; issues: Issue[]
           {naming !== null ? <form className="naming" onSubmit={(e) => { e.preventDefault(); saveOwn(); }}>
             <label className="field"><span>{t('Name des Materials', 'Material name')}</span><input autoFocus value={naming} onFocus={(e) => e.target.select()} onChange={(e) => setNaming(e.target.value)} onKeyDown={(e) => { if (e.key === 'Escape') setNaming(null); }} /></label>
             <div className="acts"><button type="submit" className="primary" disabled={!naming.trim()}>{t('Speichern', 'Save')}</button><button type="button" onClick={() => setNaming(null)}>{t('Verwerfen', 'Discard')}</button></div>
-          </form> : changed && <div className="links"><button type="button" className="link" onClick={remember}>{t('Für dieses Material merken', 'Keep for this material')}</button><button type="button" className="link" onClick={askName}>{t('Als neues Material speichern', 'Save as a new material')}</button></div>}
+          </form> : changed && <div className="links"><button type="button" title={t(`Gilt dann immer für „${say(mat.name)}“`, `Then always used for “${say(mat.name)}”`)} onClick={remember}>{t('Werte merken', 'Keep settings')}</button><button type="button" className="link" onClick={askName}>{t('Als neues Material', 'As a new material')}</button></div>}
         </section>}
-        <section>
-          {(!draws || job.mirror) && <Toggle label={t('Gespiegelt schneiden', 'Cut mirrored')} hint={t('Nötig bei Flex, Flock und Sublimation', 'Needed for heat transfer and sublimation')} checked={job.mirror} onChange={(mirror) => setJob({ mirror })} />}
-          {(!draws || job.weedBox) && <Toggle label={t('Entgitterrahmen', 'Weeding box')} hint={t('So löst du den überflüssigen Rest leichter ab', 'Makes it easier to peel off the excess')} checked={job.weedBox} onChange={(weedBox) => setJob({ weedBox })} />}
-          {job.weedBox && <div className="row2 sub"><Num label={t('Rand', 'Margin')} value={job.weedMargin} min={0} max={100} onChange={(weedMargin) => setJob({ weedMargin })} /><Num label={t('Hilfsschnitte alle', 'Helper cuts every')} value={job.weedLines} min={0} max={500} step={5} onChange={(weedLines) => setJob({ weedLines })} /></div>}
-          <Toggle label={t('Passermarken', 'Registration marks')} hint={t('Erst drucken, dann entlang des Drucks schneiden', 'Print first, then cut along the print')} checked={job.regmarks} onChange={(regmarks) => setJob({ regmarks })} />
-          {job.regmarks && <div className="sub"><button type="button" onClick={() => open('/print')}><Printer />{t('Druckbogen drucken', 'Print the sheet')}</button><p className="note">{t('Das schwarze Quadrat gehört auf der Matte nach oben links.', 'The black square goes to the top left of the mat.')}</p>{job.mirror && <p className="note">{t('Der Druck ist schon gespiegelt. Schalte das Spiegeln im Druckertreiber aus.', 'The print is already mirrored. Turn mirroring off in the printer driver.')}</p>}<PrinterLine /></div>}
-        </section>
-        <section>
-          <header><h3>{t('Prüfung', 'Check')}</h3></header>
-          <ul className="issues">
-            {issues.filter((i) => i !== block).map((i) => <IssueItem key={i.id} i={i} />)}
-            {!issues.some((i) => i.level !== 'info') && <li className="good"><CircleCheck /><div><p>{t('Alles in Ordnung.', 'Everything looks good.')}</p></div></li>}
-          </ul>
-        </section>
-        {!draws && <TestCut busy={busy} cur={cur} over={over} material={mat} changed={changed} onSave={remember} />}
+        <details className="more" open={more ?? (job.regmarks || job.weedBox || !!parts || job.mirror !== !!mat.mirrored)}>
+          <summary onClick={(e) => { e.preventDefault(); setMore(!(e.currentTarget.parentElement as HTMLDetailsElement).open); }}>{t('Weitere Einstellungen', 'More settings')}</summary>
+          <Parts busy={busy} />
+          <section>
+            {(!draws || job.mirror) && <Toggle label={t('Gespiegelt schneiden', 'Cut mirrored')} hint={t('Nötig bei Flex, Flock und Sublimation', 'Needed for heat transfer and sublimation')} checked={job.mirror} onChange={(mirror) => setJob({ mirror })} />}
+            {(!draws || job.weedBox) && <Toggle label={t('Entgitterrahmen', 'Weeding box')} hint={t('So löst du den überflüssigen Rest leichter ab', 'Makes it easier to peel off the excess')} checked={job.weedBox} onChange={(weedBox) => setJob({ weedBox })} />}
+            {job.weedBox && <div className="row2 sub"><Num label={t('Rand', 'Margin')} value={job.weedMargin} min={0} max={100} onChange={(weedMargin) => setJob({ weedMargin })} /><Num label={t('Hilfsschnitte alle', 'Helper cuts every')} value={job.weedLines} min={0} max={500} step={5} onChange={(weedLines) => setJob({ weedLines })} /></div>}
+            <Toggle label={t('Passermarken', 'Registration marks')} hint={t('Erst drucken, dann entlang des Drucks schneiden', 'Print first, then cut along the print')} checked={job.regmarks} onChange={(regmarks) => setJob({ regmarks })} />
+            {job.regmarks && <div className="sub"><p className="note">{t('Das schwarze Quadrat gehört auf der Matte nach oben links.', 'The black square goes to the top left of the mat.')}</p>{job.mirror && <p className="note">{t('Der Druck ist schon gespiegelt. Schalte das Spiegeln im Druckertreiber aus.', 'The print is already mirrored. Turn mirroring off in the printer driver.')}</p>}<PrinterLine /></div>}
+          </section>
+        </details>
         <Position />
       </fieldset>
-      <CutBar plan={plan} block={block} colour={colour} keep={changed ? { what: words(own), name: say(mat.name), save: remember } : null} />
+      <CutBar plan={plan} lead={lead} colour={colour} keep={changed ? { what: words(own), name: say(mat.name), save: remember } : null} />
     </aside>
   );
 }
@@ -124,7 +125,7 @@ function IssueItem({ i }: { i: Issue }) {
   return <li className={i.level}>
               {i.level === 'error' ? <CircleAlert /> : i.level === 'warning' ? <TriangleAlert /> : <Info />}
               <div><p>{say(i.text)}</p>
-                {i.fix && <button type="button" onClick={() => void dispatch(...i.fix!.commands)}>{say(i.fix.label)}</button>}
+                {i.fix && <button type="button" onClick={() => (i.fix!.open ? ui.set({ dialog: i.fix!.open }) : void dispatch(...i.fix!.commands))}>{say(i.fix.label)}</button>}
                 {i.objects?.length ? <button type="button" className="link" onClick={() => { ui.set({ mode: 'design', tool: 'select' }); select(i.objects!); }}>{t('Zeigen', 'Show')}</button> : null}
               </div></li>;
 }
@@ -144,7 +145,7 @@ function Elsewhere() {
   );
 }
 
-function CutBar({ plan, block, colour, keep }: { plan: Plan; block: Issue | null; colour: Layer | null; /** Settings that differ from those of the material */ keep: { what: string; name: string; save: () => void } | null }) {
+function CutBar({ plan, lead, colour, keep }: { plan: Plan; lead: Issue | null; colour: Layer | null; /** Settings that differ from those of the material */ keep: { what: string; name: string; save: () => void } | null }) {
   const { machine: m, job, pausing, config, running, runLayer, runParts, cutLayers, doc, tab, jobTab, anyJob } = app.use(), { sim, playing, parts } = ui.use(), virtual = m.kind === 'simulator';
   const [now, setNow] = useState(Date.now());
   useEffect(() => { if (job.phase !== 'running') return; const i = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(i); }, [job.phase]);
@@ -185,6 +186,7 @@ function CutBar({ plan, block, colour, keep }: { plan: Plan; block: Issue | null
       </div>
     );
   }
+  const printFirst = doc!.job.regmarks && !parts;
   const why = m.status === 'offline' ? t('Schalte den Plotter ein und verbinde ihn per USB oder Bluetooth.', 'Turn on the cutter and connect it by USB or Bluetooth.') : m.status === 'no-permission' ? t('Linux verweigert den Zugriff auf den Plotter. Anleitung in den Einstellungen.', 'Linux denies access to the cutter. See settings for help.') : m.status === 'unloaded' ? t('Lege das Material ein und drücke am Plotter auf Laden.', 'Insert the material and press load on the cutter.') : m.status === 'moving' ? t('Der Plotter bewegt sich noch.', 'The cutter is still moving.') : null;
   return (
     <div className="cutbar">
@@ -192,11 +194,12 @@ function CutBar({ plan, block, colour, keep }: { plan: Plan; block: Issue | null
         <button type="button" className="icon-btn" aria-label={playing ? t('Vorschau anhalten', 'Pause preview') : t('Schnitt vorab ansehen', 'Preview the cut')} title={t('Schnitt vorab ansehen', 'Preview the cut')} disabled={!plan.steps.length} onClick={() => ui.set({ playing: !playing, sim: sim ?? 0 })}>{playing ? <Pause /> : <Play />}</button>
         <input type="range" aria-label={t('Vorschau', 'Preview')} min={0} max={1000} value={(sim ?? 1) * 1000} onChange={(e) => { const v = Number(e.target.value) / 1000; ui.set({ sim: v >= 1 ? null : v, playing: false }); }} />
       </div>
-      <p className="estimate">{t('etwa', 'about')} <b>{duration(plan.stats.seconds)}</b> · {(plan.stats.cutLength / 1000).toFixed(1).replace('.', t(',', '.'))} m · {plan.stats.shapes} {t('Linien', 'lines')}</p>
-      {block && <ul className="issues"><IssueItem i={block} /></ul>}
+      <p className="estimate">{t('etwa', 'about')} <b>{duration(plan.stats.seconds)}</b> · {(plan.stats.cutLength / 1000).toFixed(1).replace('.', t(',', '.'))} m · {plan.stats.shapes} {plan.stats.shapes === 1 ? t('Linie', 'line') : t('Linien', 'lines')}</p>
+      {lead && <ul className="issues"><IssueItem i={lead} /></ul>}
       {why && <p className="note">{why}{(m.status === 'offline' || m.status === 'no-permission') && !config?.simulator && <> <button type="button" className="link" onClick={() => ui.set({ dialog: 'settings' })}>{t('Hilfe', 'Help')}</button></>}</p>}
       {virtual && !why && <p className="note warn">{t('Virtueller Plotter aktiv: Es wird nichts wirklich geschnitten.', 'Virtual cutter active: nothing will really be cut.')} <button type="button" className="link" onClick={() => ui.set({ dialog: 'settings' })}>{t('Ändern', 'Change')}</button></p>}
-      <button type="button" className="go" disabled={!!block || !!why} onClick={() => { ui.set({ sim: null, playing: false, placing: null }); void act('cut', { kind: 'cut', layer: colour?.id, ids: parts ?? undefined }); }}>{draws ? <PenLine /> : <Scissors />}{parts ? virtual ? t('Teile simulieren', 'Simulate the parts') : draws ? t('Teile zeichnen', 'Draw the parts') : t('Teile schneiden', 'Cut the parts') : colour ? virtual ? t(`„${colour.name}“ simulieren`, `Simulate “${colour.name}”`) : draws ? t(`„${colour.name}“ zeichnen`, `Draw “${colour.name}”`) : t(`„${colour.name}“ schneiden`, `Cut “${colour.name}”`) : virtual ? draws ? t('Zeichnen simulieren', 'Simulate the drawing') : t('Schnitt simulieren', 'Simulate the cut') : draws ? t('Jetzt zeichnen', 'Draw now') : t('Jetzt schneiden', 'Cut now')}</button>
+      {printFirst && <button type="button" className="step" onClick={() => open('/print')}><Printer />{t('1. Druckbogen drucken', '1. Print the sheet')}</button>}
+      <button type="button" className="go" disabled={lead?.level === 'error' || !!why} onClick={() => { ui.set({ sim: null, playing: false, placing: null }); void act('cut', { kind: 'cut', layer: colour?.id, ids: parts ?? undefined }); }}>{draws ? <PenLine /> : <Scissors />}{printFirst && '2. '}{parts ? virtual ? t('Teile simulieren', 'Simulate the parts') : draws ? t('Teile zeichnen', 'Draw the parts') : t('Teile schneiden', 'Cut the parts') : colour ? virtual ? t(`„${colour.name}“ simulieren`, `Simulate “${colour.name}”`) : draws ? t(`„${colour.name}“ zeichnen`, `Draw “${colour.name}”`) : t(`„${colour.name}“ schneiden`, `Cut “${colour.name}”`) : virtual ? draws ? t('Zeichnen simulieren', 'Simulate the drawing') : t('Schnitt simulieren', 'Simulate the cut') : draws ? t('Jetzt zeichnen', 'Draw now') : t('Jetzt schneiden', 'Cut now')}</button>
     </div>
   );
 }

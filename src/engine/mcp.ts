@@ -249,13 +249,14 @@ export function createMcpServer(engine: Engine): McpServer {
       return text({ ok: true, layers: engine.doc.layers });
     }, { destructiveHint: true });
 
+  tool('split_design', 'Spread a design that is larger than the sheet (wall decals) over several sheets, each opened as a new project. Seams run through gaps between shapes where possible; where they cut a shape, neighbours overlap. Tiles are numbered row by row from the top left. A long sheet without a mat gives fewer seams.', { width: z.number().min(20).max(5000).optional().describe('Final width of the whole design in mm; default is its current size'), overlap: z.number().min(0).max(50).default(10), sheet: z.object({ mat: z.enum(MAT_KINDS), width: z.number().min(20), length: z.number().min(20).max(3000) }).optional().describe('Sheet for the parts, default is the one already set') }, ({ sheet, ...q }) => text({ ok: true, ...engine.splitDesign({ ...q, ...(sheet ? { sheet: { mat: sheet.mat, media: { w: sheet.width, h: sheet.length } } } : {}) }), open: engine.tabs }));
   tool('undo', 'Undo or redo the last change.', { redo: z.boolean().optional() }, ({ redo }) => text({ ok: redo ? engine.redo() : engine.undo() }));
 
   tool('check_job', 'Check the job before cutting: problems, warnings, one-click repairs, estimated time. fix applies all available repairs for the given issue ids.', { fix: z.array(z.string()).optional(), layer: z.string().optional().describe('Check only this layer, for colour by colour jobs') }, ({ fix, layer }) => {
     for (const id of fix ?? []) { const i = engine.check(layer).find((x) => x.id === id); if (i?.fix) engine.dispatch(i.fix.commands); }
     const { stats, steps } = engine.plan(layer);
     return text({
-      issues: engine.check(layer).map((i) => ({ id: i.id, level: i.level, text: i.text.en, objects: i.objects, repair: i.fix?.label.en })),
+      issues: engine.check(layer).map((i) => ({ id: i.id, level: i.level, text: i.text.en, objects: i.objects, repair: i.fix?.open ? 'use split_design' : i.fix?.label.en })),
       steps: steps.map((s) => ({ layer: s.name, kind: s.kind, paths: s.paths.length, ...s.settings })),
       estimate: { seconds: Math.round(stats.seconds), cutLengthMm: Math.round(stats.cutLength) },
     });

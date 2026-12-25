@@ -77,7 +77,8 @@ export function units(objs: DesignObject[]): DesignObject[][] {
 }
 
 /** The fill of an object whose turning moves into its outline */
-const flat = (o: DesignObject) => (o.fill ? { fill: { ...o.fill, angle: sheetAngle(o, o.fill.angle) } } : {});
+/** The fill for outlines that have the turn of the object baked in */
+export const flat = (o: DesignObject) => (o.fill ? { fill: { ...o.fill, angle: sheetAngle(o, o.fill.angle) } } : {});
 const finite = (m: Matrix) => { if (!Array.isArray(m) || m.length !== 6 || !m.every(Number.isFinite) || Math.abs(m[0] * m[3] - m[1] * m[2]) < 1e-9) throw new CommandError('Ungültige Transformation / invalid transform'); return m; };
 const clone = (o: DesignObject, groups: Map<string, string>): DesignObject => {
   let groupId = o.groupId;

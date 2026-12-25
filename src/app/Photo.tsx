@@ -73,7 +73,7 @@ export function PhotoDialog({ file }: { file: File }) {
           {at.map(([x, y], i) => <g key={i}><circle cx={x} cy={y} r={u * 2.6} vectorEffect="non-scaling-stroke" onPointerDown={(e) => { ref.current!.setPointerCapture(e.pointerId); setDrag(i); }} /><circle cx={x} cy={y} r={u * 0.25} style={{ pointerEvents: 'none', fillOpacity: 1 }} /><text x={x} y={y - u * 3.4} fontSize={u * 2.6} textAnchor="middle">{names[i]}</text></g>)}
           {drag !== null && <Loupe url={img.url} W={W} H={H} at={at[drag]} view={v} />}
         </svg>}
-        <div className="acts one"><button type="button" onClick={() => setAt((a) => [a[3], a[0], a[1], a[2]])}><RotateCw />{t('0 / 0 auf die nächste Ecke', 'Move 0 / 0 to the next corner')}</button></div>
+        <div className="acts one"><button type="button" onClick={() => setAt((a) => [a[3], a[0], a[1], a[2]])}><RotateCw />{t('Foto liegt gedreht? 0 / 0 weiterschieben', 'Photo is turned? Move 0 / 0 on')}</button></div>
         <p className="note warn" style={{ visibility: !ok && img ? 'visible' : 'hidden' }}>{t('Die Punkte überkreuzen sich.', 'The points cross each other.')}</p>
       </div>
     </Dialog>
