@@ -18,6 +18,7 @@ import { Canvas } from './Canvas';
 import { DesignPanel } from './DesignPanel';
 import { CutPanel } from './CutPanel';
 import { ImportDialog, RequestDialog, SettingsDialog } from './dialogs';
+import { isPdf, PdfDialog, takePdf } from './Pdf';
 import { PhotoDialog } from './Photo';
 import { QrDialog } from './Qr';
 import { FillDialog, LabelsDialog } from './Labels';
@@ -30,6 +31,7 @@ async function take(files: Iterable<File>) {
     if (/\.(plotstudio|klinge)$/i.test(f.name)) { try { await call('open', JSON.parse(await f.text())); ui.set({ home: false }); } catch { toast(t('Diese Datei lässt sich nicht öffnen.', 'This file cannot be opened.'), 'error'); } continue; }
     if (ui.get().home) await newProject(f.name.replace(/\.[^.]+$/, '') || undefined);
     if (isPixel(f)) ui.set({ dialog: { file: f } });
+    else if (isPdf(f)) await takePdf(f);
     else { const ids = await importFile(f); ui.set({ mode: 'design', tool: 'select' }); select(ids); }
   }
 }
@@ -40,7 +42,7 @@ export function pickFiles(accept: string) {
   i.click();
 }
 /** .klinge: projects from before the program was renamed */
-const PROJECT = '.plotstudio,.klinge', IMPORT = `.svg,.dxf,.png,.jpg,.jpeg,${PROJECT}`;
+const PROJECT = '.plotstudio,.klinge', IMPORT = `.svg,.pdf,.dxf,.png,.jpg,.jpeg,${PROJECT}`;
 
 const PICK: Issue = { id: 'parts', level: 'error', text: { de: 'Klicke auf der Matte die Teile an, die geschnitten werden sollen.', en: 'Click the parts on the mat that should be cut.' } };
 
@@ -92,7 +94,7 @@ export function App() {
           <Canvas plan={plan} />
           {u.mode === 'design' && !s.doc.objects.length && <div className="empty">
             <h1>{t('Was möchtest du schneiden?', 'What would you like to cut?')}</h1>
-            <p>{t('Zieh eine SVG-, DXF- oder Bilddatei hierher oder fang direkt an.', 'Drop an SVG, DXF or image file here, or start right away.')}</p>
+            <p>{t('Zieh eine SVG-, PDF-, DXF- oder Bilddatei hierher oder fang direkt an.', 'Drop an SVG, PDF, DXF or image file here, or start right away.')}</p>
             <div><button type="button" className="primary" onClick={() => pickFiles(IMPORT)}><FolderOpen />{t('Datei öffnen', 'Open file')}</button><button type="button" onClick={async () => { const ids = await run({ type: 'add', objects: [{ type: 'text', text: { text: t('Hallo', 'Hello'), size: Math.min(60, Math.round(s.doc!.job.media.h / 4)) } as never }] }); if (ids.length) { await dispatch({ type: 'align', ids, edge: 'center', to: 'media' }); ui.set((x) => ({ focusText: x.focusText + 1 })); } }}><Type />{t('Text schreiben', 'Write text')}</button><button type="button" onClick={() => ui.set({ dialog: 'labels' })}><Tags />{t('Etiketten und Schilder', 'Labels and signs')}</button><button type="button" onClick={() => ui.set({ dialog: 'box' })}><Package />{t('Schachteln', 'Boxes')}</button></div>
           </div>}
           {u.mode === 'cut' && s.doc.job.mirror && <p className="badge">{t('Gespiegelte Ansicht, so schneidet der Plotter', 'Mirrored view, as the cutter cuts it')}</p>}
@@ -112,7 +114,8 @@ export function App() {
       {u.dialog === 'split' && <SplitDialog />}
       {u.dialog === 'phone' && <PhoneDialog />}
       {u.dialog && typeof u.dialog === 'object' && 'photo' in u.dialog && <PhotoDialog file={u.dialog.photo} />}
-      {u.dialog && typeof u.dialog === 'object' && 'file' in u.dialog && <ImportDialog file={u.dialog.file} />}
+      {u.dialog && typeof u.dialog === 'object' && 'file' in u.dialog && <ImportDialog key={u.dialog.file.name} file={u.dialog.file} width={u.dialog.width} />}
+      {u.dialog && typeof u.dialog === 'object' && 'pdf' in u.dialog && <PdfDialog file={u.dialog.pdf} pages={u.dialog.pages} />}
       {s.request && <RequestDialog key={s.request.id} request={s.request} />}
     </div>
   );

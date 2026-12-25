@@ -5,6 +5,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { lockedPdf, makePdf, rect, scanPage } from './pdf-files.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const shots = process.argv[2], home = mkdtempSync(join(tmpdir(), 'plotstudio-e2e-')), port = 4900 + (process.pid % 90);
@@ -165,6 +166,35 @@ try {
   await btn('Einfügen').click();
   await page.locator('dialog').waitFor({ state: 'detached' });
   assert.ok((await objects()) >= n + 2, 'one object per colour');
+
+  // PDF: choose a page with the keyboard, a scanned page goes on to the tracing, a protected file explains itself
+  const scan = scanPage(), bring = async (name, data) => {
+    writeFileSync(join(home, name), data);
+    const c = page.waitForEvent('filechooser');
+    await page.getByRole('navigation').getByRole('button', { name: 'Motiv importieren' }).click();
+    await (await c).setFiles(join(home, name));
+  };
+  const template = makePdf([{ content: 'BT /F1 24 Tf 60 700 Td (Anleitung) Tj ET' }, { content: `1 g ${rect(0, 0, 210, 297)} f 1 0 0 RG ${rect(30, 40, 120, 80)} S 0 0 1 rg ${rect(60, 60, 30, 30)} f` }, scan.page, { content: '' }], scan.objects);
+  const p = await objects(), size = (name, at = page) => at.locator('label.num', { hasText: new RegExp(`^${name}`) }).locator('input').inputValue();
+  await bring('Vorlage.pdf', template);
+  await btn('Seite 2 einfügen').waitFor();
+  assert.equal(await page.getByRole('radio', { name: 'Seite 4' }).isDisabled(), true, 'an empty page cannot be chosen');
+  await shot('7b-pdf-seiten');
+  assert.equal(await page.getByRole('radio', { name: 'Seite 2' }).evaluate((x) => x === document.activeElement), true, 'the suggested page has the focus');
+  await page.keyboard.press('Enter');
+  await until(p + 2);
+  assert.equal(await size('Breite'), '120');
+  assert.equal(await size('Links'), '30');
+  await bring('Vorlage.pdf', template);
+  await page.getByRole('radio', { name: 'Seite 2' }).press('ArrowRight');
+  await btn('Seite 3 einfügen').click();
+  await page.getByText('Nach Farben').waitFor();
+  assert.equal(await size('Breite', page.locator('dialog')), '100', 'a scan starts at its true width');
+  await btn('Einfügen').click();
+  await page.locator('dialog').waitFor({ state: 'detached' });
+  await until(p + 3);
+  await bring('Geheim.pdf', lockedPdf('geheim', `${rect(10, 10, 10, 10)} f`));
+  await page.getByText(/mit einem Passwort geschützt/).waitFor();
 
   // Two colours on a leftover piece, one run each
   await page.evaluate(async () => {

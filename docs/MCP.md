@@ -27,10 +27,11 @@ Aus dem Quellcode: `"command": "node", "args": ["/pfad/zu/plotstudio/dist/engine
 | `get_document`, `render_preview` | Entwurf lesen und als Bild ansehen (auch mit echtem Messerweg) |
 | `list_fonts`, `list_materials` | Schriften und Materialien |
 | `add_qr` | QR-Code für Text, Link oder WLAN |
-| `set_job` | Material, Blattgröße, Matte, Spiegeln, Entgittern, Passermarken, Farbe für Farbe (`separate`) mit Passkreuzen (`colorMarks`), Reststück (`scrap`) |
+| `set_job` | Material, Blattgröße, Matte, Spiegeln, Entgittern, Passermarken, Farbe für Farbe (`separate`) mit Passkreuzen (`colorMarks`), Reststück (`scrap`). `remember` merkt sich Kraft und Tempo für dieses Material |
 | `add_text`, `add_shape`, `add_path`, `import_file` | Inhalte anlegen oder importieren |
 | `create_labels` | Etiketten und Schilder aus fertigen Motiven oder aus einem eigenen Projekt, als neuer Druckbogen |
-| `create_box` | Schachtel zum Falten und Kleben nach Innenmaßen, ein neues Projekt je Bogen |
+| `create_box` | Schachtel zum Falten und Kleben nach Innenmaßen, auf Wunsch mit Muster und Namen bedruckt (`print`), ein neues Projekt je Bogen |
+| `split_design` | Großes Motiv auf mehrere Bögen teilen, je Bogen ein neues Projekt |
 | `edit_objects`, `edit_text`, `delete_objects` | Ändern und löschen |
 | `combine`, `offset_outline`, `arrange` | Verschmelzen, Konturen, Ausrichten, Raster, Platz sparen |
 | `set_layer` | Ebenen und ihre Aktion |
@@ -40,6 +41,7 @@ Aus dem Quellcode: `"command": "node", "args": ["/pfad/zu/plotstudio/dist/engine
 | `machine_status`, `control_job` | Zustand, Anhalten, Abbrechen |
 | `projects` | Projekte auflisten, öffnen, neu beginnen. Alle Werkzeuge arbeiten im vordersten Tab. Wechselst du ihn, ändert der Assistent erst wieder etwas, wenn er den neuen Entwurf gelesen hat |
 | `project_file`, `undo` | Speichern, Exportieren, Öffnen, Rückgängig |
+| `report` | Angaben zu Plotter und System für eine Fehlermeldung |
 
 ## Sicherheit
 
@@ -47,4 +49,5 @@ Aus dem Quellcode: `"command": "node", "args": ["/pfad/zu/plotstudio/dist/engine
 - In den Einstellungen lässt sich das Schneiden durch die KI ganz sperren oder ohne Rückfrage erlauben. Die KI selbst kann diese Einstellung nicht ändern.
 - Fortsetzen nach einer Pause geht nur im Fenster.
 - Der Server ist nur vom eigenen Rechner erreichbar und weist fremde Webseiten ab. Andere Benutzerkonten desselben Rechners könnten ihn erreichen, auf geteilten Rechnern also bedenken.
-- Die KI darf über Pfade nur `.svg`, `.dxf`, `.png`, `.jpg` und `.plotstudio` lesen und nur `.plotstudio` und `.svg` schreiben.
+- Einzige Ausnahme ist „Per Foto“: Solange dieses Fenster offen ist, nimmt PlotStudio im Heimnetz genau ein Bild an, unter einer geheimen Adresse, die nur im QR-Code steht. Sonst ist dort nichts erreichbar.
+- Die KI darf über Pfade nur `.svg`, `.dxf`, `.pdf`, `.png`, `.jpg` und `.plotstudio` lesen und nur `.plotstudio` und `.svg` schreiben.
