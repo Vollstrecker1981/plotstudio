@@ -6,7 +6,7 @@ import { shapeContours, objectContours } from '../core/shapes';
 import { fillPaths } from '../core/hatch';
 import { isPen, REG, printScale, type Plan } from '../core/plan';
 import { matSize } from '../core/machines';
-import { markPaths, region, regionInDesign, shapeInDesign } from '../core/region';
+import { markPaths, region, regionInDesign, shapeInDesign, within } from '../core/region';
 import { setScrap } from './Material';
 import { app, dispatch, t } from './api';
 import { activeLayer, expandGroups, run, select, ui, cuttableIds, type UiState } from './ui';
@@ -30,7 +30,9 @@ const invert = (m: Matrix): Matrix => {
 };
 const grab = (e: PE) => (e.currentTarget as Element).closest('svg')!.setPointerCapture(e.pointerId);
 
-const Obj = memo(function Obj({ o, layer, k, dim, pen = false }: { o: DesignObject; layer: Layer; k: number; dim: boolean; pen?: boolean }) {
+const Obj = memo(function Obj({ o, layer, k, dim, pen = false, sheet }: { o: DesignObject; layer: Layer; k: number; dim: boolean; pen?: boolean; sheet?: { w: number; h: number } }) {
+  // Beside the sheet the lines lie on the green mat, where only a light edge makes them visible.
+  const off = useMemo(() => { const b = sheet && objectBox(o); return !!b && !within(b, { x: 0, y: 0, ...sheet }); }, [o, sheet]);
   const d = useMemo(() => contoursToPath(o.contours), [o.contours]), [a, b, c, e, x, y] = o.matrix;
   // Moving an object keeps its lines, so the place is left out of the calculation.
   const fill = useMemo(() => (pen && o.fill ? fillPaths({ ...o, matrix: [a, b, c, e, 0, 0] }).map((p) => `M${p.map((q) => `${q[0].toFixed(2)} ${q[1].toFixed(2)}`).join('L')}`).join('') : ''), [pen, o.contours, o.fill, a, b, c, e]);
@@ -40,6 +42,7 @@ const Obj = memo(function Obj({ o, layer, k, dim, pen = false }: { o: DesignObje
   return (
     <g opacity={dim ? 0.3 : 1}>
       {open && <path data-id={o.id} d={d} transform={tr} fill="none" stroke="transparent" strokeWidth={12} vectorEffect="non-scaling-stroke" />}
+      {off && !(layer.action === 'print' && !open) && <path d={d} transform={tr} fill="none" stroke="#fff" strokeWidth={4.4} strokeOpacity={0.9} vectorEffect="non-scaling-stroke" />}
       {fill && <path d={fill} transform={`translate(${x} ${y})`} className="pen-fill" stroke={layer.color} vectorEffect="non-scaling-stroke" />}
       <path data-id={o.id} d={d} transform={tr} fillRule="evenodd" fill={open || pen || layer.action === 'perforate' ? 'transparent' : layer.color} fillOpacity={print ? 1 : 0.14}
         stroke={(print && !open) || (fill && o.fill!.outline === false) ? 'none' : layer.color} strokeWidth={print ? Math.max(1, k / 2) : k > 6 ? 2 : 1.4} strokeDasharray={layer.action === 'perforate' ? '6 4' : undefined} vectorEffect="non-scaling-stroke" strokeLinejoin="round" pointerEvents={open ? 'stroke' : 'all'} />
@@ -142,13 +145,12 @@ function Toolpath({ plan, sim, k, onMat }: { plan: Plan; sim: number | null; k: 
     }
     const done = local >= it.len;
     return <g key={i}>
-      {onMat && <path d={it.d} fill="none" stroke="#fff" strokeWidth={4.6} strokeOpacity={0.9} vectorEffect="non-scaling-stroke" />}
       {sim !== null && <path d={it.d} className="ghost" vectorEffect="non-scaling-stroke" />}
       {sim !== null && local > -it.travel && it.travel > 0.5 && <path d={`M${it.from.join(' ')}L${it.p[0].join(' ')}`} className="travel" vectorEffect="non-scaling-stroke" />}
-      {local > 0 && <path d={it.d} fill="none" stroke={it.color} strokeWidth={1.8} vectorEffect="non-scaling-stroke" strokeDasharray={done ? undefined : `${local * k} ${1e6}`} />}
+      {local > 0 && <path d={it.d} fill="none" stroke={it.color} strokeWidth={it.pen ? Math.max(0.5, Math.min(1.8, 0.45 * k)) : 1.8} vectorEffect="non-scaling-stroke" strokeDasharray={done ? undefined : `${local * k} ${1e6}`} />}
     </g>;
   });
-  return <g pointerEvents="none">{cut}{head && <g transform={`translate(${(head as Pt)[0]} ${(head as Pt)[1]}) scale(${1 / k})`} className="blade"><circle r={9} /><path d="M0 0L-4 -14H4Z" /></g>}</g>;
+  return <g pointerEvents="none">{onMat && <path d={list.items.map((it) => it.d).join('')} fill="none" stroke="#fff" strokeWidth={4.6} strokeOpacity={0.9} vectorEffect="non-scaling-stroke" />}{cut}{head && <g transform={`translate(${(head as Pt)[0]} ${(head as Pt)[1]}) scale(${1 / k})`} className="blade"><circle r={9} /><path d="M0 0L-4 -14H4Z" /></g>}</g>;
 }
 
 export function Canvas({ plan }: { plan: Plan | null }) {
@@ -416,8 +418,8 @@ export function Canvas({ plan }: { plan: Plan | null }) {
           {u.photo.pieces.map((b, i) => <g key={i}>{b.shape ? <path d={ringsPath(b.shape)} vectorEffect="non-scaling-stroke" /> : <rect {...rectOf(b)} vectorEffect="non-scaling-stroke" />}<text x={b.x + 3} y={b.y + 18 * px} fontSize={16 * px}>{i + 1}</text></g>)}
           {doc.job.scrap.shape ? <path d={ringsPath(doc.job.scrap.shape)} className="on" vectorEffect="non-scaling-stroke" /> : <rect {...rectOf(doc.job.scrap)} className="on" vectorEffect="non-scaling-stroke" />}
         </g>}
-        {design ? sorted.map(({ l, objs, pen }) => objs.map((o) => <g key={o.id} transform={live && selSet.has(o.id) ? `matrix(${live.join(' ')})` : undefined}><Obj o={o} layer={l} pen={pen} k={view.k} dim={!!nodeObj && nodeObj.id !== o.id} /></g>))
-          : <><g opacity={0.32} transform={`${asPrinted(doc.job) ?? ''}${doc.job.mirror ? ` matrix(-1 0 0 1 ${doc.job.media.w} 0)` : ''}`}>{sorted.filter(({ l }) => l.action === 'print').map(({ l, objs }) => objs.map((o) => <Obj key={o.id} o={o} layer={l} k={view.k} dim={false} />))}</g>{parts && doc.objects.filter((o) => !parts.includes(o.id) && cuttableIds(doc).includes(o.id)).map((o) => <path key={o.id} className="left-out" transform={doc.job.mirror ? `matrix(-1 0 0 1 ${doc.job.media.w} 0)` : undefined} d={contoursToPath(objectContours(o))} vectorEffect="non-scaling-stroke" />)}{plan && <Toolpath plan={plan} sim={cutting ?? u.sim} k={view.k} onMat={!!doc.job.scrap} />}{testing ? testCells.map((c) => <TestFigure key={`${c.row}-${c.col}`} x={c.x} y={c.y} cross={running === 'position'} label={testCells.length > 1 ? String(c.force) : ''} />) : u.placing === 'test' && <TestFigure x={u.testAt[0]} y={u.testAt[1]} area label="Test" />}</>}
+        {design ? sorted.map(({ l, objs, pen }) => objs.map((o) => <g key={o.id} transform={live && selSet.has(o.id) ? `matrix(${live.join(' ')})` : undefined}><Obj o={o} layer={l} pen={pen} sheet={doc.job.media} k={view.k} dim={!!nodeObj && nodeObj.id !== o.id} /></g>))
+          : <><g opacity={0.32} transform={`${asPrinted(doc.job) ?? ''}${doc.job.mirror ? ` matrix(-1 0 0 1 ${doc.job.media.w} 0)` : ''}`}>{sorted.filter(({ l }) => l.action === 'print').map(({ l, objs }) => objs.map((o) => <Obj key={o.id} o={o} layer={l} k={view.k} dim={false} />))}</g>{parts && doc.objects.filter((o) => !parts.includes(o.id) && cuttableIds(doc).includes(o.id)).map((o) => <path key={o.id} className="left-out" transform={doc.job.mirror ? `matrix(-1 0 0 1 ${doc.job.media.w} 0)` : undefined} d={contoursToPath(objectContours(o))} vectorEffect="non-scaling-stroke" />)}{plan && <Toolpath plan={plan} sim={cutting ?? u.sim} k={view.k} onMat={!!doc.job.scrap || !!plan.bounds && !within(plan.bounds, { x: 0, y: 0, ...doc.job.media })} />}{testing ? testCells.map((c) => <TestFigure key={`${c.row}-${c.col}`} x={c.x} y={c.y} cross={running === 'position'} label={testCells.length > 1 ? String(c.force) : ''} />) : u.placing === 'test' && <TestFigure x={u.testAt[0]} y={u.testAt[1]} area label="Test" />}</>}
         {drag?.kind === 'shape' && drag.shape && <path d={contoursToPath(shapeContours(drag.shape))} transform={`matrix(${drag.m.join(' ')})`} className="preview" vectorEffect="non-scaling-stroke" />}
         {drag?.kind === 'scrap' && drag.box && <g className="scrap-box"><rect {...rectOf(drag.box)} vectorEffect="non-scaling-stroke" /><text x={drag.box.x + drag.box.w / 2} y={drag.box.y + drag.box.h / 2} textAnchor="middle" fontSize={14 * px}>{`${(drag.box.w / 10).toFixed(1)} × ${(drag.box.h / 10).toFixed(1)} cm`}</text></g>}
         {drag?.kind === 'marquee' && <rect className="marquee" x={Math.min(drag.from[0], drag.to[0])} y={Math.min(drag.from[1], drag.to[1])} width={Math.abs(drag.to[0] - drag.from[0])} height={Math.abs(drag.to[1] - drag.from[1])} vectorEffect="non-scaling-stroke" />}

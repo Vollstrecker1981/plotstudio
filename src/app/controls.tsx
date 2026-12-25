@@ -21,15 +21,16 @@ export function evalNumber(s: string): number {
 export function Num({ label, value, onChange, unit = 'mm', min = -Infinity, max = Infinity, step = 1, digits = 1, disabled }: { label: string; value: number; onChange: (v: number) => void; unit?: string; min?: number; max?: number; step?: number; digits?: number; disabled?: boolean }) {
   const [draft, setDraft] = useState<string | null>(null);
   const commit = (v: number) => { if (Number.isFinite(v)) { const c = Math.max(min, Math.min(max, v)); if (Math.abs(c - value) > 1e-6) onChange(c); } };
-  const done = () => { if (draft !== null) { commit(evalNumber(draft)); setDraft(null); } };
+  // Leaving the field is the only place that applies the draft, otherwise Enter would do it twice.
+  const drop = useRef(false), done = () => { if (draft !== null) { if (!drop.current) commit(evalNumber(draft)); setDraft(null); } drop.current = false; };
   return (
     <label className="num">
       <span>{label}</span>
       <span className="num-box">
         <input disabled={disabled} inputMode="decimal" value={draft ?? fmt(value, digits)} onChange={(e) => setDraft(e.target.value)} onFocus={(e) => e.target.select()} onBlur={done}
           onKeyDown={(e) => {
-            if (e.key === 'Enter') { done(); e.currentTarget.blur(); }
-            if (e.key === 'Escape') { setDraft(null); e.currentTarget.blur(); }
+            if (e.key === 'Enter') e.currentTarget.blur();
+            if (e.key === 'Escape') { drop.current = true; e.currentTarget.blur(); }
             if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); setDraft(null); commit((draft !== null ? evalNumber(draft) : value) + (e.key === 'ArrowUp' ? 1 : -1) * step * (e.shiftKey ? 10 : 1)); }
           }} />
         {unit && <i>{unit}</i>}

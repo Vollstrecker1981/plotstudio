@@ -60,6 +60,18 @@ try {
   assert.ok(Math.abs((await star.boundingBox()).x - before.x) < 1, 'undo restores the position');
   await page.keyboard.press('Control+Shift+z'); await page.waitForTimeout(200);
 
+  // A typed number counts once, whether it ends with Enter or Tab, and Escape drops it.
+  const wide = page.locator('.panel').getByLabel(/^Breite/).first(), was = await wide.inputValue();
+  await wide.click(); await page.keyboard.type('40'); await page.keyboard.press('Enter');
+  await page.waitForTimeout(300);
+  assert.equal(await wide.inputValue(), '40');
+  await wide.click(); await page.keyboard.type('99'); await page.keyboard.press('Escape');
+  await page.waitForTimeout(300);
+  assert.equal(await wide.inputValue(), '40');
+  await page.keyboard.press('Control+z');
+  await page.waitForTimeout(300);
+  assert.equal(await wide.inputValue(), was);
+
   // Node editing turns the star into a path with ten draggable points
   await page.mouse.dblclick(moved.x + 50, moved.y + 50);
   await page.locator('[data-node]').nth(9).waitFor();

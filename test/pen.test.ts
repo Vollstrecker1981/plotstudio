@@ -58,6 +58,9 @@ describe('pen fonts', () => {
     const b = run(a, ...i.fix!.commands).doc;
     expect(b.layers).toHaveLength(1); expect(b.layers[0].action).toBe('pen');
     expect(preflight(b).map((x) => x.id)).toEqual(['pen']);
+    expect(preflight(b)[0].level).toBe('info');
+    // A blade in the holder would do the drawing.
+    expect(preflight(b, [], 'autoblade')[0].level).toBe('warning');
     expect(buildPlan(b).steps.map((s) => s.kind)).toEqual(['pen']);
   });
   it('move to a pen layer of their own when a card is cut on the same layer', () => {
@@ -185,5 +188,17 @@ describe('pen and blade', () => {
   it('two pen colours: a hint that one pen draws both', () => {
     const a = run(penDoc(), rect(10, 10), { type: 'layer.add', layer: { action: 'pen', color: '#0077c8' } }), d = run(a.doc, rect(10, 10, 50, 50, { layerId: a.created[0] })).doc, i = preflight(d).find((x) => x.id === 'pens')!;
     expect(preflight(run(d, ...i.fix!.commands).doc).some((x) => x.id === 'pens')).toBe(false);
+  });
+});
+
+describe('drawing that does not fit', () => {
+  it('is made smaller instead of splitting an envelope', () => {
+    const d = run(penDoc(), { type: 'job', patch: { media: { w: 220, h: 110 } } }, rect(260, 60)).doc, i = preflight(d).find((x) => x.id === 'outside')!;
+    expect(i.fix!.commands?.length).toBeGreaterThan(0);
+    expect(preflight(run(d, ...i.fix!.commands!).doc).some((x) => x.id === 'outside')).toBe(false);
+  });
+  it('asks for the pen first when the job also cuts', () => {
+    const a = run(penDoc(), rect(10, 10), { type: 'layer.add', layer: { action: 'cut', color: '#0077c8' } }), d = run(a.doc, rect(30, 30, 50, 50, { layerId: a.created[0] })).doc;
+    expect(preflight(d).find((x) => x.id === 'pen')!.level).toBe('warning');
   });
 });
