@@ -1,5 +1,5 @@
 import type { Box, Doc, JobSetup, Layer, Pt } from './types';
-import { boxOfPts, flatten, insideRings, mul, polyToContour, rotateAbout, translate } from './geometry';
+import { boxOfPts, flatten, insideRings, mul, polyToContour, rotateAbout, scaleAbout, translate } from './geometry';
 import { offsetRings } from './boolean';
 import { objectContours } from './shapes';
 import type { Command } from './commands';
@@ -95,6 +95,18 @@ function fitShape(lines: Pt[][], solid: Pt[][], shape: Pt[][], angles: number[])
 }
 
 export interface Placing { need: { w: number; h: number }; commands: Command[] | null }
+/** Makes a design that is too large just small enough for the material. */
+export function shrinkOntoMaterial(doc: Doc, need: { w: number; h: number }): Command[] | null {
+  const r = regionInDesign(doc.job), ids = doc.objects.map((o) => o.id), b = contentBox(doc, false);
+  if (!b) return null;
+  let f = Math.min(1, 0.995 * Math.max(Math.min(r.w / need.w, r.h / need.h), Math.min(r.w / need.h, r.h / need.w)));
+  // Crosses keep their size and an odd piece has corners missing, so it may take a few steps.
+  for (let i = 0; i < 6; i++, f *= 0.85) {
+    const matrix = scaleAbout(f, f, b.x, b.y), p = placeOnMaterial({ ...doc, objects: doc.objects.map((o) => ({ ...o, matrix: mul(matrix, o.matrix) })) });
+    if (p?.commands) return [{ type: 'transform', ids, matrix }, ...p.commands];
+  }
+  return null;
+}
 /** Moves the design as one block onto the material, turned by 90° if it only fits that way. */
 export function placeOnMaterial(doc: Doc): Placing | null {
   const all = contentBox(doc, false), marks = boxOfPts(markPaths(doc));

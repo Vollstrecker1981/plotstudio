@@ -73,4 +73,12 @@ export function clipLinesOutside(lines: Pt[][], areas: Pt[][], inside = false): 
   c.Execute(inside ? C.ClipType.ctIntersection : C.ClipType.ctDifference, tree, C.PolyFillType.pftNonZero, C.PolyFillType.pftNonZero);
   return fromPaths(C.Clipper.OpenPathsFromPolyTree(tree));
 }
+/** Parts of open lines inside a rectangle */
+export function clipLinesInside(lines: Pt[][], [[x0, y0], [x1, y1]]: [Pt, Pt]): Pt[][] {
+  const c = new C.Clipper(), tree = new C.PolyTree();
+  c.AddPaths(toPaths(lines), C.PolyType.ptSubject, false);
+  c.AddPaths(toPaths([[[x0, y0], [x1, y0], [x1, y1], [x0, y1]]]), C.PolyType.ptClip, true);
+  c.Execute(C.ClipType.ctIntersection, tree, C.PolyFillType.pftNonZero, C.PolyFillType.pftNonZero);
+  return fromPaths(C.Clipper.OpenPathsFromPolyTree(tree));
+}
 export const ringsArea = (r: Pt[][]) => Math.abs(r.reduce((s, p) => s + polyArea(p), 0));

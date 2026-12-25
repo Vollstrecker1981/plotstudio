@@ -67,7 +67,7 @@ export function BoxDialog() {
     if (!r) return;
     ui.set({ dialog: null, home: false, mode: 'design' });
     if (r.sheets > 1) toast(t(`${r.sheets} Bögen, jeder in einem eigenen Tab`, `${r.sheets} sheets, each in a tab of its own`));
-    else if (prints) toast(t('Drucke zuerst den Bogen (Datei, Druckbogen drucken), dann schneide ihn.', 'Print the sheet first (File, Print the sheet), then cut it.'));
+    else if (prints) toast(t('Unter „Schneiden“ druckst du zuerst den Bogen und schneidest ihn dann.', 'Under “Cut” you first print the sheet and then cut it.'));
   };
   const pick = (label: string, options: [string, string][], value: string, on: (v: string) => void) => <div className="field stack"><span>{label}</span><div className="chips" role="group" aria-label={label}>{options.map(([k, n]) => <button type="button" key={k} className={k === value ? 'on' : ''} aria-pressed={k === value} onClick={() => on(k)}>{n}</button>)}</div></div>;
   return (
@@ -91,7 +91,7 @@ export function BoxDialog() {
           <label className="field stack"><span>{t('Papier', 'Paper')}</span><select value={paper[0]} onChange={(e) => remember(sheet, PAPERS.find((p) => p[0] === e.target.value)!)}>{PAPERS.map(([id]) => <option key={id} value={id}>{findMaterial(id).name[lang()]}</option>)}</select></label>
         </div>
         <div className="box-stage">
-          {problem ? <div className="note warn" role="alert"><p>{problem}</p>{smaller && <button type="button" onClick={() => set({ w: smaller.w, d: smaller.d, h: smaller.h, ...(smaller.lid && { lid: smaller.lid }) })}>{t(`Verkleinern auf ${sizes(smaller)}`, `Shrink to ${sizes(smaller)}`)}</button>}</div> : <>
+          {problem ? <>{!wrong && <BoxDrawing spec={full} />}<div className="note warn" role="alert"><p>{problem}</p>{smaller && <button type="button" onClick={() => set({ w: smaller.w, d: smaller.d, h: smaller.h, ...(smaller.lid && { lid: smaller.lid }) })}>{t(`Verkleinern auf ${sizes(smaller)}`, `Shrink to ${sizes(smaller)}`)}</button>}</div></> : <>
             <BoxDrawing spec={full} />
             <div className="box-sheets">{(placed as Placed[][]).map((s, i) => <svg key={i} viewBox={`-1 -1 ${sheet[1] + 2} ${sheet[2] + 2}`} role="img" aria-label={t(`Bogen ${i + 1}`, `Sheet ${i + 1}`)}><rect width={sheet[1]} height={sheet[2]} />{s.map(({ piece, x, y }, n) => { const p = piecePaths(piece); return <g key={n} transform={`translate(${x} ${y})`}>{prints && <Art piece={piece} print={print} sign={sign} uid={`art-${i}-${n}`} />}<path d={p.cut} className={prints ? 'cut printed' : 'cut'} /><path d={p.folds} className="fold" /></g>; })}</svg>)}</div>
             <p className="key"><span className="cut">{t('Schneiden', 'Cut')}</span><span className="fold">{t('Falzen', 'Fold')}</span></p></>}

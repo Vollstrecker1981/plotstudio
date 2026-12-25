@@ -5,7 +5,7 @@ import { EventEmitter } from 'node:events';
 import { join } from 'node:path';
 import jpeg from 'jpeg-js';
 import { PNG } from 'pngjs';
-import type { Doc, MatKind, Pt } from '../core/types';
+import type { JobSetup, Doc, MatKind, Pt } from '../core/types';
 import { findMaterial } from '../core/materials';
 import { applyCommand, emptyDoc, newId, CommandError, type Command, type NewObject } from '../core/commands';
 import { boxOfContours, contoursToPath, mul, transformContours, translate, unionBox } from '../core/geometry';
@@ -13,6 +13,7 @@ import { buildPlan, buildTestPlan, regSize, shiftPlan, type Printer, type TestCe
 import { forRun, region, runLayers, within } from '../core/region';
 import { buildBox, FOLD_DASH, type BoxPrint, type BoxSpec } from '../core/boxes';
 import { isInk } from '../core/pattern';
+import { buildTiles, hasPrint, MAX_TILES, planTiles } from '../core/tiles';
 import { planToGpgl } from '../core/gpgl';
 import { findPlotter, matSize, PLOTTERS, reach, sheetLimit } from '../core/machines';
 import { preflight } from '../core/preflight';
@@ -106,6 +107,17 @@ export class Engine extends EventEmitter {
     let docs: Doc[];
     try { docs = buildBox(q.box, job, String(q.title).slice(0, 180), this.lang, print && { ...print, layout: this.fonts.layout, paint: paintSvg }); } catch (e) { throw new CommandError((e as Error).message); }
     return { sheets: this.openSheets(docs), mat };
+  }
+  /** Spreads a design that is larger than the sheet over several, each in a tab of its own. The original stays as it is. */
+  splitDesign(q: { width?: number; overlap?: number; sheet?: Pick<JobSetup, 'mat' | 'media'> }) {
+    const doc = q.sheet ? applyCommand(this.doc, { type: 'job', patch: { mat: q.sheet.mat, media: q.sheet.media, scrap: null } }, { layoutText: this.fonts.layout }).doc : this.doc;
+    if (hasPrint(this.doc)) throw new CommandError('Gedrucktes lässt sich nicht auf mehrere Bögen teilen, nur Schnitte und Linien / printed designs cannot be split, only cuts and lines');
+    if (q.width !== undefined && !(q.width >= 20 && q.width <= 5000)) throw new CommandError('Die Breite muss zwischen 20 und 5000 mm liegen / the width has to be between 20 and 5000 mm');
+    const plan = planTiles(doc, q.width, Math.max(0, Math.min(50, q.overlap ?? 10)), reach(doc.job.mat, this.plotter));
+    if (!plan) throw new CommandError('Es gibt nichts zu teilen, oder das Blatt ist zu klein / there is nothing to split, or the sheet is too small');
+    if (plan.tiles.length > MAX_TILES) throw new CommandError(`Das wären ${plan.tiles.length} Bögen. Nimm ein längeres Blatt oder mach das Motiv kleiner. / that would be ${plan.tiles.length} sheets, use a longer sheet or a smaller design`);
+    const docs = buildTiles(doc, plan);
+    return { sheets: this.openSheets(docs), rows: plan.ys.length + 1, cols: plan.xs.length + 1, turned: plan.turned };
   }
   /** Opens one tab per sheet and shows the first one */
   private openSheets(docs: Doc[]) {

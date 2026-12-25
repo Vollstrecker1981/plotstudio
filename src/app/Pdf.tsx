@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { ImportAnswer } from '../engine/engine';
 import type { PdfPage } from '../engine/pdf';
 import { pickLang, sendFile, t, toast } from './api';
@@ -23,7 +23,9 @@ export async function takePdf(f: File) {
 /** Which page of the PDF should come onto the mat? */
 export function PdfDialog({ file, pages }: { file: File; pages: PdfPage[] }) {
   const [page, setPage] = useState((pages.find((p) => p.kind === 'lines' && !p.text) ?? pages.find((p) => p.kind === 'lines') ?? pages.find((p) => p.kind !== 'empty'))?.page ?? 0), [busy, setBusy] = useState(false), [wrong, setWrong] = useState('');
-  const close = () => ui.set({ dialog: null });
+  const list = useRef<HTMLDivElement>(null), close = () => ui.set({ dialog: null });
+  // The arrow keys start at the suggested page, which may be further down.
+  useEffect(() => { list.current?.querySelector<HTMLInputElement>('input:checked')?.focus(); }, []);
   const add = async (n = page) => {
     if (busy || !n) return;
     setBusy(true); setWrong('');
@@ -35,10 +37,10 @@ export function PdfDialog({ file, pages }: { file: File; pages: PdfPage[] }) {
       {wrong ? <p className="note warn" role="alert">{wrong}</p> : <p className="note">{t(`„${file.name}“ hat ${pages.length} Seiten.`, `“${file.name}” has ${pages.length} pages.`)}</p>}
       <button type="button" onClick={close}>{t('Abbrechen', 'Cancel')}</button>
       <button type="button" className="primary" disabled={busy || !page} onClick={() => void add()}>{busy ? t('Einen Moment …', 'One moment …') : page ? t(`Seite ${page} einfügen`, `Add page ${page}`) : t('Einfügen', 'Add')}</button></>}>
-      <div className="pdf-pages" role="radiogroup" aria-label={t('Seiten', 'Pages')} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void add(); } }}>
+      <div ref={list} className="pdf-pages" role="radiogroup" aria-label={t('Seiten', 'Pages')} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void add(); } }}>
         {pages.map((p) => (
           <label key={p.page} className={p.page === page ? 'on' : ''} onDoubleClick={() => { if (p.kind !== 'empty') void add(p.page); }}>
-            <input type="radio" name="pdf-page" autoFocus={p.page === page} checked={p.page === page} disabled={p.kind === 'empty'} onChange={() => { setPage(p.page); setWrong(''); }} />
+            <input type="radio" name="pdf-page" checked={p.page === page} disabled={p.kind === 'empty'} onChange={() => { setPage(p.page); setWrong(''); }} />
             <span><Preview p={p} /></span>
             <b>{t(`Seite ${p.page}`, `Page ${p.page}`)}</b>{hint[p.kind] && <small>{hint[p.kind]}</small>}
           </label>))}
