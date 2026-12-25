@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { readPdf, type PdfResult } from '../src/engine/pdf';
 import { boxOfContours, unionBox } from '../src/core/geometry';
 import type { ImportResult } from '../src/core/svg-import';
@@ -6,6 +6,9 @@ import { Engine } from '../src/engine/engine';
 import { PNG } from 'pngjs';
 // @ts-expect-error plain JavaScript, shared with the browser tests
 import { lockedPdf, makePdf as make, pt, rect, scanPage } from './pdf-files.mjs';
+
+// Each reading starts a thread that compiles the sources first. The built program does not, but slow test machines need the time.
+vi.setConfig({ testTimeout: 60000 });
 
 const makePdf = make as (p: object[], o?: object, x?: object) => Buffer;
 const lines = async (content: string, page = {}, objects = {}, extra = {}): Promise<ImportResult> => {
