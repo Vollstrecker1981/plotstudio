@@ -148,7 +148,7 @@ function spline(e: Entity, m: Matrix, budget: { samples: number }): Contour | nu
   return linear ? polyToContour(dense, closed) : fitContour(dense, closed);
 }
 
-interface Raw { contour: Contour; color: string; name: string }
+export interface Raw { contour: Contour; color: string; name: string }
 
 function parsePairs(source: string): Pair[] {
   if (source.startsWith('AutoCAD Binary DXF') || source.includes('\0')) throw new Error('Binäres DXF geht nicht, bitte als ASCII-DXF speichern / Binary DXF is not supported, please save as ASCII DXF');
@@ -163,8 +163,8 @@ function parsePairs(source: string): Pair[] {
 }
 
 /** Joins loose segments whose ends touch, which is how CAD programs export outlines. */
-function chain(raw: Raw[]): Raw[] {
-  const done: Raw[] = [], open: Raw[] = [];
+export function chain<T extends Raw>(raw: T[]): T[] {
+  const done: T[] = [], open: T[] = [];
   for (const r of raw) (r.contour.closed ? done : open).push(r);
   const cell = (v: number) => Math.round(v / JOIN);
   const grid = new Map<string, number[]>();

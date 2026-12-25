@@ -112,9 +112,9 @@ describe('engine', () => {
     expect(readFileSync(join(old, 'config.json'), 'utf8')).toBe('{"aiCut":"never"}');
   });
 
-  it('imports SVG with colour layers and scales it to fit', () => {
+  it('imports SVG with colour layers and scales it to fit', async () => {
     const e = offline();
-    const r = e.importFile('big.svg', Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="1000mm" height="500mm" viewBox="0 0 1000 500"><rect width="500" height="500" fill="#ff0000"/><rect x="500" width="500" height="500" fill="#0000ff"/></svg>'));
+    const r = await e.importFile('big.svg', Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="1000mm" height="500mm" viewBox="0 0 1000 500"><rect width="500" height="500" fill="#ff0000"/><rect x="500" width="500" height="500" fill="#0000ff"/></svg>'));
     expect(r.warnings).toContain('scaled');
     expect(e.doc.layers.slice(1).map((l) => l.name)).toEqual(['Rot', 'Blau']);
     // margin 5 → 294.8 wide, half as high, centred vertically: y = 5 + (294.8 - 147.4) / 2
@@ -125,9 +125,9 @@ describe('engine', () => {
     expect(e.doc.objects).toHaveLength(0);
   });
 
-  it('turns a picture into a sticker: print, cut line and registration marks in one step', () => {
+  it('turns a picture into a sticker: print, cut line and registration marks in one step', async () => {
     const e = offline(), before = e.doc;
-    const { created } = e.importFile('bild.png', png([30, 30, [200, 20, 20]]), { asImage: true, border: 3, width: 50 });
+    const { created } = await e.importFile('bild.png', png([30, 30, [200, 20, 20]]), { asImage: true, border: 3, width: 50 });
     const [img, line] = created.map((id) => e.doc.objects.find((o) => o.id === id)!), layer = (o: typeof img) => e.doc.layers.find((l) => l.id === o.layerId)!;
     expect([img.type, layer(img).action, layer(line).action, img.groupId === line.groupId]).toEqual(['image', 'print', 'cut', true]);
     // The square is 20 mm wide and starts at 15 mm in the picture; the line keeps 3 mm away from it.
@@ -139,9 +139,9 @@ describe('engine', () => {
     expect(e.doc).toEqual(before);
   });
 
-  it('mirrors print and cut together but never the registration marks', () => {
+  it('mirrors print and cut together but never the registration marks', async () => {
     const e = offline();
-    e.importFile('bild.png', png([0, 30, [200, 20, 20]]), { asImage: true, border: 0, width: 50 });
+    await e.importFile('bild.png', png([0, 30, [200, 20, 20]]), { asImage: true, border: 0, width: 50 });
     const plain = printSvg(e.doc), at = e.plan().bounds!;
     e.dispatch({ type: 'job', patch: { mirror: true, materialId: 'sublimation' } });
     const svg = printSvg(e.doc), marks = (s: string) => s.slice(s.indexOf('</g>'));
@@ -151,27 +151,27 @@ describe('engine', () => {
     expect(e.check().filter((i) => i.level === 'error')).toEqual([]);
   });
 
-  it('imports DXF', () => {
+  it('imports DXF', async () => {
     const e = offline();
     const dxf = ['0', 'SECTION', '2', 'ENTITIES', '0', 'LWPOLYLINE', '8', '0', '90', '4', '70', '1', '10', '0', '20', '0', '10', '30', '20', '0', '10', '30', '20', '20', '10', '0', '20', '20', '0', 'ENDSEC', '0', 'EOF', ''].join('\n');
-    e.importFile('a.dxf', Buffer.from(dxf));
+    await e.importFile('a.dxf', Buffer.from(dxf));
     expect(boxes(e)[0].w).toBeCloseTo(30, 3);
     expect(boxes(e)[0].h).toBeCloseTo(20, 3);
   });
 
-  it('traces PNG, as silhouette and in colours, or places it as print image', () => {
+  it('traces PNG, as silhouette and in colours, or places it as print image', async () => {
     const e = offline();
-    e.importFile('q.png', png([20, 20, [0, 0, 0]]));
+    await e.importFile('q.png', png([20, 20, [0, 0, 0]]));
     // 100 px → 100 mm, so the 40 px square is 40 mm, centred on the sheet
     const [b] = boxes(e);
     expect(b.w).toBeCloseTo(40, 0);
     expect(b.x + b.w / 2).toBeCloseTo(152.4, 0);
     const c = offline();
-    c.importFile('c.png', png([5, 5, [255, 0, 0]], [55, 55, [0, 0, 255]]), { trace: { mode: 'colors' } });
+    await c.importFile('c.png', png([5, 5, [255, 0, 0]], [55, 55, [0, 0, 255]]), { trace: { mode: 'colors' } });
     expect(c.doc.layers.slice(1).map((l) => l.name).sort()).toEqual(['Blau', 'Rot']);
     expect(c.doc.objects).toHaveLength(2);
     const p = offline();
-    p.importFile('q.png', png(), { asImage: true });
+    await p.importFile('q.png', png(), { asImage: true });
     expect(p.doc.layers[1].action).toBe('print');
     expect(isDoc(p.doc)).toBe(true);
     const bad = structuredClone(p.doc);

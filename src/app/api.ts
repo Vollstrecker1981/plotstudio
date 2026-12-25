@@ -3,7 +3,7 @@ import { useSyncExternalStore } from 'react';
 import type { Doc } from '../core/types';
 import type { Command } from '../core/commands';
 import type { TestCell } from '../core/plan';
-import type { Config, CutRequest, ImportOptions } from '../engine/engine';
+import type { Config, CutRequest, ImportAnswer, ImportOptions } from '../engine/engine';
 import type { JobState, MachineState } from '../engine/machine';
 
 export interface AppState {
@@ -115,18 +115,23 @@ export async function dispatch(...cmds: Command[]): Promise<string[]> {
   r.notes.forEach((n) => toast(pickLang(n)));
   return r.created;
 }
-export async function importFile(file: File, options?: ImportOptions): Promise<string[]> {
+/** Larger ones would break the connection to the engine. */
+const MAX_FILE = 70e6;
+export async function sendFile(file: File, options?: ImportOptions): Promise<ImportAnswer> {
+  if (file.size > MAX_FILE) throw new Error('Diese Datei ist zu groß. Möglich sind bis zu 70 MB. / This file is too large. Up to 70 MB are possible.');
   const url = await new Promise<string>((ok, fail) => { const r = new FileReader(); r.onload = () => ok(r.result as string); r.onerror = () => fail(r.error); r.readAsDataURL(file); });
-  const r = await act<{ created: string[]; warnings: string[] }>('import', { name: file.name, data: url.slice(url.indexOf(',') + 1), options });
-  if (!r) return [];
+  const r = await call<ImportAnswer>('import', { name: file.name, data: url.slice(url.indexOf(',') + 1), options });
   const say: Record<string, string> = {
     text: t('Text in der Datei wurde übersprungen. Wandle ihn vorher in Pfade um (Inkscape: Pfad, Objekt in Pfad umwandeln).', 'Text in the file was skipped. Convert it to paths first (Inkscape: Path, Object to Path).'),
     image: t('Eingebettete Pixelbilder wurden übersprungen.', 'Embedded pixel images were skipped.'),
     scaled: t('Das Motiv war größer als das Material und wurde verkleinert.', 'The design was larger than the material and has been scaled down.'),
   };
   [...new Set(r.warnings)].forEach((w) => toast(say[w] ?? t(`Nicht alles wurde übernommen (${w}).`, `Some content was not imported (${w}).`)));
-  return r.created;
+  // The new objects can only be selected once the document with them is here.
+  if (r.created.length && !app.get().doc?.objects.some((o) => o.id === r.created[0])) await new Promise<void>((ok) => { docWaiters.push(ok); setTimeout(ok, 1500); });
+  return r;
 }
+export const importFile = (file: File, options?: ImportOptions): Promise<string[]> => sendFile(file, options).then((r) => r.created, (e: Error) => { toast(pickLang(e.message), 'error'); return []; });
 export const lang = (): 'de' | 'en' => app.get().config?.lang ?? (navigator.language.startsWith('de') ? 'de' : 'en');
 export const t = (de: string, en: string) => (lang() === 'de' ? de : en);
 export const say = (x: { de: string; en: string }) => x[lang()];

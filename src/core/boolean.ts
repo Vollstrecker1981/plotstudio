@@ -53,13 +53,24 @@ export function offsetContours(cs: Contour[], d: number, join: 'round' | 'miter'
   return refit(r);
 }
 
-/** Parts of open lines that lie outside the given closed areas. */
-export function clipLinesOutside(lines: Pt[][], areas: Pt[][]): Pt[][] {
+/** Rings after resolving overlaps, by the fill rule of the program that drew them. */
+export const plainRings = (cs: Contour[], evenOdd: boolean) => fromPaths(C.Clipper.SimplifyPolygons(toPaths(closedRings(cs)), evenOdd ? C.PolyFillType.pftEvenOdd : C.PolyFillType.pftNonZero));
+/** Common area of two sets of rings that are already free of overlaps. */
+export function commonRings(a: Pt[][], b: Pt[][]): Pt[][] {
+  const c = new C.Clipper(), out: Paths = [];
+  c.AddPaths(toPaths(a), C.PolyType.ptSubject, true);
+  c.AddPaths(toPaths(b), C.PolyType.ptClip, true);
+  c.Execute(C.ClipType.ctIntersection, out, C.PolyFillType.pftNonZero, C.PolyFillType.pftNonZero);
+  return fromPaths(out);
+}
+
+/** Parts of open lines that lie outside the given closed areas, or inside them. */
+export function clipLinesOutside(lines: Pt[][], areas: Pt[][], inside = false): Pt[][] {
   if (!lines.length) return [];
   const c = new C.Clipper(), tree = new C.PolyTree();
   c.AddPaths(toPaths(lines), C.PolyType.ptSubject, false);
   c.AddPaths(C.Clipper.SimplifyPolygons(toPaths(areas), C.PolyFillType.pftNonZero), C.PolyType.ptClip, true);
-  c.Execute(C.ClipType.ctDifference, tree, C.PolyFillType.pftNonZero, C.PolyFillType.pftNonZero);
+  c.Execute(inside ? C.ClipType.ctIntersection : C.ClipType.ctDifference, tree, C.PolyFillType.pftNonZero, C.PolyFillType.pftNonZero);
   return fromPaths(C.Clipper.OpenPathsFromPolyTree(tree));
 }
 /** Parts of open lines inside a rectangle */
