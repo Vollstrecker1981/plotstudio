@@ -147,6 +147,7 @@ export async function startServer(engine: Engine, wanted = DEFAULT_PORT): Promis
       case 'answer': { const { id, ok } = p as { id: string; ok: boolean }; return engine.answerRequest(id, ok); }
       case 'config': { const { simulator, aiCut, lang, theme, matUnit, updates, offset, search, printer, bluetooth, plotter } = p as Partial<Config>; return engine.setConfig(JSON.parse(JSON.stringify({ simulator, aiCut, lang, theme, matUnit, updates, offset, search, printer, bluetooth, plotter }))); }
       case 'lang': return engine.speak((p as { lang: 'de' | 'en' }).lang);
+      case 'material.remember': return engine.rememberSettings();
       case 'material.save': { const m = p as Material; return engine.setConfig({ custom: [...engine.config.custom.filter((x) => x.id !== m.id), m] }); }
       case 'material.delete': return engine.setConfig({ custom: engine.config.custom.filter((x) => x.id !== (p as { id: string }).id) });
       default: throw new Error(`Unknown method ${method}`);

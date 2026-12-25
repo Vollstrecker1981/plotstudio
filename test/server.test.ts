@@ -9,6 +9,7 @@ import { PNG } from 'pngjs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { WebSocket } from 'ws';
 import { objectBox } from '../src/core/commands';
+import { allMaterials, findMaterial } from '../src/core/materials';
 import { printSvg } from '../src/engine/render';
 import type { Engine as EngineT } from '../src/engine/engine';
 
@@ -35,6 +36,21 @@ function png(...squares: [number, number, number[]][]) {
 }
 
 describe('engine', () => {
+  it('keeps good settings for a material, in all projects, until they are reset', () => {
+    const e = offline(), usual = findMaterial('vinyl-gloss').settings;
+    e.dispatch({ type: 'job', patch: { overrides: { force: 12, speed: 4 } } });
+    e.rememberSettings();
+    expect(e.doc.job.overrides).toBeUndefined();
+    const now = findMaterial('vinyl-gloss', e.config.custom);
+    expect(now).toMatchObject({ group: 'vinyl', settings: { ...usual, force: 12, speed: 4 } });
+    const list = allMaterials(e.config.custom);
+    expect(list).toHaveLength(allMaterials().length);
+    expect(list.filter((m) => m.id === 'vinyl-gloss')).toEqual([now]);
+    e.dispatch(rect());
+    expect(e.plan().steps[0].settings).toMatchObject({ force: 12, speed: 4 });
+    e.setConfig({ custom: [] });
+    expect(findMaterial('vinyl-gloss', e.config.custom).settings).toEqual(usual);
+  });
   it('undo, redo and atomic dispatch', () => {
     const e = offline();
     e.dispatch(rect());

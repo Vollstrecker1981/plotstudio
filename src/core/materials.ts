@@ -43,5 +43,9 @@ export const MATERIALS: Material[] = [
 /** Layers with action "pen" use this regardless of the material. */
 export const PEN_SETTINGS: CutSettings = MATERIALS[MATERIALS.length - 1].settings;
 
+/** The whole list. Values that somebody keeps for a built-in material replace it, under the same id. */
+export const allMaterials = (custom: Material[] = []): Material[] => [...custom.filter((c) => !MATERIALS.some((m) => m.id === c.id)), ...MATERIALS.map((m) => custom.find((c) => c.id === m.id) ?? m)];
+/** The values of a built-in material as they come with PlotStudio */
+export const builtIn = (id: string) => MATERIALS.find((m) => m.id === id);
 export const findMaterial = (id: string, custom: Material[] = []): Material =>
   custom.find((m) => m.id === id) ?? MATERIALS.find((m) => m.id === id) ?? MATERIALS[0];

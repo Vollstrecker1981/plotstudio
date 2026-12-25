@@ -133,7 +133,8 @@ p:has(+ .licenses) a { color: inherit; text-underline-offset: 3px; }
 .issues .error { background: var(--bad-bg); } .issues .error > svg { color: var(--cut); } .issues .warning { background: var(--warn-bg); } .issues .warning > svg { color: var(--warn); } .issues .good { background: none; padding: 0; } .issues .good > svg { color: var(--ok); }
 .issues button:not(.link) { background: var(--panel); min-height: 30px; font-size: 13px; }
 .matrix { display: grid; gap: 6px; } .matrix button { flex-direction: column; gap: 1px; padding: 7px 2px; font-size: 12px; } .matrix small { font-size: 11px; opacity: .8; } .matrix svg { width: 22px; fill: none; stroke: currentColor; stroke-width: .6; } .matrix .on { background: var(--mat); color: #fff; }
-.cutbar { border-top: 1px solid var(--line); padding: 12px 16px 16px; display: grid; gap: 9px; background: var(--panel); } .cutbar .go { min-height: 50px; font-size: 17px; border-radius: 11px; }
+.cutbar { border-top: 1px solid var(--line); padding: 12px 16px 16px; display: grid; gap: 9px; background: var(--panel); } .keep { background: var(--mat-soft); border-radius: 10px; padding: 11px 13px; display: grid; gap: 9px; font-size: 14px; } .keep p { text-wrap: pretty; } .links { display: flex; flex-wrap: wrap; gap: 4px 18px; }
+.cutbar .go { min-height: 50px; font-size: 17px; border-radius: 11px; }
 .simrow { display: flex; align-items: center; gap: 8px; } .estimate { font-size: 13px; color: var(--muted); } .estimate b { color: var(--ink); }
 .job-head { display: flex; justify-content: space-between; gap: 10px; } .job-head b { font-size: 16px; } .job-head span { color: var(--muted); white-space: nowrap; } progress { width: 100%; height: 8px; accent-color: var(--cut); } .cutbar.done .job-head b { color: var(--ok); } .cutbar.error .job-head b { color: var(--cut); }
 

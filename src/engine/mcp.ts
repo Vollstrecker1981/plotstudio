@@ -11,7 +11,7 @@ import { z } from 'zod';
 import type { DesignObject, Layer, ShapeParams } from '../core/types';
 import { applyCommand, objectBox, selectionBox, type Command } from '../core/commands';
 import { rotateAbout, scaleAbout, translate, mul, parsePath, boxOfContours, IDENTITY } from '../core/geometry';
-import { findMaterial, MATERIALS } from '../core/materials';
+import { allMaterials, findMaterial } from '../core/materials';
 import { layerSettings } from '../core/plan';
 import { BOXES, findBox, PAPERS, type BoxKind } from '../core/boxes';
 import { MAT_KINDS, matSize } from '../core/machines';
@@ -99,7 +99,7 @@ export function createMcpServer(engine: Engine): McpServer {
   tool('render_preview', 'Look at the design as a picture: mat, rulers in mm, colours, object ids. Use it after changes to verify placement. toolpath=true shows the real blade path with start points.', { labels: z.boolean().optional(), toolpath: z.boolean().optional(), width: z.number().int().min(300).max(2400).optional() },
     (a) => ({ content: [{ type: 'image', mimeType: 'image/png', data: previewPng(engine.doc, engine.config.custom, engine.config.printer, a).toString('base64') }] }), RO);
 
-  tool('list_materials', 'All materials with their cut settings and hints.', {}, () => text([...engine.config.custom, ...MATERIALS].map((m) => ({ id: m.id, name: m.name.en, group: m.group, mirrored: m.mirrored, needsMat: m.needsMat, ...m.settings }))), RO);
+  tool('list_materials', 'All materials with their cut settings and hints.', {}, () => text(allMaterials(engine.config.custom).map((m) => ({ id: m.id, name: m.name.en, group: m.group, mirrored: m.mirrored, needsMat: m.needsMat, ...m.settings }))), RO);
 
   tool('list_fonts', 'Installed fonts. Bundled ones work on every computer.', { query: z.string().optional() }, async ({ query }) => {
     await engine.fonts.ready;
@@ -116,10 +116,12 @@ export function createMcpServer(engine: Engine): McpServer {
     separate: z.boolean().optional().describe('Colour by colour: every layer is cut on its own from its own vinyl, see start_cut'),
     colorMarks: z.boolean().optional().describe('Alignment crosses at the same place on every cut layer, for layering vinyl colours'),
     scrap: z.object({ x: z.number().min(0), y: z.number().min(0), w: z.number().min(10), h: z.number().min(10) }).nullable().optional().describe('Leftover piece of material on the mat in mm from the top left corner of the mat; null = whole sheet. check_job then reports "place" if the cut misses it, and its repair moves the design onto it'), overrides: settings.nullable().optional().describe('Settings that replace those of the material; null clears them'),
-  }, ({ material, sheet, overrides, ...rest }) => {
-    if (material && ![...MATERIALS, ...engine.config.custom].some((m) => m.id === material)) throw new Error('Unknown material, see list_materials');
+    remember: z.boolean().optional().describe('Keep the current settings for this material from now on, in all projects. Only after the person said the cut was good'),
+  }, ({ material, sheet, overrides, remember, ...rest }) => {
+    if (material && !allMaterials(engine.config.custom).some((m) => m.id === material)) throw new Error('Unknown material, see list_materials');
     const patch = Object.fromEntries(Object.entries(rest).filter(([, v]) => v !== undefined));
     engine.dispatch({ type: 'job', patch: { ...patch, ...(material ? { materialId: material, overrides: undefined } : {}), ...(sheet ? { media: sheet } : {}), ...(overrides !== undefined ? { overrides: overrides ?? undefined } : {}) } });
+    if (remember) engine.rememberSettings();
     return text({ ok: true, job: engine.doc.job });
   });
 

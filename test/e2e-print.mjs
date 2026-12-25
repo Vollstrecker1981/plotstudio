@@ -96,6 +96,26 @@ try {
   await shot('23-sublimation');
   const print = await (await fetch(`${url}/print`)).text();
   assert.match(print, /matrix\(-1 0 0 1 210 0\)/);
+
+  // After a real cut with own settings PlotStudio offers to keep them. The virtual cutter is passed off as a real one here.
+  const real = await browser.newPage({ viewport: { width: 1440, height: 900 }, locale: 'de-DE' });
+  await real.route('https://api.github.com/**', (r) => r.fulfill({ json: {} }));
+  await real.routeWebSocket(/\/ws$/, (ws) => { const to = ws.connectToServer(); to.onMessage((m) => ws.send(String(m).replaceAll('"kind":"simulator"', '"kind":"usb"'))); });
+  real.setDefaultTimeout(6000);
+  await real.goto(url);
+  await real.getByRole('button', { name: 'Neuer Tab' }).click();
+  await real.getByRole('button', { name: 'Weitere Formen' }).click();
+  await real.getByRole('menuitem', { name: 'Herz' }).click();
+  await real.mouse.move(400, 300); await real.mouse.down(); await real.mouse.move(430, 330, { steps: 3 }); await real.mouse.up();
+  await real.getByRole('tab', { name: 'Schneiden' }).click();
+  await real.getByRole('slider', { name: /^Kraft/ }).press('ArrowRight');
+  const kept = await real.getByRole('slider', { name: /^Kraft/ }).inputValue();
+  await real.getByRole('button', { name: /schneiden$/i }).last().click();
+  await real.getByText(`War der Schnitt gut? Dann merkt sich PlotStudio Kraft ${kept} für „`).waitFor({ timeout: 40000 });
+  if (shots) await real.screenshot({ path: join(shots, '26-werte-merken.png') });
+  await real.getByRole('button', { name: 'Ja, merken' }).click();
+  await real.getByRole('button', { name: 'Mitgelieferte Werte' }).waitFor();
+  assert.equal(await real.getByRole('slider', { name: /^Kraft/ }).inputValue(), kept);
   assert.deepEqual(errors, []);
   console.log('e2e print ok');
 } catch (e) {

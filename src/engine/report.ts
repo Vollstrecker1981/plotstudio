@@ -23,7 +23,7 @@ const clean = (s: string, home = homedir()) => (home.length > 1 ? s.replaceAll(h
 export interface ReportInput { machine: MachineState; job: JobState; running: string; doc: Doc; custom: Material[]; plotter: string | null; offset: { x: number; y: number }; search: { x: number; y: number }; printer: Printer | null; troubles: Trouble[]; hasBluetooth: boolean }
 /** Plain text that somebody can post. It names neither the person nor the project. In English, so that everyone can help. */
 export function report(q: ReportInput, now = Date.now()): string {
-  const { machine: m, doc, job } = q, own = q.custom.some((x) => x.id === doc.job.materialId), mat = findMaterial(doc.job.materialId, q.custom), num = (v: number) => String(Math.round(v * 1000) / 1000);
+  const { machine: m, doc, job } = q, mat = findMaterial(doc.job.materialId, q.custom), own = mat.group === 'custom', num = (v: number) => String(Math.round(v * 1000) / 1000);
   const app = process.env.APPIMAGE ? 'AppImage' : process.versions.electron ? 'package' : 'source', usb = usbCutters(), away = (o: { x: number; y: number }) => (o.x || o.y ? `${num(o.x)} / ${num(o.y)} mm` : 'none');
   const settings = runLayers(doc).slice(0, 6).map((l) => { const s = layerSettings(doc, l, q.custom); return `${l.action}: force ${s.force}, speed ${s.speed}, passes ${s.passes}, depth ${s.depth ?? '–'}`; });
   const lines: [string, string][] = [

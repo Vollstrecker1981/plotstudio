@@ -17,7 +17,7 @@ const outcomes = (through: boolean): [Outcome, () => string, () => string][] => 
   ['deep', () => t('Zu tief', 'Too deep'), () => (through ? t('Matte ist deutlich angeschnitten', 'Mat is clearly cut into') : t('Träger ist angeritzt', 'Backing is scored'))],
 ];
 /** Changed values in words, e.g. "Kraft 12, Tempo 5" */
-const words = (c: NonNullable<Advice['change']>) => [c.force && `${t('Kraft', 'Force')} ${c.force}`, c.speed && `${t('Tempo', 'Speed')} ${c.speed}`, c.depth !== undefined && c.depth !== null && `${t('Tiefe', 'Depth')} ${c.depth}`, c.passes && `${c.passes} ${t('Durchgänge', 'passes')}`].filter(Boolean).join(', ');
+export const words = (c: Partial<CutSettings>) => [c.force && `${t('Kraft', 'Force')} ${c.force}`, c.speed && `${t('Tempo', 'Speed')} ${c.speed}`, c.depth !== undefined && c.depth !== null && `${t('Tiefe', 'Depth')} ${c.depth}`, c.passes && `${c.passes} ${t('Durchgänge', 'passes')}`].filter(Boolean).join(', ');
 
 /** The next figure goes beside the last one, or into a new row at the right edge. */
 export function nextSpot([x, y]: Pt): Pt {
@@ -25,7 +25,7 @@ export function nextSpot([x, y]: Pt): Pt {
   return x + 24 <= r.x + r.w ? [x + 14, y] : y + 24 <= r.y + r.h ? [r.x + Math.max(edge, 3), y + 14] : [x, y];
 }
 
-export function TestCut({ busy, cur, over, material, onSave }: { busy: boolean; cur: CutSettings; over: (p: Partial<CutSettings>) => void; material: Material; onSave: () => void }) {
+export function TestCut({ busy, cur, over, material, changed, onSave }: { busy: boolean; cur: CutSettings; over: (p: Partial<CutSettings>) => void; material: Material; changed: boolean; onSave: () => void }) {
   const { testCells, job, running, machine, doc } = app.use(), { testAt, placing, tried } = ui.use(), ref = useRef<HTMLElement>(null);
   const [advice, setAdvice] = useState<Advice | null>(null), clean = tried.at(-1)?.outcome === 'clean', through = !!material.needsMat;
   const done = job.phase === 'done' && running !== 'cut' && running !== 'position' && testCells.length > 0, grid = done && testCells.length > 1, cols = Math.max(0, ...testCells.map((c) => c.col)) + 1;
@@ -57,7 +57,7 @@ export function TestCut({ busy, cur, over, material, onSave }: { busy: boolean; 
       {grid ? <>
         <p className="note">{through ? t('Welches Kästchen löst sich sauber, ohne dass die Matte tief angeschnitten ist? Tippe es an.', 'Which square lifts off cleanly without cutting deep into the mat? Tap it.') : t('Welches Kästchen lässt sich sauber abziehen, ohne dass der Träger angeschnitten ist? Tippe es an.', 'Which square peels cleanly without cutting the backing? Tap it.')}</p>
         <div className="matrix" style={{ gridTemplateColumns: `repeat(${cols}, 1fr)` }}>{testCells.map((c) => <button type="button" key={`${c.row}-${c.col}`} className={c.force === cur.force && c.speed === cur.speed ? 'on' : ''} onClick={() => over({ force: c.force, speed: c.speed })}><svg viewBox="0 0 10 10" aria-hidden><path d="M.5 .5h9v9h-9ZM5 2.5 7.5 7.5H2.5Z" /></svg>{t('Kraft', 'Force')} {c.force}<small>{t('Tempo', 'Speed')} {c.speed}</small></button>)}</div>
-        <div className="acts"><button type="button" onClick={moveOn}>{t('Weiter testen', 'Test again')}</button><button type="button" onClick={() => { void act('dismiss'); onSave(); }}>{t('Werte speichern', 'Save settings')}</button></div>
+        <div className="acts"><button type="button" onClick={moveOn}>{t('Weiter testen', 'Test again')}</button><button type="button" disabled={!changed} onClick={() => { void act('dismiss'); onSave(); }}>{t('Werte merken', 'Keep settings')}</button></div>
       </> : done && !advice ? <>
         <p className="note">{through ? t('Heb das Kästchen heraus. Wie sieht der Schnitt aus?', 'Lift the square out. What does the cut look like?') : t('Zieh das Material um das Kästchen ab. Wie sieht der Schnitt aus?', 'Peel the material around the square. What does the cut look like?')}</p>
         <div className="outcomes">{outcomes(through).map(([o, name, hint]) => <button type="button" key={o} onClick={() => judge(o)}><b>{name()}</b><small>{hint()}</small></button>)}</div>
@@ -65,7 +65,7 @@ export function TestCut({ busy, cur, over, material, onSave }: { busy: boolean; 
         <p className="advice" role="status">{say(advice.text)}</p>
         <div className="acts one">
           {advice.change ? <button type="button" className="primary" onClick={() => { over(advice.change!); moveOn(); }}><Check />{t(`${words(advice.change)} übernehmen`, `Use ${words(advice.change)}`)}</button>
-            : <button type="button" className="primary" onClick={() => { void act('dismiss'); if (clean) onSave(); }}><Check />{clean ? t('Als Material speichern', 'Save as material') : t('Verstanden', 'Got it')}</button>}
+            : <button type="button" className="primary" onClick={() => { void act('dismiss'); if (clean && changed) onSave(); }}><Check />{clean && changed ? t('Werte für dieses Material merken', 'Keep settings for this material') : t('Verstanden', 'Got it')}</button>}
           <button type="button" className="link" onClick={() => setAdvice(null)}>{t('Anders beurteilen', 'Judge again')}</button>
         </div>
       </> : <>

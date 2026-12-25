@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { CircleAlert, CircleCheck, Info, Pause, Play, Printer, Scissors, Square, TriangleAlert, X } from 'lucide-react';
 import type { CutSettings, Layer, MatKind } from '../core/types';
 import { canUse, MATS } from '../core/machines';
-import { findMaterial, MATERIALS, type Material } from '../core/materials';
+import { allMaterials, builtIn, findMaterial, MATERIALS, type Material } from '../core/materials';
 import { measuredOn, type Plan } from '../core/plan';
 import type { Issue } from '../core/preflight';
 import { newId } from '../core/commands';
@@ -14,11 +14,13 @@ import { SheetSize } from './DesignPanel';
 import { runLayers } from '../core/region';
 import { Colours, Parts, Scrap } from './Material';
 import { Num, Slider, Toggle } from './controls';
-import { TestCut } from './TestCut';
+import { TestCut, words } from './TestCut';
 
 const GROUPS: Record<Material['group'], () => string> = { custom: () => t('Eigene', 'Custom'), vinyl: () => t('Klebefolien', 'Adhesive vinyl'), htv: () => t('Zum Aufpressen', 'Heat press'), paper: () => t('Papier und Karton', 'Paper and card'), special: () => t('Sonstiges', 'Other'), pen: () => t('Zeichnen', 'Drawing') };
 export const duration = (s: number) => (s < 60 ? t(`${Math.max(5, Math.round(s / 5) * 5)} s`, `${Math.max(5, Math.round(s / 5) * 5)} s`) : `${Math.round(s / 60)} min`);
 
+/** What the person changed compared to the material */
+const changes = (a: CutSettings, b: CutSettings): Partial<CutSettings> => Object.fromEntries((['force', 'speed', 'depth', 'passes'] as const).filter((k) => a[k] !== b[k]).map((k) => [k, a[k]]));
 /** One line about the printer; the measuring itself is done once in the settings. */
 function PrinterLine() {
   const { doc, config } = app.use(), p = config?.printer, job = doc!.job, other = !!p && !measuredOn(job.media, p);
@@ -35,11 +37,11 @@ const position = (b: NonNullable<Plan['bounds']>) => {
 
 export function CutPanel({ plan, issues, colour }: { plan: Plan; issues: Issue[]; colour: Layer | null }) {
   const s = app.use(), { job } = s.doc!, custom = s.config?.custom ?? [], mat = findMaterial(job.materialId, custom);
-  const machine = plotter(), cur: CutSettings = { ...mat.settings, ...job.overrides }, pen = cur.bladeOffset === 0, changed = !!job.overrides && Object.keys(job.overrides).length > 0;
+  const machine = plotter(), cur: CutSettings = { ...mat.settings, ...job.overrides }, pen = cur.bladeOffset === 0, own = changes(cur, mat.settings), changed = Object.keys(own).length > 0;
   const setJob = (patch: Partial<typeof job>) => void dispatch({ type: 'job', patch });
   const over = (p: Partial<CutSettings>) => setJob({ overrides: { ...job.overrides, ...p } });
   const pickMaterial = (id: string) => { const m = findMaterial(id, custom); setJob({ materialId: id, overrides: undefined, mirror: !!m.mirrored, ...(m.needsMat && job.mat === 'none' ? { mat: machine.mats[0] } : {}) }); };
-  const all = [...custom, ...MATERIALS], busy = !['idle', 'done', 'cancelled', 'error'].includes(s.job.phase);
+  const all = allMaterials(custom), kept = custom.some((m) => m.id === mat.id && builtIn(m.id)), busy = !['idle', 'done', 'cancelled', 'error'].includes(s.job.phase);
   // What blocks the cut is shown right above the button that it blocks.
   const block = issues.find((i) => i.level === 'error') ?? null;
   const [naming, setNaming] = useState<string | null>(null);
@@ -51,6 +53,7 @@ export function CutPanel({ plan, issues, colour }: { plan: Plan; issues: Issue[]
     setNaming(null);
     void act('material.save', m).then(() => dispatch({ type: 'job', patch: { materialId: m.id, overrides: undefined } })).then(() => toast(t(`„${name}“ gespeichert`, `“${name}” saved`)));
   };
+  const remember = () => void act('material.remember').then(() => toast(t(`Gemerkt für „${say(mat.name)}“`, `Kept for “${say(mat.name)}”`)));
   const askName = () => setNaming(`${say(mat.name)} 2`);
   const matPick = <label className="field stack"><span>{t('Matte', 'Mat')}</span><select value={job.mat} onChange={(e) => setJob({ mat: e.target.value as MatKind })}>
     {!canUse(job.mat, machine) && <option value={job.mat}>{t(`${MATS[job.mat as '12x12'].name}, passt nicht`, `${MATS[job.mat as '12x12'].name}, does not fit`)}</option>}
@@ -71,7 +74,8 @@ export function CutPanel({ plan, issues, colour }: { plan: Plan; issues: Issue[]
         <Colours runs={runLayers(s.doc!)} current={colour} busy={busy} />
         <Parts busy={busy} />
         <section>
-          <header><h3>{pen ? t('Stift', 'Pen') : t('Messer', 'Blade')}</h3>{changed && <button type="button" className="link" onClick={() => setJob({ overrides: undefined })}>{t('Zurücksetzen', 'Reset')}</button>}</header>
+          <header><h3>{pen ? t('Stift', 'Pen') : t('Messer', 'Blade')}</h3>{changed && <button type="button" className="link" onClick={() => setJob({ overrides: undefined })}>{t('Zurücksetzen', 'Reset')}</button>}
+            {!changed && kept && <button type="button" className="link" title={t('Du hast eigene Werte für dieses Material gemerkt', 'You keep settings of your own for this material')} onClick={() => void act('material.delete', { id: mat.id })}>{t('Mitgelieferte Werte', 'Original values')}</button>}</header>
           <div className="sliders">
             <Slider label={t('Kraft', 'Force')} min={1} max={33} value={cur.force} onChange={(force) => over({ force })} hint={pen ? t('Wie fest der Stift drückt', 'How hard the pen presses') : t('Wie fest das Messer drückt', 'How hard the blade presses')} />
             <Slider label={t('Tempo', 'Speed')} min={1} max={machine.maxSpeed} value={cur.speed} onChange={(speed) => over({ speed })} hint={t('Bei feinen Motiven langsamer', 'Slower for fine details')} />
@@ -81,7 +85,7 @@ export function CutPanel({ plan, issues, colour }: { plan: Plan; issues: Issue[]
           {naming !== null ? <form className="naming" onSubmit={(e) => { e.preventDefault(); saveOwn(); }}>
             <label className="field"><span>{t('Name des Materials', 'Material name')}</span><input autoFocus value={naming} onFocus={(e) => e.target.select()} onChange={(e) => setNaming(e.target.value)} onKeyDown={(e) => { if (e.key === 'Escape') setNaming(null); }} /></label>
             <div className="acts"><button type="submit" className="primary" disabled={!naming.trim()}>{t('Speichern', 'Save')}</button><button type="button" onClick={() => setNaming(null)}>{t('Verwerfen', 'Discard')}</button></div>
-          </form> : changed && <button type="button" className="link" onClick={askName}>{t('Als eigenes Material speichern', 'Save as custom material')}</button>}
+          </form> : changed && <div className="links"><button type="button" className="link" onClick={remember}>{t('Für dieses Material merken', 'Keep for this material')}</button><button type="button" className="link" onClick={askName}>{t('Als neues Material speichern', 'Save as a new material')}</button></div>}
         </section>
         <section>
           <Toggle label={t('Gespiegelt schneiden', 'Cut mirrored')} hint={t('Nötig bei Flex, Flock und Sublimation', 'Needed for heat transfer and sublimation')} checked={job.mirror} onChange={(mirror) => setJob({ mirror })} />
@@ -97,10 +101,10 @@ export function CutPanel({ plan, issues, colour }: { plan: Plan; issues: Issue[]
             {!issues.some((i) => i.level !== 'info') && <li className="good"><CircleCheck /><div><p>{t('Alles in Ordnung.', 'Everything looks good.')}</p></div></li>}
           </ul>
         </section>
-        <TestCut busy={busy} cur={cur} over={over} material={mat} onSave={askName} />
+        <TestCut busy={busy} cur={cur} over={over} material={mat} changed={changed} onSave={remember} />
         <Position />
       </fieldset>
-      <CutBar plan={plan} block={block} colour={colour} />
+      <CutBar plan={plan} block={block} colour={colour} keep={changed ? { what: words(own), name: say(mat.name), save: remember } : null} />
     </aside>
   );
 }
@@ -129,7 +133,7 @@ function Elsewhere() {
   );
 }
 
-function CutBar({ plan, block, colour }: { plan: Plan; block: Issue | null; colour: Layer | null }) {
+function CutBar({ plan, block, colour, keep }: { plan: Plan; block: Issue | null; colour: Layer | null; /** Settings that differ from those of the material */ keep: { what: string; name: string; save: () => void } | null }) {
   const { machine: m, job, pausing, config, running, runLayer, runParts, cutLayers, doc, tab, jobTab, anyJob } = app.use(), { sim, playing, parts } = ui.use(), virtual = m.kind === 'simulator';
   const [now, setNow] = useState(Date.now());
   useEffect(() => { if (job.phase !== 'running') return; const i = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(i); }, [job.phase]);
@@ -149,6 +153,8 @@ function CutBar({ plan, block, colour }: { plan: Plan; block: Issue | null; colo
   if (jobTab && jobTab !== tab && anyJob.phase !== 'idle') return <Elsewhere />;
   if (job.phase !== 'idle') {
     const pct = Math.round(job.progress * 100), finished = ['done', 'cancelled', 'error'].includes(job.phase);
+    // Only asked after a real cut with settings of the person's own.
+    const ask = job.phase === 'done' && running === 'cut' && !virtual && !!keep;
     const el = job.startedAt ? (now - job.startedAt) / 1000 : 0, left = job.progress > 0.08 ? (el / job.progress) * (1 - job.progress) : null;
     const title = { registering: t('Suche Passermarken', 'Looking for registration marks'), running: pausing ? t('Hält nach dieser Form an', 'Pausing after this shape') : virtual ? t('Simuliert', 'Simulating') : draws ? t('Zeichnet', 'Drawing') : t('Schneidet', 'Cutting'), paused: t('Angehalten', 'Paused'), toolchange: job.needs === 'blade' ? t('Bitte Messer einsetzen', 'Please insert the blade') : t('Bitte Stift einsetzen', 'Please insert the pen'), done: virtual ? t('Simulation fertig', 'Simulation finished') : draws ? t('Fertig gezeichnet', 'Finished drawing') : t('Fertig geschnitten', 'Finished cutting'), cancelled: t('Abgebrochen', 'Cancelled'), error: t('Es gab ein Problem', 'Something went wrong') }[job.phase];
     return (
@@ -157,6 +163,7 @@ function CutBar({ plan, block, colour }: { plan: Plan; block: Issue | null; colo
         {!finished && <progress max={1} value={job.phase === 'registering' ? undefined : job.progress} />}
         {job.error && <p className="note">{pickLang(job.error)}{job.error.startsWith('Passermarken nicht gefunden') && <> <button type="button" className="link" onClick={() => ui.set({ dialog: 'calibrate' })}>{t('Zur Kalibrierung', 'Open calibration')}</button></>}</p>}
         {job.phase === 'done' && <p className="note">{virtual ? t('Es wurde nichts geschnitten: Der virtuelle Plotter ist aktiv.', 'Nothing was cut: the virtual cutter is active.') : running === 'position' ? t('Du kannst die Matte zum Messen herausnehmen. Trag die Werte oben ein.', 'You can take the mat out to measure. Enter the values above.') : running !== 'cut' ? t('Lass das Material eingelegt und beurteile oben den Test.', 'Leave the material loaded and judge the test above.') : t('Prüfe den Schnitt, bevor du das Material auswirfst.', 'Check the cut before you unload the material.')}</p>}
+        {ask && <div className="keep"><p>{t(`War der Schnitt gut? Dann merkt sich PlotStudio ${keep!.what} für „${keep!.name}“.`, `Was the cut good? PlotStudio can keep ${keep!.what} for “${keep!.name}”.`)}</p><button type="button" className="primary" onClick={() => { keep!.save(); if (!next) void act('dismiss'); }}>{t('Ja, merken', 'Yes, keep')}</button></div>}
         <div className="acts">
           {job.phase === 'running' && <button type="button" onClick={() => void act('pause')} disabled={pausing}><Pause />{t('Anhalten', 'Pause')}</button>}
           {(job.phase === 'paused' || job.phase === 'toolchange') && <button type="button" className="primary" onClick={() => void act('resume')}><Play />{t('Weiter', 'Continue')}</button>}

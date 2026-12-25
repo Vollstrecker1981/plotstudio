@@ -300,6 +300,14 @@ export class Engine extends EventEmitter {
     if (same) this.openProject(same); else this.activate({ ...tabOf(data), born: '' });
   }
 
+  /** Makes the settings of this project the usual ones for its material. */
+  rememberSettings() {
+    const { materialId, overrides } = this.doc.job, now = findMaterial(materialId, this.config.custom);
+    if (!overrides || !Object.keys(overrides).length) return;
+    const m: Material = { ...now, settings: { ...now.settings, ...overrides } };
+    this.setConfig({ custom: [...this.config.custom.filter((x) => x.id !== m.id), m] });
+    this.dispatch({ type: 'job', patch: { overrides: undefined } });
+  }
   private troubles: Trouble[] = [];
   private lastTrouble = '';
   /** Remembers the last few problems, each one once in a row. */

@@ -116,7 +116,14 @@ try {
   assert.notEqual(await page.locator('.test-figure').getAttribute('transform'), spot, 'the next test goes to a fresh spot');
   await btn('Ein Kästchen').click();
   await page.getByRole('button', { name: /^Sauber/ }).click({ timeout: 30000 });
-  await btn('Als Material speichern').click();
+  // Good values stay with the material; the original ones are one click away.
+  await btn('Werte für dieses Material merken').click();
+  await page.getByText('Gemerkt für „').waitFor();
+  assert.equal(await page.getByRole('slider', { name: /^Kraft/ }).inputValue(), String(force));
+  await btn('Mitgelieferte Werte').click();
+  await btn('Mitgelieferte Werte').waitFor({ state: 'detached' });
+  await page.getByRole('slider', { name: /^Kraft/ }).press('ArrowRight');
+  await btn('Als neues Material speichern').click();
   await page.getByLabel('Name des Materials').fill('Meine Folie');
   await btn('Speichern').click();
   await page.getByText('„Meine Folie“ gespeichert').waitFor();
