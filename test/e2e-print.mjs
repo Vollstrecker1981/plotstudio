@@ -118,7 +118,11 @@ try {
   await real.routeWebSocket(/\/ws$/, (ws) => { const to = ws.connectToServer(); to.onMessage((m) => ws.send(String(m).replaceAll('"kind":"simulator"', '"kind":"usb"'))); });
   real.setDefaultTimeout(6000);
   await real.goto(url);
+  // The menu closes when the new tab arrives, so wait for that first.
+  const tabs = real.locator('.tabs-bar .tab'); await real.locator('.tabs-bar').waitFor();
+  const before = await tabs.count();
   await real.getByRole('button', { name: 'Neuer Tab' }).click();
+  await tabs.nth(before).waitFor();
   await real.getByRole('button', { name: 'Weitere Formen' }).click();
   await real.getByRole('menuitem', { name: 'Herz' }).click();
   await real.mouse.move(400, 300); await real.mouse.down(); await real.mouse.move(430, 330, { steps: 3 }); await real.mouse.up();

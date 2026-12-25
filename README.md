@@ -80,7 +80,7 @@ PlotStudio then opens in your browser. `npm run app` starts the app window inste
 | Model | State |
 |---|---|
 | **Cameo 4** | tried on the real machine, over USB and Bluetooth |
-| **Cameo 5 Alpha** | confirmed by a user: cutting several materials and drawing with a pen |
+| **Cameo 5 Alpha** | confirmed by a user with version 0.8 over USB: cutting several materials and drawing with a pen |
 | Cameo 4 Plus, Cameo 4 Pro, Cameo 5, 5 Plus, 5 Alpha Plus, Cameo Pro MK-II, Cameo 3, Portrait 3, Portrait 4 | set up from published notes, not tried on a real machine yet |
 | Cameo 1 and 2, Portrait 1 and 2 | not supported yet |
 

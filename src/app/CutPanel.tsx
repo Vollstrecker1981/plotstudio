@@ -86,6 +86,7 @@ export function CutPanel({ plan, issues, colour }: { plan: Plan; issues: Issue[]
           <header><h3>{t('Stift', 'Pen')}</h3>{penLayers.some((l) => l.settings && Object.keys(l.settings).length > 0) && <button type="button" className="link" onClick={() => setInk(undefined)}>{t('Zurücksetzen', 'Reset')}</button>}</header>
           <div className="sliders">
             <Slider label={t('Kraft', 'Force')} min={1} max={33} value={ink.force} onChange={(force) => setInk({ force })} hint={t('Mehr, wenn die Linie aussetzt', 'More if the line has gaps')} />
+            <p className="note">{t('Gelstift etwa 10, Kugelschreiber etwa 20', 'Gel pen about 10, ballpoint about 20')}</p>
             <Slider label={t('Tempo', 'Speed')} min={1} max={machine.maxSpeed} value={ink.speed} onChange={(speed) => setInk({ speed })} hint={t('Langsamer, wenn der Stift nicht nachkommt', 'Slower if the ink cannot keep up')} />
           </div>
         </section>}
