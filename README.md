@@ -1,6 +1,6 @@
 # PlotStudio
 
-**The cutting studio for Silhouette plotters on Linux.** Design, check, cut, and let an AI assistant help if you like. Free and open source, in English and German.
+**The cutting studio for Silhouette plotters on Linux and Mac.** Design, check, cut, and let an AI assistant help if you like. Free and open source, in English and German.
 
 [Deutsch](README.de.md)
 
@@ -39,7 +39,7 @@
 
 ## Install
 
-[**Download PlotStudio**](../../releases): under “Assets” you find an AppImage for all Linux systems and a `.deb` for Debian, Ubuntu and Mint.
+[**Download PlotStudio**](../../releases): under “Assets” you find an AppImage for all Linux systems and a `.deb` for Debian, Ubuntu and Mint. For the Mac there is a `.dmg`, see [below](#mac-new).
 
 **AppImage:** make the file executable (right click, Properties) and start it. To let PlotStudio reach the cutter over USB, run this once and then replug the USB cable:
 
@@ -48,6 +48,24 @@ echo 'SUBSYSTEM=="usb", ATTR{idVendor}=="0b4d|3844", TAG+="uaccess", MODE="0660"
 ```
 
 **`.deb`:** install and start it, USB access is already set up.
+
+### Mac (new)
+
+Take the `.dmg` with `apple-silicon` for a Mac with an M chip, or `intel` for an older one. You need macOS 13 or newer. Open the file and drag PlotStudio into Applications.
+
+**PlotStudio is not signed or checked by Apple**, because that takes a paid developer account. So your Mac refuses the first start. To allow it once:
+
+1. Start PlotStudio and close the warning with **Done**, not with “Move to Trash”.
+2. Open **System Settings, Privacy & Security** and scroll down.
+3. Click **Open Anyway** next to PlotStudio and confirm.
+
+Only do this with a file from [this page](../../releases). The whole source code is open, so you can also build the app yourself.
+
+The app is built and started on real Macs automatically, but **nobody has reported a cut from a Mac yet**. Connect the cutter by USB, Bluetooth does not work there so far. Quit Silhouette Studio first and [tell us how it went](https://github.com/Vollstrecker1981/plotstudio/issues).
+
+An Apple developer account costs 99 US dollars a year. If you like PlotStudio, a [coffee](https://buymeacoffee.com/plotstudio) helps. ☕
+
+### Updates
 
 PlotStudio asks GitHub once a day whether there is a newer version and shows a hint on the start page. It installs nothing by itself, and you can switch this off under Settings, Appearance.
 

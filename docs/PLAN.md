@@ -64,6 +64,8 @@ Ein kleiner Dienst auf dem eigenen Rechner besitzt das Dokument und die Maschine
 - [x] Hinweis auf neue Versionen, abschaltbar
 - [x] Schachteln mit Muster und Namen bedrucken, Bericht für Tester, bewährte Werte merken, große Motive auf mehrere Bögen teilen (0.8)
 - [x] Zeichnen mit Stift: Schriften aus einer Linie, Flächen ausmalen (0.8)
+- [x] Mac-Version für Apple-Chip und Intel, ohne Signatur von Apple, nur USB (0.8.1)
+- [ ] Mac: Schnitt am echten Plotter bestätigen, Bluetooth
 - [ ] Schachteln an echtem Karton falten und kleben (Schleifenbox gebaut, Boden danach zum Kleben geändert)
 - [ ] Einzelne Innenlinien eines Motivs vom Schnitt ausnehmen
 

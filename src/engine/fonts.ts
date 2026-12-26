@@ -19,6 +19,9 @@ const PEN = ['EMS Neato', 'EMS Casual Hand', 'EMS Capitol', 'EMS Allure', 'EMS L
 /** Height of the picture of a pen font, with the baseline at 0 */
 const LINE = 20;
 
+/** Parts of macOS itself: names with a dot in front, and one Noto font for each rare script */
+const INTERNAL = /^\.|^Noto(Sans|Serif)[A-Z]/;
+
 export class FontLibrary {
   private pens = new Map<string, PenFont>();
   private fonts = new Map<string, FontInfo>();
@@ -43,7 +46,7 @@ export class FontLibrary {
     } catch {
       for (const d of process.platform === 'darwin' ? ['/System/Library/Fonts', '/Library/Fonts', join(homedir(), 'Library/Fonts')] : ['/usr/share/fonts', '/usr/local/share/fonts', join(process.env.HOME ?? '', '.local/share/fonts'), join(process.env.HOME ?? '', '.fonts')]) {
         try {
-          for (const e of readdirSync(d, { recursive: true, encoding: 'utf8' })) if (/\.(ttf|otf)$/i.test(e)) { const name = e.split('/').pop()!.replace(/\.\w+$/, ''); this.fonts.set(name, { name, file: join(d, e) }); }
+          for (const e of readdirSync(d, { recursive: true, encoding: 'utf8' })) { const name = e.split('/').pop()!.replace(/\.\w+$/, ''); if (!/\.(ttf|otf)$/i.test(e) || INTERNAL.test(name)) continue; this.fonts.set(name, { name, file: join(d, e) }); }
         } catch { /* folder does not exist */ }
       }
     }

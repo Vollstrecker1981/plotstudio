@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs';
 import { Resvg } from '@resvg/resvg-js';
 import type { Template } from '../core/labels';
 import type { Doc } from '../core/types';
@@ -9,6 +10,9 @@ import { buildPlan, REG, type Printer } from '../core/plan';
 import { matSize } from '../core/machines';
 import { markPaths, regionInDesign, shapeInDesign } from '../core/region';
 import { findMaterial, type Material } from '../core/materials';
+
+/** Font for ids and rulers in the preview. A Mac has so many fonts that loading all of them takes seconds, so one has to do. */
+const ARIAL = '/System/Library/Fonts/Supplemental/Arial.ttf', LABELS = existsSync(ARIAL) ? { loadSystemFonts: false, fontFiles: [ARIAL], defaultFontFamily: 'Arial', sansSerifFamily: 'Arial' } : { loadSystemFonts: true };
 
 const esc = (s: string) => s.replace(/[<>&"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
@@ -87,6 +91,6 @@ export function previewPng(doc: Doc, custom: Material[], printer: Printer | null
   }
   const labels = o.labels === false ? '' : doc.objects.slice(0, 200).map((x) => { const b = objectBox(x); return b ? `<text x="${b.x}" y="${b.y - 1}" font-size="3.6" fill="#111">${esc(x.id)}${x.name ? ` ${esc(x.name.slice(0, 24))}` : ''}</text>` : ''; }).join('');
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${-p} ${-p} ${W + p + 4} ${H + p + 4}"><rect x="${-p}" y="${-p}" width="${W + p + 4}" height="${H + p + 4}" fill="#e8ebee"/><rect width="${W}" height="${H}" fill="#2f6b5e"/>${shape ? `<path d="${shape.map((q) => `M${q.map((v) => v.join(' ')).join('L')}Z`).join('')}" fill="#fff" fill-rule="evenodd"/>` : `<rect x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}" fill="#fff"/>`}${g.replaceAll('#fff', '#8aa')}${doc.job.regmarks ? regmarkSvg(media.w, media.h, doc.job.regInset) : ''}${body}${labels}</svg>`;
-  return Buffer.from(new Resvg(svg, { fitTo: { mode: 'width', value: Math.min(2400, o.width ?? 1200) }, font: { loadSystemFonts: true } }).render().asPng());
+  return Buffer.from(new Resvg(svg, { fitTo: { mode: 'width', value: Math.min(2400, o.width ?? 1200) }, font: LABELS }).render().asPng());
 }
 export const materialName = (id: string, custom: Material[], lang: 'de' | 'en') => findMaterial(id, custom).name[lang];

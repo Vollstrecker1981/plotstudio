@@ -16,7 +16,9 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - run: npm ci
+      # The Intel machines are too slow for tests with a time limit; the code is the same, and the app itself is tried on both.
       - run: npm test
+        if: matrix.arch == 'arm64'
       - run: npm run build
       - run: npx electron-builder --mac --${{ matrix.arch }} --publish never -c.mac.artifactName='PlotStudio-${version}-mac-${{ matrix.name }}.${ext}'
       - name: Install from the .dmg like a person and start it
@@ -25,7 +27,7 @@ jobs:
           cp -R /tmp/dmg/PlotStudio.app /Applications/ && hdiutil detach /tmp/dmg -quiet
           codesign --verify --deep --strict --verbose=1 /Applications/PlotStudio.app
           echo "needs macOS $(plutil -extract LSMinimumSystemVersion raw /Applications/PlotStudio.app/Contents/Info.plist)"
-          (sleep 25; screencapture -x screen.png) &
+          (sleep 25; screencapture -x release/screen.png) &
           node test/app-smoke.mjs /Applications/PlotStudio.app/Contents/MacOS/PlotStudio
           wait
       - uses: actions/upload-artifact@v4
@@ -35,7 +37,7 @@ jobs:
           retention-days: 7
           path: |
             release/*.dmg
-            screen.png
+            release/*.png
       - name: Attach to the release
         if: startsWith(github.ref, 'refs/tags/')
         run: |

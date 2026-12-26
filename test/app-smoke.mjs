@@ -2,7 +2,7 @@
 // node test/app-smoke.mjs <program> [arguments…]
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
@@ -24,7 +24,11 @@ try {
   const fonts = JSON.parse((await call('list_fonts', { query: '' }))[0].text);
   console.log('fonts of the system:', fonts.installed.length, fonts.installed.slice(0, 5).join(', '));
   await call('add_text', { text: 'Käthe', font: fonts.installed.find((f) => /arial|dejavu|noto/i.test(f)) ?? 'Pacifico' });
-  assert.ok((await call('render_preview')).some((x) => x.type === 'image'), 'no preview');
+  const t = Date.now(), picture = (await call('render_preview', { labels: true })).find((x) => x.type === 'image');
+  assert.ok(picture, 'no preview');
+  mkdirSync('release', { recursive: true });
+  writeFileSync('release/preview.png', Buffer.from(picture.data, 'base64'));
+  console.log('preview:', Date.now() - t, 'ms');
   // No cutter is connected here, but the USB part has to load: otherwise the state names a problem.
   const state = (await call('machine_status'))[0].text;
   console.log(state);

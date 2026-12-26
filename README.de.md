@@ -1,6 +1,6 @@
 # PlotStudio
 
-**Das Schneidestudio für Silhouette-Plotter unter Linux.** Entwerfen, prüfen, schneiden, und wenn du magst, hilft eine KI mit.
+**Das Schneidestudio für Silhouette-Plotter unter Linux und auf dem Mac.** Entwerfen, prüfen, schneiden, und wenn du magst, hilft eine KI mit.
 
 [English](README.md)
 
@@ -39,7 +39,7 @@
 
 ## Installieren
 
-[**PlotStudio herunterladen**](../../releases): Unter „Assets“ liegen ein AppImage für alle Linux-Systeme und ein `.deb` für Debian, Ubuntu und Mint.
+[**PlotStudio herunterladen**](../../releases): Unter „Assets“ liegen ein AppImage für alle Linux-Systeme und ein `.deb` für Debian, Ubuntu und Mint. Für den Mac gibt es eine `.dmg`, siehe [unten](#mac-neu).
 
 **AppImage:** Datei ausführbar machen (Rechtsklick, Eigenschaften) und starten. Damit PlotStudio den Plotter per USB erreicht, einmalig diesen Befehl ausführen und danach das USB-Kabel neu einstecken:
 
@@ -48,6 +48,24 @@ echo 'SUBSYSTEM=="usb", ATTR{idVendor}=="0b4d|3844", TAG+="uaccess", MODE="0660"
 ```
 
 **`.deb`:** installieren und starten, der USB-Zugriff ist schon eingerichtet.
+
+### Mac (neu)
+
+Nimm die `.dmg` mit `apple-silicon` für einen Mac mit M-Chip oder `intel` für einen älteren. Nötig ist macOS 13 oder neuer. Öffne die Datei und zieh PlotStudio in den Ordner „Programme“.
+
+**PlotStudio ist nicht von Apple signiert oder geprüft**, denn dafür braucht man ein kostenpflichtiges Entwicklerkonto. Dein Mac verweigert deshalb den ersten Start. So erlaubst du ihn einmalig:
+
+1. Starte PlotStudio und schließ die Warnung mit **Fertig**, nicht mit „In den Papierkorb legen“.
+2. Öffne **Systemeinstellungen, Datenschutz & Sicherheit** und scroll nach unten.
+3. Klick neben PlotStudio auf **Dennoch öffnen** und bestätige.
+
+Mach das nur mit einer Datei von [dieser Seite](../../releases). Der ganze Quellcode ist offen, du kannst die App also auch selbst bauen.
+
+Die App wird automatisch auf echten Macs gebaut und gestartet, aber **von einem Schnitt am Mac hat noch niemand berichtet**. Schließ den Plotter per USB an, Bluetooth geht dort bisher nicht. Beende vorher Silhouette Studio und [schreib uns](https://github.com/Vollstrecker1981/plotstudio/issues), wie es lief.
+
+Ein Entwicklerkonto bei Apple kostet 99 US-Dollar im Jahr. Wenn dir PlotStudio gefällt, hilft ein [Kaffee](https://buymeacoffee.com/plotstudio). ☕
+
+### Neue Versionen
 
 PlotStudio fragt einmal am Tag bei GitHub nach, ob es eine neue Version gibt, und zeigt dann einen Hinweis auf der Startseite. Installiert wird nichts von selbst. Abschalten kannst du das unter Einstellungen, Darstellung.
 
