@@ -74,6 +74,7 @@ Ein kleiner Dienst auf dem eigenen Rechner besitzt das Dokument und die Maschine
 - [ ] Einzelne Innenlinien eines Motivs vom Schnitt ausnehmen
 
 - [x] T-Shirts: 18 Vorlagen, Vorschau in echter Größe auf dem Shirt, Namen und Nummern aus einer Liste, Anleitung zum Pressen (0.10); an echter Folie und Presse zu bestätigen
+- [x] Trikots von der Rolle ohne Matte, Vorschau für jedes Shirt eines Bogens einzeln (0.10.1); lange Bahnen am echten Plotter zu bestätigen
 - [x] Überlappende Folien aussparen, mit Rand zum Unterlegen (0.10)
 - [x] Motivsammlung aus Fluent Emoji (MIT), Suche auf Deutsch und Englisch, ein- oder mehrfarbig, erzeugt mit `scripts/motifs.mts` (0.10)
 - [x] Text entlang einer Welle, eines Kreises oder einer eigenen Linie (0.10)

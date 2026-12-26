@@ -449,6 +449,20 @@ try {
   await page.getByLabel('Name, Nummer, Größe').fill('Emma, 7, 128\nJana, 23, M');
   await btn('2 Shirts anlegen').click();
   await page.locator('.tabs-bar').getByText('Trikot Emma 7').waitFor();
+  // The same from the roll: one piece without a mat, and every shirt has its own preview.
+  await page.locator('.tabs-bar button').first().click();
+  await page.getByRole('button', { name: /^T-Shirts/ }).click();
+  await page.getByRole('tab', { name: 'Namen und Nummern' }).click();
+  await page.getByLabel('Name, Nummer, Größe').fill('Laurenz, 10, XS\nPeter, 1, XS\nKaren, 2, 128');
+  await page.locator('label.field', { hasText: 'Von der Rolle' }).locator('select').selectOption('none');
+  await btn('3 Shirts anlegen').click();
+  await page.getByText(/3 Shirts brauchen .* m Folie/).waitFor();
+  await page.locator('.shirt-btn', { hasText: '3 Shirts' }).click();
+  await page.getByRole('button', { name: /^Peter 1/ }).click();
+  await page.getByLabel('Shirtgröße').selectOption('M');
+  await page.getByRole('button', { name: /^Peter 1 M/ }).waitFor();
+  await shot('24d-team-vorschau');
+  await btn('Fertig').click();
 
   // A folded box: sizes that cannot work are explained, the rest becomes a project with folds and outline.
   await page.locator('.tabs-bar button').first().click();

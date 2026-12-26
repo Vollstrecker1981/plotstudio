@@ -1,12 +1,12 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { Shirt as ShirtIcon } from 'lucide-react';
 import type { Doc, MatKind, ShirtPlace, ShirtSetup } from '../core/types';
 import { contoursToPath, scaleAbout, translate } from '../core/geometry';
 import { objectContours } from '../core/shapes';
-import { fullMats, MATS } from '../core/machines';
+import { fullMats, MATS, sheetLimit } from '../core/machines';
 import { findMaterial } from '../core/materials';
 import { FILMS, isDark, nearestFilm, SHIRT_COLORS } from '../core/films';
-import { DEFAULT_SHIRT, findShirt, isBack, PLACES, pressBox, SHIRTS, shirtShape, shirtSpot, usualTop, usualWidth } from '../core/shirt';
+import { DEFAULT_SHIRT, findShirt, isBack, PLACES, pressBox, pressed, SHIRTS, shirtShape, shirtSpot, usualTop, usualWidth, wearers, withSize, type Wearer } from '../core/shirt';
 import { findTee, TEE_FIELDS, TEE_FONTS, TEES, teeSpec, type Role, type TeePicture, type TeeSpec } from '../core/tees';
 import { parsePlayers, type Player } from '../core/team';
 import { cleanPress, pressFilms, pressOf, pressSteps, type Press } from '../core/press';
@@ -31,10 +31,16 @@ export function ShirtView({ size, place, color, art, top, close, label, children
 }
 
 function Swatches({ list, value, label, onPick, free }: { list: { hex: string; de: string; en: string }[]; value: string; label: string; onPick: (hex: string) => void; free?: boolean }) {
-  const own = !list.some((c) => c.hex === value.toLowerCase());
+  const at = list.findIndex((c) => c.hex === value.toLowerCase()), own = at < 0;
+  // One stop for the Tab key, arrows go on from there. A focus ring on another colour would look like a second choice.
+  const keys = (e: KeyboardEvent<HTMLDivElement>) => {
+    const d = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key], l = [...e.currentTarget.querySelectorAll<HTMLElement>('[role=radio]')], i = l.indexOf(e.target as HTMLElement);
+    if (!d || i < 0) return;
+    e.preventDefault(); const n = (i + d + l.length) % l.length; l[n].focus(); onPick(list[n].hex);
+  };
   return (
-    <div className="swatches" role="radiogroup" aria-label={label}>
-      {list.map((c) => <button type="button" key={c.hex} role="radio" aria-checked={c.hex === value.toLowerCase()} title={c[lang()]} aria-label={c[lang()]} style={{ background: c.hex }} onClick={() => onPick(c.hex)} />)}
+    <div className="swatches" role="radiogroup" aria-label={label} onKeyDown={keys}>
+      {list.map((c, i) => <button type="button" key={c.hex} role="radio" tabIndex={i === Math.max(0, at) ? 0 : -1} aria-checked={c.hex === value.toLowerCase()} title={c[lang()]} aria-label={c[lang()]} style={{ background: c.hex }} onClick={() => onPick(c.hex)} />)}
       {free && <label className={own ? 'free on' : 'free'} title={t('Andere Farbe', 'Another colour')} style={own ? { background: value } : undefined}><input type="color" value={value} aria-label={t('Andere Farbe', 'Another colour')} onChange={(e) => onPick(e.target.value)} /></label>}
     </div>
   );
@@ -147,7 +153,7 @@ function TeeEditor({ spec, set, picture, width, wrong, onMotif }: { spec: Spec; 
 const PREVIEWS = 12;
 function Team({ onReady, onWrong, onDone }: { onReady: (v: { go: () => void; n: number } | null) => void; onWrong: (s: string) => void; onDone: () => void }) {
   const mats = fullMats(plotter()), now = app.get().doc!.job.mat;
-  const [text, setText] = useState(''), [font, setFont] = useState('Bebas Neue'), [color, setColor] = useState('#ffffff'), [border, setBorder] = useState<string | null>(null), [shirt, setShirt] = useState(SHIRT_COLORS[3].hex), [height, setHeight] = useState(200), [size, setSize] = useState(DEFAULT_SHIRT), [mat, setMat] = useState<MatKind>(now === 'none' ? plotter().mats[0] : now), [open, setOpen] = useState<'color' | 'border' | 'shirt' | null>(null);
+  const [text, setText] = useState(''), [font, setFont] = useState('Bebas Neue'), [color, setColor] = useState('#ffffff'), [border, setBorder] = useState<string | null>(null), [shirt, setShirt] = useState(SHIRT_COLORS[3].hex), [height, setHeight] = useState(200), [size, setSize] = useState(DEFAULT_SHIRT), [mat, setMat] = useState<MatKind>(now), most = sheetLimit('none', plotter()), [film, setFilm] = useState({ w: now === 'none' ? app.get().doc!.job.media.w : most.w, l: 1000 }), [open, setOpen] = useState<'color' | 'border' | 'shirt' | null>(null);
   const players = useMemo(() => parsePlayers(text), [text]), list: Player[] = players.length ? players : [{ name: t('Emma', 'Emma'), number: '7', size: '' }];
   const spec = { font, color, border, height, size, shirt }, key = JSON.stringify([spec, list]);
   const [pics, setPics] = useState<((Films & { size: string }) | null)[]>([]);
@@ -155,18 +161,19 @@ function Team({ onReady, onWrong, onDone }: { onReady: (v: { go: () => void; n: 
   useEffect(() => {
     onWrong('');
     onReady(!players.length ? null : { n: players.length, go: () => void (async () => {
-      let r: { sheets: number };
-      try { r = (await call('team', { ...spec, players, mat, title: t('Trikot', 'Jersey') })) as typeof r; } catch (e) { onWrong(pickLang((e as Error).message)); return; }
+      let r: { sheets: number; film?: number };
+      try { r = (await call('team', { ...spec, players, ...(mat === 'none' ? { roll: film } : { mat }), title: t('Trikot', 'Jersey') })) as typeof r; } catch (e) { onWrong(pickLang((e as Error).message)); return; }
       onDone();
-      if (r.sheets > 1) toast(t(`${players.length} Shirts auf ${r.sheets} Bögen, jeder in einem eigenen Tab`, `${players.length} shirts on ${r.sheets} sheets, each in a tab of its own`));
+      if (r.film) { const m = (r.film / 1000).toLocaleString(lang(), { maximumFractionDigits: 2 }), two = border ? t(' je Farbe', ' per colour') : ''; toast(r.sheets > 1 ? t(`${players.length} Shirts auf ${r.sheets} Stücken, zusammen ${m} m Folie${two}`, `${players.length} shirts on ${r.sheets} pieces, ${m} m of film${two} altogether`) : t(`${players.length} Shirts brauchen ${m} m Folie${two}`, `${players.length} shirts need ${m} m of film${two}`)); }
+      else if (r.sheets > 1) toast(t(`${players.length} Shirts auf ${r.sheets} Bögen, jeder in einem eigenen Tab`, `${players.length} shirts on ${r.sheets} sheets, each in a tab of its own`));
     })() });
-  }, [key, mat]);
+  }, [key, mat, film]);
   useEffect(() => () => onReady(null), []);
   const dot = (id: typeof open, c: string, label: string) => <button type="button" aria-expanded={open === id} className={open === id ? 'on' : ''} onClick={() => setOpen(open === id ? null : id)}><i style={{ background: c }} />{label}</button>;
   return (
     <div className="tee team">
       <div className="tee-form">
-        <label className="field names"><span>{t('Name, Nummer, Größe', 'Name, number, size')}</span><textarea rows={7} value={text} placeholder={t('Emma, 7, 128\nLukas, 10, 140\nJana, 23, M', 'Emma, 7, 128\nLucas, 10, 140\nJana, 23, M')} onChange={(e) => setText(e.target.value)} /></label>
+        <label className="field names"><span>{t('Name, Nummer, Größe', 'Name, number, size')}</span><textarea rows={5} value={text} placeholder={t('Emma, 7, 128\nLukas, 10, 140\nJana, 23, M', 'Emma, 7, 128\nLucas, 10, 140\nJana, 23, M')} onChange={(e) => setText(e.target.value)} /></label>
         <p className="note">{t('Eine Person pro Zeile, auch aus einer Tabelle eingefügt. Nummer oder Größe darf fehlen.', 'One person per line, also pasted from a spreadsheet. Number or size may be missing.')}</p>
         <Fonts value={font} onPick={setFont} />
         <div className="roles">{dot('color', color, t('Schrift', 'Lettering'))}{border && dot('border', border, t('Rand', 'Border'))}{dot('shirt', shirt, t('Shirt', 'Shirt'))}</div>
@@ -176,7 +183,9 @@ function Team({ onReady, onWrong, onDone }: { onReady: (v: { go: () => void; n: 
         <Toggle label={t('Rand in zweiter Farbe', 'Border in a second colour')} checked={!!border} onChange={(on) => { setBorder(on ? (color === '#111111' ? '#ffffff' : '#111111') : null); setOpen(on ? 'border' : null); }} />
         <div className="row2 sized"><Num label={t('Höhe der Nummer', 'Number height')} value={height} digits={0} step={10} min={20} max={400} onChange={setHeight} /><Sizes label={t('Sonst Größe', 'Otherwise size')} value={size} onPick={setSize} /></div>
         <p className="note">{t('Die Höhe gilt für Größe M. Kleinere Shirts bekommen kleinere Nummern.', 'The height is for size M. Smaller shirts get smaller numbers.')}</p>
-        {mats.length > 1 && <label className="field"><span>{t('Matte', 'Mat')}</span><select value={mat} onChange={(e) => setMat(e.target.value as MatKind)}>{mats.map((m) => <option key={m} value={m}>{MATS[m].name}</option>)}</select></label>}
+        <label className="field"><span>{t('Folie', 'Film')}</span><select value={mat} onChange={(e) => setMat(e.target.value as MatKind)}>{mats.map((m) => <option key={m} value={m}>{t(`Auf der Matte ${MATS[m].name}`, `On the ${MATS[m].name} mat`)}</option>)}<option value="none">{t('Von der Rolle, ohne Matte', 'From the roll, no mat')}</option></select></label>
+        {mat === 'none' && <><div className="row2 sized"><Num label={t('Breite der Folie', 'Width of the film')} value={film.w} min={50} max={most.w} onChange={(w) => setFilm({ ...film, w })} /><Num label={t('Höchstens am Stück', 'Longest piece')} value={film.l} digits={0} step={100} min={100} max={most.h} onChange={(l) => setFilm({ ...film, l })} /></div>
+          <p className="note">{t('Mehr verteilt PlotStudio auf mehrere Stücke. Sehr lange Bahnen können beim Schneiden schief laufen.', 'PlotStudio splits anything longer into several pieces. Very long ones can drift while cutting.')}</p></>}
       </div>
       <div className={list.length === 1 ? 'team-view one' : 'team-view'}>{list.slice(0, PREVIEWS).map((p, i) => <figure key={i} className={players.length ? '' : 'sample'}><ShirtView size={p.size || size} place="back" color={shirt} art={pics[i] ?? null} label={`${p.name} ${p.number}`} /><figcaption>{[p.name, p.number].filter(Boolean).join(' ')} <small>{p.size || size}</small></figcaption></figure>)}{list.length > PREVIEWS && <p className="note">{t(`und ${list.length - PREVIEWS} weitere`, `and ${list.length - PREVIEWS} more`)}</p>}</div>
     </div>
@@ -184,33 +193,36 @@ function Team({ onReady, onWrong, onDone }: { onReady: (v: { go: () => void; n: 
 }
 
 /** The open design as it will lie on the shirt */
-export function useDesign(doc: Doc): (Films & { x: number; y: number }) | null {
+function useDesign(doc: Doc, who?: Wearer): (Films & { x: number; y: number }) | null {
   return useMemo(() => {
-    const b = pressBox(doc);
+    const mine = who && new Set(who.objects), here = pressed(doc).filter((o) => !mine || mine.has(o)), b = pressBox(here);
     if (!b) return null;
-    const films = doc.layers.filter((l) => l.visible).map((l) => ({ color: l.color, d: contoursToPath(doc.objects.filter((o) => o.layerId === l.id && o.type !== 'image').flatMap((o) => objectContours(o).map((c) => ({ closed: c.closed, nodes: c.nodes.map((n) => ({ x: n.x - b.x, y: n.y - b.y, ...(n.hi ? { hi: [n.hi[0] - b.x, n.hi[1] - b.y] as [number, number] } : {}), ...(n.ho ? { ho: [n.ho[0] - b.x, n.ho[1] - b.y] as [number, number] } : {}) })) })))) })).filter((f) => f.d);
+    const films = doc.layers.filter((l) => l.visible).map((l) => ({ color: l.color, d: contoursToPath(here.filter((o) => o.layerId === l.id).flatMap((o) => objectContours(o).map((c) => ({ closed: c.closed, nodes: c.nodes.map((n) => ({ x: n.x - b.x, y: n.y - b.y, ...(n.hi ? { hi: [n.hi[0] - b.x, n.hi[1] - b.y] as [number, number] } : {}), ...(n.ho ? { ho: [n.ho[0] - b.x, n.ho[1] - b.y] as [number, number] } : {}) })) })))) })).filter((f) => f.d);
     return { films, ...b };
-  }, [doc.objects, doc.layers]);
+  }, [doc.objects, doc.layers, who]);
 }
+const useWearers = (doc: Doc) => useMemo(() => wearers(doc), [doc.objects]);
 const shirtOf = (doc: Doc): ShirtSetup => doc.job.shirt ?? { size: DEFAULT_SHIRT, place: 'chest', color: SHIRT_COLORS[0].hex };
 /** Only in projects that are pressed onto something */
 export function ShirtSection() {
-  const doc = app.use().doc!, art = useDesign(doc), s = shirtOf(doc);
+  const doc = app.use().doc!, team = useWearers(doc), art = useDesign(doc, team[0]), own = shirtOf(doc), s = team.length ? { ...own, size: team[0].size } : own;
   if (!doc.job.shirt && findMaterial(doc.job.materialId, app.get().config?.custom).group !== 'htv') return null;
   return (
     <section>
       <header><h3>{t('T-Shirt', 'T-shirt')}</h3></header>
-      <button type="button" className="shirt-btn" onClick={() => ui.set({ dialog: 'shirt' })}><ShirtView close size={s.size} place={s.place} color={s.color} top={s.top} art={art} /><span><b>{t('Vorschau auf dem Shirt', 'Preview on the shirt')}</b><small>{s.size}, {PLACES[s.place][lang()]}{art && `, ${Math.round(art.w)} mm`}</small></span></button>
+      <button type="button" className="shirt-btn" onClick={() => ui.set({ dialog: 'shirt' })}><ShirtView close size={s.size} place={s.place} color={s.color} top={s.top} art={art} /><span><b>{t('Vorschau auf dem Shirt', 'Preview on the shirt')}</b><small>{team.length ? t(`${team.length} Shirts`, `${team.length} shirts`) : s.size}, {PLACES[s.place][lang()]}{!team.length && art && `, ${Math.round(art.w)} mm`}</small></span></button>
     </section>
   );
 }
 export function ShirtDialog() {
-  const doc = app.use().doc!, art = useDesign(doc), s = shirtOf(doc), z = findShirt(s.size) ?? findShirt(DEFAULT_SHIRT)!, close = () => ui.set({ dialog: null }), usual = usualWidth(z, s.place);
-  const set = (p: Partial<ShirtSetup>) => void dispatch({ type: 'job', patch: { shirt: { ...s, ...p } } });
+  const doc = app.use().doc!, team = useWearers(doc), [whose, setWhose] = useState(''), who = team.find((w) => w.id === whose) ?? team[0], art = useDesign(doc, who), own = shirtOf(doc), s = who ? { ...own, size: who.size } : own, z = findShirt(s.size) ?? findShirt(DEFAULT_SHIRT)!, close = () => ui.set({ dialog: null }), usual = usualWidth(z, s.place);
+  const crowd = !!who && !!art && team.some((w) => { const b = w !== who && pressBox(w.objects); return b && b.x < art.x + art.w - 0.5 && art.x < b.x + b.w - 0.5 && b.y < art.y + art.h - 0.5 && art.y < b.y + b.h - 0.5; });
+  const set = (p: Partial<ShirtSetup>) => void dispatch({ type: 'job', patch: { shirt: { ...own, ...p } } });
+  const setSize = (size: string) => (who ? void dispatch(...who.objects.filter((o) => o.groupId === who.id).map((o) => ({ type: 'update' as const, ids: [o.id], patch: { name: withSize(o.name, size) } }))) : set({ size }));
   // Everything that ends up on the shirt grows together, and stays on the mat where it can.
   const resize = (w: number) => {
     if (!art) return;
-    const k = w / art.w, m = doc.job.media, on = new Set(doc.layers.filter((l) => l.visible).map((l) => l.id)), ids = doc.objects.filter((o) => on.has(o.layerId)).map((o) => o.id);
+    const k = w / art.w, m = doc.job.media, on = new Set(doc.layers.filter((l) => l.visible).map((l) => l.id)), ids = (who?.objects ?? doc.objects).filter((o) => on.has(o.layerId)).map((o) => o.id);
     const slide = (at: number, len: number, room: number) => (at + len > room ? Math.max(0, (room - len) / 2) - at : 0);
     void dispatch({ type: 'transform', ids, matrix: scaleAbout(k, k, art.x, art.y) }, { type: 'transform', ids, matrix: translate(slide(art.x, art.w * k, m.w), slide(art.y, art.h * k, m.h)) });
   };
@@ -219,9 +231,12 @@ export function ShirtDialog() {
       <div className="tee">
         <div className="tee-view"><ShirtView size={s.size} place={s.place} color={s.color} top={s.top} art={art} label={t('So sieht das Shirt aus', 'How the shirt will look')} /></div>
         <div className="tee-form">
+          {who && <Part title={t(`${team.length} Shirts auf diesem Bogen`, `${team.length} shirts on this sheet`)}>
+            <div className="chips wearers" role="group" aria-label={t('Shirt ansehen', 'Shirt to look at')}>{team.map((w) => <button type="button" key={w.id} className={w === who ? 'on' : ''} aria-pressed={w === who} onClick={() => setWhose(w.id)}>{w.label} <small>{w.size}</small></button>)}</div>
+          </Part>}
           <Part title={t('Shirt', 'Shirt')}>
             <Swatches free list={SHIRT_COLORS} value={s.color} label={t('Farbe des Shirts', 'Shirt colour')} onPick={(color) => set({ color })} />
-            <Sizes value={s.size} onPick={(size) => set({ size })} />
+            <Sizes value={s.size} onPick={setSize} />
           </Part>
           <Part title={t('Stelle', 'Place')}>
             <Places value={s.place} onPick={(place) => set({ place, top: undefined })} />
@@ -229,8 +244,9 @@ export function ShirtDialog() {
           </Part>
           {art ? <Part title={t('Motiv', 'Design')}>
             <Num label={t('Breite', 'Width')} value={art.w} digits={0} step={5} min={10} max={1000} onChange={resize} />
-            {Math.abs(art.w - usual) > 10 && <p className="note">{t(`Üblich sind hier etwa ${usual} mm.`, `About ${usual} mm is usual here.`)} <button type="button" className="link" onClick={() => resize(usual)}>{t('Übernehmen', 'Use that')}</button></p>}
+            {!who && Math.abs(art.w - usual) > 10 && <p className="note">{t(`Üblich sind hier etwa ${usual} mm.`, `About ${usual} mm is usual here.`)} <button type="button" className="link" onClick={() => resize(usual)}>{t('Übernehmen', 'Use that')}</button></p>}
             {(art.w > doc.job.media.w || art.h > doc.job.media.h) && <p className="note warn">{t('So passt das Motiv nicht mehr auf das Material.', 'The design no longer fits the material at this size.')}</p>}
+            {crowd && <p className="note warn">{t('In dieser Größe überdeckt es ein anderes Shirt auf dem Bogen. Schieb die beiden auseinander.', 'At this size it covers another shirt on the sheet. Move the two apart.')}</p>}
           </Part> : <p className="note">{t('Das Projekt ist noch leer. Sobald ein Motiv da ist, liegt es hier auf dem Shirt.', 'The project is still empty. Your design will show up here on the shirt.')}</p>}
           <p className="note">{t('Die Maße sind typische Werte. Miss bei einem eigenen Shirt lieber nach. Die Folienfarben änderst du an den Ebenen.', 'The measures are typical values, so better check your own shirt. Change film colours in the layers.')}</p>
         </div>

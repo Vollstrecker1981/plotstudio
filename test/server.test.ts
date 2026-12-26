@@ -337,7 +337,10 @@ describe('server and MCP', () => {
     expect((await call('create_tshirt', {})).isError).toBe(true);
     await ok('set_job', { knockout: 1 }); expect(engine.doc.job.knockout).toBe(1);
     const team = await ok('create_tshirt', { players: [{ name: 'Emma', number: '7', size: '128' }, { name: 'Jana', number: '23' }], border: '#111111' });
-    expect(team.players).toBe(2); expect(engine.doc.layers).toHaveLength(2);
+    expect(team.players).toBe(2);
+    const roll = await ok('create_tshirt', { players: [{ name: 'Emma', number: '7' }, { name: 'Jana', number: '23' }], roll: { w: 300, l: 1500 } });
+    expect(engine.doc.job).toMatchObject({ mat: 'none', media: { w: 300, h: roll.film } }); expect((await call('create_tshirt', { players: [{ name: 'Emma' }], roll: { w: 900, l: 1500 } })).isError).toBe(true);
+    await ok('create_tshirt', { players: [{ name: 'Emma', number: '7', size: '128' }, { name: 'Jana', number: '23' }], border: '#111111' }); expect(engine.doc.layers).toHaveLength(2);
     fresh();
     const found = await ok('motifs', { query: 'dog' }); expect(found.motifs.map((m: { id: string }) => m.id)).toContain('dog');
     expect((await ok('motifs', { id: 'dog', colourful: true, width: 60 })).created.length).toBeGreaterThan(1);

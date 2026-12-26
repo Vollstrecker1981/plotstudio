@@ -2,7 +2,7 @@ import type { Contour, DesignObject, Doc, JobSetup, TextParams } from './types';
 import { boxOfContours, contoursToPath, IDENTITY, mul, transformContours, translate } from './geometry';
 import { offsetContours } from './boolean';
 import { DEFAULT_TEXT, emptyDoc, newId } from './commands';
-import { DEFAULT_SHIRT, findShirt, type ShirtSize } from './shirt';
+import { DEFAULT_SHIRT, findShirt, type ShirtSize, withSize } from './shirt';
 import { nearestFilm } from './films';
 import { filmJob, filmLayer } from './tees';
 import { MARK } from './region';
@@ -66,29 +66,38 @@ export function playerPicture(q: TeamSpec, player: Player, layout: Layout) {
   const b = playerBlock(q, player, layout);
   return b && { w: b.w, h: b.h, size: b.z.id, films: ([[0, q.color], [1, q.border ?? '']] as const).map(([n, color]) => ({ color, d: b.parts.filter((p) => p.film === n).map((p) => contoursToPath(transformContours(p.contours, translate(p.x, p.y)))).join('') })).filter((f) => f.d) };
 }
-/** One project per sheet of film. A block is never torn apart. */
-export function teamDocs(q: TeamSpec, layout: Layout, job: JobSetup, mat: JobSetup['mat'], title: string, custom: Material[] = []): Doc[] {
-  const films = q.border ? 2 : 1, fresh = emptyDoc(title), setup = filmJob(job, fresh.job, films, mat, custom), edge = 5, cross = films > 1 ? MARK.size + MARK.gap : 0;
+/** Film from the roll, cut without a mat: its width and the longest piece to cut at once */
+export interface Roll { w: number; l: number }
+/** One project per sheet of film. A block is never torn apart. A piece of the roll is only as long as it has to be. */
+export function teamDocs(q: TeamSpec, layout: Layout, job: JobSetup, on: JobSetup['mat'] | Roll, title: string, custom: Material[] = []): Doc[] {
+  const roll = typeof on === 'object' ? on : null, mat = typeof on === 'object' ? 'none' : on;
+  const films = q.border ? 2 : 1, fresh = emptyDoc(title), setup = { ...filmJob(job, fresh.job, films, mat, custom), ...(roll ? { media: { w: roll.w, h: roll.l } } : {}) }, edge = 5, cross = films > 1 ? MARK.size + MARK.gap : 0;
   const room = { w: setup.media.w - 2 * edge - 2 * cross, h: setup.media.h - 2 * edge - 2 * cross };
   const blocks = q.players.map((p) => playerBlock(q, p, layout, room)).filter((b) => b !== null);
   if (!blocks.length) throw new Error('Trag zuerst Namen oder Nummern ein / enter names or numbers first');
   const sheets: { b: Block; x: number; y: number }[][] = [];
-  let x = 0, y = 0, row = 0;
+  // Rows; a later one that fits beside something is put there, which saves film.
+  let rows: { x: number; y: number; h: number }[] = [];
   for (const b of blocks) {
-    if (sheets.length && x + b.w > room.w + 0.01) { x = 0; y += row + GAP; row = 0; }
-    if (!sheets.length || y + b.h > room.h + 0.01) { sheets.push([]); x = y = row = 0; }
-    sheets[sheets.length - 1].push({ b, x, y });
-    x += b.w + GAP; row = Math.max(row, b.h);
+    let r = rows.find((r, i) => r.x + b.w <= room.w + 0.01 && (i < rows.length - 1 ? b.h <= r.h + 0.01 : r.y + b.h <= room.h + 0.01));
+    if (!r) {
+      const last = rows[rows.length - 1], y = last ? last.y + last.h + GAP : 0;
+      if (!last || y + b.h > room.h + 0.01) { sheets.push([]); rows = []; }
+      r = { x: 0, y: rows.length ? y : 0, h: 0 }; rows.push(r);
+    }
+    sheets[sheets.length - 1].push({ b, x: r.x, y: r.y });
+    r.x += b.w + GAP; r.h = Math.max(r.h, b.h);
   }
   const layers = [filmLayer('film0', q.color, nearestFilm(q.color).de), ...(q.border ? [filmLayer('film1', q.border, `Rand ${nearestFilm(q.border).de}`)] : [])];
+  // The crosses line up one design; several shirts are cut apart and pressed one by one.
   return sheets.map((l, i): Doc => {
     const one = l.length === 1 ? l[0].b.player : null, objects = l.flatMap(({ b, x: bx, y: by }) => {
       const groupId = newId('g');
       return b.parts.map((p): DesignObject => {
-        const at = translate(edge + cross + bx + p.x, edge + cross + by + p.y), name = `${p.name} (${b.z.id})`, head = { id: newId('o'), name, layerId: layers[p.film].id, groupId };
+        const at = translate(edge + cross + bx + p.x, edge + cross + by + p.y), name = withSize(p.name, b.z.id), head = { id: newId('o'), name, layerId: layers[p.film].id, groupId };
         return p.text ? { ...head, type: 'text', text: p.text, contours: p.contours, matrix: mul(at, IDENTITY) } : { ...head, type: 'path', contours: p.contours, matrix: at };
       });
     });
-    return { ...fresh, name: one ? `${title} ${[one.name, one.number].filter(Boolean).join(' ')}` : sheets.length > 1 ? `${title} ${i + 1}/${sheets.length}` : title, layers, objects, job: { ...setup, shirt: { size: l[0].b.z.id, place: 'back', color: q.shirt ?? '#1d2a44' } } };
+    return { ...fresh, name: one ? `${title} ${[one.name, one.number].filter(Boolean).join(' ')}` : sheets.length > 1 ? `${title} ${i + 1}/${sheets.length}` : title, layers, objects, job: { ...setup, colorMarks: setup.colorMarks && !!one, ...(roll ? { media: { w: roll.w, h: Math.ceil(Math.max(...l.map((s) => s.y + s.b.h)) + 2 * edge + 2 * cross) } } : {}), shirt: { size: l[0].b.z.id, place: 'back', color: q.shirt ?? '#1d2a44' } } };
   });
 }

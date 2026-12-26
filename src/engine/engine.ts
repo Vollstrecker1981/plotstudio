@@ -36,7 +36,7 @@ import { CONFIG_DIR, DATA_DIR, ROOT } from './paths';
 import { motifFilms, motifOutline, type MotifData } from '../core/motifs';
 import { FILMS, nearestFilm } from '../core/films';
 import { filmJob, roomFor, teeDoc, teePicture, type TeeSpec } from '../core/tees';
-import { MAX_PLAYERS, playerPicture, teamDocs, type TeamSpec } from '../core/team';
+import { MAX_PLAYERS, playerPicture, teamDocs, type Roll, type TeamSpec } from '../core/team';
 
 export interface Config {
   custom: Material[];
@@ -170,12 +170,14 @@ export class Engine extends EventEmitter {
     this.openSheets([{ ...d, job: { ...filmJob(this.doc.job, d.job, 1, mat, this.config.custom), shirt: q.shirt } }]);
   }
   teamPictures(q: TeamSpec) { return q.players.slice(0, 12).map((p) => playerPicture(q, p, this.fonts.layout)); }
-  createTeam(q: TeamSpec & { title: string; mat?: MatKind }) {
+  createTeam(q: TeamSpec & { title: string; mat?: MatKind; roll?: Roll }) {
     if (!(q.height >= 20 && q.height <= 400)) throw new CommandError('Die Höhe muss zwischen 2 und 40 cm liegen / the height has to be between 2 and 40 cm');
+    const most = sheetLimit('none', this.plotter), roll = q.roll && { w: q.roll.w, l: q.roll.l };
+    if (roll && !(roll.w >= 50 && roll.w <= most.w + 0.01 && roll.l >= 100 && roll.l <= most.h)) throw new CommandError(`Die Folie darf 5 bis ${Math.floor(most.w) / 10} cm breit und 10 bis ${most.h / 10} cm lang sein / the film may be 5 to ${Math.floor(most.w) / 10} cm wide and 10 to ${most.h / 10} cm long`);
     let docs: Doc[];
-    try { docs = teamDocs({ ...q, players: q.players.slice(0, MAX_PLAYERS) }, this.fonts.layout, this.doc.job, q.mat && q.mat !== 'none' && this.plotter.mats.includes(q.mat) ? q.mat : this.filmMat(), String(q.title).slice(0, 150), this.config.custom); } catch (e) { throw new CommandError((e as Error).message); }
+    try { docs = teamDocs({ ...q, players: q.players.slice(0, MAX_PLAYERS) }, this.fonts.layout, this.doc.job, roll ? roll : q.mat && q.mat !== 'none' && this.plotter.mats.includes(q.mat) ? q.mat : this.filmMat(), String(q.title).slice(0, 150), this.config.custom); } catch (e) { throw new CommandError((e as Error).message); }
     if (docs.length > MAX_TEAM_SHEETS) throw new CommandError(`Das wären ${docs.length} Bögen. Teile die Liste auf oder mach die Nummern kleiner. / that would be ${docs.length} sheets, split the list or use smaller numbers`);
-    return { sheets: this.openSheets(docs), players: q.players.length };
+    return { sheets: this.openSheets(docs), players: q.players.length, ...(roll ? { film: docs.reduce((s, d) => s + d.job.media.h, 0) } : {}) };
   }
   /** Opens one tab per sheet and shows the first one */
   private openSheets(docs: Doc[]) {

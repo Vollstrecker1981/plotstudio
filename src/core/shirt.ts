@@ -1,4 +1,4 @@
-import type { Box, Doc, ShirtPlace } from './types';
+import type { Box, DesignObject, Doc, ShirtPlace } from './types';
 import { boxOfContours, unionBox } from './geometry';
 import { objectContours } from './shapes';
 
@@ -49,8 +49,28 @@ export function shirtSpot(z: ShirtSize, place: ShirtPlace, d: { w: number; h: nu
   if (place === 'sleeve') return { x: 0.55 * z.w, y: 0.355 * z.w, angle: -40 };
   return { x: place === 'left' ? 0.2 * z.w : 0, y: collar(z, isBack(place)) + top + d.h / 2, angle: 0 };
 }
-/** Everything of the design that ends up on the shirt */
-export function pressBox(doc: Doc): Box | null {
+/** Everything of the design that ends up on a shirt */
+export function pressed(doc: Doc): DesignObject[] {
   const on = new Set(doc.layers.filter((l) => l.visible).map((l) => l.id));
-  return unionBox(doc.objects.filter((o) => on.has(o.layerId) && o.type !== 'image').map((o) => boxOfContours(objectContours(o))));
+  return doc.objects.filter((o) => on.has(o.layerId) && o.type !== 'image');
+}
+export const pressBox = (l: DesignObject[]): Box | null => unionBox(l.map((o) => boxOfContours(objectContours(o))));
+/** Names of the parts of a jersey end with the size they are made for, "Emma (XS)". That is how a sheet knows its shirts, also when it was made earlier or something was copied. */
+export const withSize = (name: string, size: string) => `${name.replace(/ \([^()]*\)$/, '')} (${size})`;
+const sizeIn = (name: string) => { const m = / \(([^()]+)\)$/.exec(name); return m && SHIRTS.some((x) => x.id === m[1]) ? m[1] : undefined; };
+export interface Wearer { id: string; label: string; size: string; objects: DesignObject[] }
+/** The shirts of a sheet with names and numbers. Empty when everything belongs on one shirt. */
+export function wearers(doc: Doc): Wearer[] {
+  const groups = new Map<string, Wearer>(), extra: DesignObject[] = [];
+  for (const o of doc.objects) { const size = o.groupId && sizeIn(o.name); if (size && !groups.has(o.groupId!)) groups.set(o.groupId!, { id: o.groupId!, label: '', size, objects: [] }); }
+  if (groups.size < 2) return [];
+  for (const o of doc.objects) { const w = o.groupId && groups.get(o.groupId); if (w) w.objects.push(o); else extra.push(o); }
+  const all = [...groups.values()], mid = (l: DesignObject[]) => { const b = pressBox(l); return b && { x: b.x + b.w / 2, y: b.y + b.h / 2, w: b.w, h: b.h }; }, spots = all.map((w) => mid(w.objects));
+  // Something added later belongs to the shirt it lies on or next to.
+  for (const o of extra) {
+    const c = mid([o]), far = spots.map((s) => (s && c ? Math.max(0, Math.abs(s.x - c.x) - s.w / 2) + Math.max(0, Math.abs(s.y - c.y) - s.h / 2) : Infinity));
+    all[far.indexOf(Math.min(...far))].objects.push(o);
+  }
+  for (const w of all) w.label = w.objects.flatMap((o) => (o.type === 'text' && o.groupId === w.id ? [o.text.text.replace(/\s+/g, ' ')] : [])).join(' ') || w.objects[0].name.replace(/ \([^()]*\)$/, '');
+  return all;
 }

@@ -15,7 +15,7 @@ import { TEES, TEE_FIELDS, teeDoc, teePicture, teeSpec } from '../src/core/tees'
 import { parsePlayers, teamDocs } from '../src/core/team';
 import { findMaterial } from '../src/core/materials';
 import { pressFilms, pressOf, pressSteps } from '../src/core/press';
-import { findShirt, SHIRTS } from '../src/core/shirt';
+import { findShirt, pressBox, SHIRTS, wearers } from '../src/core/shirt';
 import type { Contour, Doc, TextParams } from '../src/core/types';
 
 const fonts = new FontLibrary(), motifs: MotifData[] = JSON.parse(gunzipSync(readFileSync(new URL('../assets/motifs.json.gz', import.meta.url))).toString()), byId = new Map(motifs.map((m) => [m.id, m])), motif = (id: string) => byId.get(id);
@@ -140,6 +140,35 @@ describe('names and numbers', () => {
   it('makes a number fit a small mat instead of failing', () => {
     const [d] = teamDocs({ players: [{ name: 'Maximiliane', number: '88', size: '3XL' }], font: 'Alfa Slab One', color: '#ffffff', height: 400 }, fonts.layout, job, '8.5x12', 'T');
     expect(preflight(d).filter((i) => i.level === 'error')).toEqual([]);
+  });
+});
+
+describe('several shirts on one piece of film', () => {
+  const q = { players: parsePlayers('Laurenz,10,XS\nPeter,1,XS\nKaren,2,128'), font: 'Permanent Marker', color: '#ffffff', border: '#111111', height: 200 };
+  it('cuts from the roll without a mat, only as long as needed', () => {
+    const [d, ...more] = teamDocs(q, fonts.layout, job, { w: 300, l: 3000 }, 'T'), b = pressBox(d.objects)!;
+    expect(more).toEqual([]); expect(d.job).toMatchObject({ mat: 'none', media: { w: 300 }, separate: true, colorMarks: false });
+    expect(d.job.media.h).toBeLessThan(b.y + b.h + 25); expect(d.job.media.h).toBeGreaterThan(b.y + b.h);
+    for (const l of d.layers) expect(preflight(forRun(d, l.id)).filter((i) => i.level !== 'info').map((i) => i.id)).toEqual([]);
+  });
+  it('splits the roll at the longest piece and keeps every shirt whole and apart', () => {
+    const docs = teamDocs(q, fonts.layout, job, { w: 300, l: 500 }, 'T'); expect(docs.length).toBeGreaterThan(1);
+    for (const d of docs) { expect(d.job.media.h).toBeLessThanOrEqual(500); expect(preflight(forRun(d, d.layers[0].id)).filter((i) => i.level === 'error')).toEqual([]); }
+    expect(docs.flatMap((d) => d.objects)).toHaveLength(12);
+  });
+  it('puts small ones beside each other', () => {
+    const small = { ...q, players: parsePlayers('1\n2\n3\n4\n5\n6'), border: null, height: 60 }, [d] = teamDocs(small, fonts.layout, job, { w: 300, l: 1000 }, 'T'), b = d.objects.map((o) => objectBox(o)!);
+    expect(d.job.media.h).toBeLessThan(100);
+    b.forEach((p, i) => b.slice(i + 1).forEach((r) => expect(p.x + p.w <= r.x || r.x + r.w <= p.x || p.y + p.h <= r.y || r.y + r.h <= p.y).toBe(true)));
+  });
+  it('knows which part belongs to whom, also when something is added', () => {
+    const [d] = teamDocs(q, fonts.layout, job, { w: 300, l: 3000 }, 'T'), w = wearers(d);
+    expect(w.map((x) => [x.label, x.size, x.objects.length])).toEqual([['Laurenz 10', 'XS', 4], ['Peter 1', 'XS', 4], ['Karen 2', '122/128', 4]]);
+    const at = pressBox(w[1].objects)!, more = { ...d, objects: [...d.objects, { id: 'ball', name: 'Ball', layerId: d.layers[0].id, type: 'path' as const, matrix: translate(at.x, at.y + at.h - 100), contours: square(0, 10) }] };
+    expect(wearers(more).map((x) => x.objects.length)).toEqual([4, 5, 4]);
+  });
+  it('sees one shirt in every other design', () => {
+    for (const x of TEES) expect(wearers(teeDoc(teeSpec(x, 'de'), fonts.layout, motif, job, '12x12', 'x'))).toEqual([]);
   });
 });
 
