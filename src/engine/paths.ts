@@ -4,7 +4,8 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const home = homedir();
-const own = process.env.PLOTSTUDIO_HOME, config = process.env.XDG_CONFIG_HOME || join(home, '.config'), data = process.env.XDG_DATA_HOME || join(home, '.local/share');
+// On the Mac the folder above holds the browser data of the app window.
+const own = process.env.PLOTSTUDIO_HOME ?? (process.platform === 'darwin' ? join(home, 'Library/Application Support/PlotStudio/data') : undefined), config = process.env.XDG_CONFIG_HOME || join(home, '.config'), data = process.env.XDG_DATA_HOME || join(home, '.local/share');
 /** Until version 0.1.7 the program was called Klinge. Its files are copied once and left where they are. */
 export function adopt(base: string): string {
   const to = join(base, 'plotstudio'), from = join(base, 'klinge'), tmp = `${to}.${process.pid}.tmp`;

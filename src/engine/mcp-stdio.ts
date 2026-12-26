@@ -3,13 +3,13 @@
  * Bridge for AI clients that start a local command. It joins the running app, so person and
  * assistant work on the same document; if nothing is running it starts PlotStudio first.
  */
-import { spawn } from 'node:child_process';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import { Server } from '@modelcontextprotocol/sdk/server/index.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { CallToolRequestSchema, ListToolsRequestSchema } from '@modelcontextprotocol/sdk/types.js';
 import { Engine } from './engine';
+import { openUrl } from './open';
 import { runningUrl, startServer } from './server';
 import { VERSION } from '../version';
 
@@ -22,7 +22,7 @@ async function connect(): Promise<Client> {
   if (!url) {
     own = await startServer(new Engine());
     url = own.url;
-    if (!process.argv.includes('--no-open')) spawn('xdg-open', [url], { stdio: 'ignore', detached: true }).on('error', () => {}).unref();
+    if (!process.argv.includes('--no-open')) openUrl(url);
   }
   const c = new Client({ name: process.env.PLOTSTUDIO_CLIENT ?? 'KI-Assistent', version: VERSION });
   await c.connect(new StreamableHTTPClientTransport(new URL(`${url}/mcp`)));

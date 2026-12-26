@@ -14,6 +14,17 @@ linux:
   maintainer: PlotStudio contributors
   artifactName: PlotStudio-${version}-${arch}.${ext}
   fileAssociations: [{ ext: plotstudio, name: PlotStudio project, mimeType: application/x-plotstudio }]
+mac:
+  target: [dmg]
+  category: public.app-category.graphics-design
+  icon: packaging/icon.png
+  artifactName: PlotStudio-${version}-mac-${arch}.${ext}
+  # Signed for this computer only (Apple Silicon starts nothing unsigned), not by Apple. The first start needs a click in the system settings.
+  identity: '-'
+  hardenedRuntime: false
+  notarize: false
+  extendInfo: { CFBundleDisplayName: PlotStudio }
+dmg: { sign: false }
 deb:
   # The program was called Klinge until 0.1.7; installing this package takes its place.
   fpm: [--conflicts, klinge, --replaces, klinge]

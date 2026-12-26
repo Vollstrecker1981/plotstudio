@@ -8,7 +8,7 @@ import { isPen, REG, printScale, type Plan } from '../core/plan';
 import { matSize } from '../core/machines';
 import { markPaths, region, regionInDesign, shapeInDesign, within } from '../core/region';
 import { setScrap } from './Material';
-import { app, dispatch, t } from './api';
+import { app, dispatch, MAC, t } from './api';
 import { activeLayer, expandGroups, run, select, ui, cuttableIds, type UiState } from './ui';
 
 const RULER = 22;
@@ -322,7 +322,7 @@ export function Canvas({ plan }: { plan: Plan | null }) {
         let dx = p[0] - drag.from[0], dy = p[1] - drag.from[1];
         if (!drag.moved && Math.hypot(dx, dy) * view.k < 3) return;
         if (e.shiftKey) { if (Math.abs(dx) > Math.abs(dy)) dy = 0; else dx = 0; }
-        const s = snapBox(drag.box, dx, dy, e.altKey);
+        const s = snapBox(drag.box, dx, dy, e.altKey && !MAC);
         setDrag({ ...drag, m: translate(s.dx, s.dy), moved: true, guides: s.guides });
         break;
       }
@@ -367,7 +367,7 @@ export function Canvas({ plan }: { plan: Plan | null }) {
       const x0 = Math.min(d.from[0], d.to[0]), x1 = Math.max(d.from[0], d.to[0]), y0 = Math.min(d.from[1], d.to[1]), y1 = Math.max(d.from[1], d.to[1]);
       if ((x1 - x0) * view.k > 3) select([...d.add, ...doc.objects.filter((o) => { const l = layers.get(o.layerId), b = l?.visible && !l.locked && objectBox(o); return b && b.x < x1 && b.x + b.w > x0 && b.y < y1 && b.y + b.h > y0; }).map((o) => o.id)]);
     }
-    if (d.kind === 'move' && d.moved && e.ctrlKey) { await dispatch({ type: 'duplicate', ids: sel, dx: d.m[4], dy: d.m[5] }); }
+    if (d.kind === 'move' && d.moved && (MAC ? e.altKey : e.ctrlKey)) { await dispatch({ type: 'duplicate', ids: sel, dx: d.m[4], dy: d.m[5] }); }
     else if ((d.kind === 'move' && d.moved) || ((d.kind === 'scale' || d.kind === 'rotate') && d.m !== IDENTITY)) await dispatch({ type: 'transform', ids: sel, matrix: d.m });
     if (d.kind === 'node' && nodes) saveNodes(nodes);
     // A mere click or a sliver is not a piece of foil.

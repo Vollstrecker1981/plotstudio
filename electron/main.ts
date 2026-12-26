@@ -18,7 +18,8 @@ async function start() {
   const running = await runningUrl();
   const own = running ? null : await startServer(new Engine());
   const url = running ?? own!.url;
-  Menu.setApplicationMenu(null);
+  // On the Mac copy, paste and quit only work through the menu bar. Closing with ⌘W belongs to the project tabs.
+  Menu.setApplicationMenu(process.platform === 'darwin' ? Menu.buildFromTemplate([{ role: 'appMenu' }, { role: 'editMenu' }, { label: 'Fenster / Window', submenu: [{ role: 'minimize' }, { role: 'zoom' }, { role: 'togglefullscreen' }] }]) : null);
   session.defaultSession.setSpellCheckerEnabled(false);
   session.defaultSession.setSpellCheckerLanguages([]);
   win = new BrowserWindow({ width: 1440, height: 900, minWidth: 900, minHeight: 600, backgroundColor: '#dbe2e0', icon: join(__dirname, '../../packaging/icon.png'), webPreferences: { contextIsolation: true, sandbox: true, spellcheck: false } });

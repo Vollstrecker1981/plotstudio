@@ -53,8 +53,10 @@ export const app = createStore<AppState>({
 
 /** The cutter the program works for: the connected one, else the last or chosen one */
 export const plotter = () => findPlotter(app.get().config?.plotter);
+/** The engine runs on the same computer as the window */
+export const MAC = /^Mac/.test(globalThis.navigator?.platform ?? '');
 /** Shortcut in the words of the keyboard */
-export const ctrl = (keys: string, sep = ' ') => `${t('Strg', 'Ctrl')}${sep}${keys.replace('Umschalt', t('Umschalt', 'Shift'))}`;
+export const ctrl = (keys: string, sep = ' ') => MAC ? keys.replace(/Umschalt\+?/, '⇧').replace(/^(⇧?)/, '$1⌘') : `${t('Strg', 'Ctrl')}${sep}${keys.replace('Umschalt', t('Umschalt', 'Shift'))}`;
 
 export type ToastKind = 'info' | 'error';
 export const toasts = createStore<{ list: { id: number; kind: ToastKind; text: string }[] }>({ list: [] });

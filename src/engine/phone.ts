@@ -9,7 +9,7 @@ const MAX = 25e6, OPEN_FOR = 10 * 60_000;
 /** Addresses of this computer in the home network, the most likely one first. Virtual networks of containers lead nowhere. */
 export function lanAddresses(all = networkInterfaces()): string[] {
   const rank = (n: string) => (/^(en|eth)/.test(n) ? 0 : /^wl/.test(n) ? 1 : 2);
-  return Object.entries(all).filter(([n]) => !/^(lo|docker|br-|virbr|veth|vmnet|vboxnet|podman|tun|tap|wg|tailscale|zt)/.test(n)).sort(([a], [b]) => rank(a) - rank(b))
+  return Object.entries(all).filter(([n]) => !/^(lo|docker|br-|virbr|veth|vmnet|vboxnet|podman|tun|tap|wg|tailscale|zt|utun|bridge|awdl|llw)/.test(n)).sort(([a], [b]) => rank(a) - rank(b))
     .flatMap(([, l]) => (l ?? []).filter((x) => x.family === 'IPv4' && !x.internal && !x.address.startsWith('169.254.')).map((x) => x.address));
 }
 

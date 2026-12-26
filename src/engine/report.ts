@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { readdirSync, readFileSync } from 'node:fs';
 import { homedir, release } from 'node:os';
 import { VERSION } from '../version';
@@ -13,6 +14,7 @@ export interface Trouble { at: number; text: string }
 
 const read = (f: string) => { try { return readFileSync(f, 'utf8').trim(); } catch { return ''; } };
 export const linuxName = (osRelease = read('/etc/os-release')) => /^PRETTY_NAME="?([^"\n]*)"?$/m.exec(osRelease)?.[1] || process.platform;
+const macName = () => { try { return `macOS ${execFileSync('/usr/bin/sw_vers', ['-productVersion'], { encoding: 'utf8', timeout: 2000 }).trim()}`; } catch { return 'macOS'; } };
 /** Cutters on the USB bus, whether or not PlotStudio can talk to them. Only model numbers, no serial numbers. */
 function usbCutters(dir = '/sys/bus/usb/devices'): string[] {
   try { return readdirSync(dir).map((d) => ({ v: read(`${dir}/${d}/idVendor`), p: read(`${dir}/${d}/idProduct`), n: read(`${dir}/${d}/product`) })).filter((x) => VENDORS.includes(parseInt(x.v, 16))).map((x) => `${x.v}:${x.p}${x.n ? ` ${x.n}` : ''}`); } catch { return []; }
@@ -28,11 +30,11 @@ export function report(q: ReportInput, now = Date.now()): string {
   const settings = runLayers(doc).slice(0, 6).map((l) => { const s = layerSettings(doc, l, q.custom); return `${l.action}: force ${s.force}, speed ${s.speed}, passes ${s.passes}, depth ${s.depth ?? '–'}`; });
   const lines: [string, string][] = [
     ['PlotStudio', `${VERSION} (${app})`],
-    ['System', clean(`${linuxName()}, kernel ${release()}, ${process.arch}${process.env.XDG_CURRENT_DESKTOP ? `, ${process.env.XDG_CURRENT_DESKTOP}` : ''}${process.env.XDG_SESSION_TYPE ? ` (${process.env.XDG_SESSION_TYPE})` : ''}`)],
+    ['System', clean(`${process.platform === 'darwin' ? macName() : linuxName()}, kernel ${release()}, ${process.arch}${process.env.XDG_CURRENT_DESKTOP ? `, ${process.env.XDG_CURRENT_DESKTOP}` : ''}${process.env.XDG_SESSION_TYPE ? ` (${process.env.XDG_SESSION_TYPE})` : ''}`)],
     ['Cutter', m.kind ? `${m.model}${m.kind === 'simulator' ? ' – nothing was really cut' : ''}` : `not connected (set up for ${findPlotter(q.plotter).name})`],
     ['Firmware', clean(m.version) || 'unknown'],
     ['Connection', m.kind ? { usb: 'USB', lp: 'USB (printer driver)', bluetooth: 'Bluetooth', simulator: 'virtual' }[m.kind] : q.hasBluetooth ? 'Bluetooth chosen, not connected' : 'none'],
-    ['Seen on USB', usb.map((x) => clean(x)).join('; ') || 'no cutter'],
+    ['Seen on USB', usb.map((x) => clean(x)).join('; ') || (process.platform === 'linux' ? 'no cutter' : 'not checked')],
     ['State', `${m.status}${m.tool ? `, blade: ${m.tool}` : ''}${m.problem ? `, ${clean(m.problem)}` : ''}`],
     ['Last job', job.phase === 'idle' ? 'none' : `${q.running}, ${job.phase}, ${Math.round(job.progress * 100)} %`],
     // The name of a custom material is the person's own.

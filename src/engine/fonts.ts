@@ -1,4 +1,5 @@
 import { execFile } from 'node:child_process';
+import { homedir } from 'node:os';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
@@ -40,7 +41,7 @@ export class FontLibrary {
         if (!this.fonts.has(name)) this.fonts.set(name, { name, file });
       }
     } catch {
-      for (const d of ['/usr/share/fonts', '/usr/local/share/fonts', join(process.env.HOME ?? '', '.local/share/fonts'), join(process.env.HOME ?? '', '.fonts')]) {
+      for (const d of process.platform === 'darwin' ? ['/System/Library/Fonts', '/Library/Fonts', join(homedir(), 'Library/Fonts')] : ['/usr/share/fonts', '/usr/local/share/fonts', join(process.env.HOME ?? '', '.local/share/fonts'), join(process.env.HOME ?? '', '.fonts')]) {
         try {
           for (const e of readdirSync(d, { recursive: true, encoding: 'utf8' })) if (/\.(ttf|otf)$/i.test(e)) { const name = e.split('/').pop()!.replace(/\.\w+$/, ''); this.fonts.set(name, { name, file: join(d, e) }); }
         } catch { /* folder does not exist */ }

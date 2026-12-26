@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { House, Plus, X } from 'lucide-react';
-import { act, app, t } from './api';
+import { act, app, ctrl, t } from './api';
 import { closeTab, newProject, showTab, ui } from './ui';
 import { IconBtn, Rename } from './controls';
 
@@ -19,7 +19,7 @@ export function Tabs() {
             <button type="button" className="tab-x" aria-label={t(`${x.name} schließen`, `Close ${x.name}`)} title={t('Schließen. Das Projekt bleibt gespeichert.', 'Close. The project stays saved.')} onClick={() => void closeTab(x.id)}><X /></button>
           </span>))}
       </section>
-      <IconBtn label={t('Neuer Tab', 'New tab')} keys={t('Strg+T', 'Ctrl+T')} onClick={() => void newProject()}><Plus /></IconBtn>
+      <IconBtn label={t('Neuer Tab', 'New tab')} keys={ctrl('T', '+')} onClick={() => void newProject()}><Plus /></IconBtn>
     </nav>
   );
 }

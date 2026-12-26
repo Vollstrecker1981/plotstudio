@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { spawn } from 'node:child_process';
+import { openUrl } from './open';
 import { Engine } from './engine';
 import { runningUrl, startServer } from './server';
 import { VERSION } from '../version';
@@ -10,7 +10,7 @@ if (args.includes('--help')) {
   process.exit(0);
 }
 if (args.includes('--version')) { console.log(`PlotStudio ${VERSION}`); process.exit(0); }
-const open = (url: string) => { if (!args.includes('--no-open')) spawn('xdg-open', [url], { stdio: 'ignore', detached: true }).on('error', () => {}).unref(); };
+const open = (url: string) => { if (!args.includes('--no-open')) openUrl(url); };
 
 const existing = await runningUrl();
 if (existing) { console.log(`PlotStudio läuft bereits / already running: ${existing}`); open(existing); process.exit(0); }

@@ -6,7 +6,7 @@ import { allMaterials, builtIn, findMaterial, MATERIALS, type Material } from '.
 import { layerSettings, measuredOn, type Plan } from '../core/plan';
 import type { Issue } from '../core/preflight';
 import { newId } from '../core/commands';
-import { act, app, dispatch, pickLang, plotter, say, t, toast } from './api';
+import { act, app, dispatch, MAC, pickLang, plotter, say, t, toast } from './api';
 import { select, ui, showTab } from './ui';
 import { Position } from './Position';
 import { percent, size } from './Calibrate';
@@ -188,7 +188,7 @@ function CutBar({ plan, lead, colour, keep }: { plan: Plan; lead: Issue | null; 
     );
   }
   const printFirst = doc!.job.regmarks && !parts;
-  const why = m.status === 'offline' ? t('Schalte den Plotter ein und verbinde ihn per USB oder Bluetooth.', 'Turn on the cutter and connect it by USB or Bluetooth.') : m.status === 'no-permission' ? t('Linux verweigert den Zugriff auf den Plotter. Anleitung in den Einstellungen.', 'Linux denies access to the cutter. See settings for help.') : m.status === 'unloaded' ? t('Lege das Material ein und drücke am Plotter auf Laden.', 'Insert the material and press load on the cutter.') : m.status === 'moving' ? t('Der Plotter bewegt sich noch.', 'The cutter is still moving.') : null;
+  const why = m.status === 'offline' ? MAC ? t('Schalte den Plotter ein und verbinde ihn per USB.', 'Turn on the cutter and connect it by USB.') : t('Schalte den Plotter ein und verbinde ihn per USB oder Bluetooth.', 'Turn on the cutter and connect it by USB or Bluetooth.') : m.status === 'no-permission' ? MAC ? t('Ein anderes Programm benutzt den Plotter. Schließe Silhouette Studio und steck das USB-Kabel neu ein.', 'Another program is using the cutter. Quit Silhouette Studio and replug the USB cable.') : t('Linux verweigert den Zugriff auf den Plotter. Anleitung in den Einstellungen.', 'Linux denies access to the cutter. See settings for help.') : m.status === 'unloaded' ? t('Lege das Material ein und drücke am Plotter auf Laden.', 'Insert the material and press load on the cutter.') : m.status === 'moving' ? t('Der Plotter bewegt sich noch.', 'The cutter is still moving.') : null;
   return (
     <div className="cutbar">
       <div className="simrow">
