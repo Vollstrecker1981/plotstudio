@@ -23,6 +23,7 @@ try {
   assert.deepEqual(JSON.parse((await call('import_file', { path: join(home, 'a.pdf') }))[0].text).created[0].box, { x: 20, y: 30, w: 100, h: 50 });
   const fonts = JSON.parse((await call('list_fonts', { query: '' }))[0].text);
   console.log('fonts of the system:', fonts.installed.length, fonts.installed.slice(0, 5).join(', '));
+  assert.ok(fonts.installed.length > 5 && !fonts.installed.some((f) => f.startsWith('.')), 'fonts');
   await call('add_text', { text: 'Käthe', font: fonts.installed.find((f) => /arial|dejavu|noto/i.test(f)) ?? 'Pacifico' });
   const t = Date.now(), picture = (await call('render_preview', { labels: true })).find((x) => x.type === 'image');
   assert.ok(picture, 'no preview');

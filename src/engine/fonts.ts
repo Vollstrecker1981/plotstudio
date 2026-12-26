@@ -35,6 +35,8 @@ export class FontLibrary {
   }
   private async scan() {
     try {
+      // Few Macs have fontconfig. All of them take the way below, so that fonts have the same names everywhere.
+      if (process.platform === 'darwin') throw new Error('no fontconfig');
       const { stdout } = await promisify(execFile)('fc-list', ['--format', '%{file}\t%{family[0]}\t%{style[0]}\n'], { maxBuffer: 1 << 26 });
       for (const l of stdout.split('\n')) {
         const [file, family, style] = l.split('\t');
