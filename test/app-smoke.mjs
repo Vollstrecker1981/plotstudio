@@ -34,5 +34,8 @@ try {
   console.log(state);
   assert.match(state, /offline/); assert.doesNotMatch(state, /problem/);
   console.log((await call('report'))[0].text);
+  // The app ends itself if the window cannot load the page.
+  await new Promise((r) => setTimeout(r, 3000));
+  assert.equal(app.exitCode, null, 'the app has ended');
   console.log('app ok');
 } finally { app.kill(); setTimeout(() => process.exit(), 3000); }
