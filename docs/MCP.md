@@ -50,4 +50,4 @@ Aus dem Quellcode: `"command": "node", "args": ["/pfad/zu/plotstudio/dist/engine
 - Fortsetzen nach einer Pause geht nur im Fenster.
 - Der Server ist nur vom eigenen Rechner erreichbar und weist fremde Webseiten ab. Andere Benutzerkonten desselben Rechners könnten ihn erreichen, auf geteilten Rechnern also bedenken.
 - Einzige Ausnahme ist „Per Foto“: Solange dieses Fenster offen ist, nimmt PlotStudio im Heimnetz genau ein Bild an, unter einer geheimen Adresse, die nur im QR-Code steht. Sonst ist dort nichts erreichbar.
-- Die KI darf über Pfade nur `.svg`, `.dxf`, `.pdf`, `.png`, `.jpg` und `.plotstudio` lesen und nur `.plotstudio` und `.svg` schreiben.
+- Die KI darf über Pfade nur `.svg`, `.dxf`, `.pdf`, `.studio3`, `.studio`, `.png`, `.jpg` und `.plotstudio` lesen und nur `.plotstudio` und `.svg` schreiben.

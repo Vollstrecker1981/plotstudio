@@ -6,7 +6,7 @@
 
 ![Gestalten](docs/img/de/design.jpg)
 
-> **Stand: Version 0.8.** Bis 0.1.6 hieß das Programm „Klinge“. An einer echten Cameo 4 erprobt sind Schneiden per USB und Bluetooth, Testschnitt, mehrere Farben, Reststücke, gedruckte Aufkleber mit Passermarken und die Bedienung per KI. Anhalten, Sublimation, bedruckte Schachteln und der Wechsel zwischen Stift und Messer sind dort noch nicht bestätigt. Mach bei jedem neuen Material einen Testschnitt auf einem Reststück und bleib daneben stehen. Rückmeldungen sind sehr willkommen.
+> **Stand: Version 0.9.** Bis 0.1.6 hieß das Programm „Klinge“. An einer echten Cameo 4 erprobt sind Schneiden per USB und Bluetooth, Testschnitt, mehrere Farben, Reststücke, gedruckte Aufkleber mit Passermarken und die Bedienung per KI. Anhalten, Sublimation, bedruckte Schachteln und der Wechsel zwischen Stift und Messer sind dort noch nicht bestätigt. Mach bei jedem neuen Material einen Testschnitt auf einem Reststück und bleib daneben stehen. Rückmeldungen sind sehr willkommen.
 
 ## Was PlotStudio kann
 
@@ -17,7 +17,7 @@
 | **Etiketten und Schilder** | Texte eintippen, Motive wählen, fertig ist der Druckbogen mit Schnittlinien, in Farbe oder für Schwarz-Weiß-Drucker. 94 Motive nach Themen, vom schlichten Anhänger mit Loch bis zum Dinosaurier, mit Etiketten für Gläser, Flaschen, Kräutertöpfe und Beete, jedes in beliebiger Menge, dazu Schriftzüge aus Folie. Oder ein eigenes Projekt mit einer Liste füllen |
 | **Schachteln** | Sechzehn Arten zum Falten: Faltschachtel, Schachtel mit Deckel, Tragebox, Henkelbox ohne Kleber, Kissenschachtel, Explosionsbox, Vieleckschachtel, Schubladenbox, runde Dose, Häuschen, Pyramide, Körbchen, Gutscheinbox, Schleifenbox, Herzbox und Geschenktüte mit Wellenrand. Innenmaße eintippen, Fenster dazu, und die Teile liegen mit Schnitt- und Falzlinien auf dem Blatt, wenn nötig schräg. Mit Muster und Namen bedrucken geht auch |
 | **Schablonen** | Stege halten das Innere von a, e und o fest, mit einem Schalter beim Text |
-| **Importieren** | SVG, DXF, PDF, PNG und JPG. Eine PDF behält ihre echte Größe, bei mehreren Seiten wählst du eine. Bilder werden nachgezeichnet: als Form, als Außenkontur oder mit einer Ebene je Folienfarbe |
+| **Importieren** | SVG, DXF, PDF, PNG, JPG und Projekte aus Silhouette Studio (`.studio3`, außer kopiergeschützten). Eine PDF behält ihre echte Größe, bei mehreren Seiten wählst du eine. Bilder werden nachgezeichnet: als Form, als Außenkontur oder mit einer Ebene je Folienfarbe |
 | **Mehrere Farben** | Farbe für Farbe schneiden, mit gleichen Passkreuzen auf jeder Folie zum genauen Übereinanderkleben |
 | **Material sparen** | Reststücke: Stück auf der Matte aufziehen, PlotStudio setzt das Motiv hinein. Oder die Matte mit dem Handy fotografieren: QR-Code scannen, das Bild landet direkt in PlotStudio. Es findet die Stücke und nutzt auch krumme ganz aus. Dazu Raster, Material füllen, platzsparendes Anordnen nach echter Form |
 | **Schneiden** | 18 Materialien mit Startwerten, bewährte Werte merkt sich PlotStudio, eigene Materialien, Entgitterrahmen und Hilfsschnitte, Perforieren, mehrere Durchgänge, Passermarken für Print & Cut |
@@ -124,4 +124,4 @@ Für Bluetooth genügt in den Einstellungen **Plotter suchen**, vorher koppeln m
 
 PlotStudio ist kostenlos. Wenn es dir hilft, freue ich mich über einen [Kaffee](https://buymeacoffee.com/plotstudio). ☕
 
-Lizenz: [GPL-3.0-or-later](LICENSE). Die Lizenztexte aller mitgelieferten Bausteine liegen jedem Download bei, siehe Einstellungen, Lizenzen. Das Maschinenprotokoll ist dank der Notizen des Projekts [inkscape-silhouette](https://github.com/fablabnbg/inkscape-silhouette) bekannt. PlotStudio ist unabhängig und steht in keiner Verbindung zu Silhouette America.
+Lizenz: [GPL-3.0-or-later](LICENSE). Die Lizenztexte aller mitgelieferten Bausteine liegen jedem Download bei, siehe Einstellungen, Lizenzen. Das Dateiformat von Silhouette Studio haben [studio3svg](https://github.com/zaydmulani09/studio3svg) und [craft-libs](https://github.com/storytold/craft-libs) beschrieben. Das Maschinenprotokoll ist dank der Notizen des Projekts [inkscape-silhouette](https://github.com/fablabnbg/inkscape-silhouette) bekannt. PlotStudio ist unabhängig und steht in keiner Verbindung zu Silhouette America.

@@ -167,7 +167,7 @@ export function createMcpServer(engine: Engine): McpServer {
     return add([{ type: 'path', contours, matrix: [k, 0, 0, k, 0, 0], layerId: layer, name }], x, y);
   });
 
-  tool('import_file', 'Import SVG, PDF, DXF, PNG or JPG, either from a path on this computer or from inline SVG source. A PDF with several pages answers with a list of its pages; call again with page. Pixel images, also scanned PDF pages, are traced: silhouette (shape with holes), outline (outer edge only) or colors (one layer per colour).', {
+  tool('import_file', 'Import SVG, PDF, DXF, Silhouette Studio (.studio3, unprotected), PNG or JPG, either from a path on this computer or from inline SVG source. A PDF with several pages answers with a list of its pages; call again with page. Pixel images, also scanned PDF pages, are traced: silhouette (shape with holes), outline (outer edge only) or colors (one layer per colour).', {
     path: z.string().optional(), svg: z.string().optional(), page: z.number().int().min(1).optional().describe('Page of a PDF'), traceMode: z.enum(['silhouette', 'outline', 'colors']).optional(), colors: z.number().int().min(2).max(8).optional(), threshold: z.number().min(0).max(255).optional(), invert: z.boolean().optional(), width: z.number().positive().optional().describe('Target width in mm for pixel images'), asPrintImage: z.boolean().optional().describe('Place the picture for print and cut instead of tracing it'), border: z.number().min(0).max(50).optional().describe('Sticker: with asPrintImage, adds a cut line around the picture at this distance in mm and turns on registration marks'),
   }, async ({ path, svg, page, traceMode, colors, threshold, invert, width, asPrintImage, border }) => {
     let name = 'import.svg', data: Buffer;
@@ -175,7 +175,7 @@ export function createMcpServer(engine: Engine): McpServer {
     else {
       if (!path) throw new Error('Give either path or svg');
       name = userPath(path);
-      if (!/\.(svg|pdf|dxf|png|jpe?g)$/i.test(name)) throw new Error('Only .svg, .pdf, .dxf, .png and .jpg can be imported');
+      if (!/\.(svg|pdf|dxf|studio3?|png|jpe?g)$/i.test(name)) throw new Error('Only .svg, .pdf, .dxf, .studio3, .studio, .png and .jpg can be imported');
       if (statSync(name).size > 60e6) throw new Error('File is larger than 60 MB');
       data = readFileSync(name);
     }

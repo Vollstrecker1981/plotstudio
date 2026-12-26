@@ -6,7 +6,7 @@
 
 ![Designing](docs/img/en/design.jpg)
 
-> **Version 0.8.** Up to 0.1.6 the program was called “Klinge”. Tried on a real Cameo 4: cutting over USB and Bluetooth, test cuts, several colours, leftover pieces, printed stickers with registration marks and control by an AI assistant. Not confirmed there yet: pausing, sublimation, printed boxes, switching between pen and blade, and folding the boxes from real card. Make a test cut on scrap with every new material and stay with the machine. Feedback is very welcome.
+> **Version 0.9.** Up to 0.1.6 the program was called “Klinge”. Tried on a real Cameo 4: cutting over USB and Bluetooth, test cuts, several colours, leftover pieces, printed stickers with registration marks and control by an AI assistant. Not confirmed there yet: pausing, sublimation, printed boxes, switching between pen and blade, and folding the boxes from real card. Make a test cut on scrap with every new material and stay with the machine. Feedback is very welcome.
 
 ## What PlotStudio can do
 
@@ -17,7 +17,7 @@
 | **Labels and signs** | Type a list, pick your motifs and get a sheet to print and cut, in colour or for black and white printers. 94 motifs, from a plain tag with a hole to labels for jars, bottles, herb pots and garden beds, each in any number. Or fill a project of your own from a list |
 | **Boxes** | Sixteen kinds to fold: tuck box, box with lid, gable box, handbag box without glue, pillow box, exploding box, polygon box, drawer box, round box, little house, pyramid, basket, card wallet, bow box, heart box and gift bag. Type the size, add a window, and the parts lie on your sheet with cut and fold lines. Print a pattern and a name on them if you like |
 | **Stencils** | Bridges hold the inside of a, e and o in place, with one switch |
-| **Import** | SVG, DXF, PDF, PNG and JPG. A PDF keeps its true size, and with several pages you choose one. Pictures are traced as a shape, as an outer edge or with one layer per vinyl colour |
+| **Import** | SVG, DXF, PDF, PNG, JPG and Silhouette Studio projects (`.studio3`, except protected ones). A PDF keeps its true size, and with several pages you choose one. Pictures are traced as a shape, as an outer edge or with one layer per vinyl colour |
 | **Several colours** | Cut colour by colour, with matching alignment crosses on every vinyl for layering them exactly |
 | **Saving material** | Draw your leftover piece on the mat, or photograph the mat with your phone: scan a QR code and the picture lands in PlotStudio, which finds the pieces, crooked ones too. Plus grids, filling a sheet and nesting by true shape |
 | **Cutting** | 18 materials with starting values, good settings can be kept, your own materials, weeding box and helper cuts, perforation, multiple passes, registration marks for print and cut |
@@ -123,4 +123,4 @@ Then try: *“Make 12 round stickers, 4 cm across, with ‘Grandma's jam’ on a
 
 PlotStudio is free. If it helps you, you can [buy me a coffee](https://buymeacoffee.com/plotstudio). ☕
 
-License: [GPL-3.0-or-later](LICENSE). The license texts of all bundled parts come with every download, see Settings, Licences. The machine protocol is known thanks to the notes of the [inkscape-silhouette](https://github.com/fablabnbg/inkscape-silhouette) project. PlotStudio is independent and not affiliated with Silhouette America.
+License: [GPL-3.0-or-later](LICENSE). The license texts of all bundled parts come with every download, see Settings, Licences. The Silhouette Studio file format was described by [studio3svg](https://github.com/zaydmulani09/studio3svg) and [craft-libs](https://github.com/storytold/craft-libs). The machine protocol is known thanks to the notes of the [inkscape-silhouette](https://github.com/fablabnbg/inkscape-silhouette) project. PlotStudio is independent and not affiliated with Silhouette America.

@@ -20,6 +20,7 @@ import { preflight } from '../core/preflight';
 import type { Material } from '../core/materials';
 import { importSvg, type ImportResult } from '../core/svg-import';
 import { importDxf } from '../core/dxf-import';
+import { importStudio } from '../core/studio-import';
 import { readPdf, type PdfPage } from './pdf';
 import { trace, type TraceOptions, type Raster } from '../core/trace';
 import { FontLibrary } from './fonts';
@@ -372,6 +373,7 @@ export class Engine extends EventEmitter {
     if (read) res = read;
     else if (ext === 'svg') res = importSvg(data.toString('utf8'));
     else if (ext === 'dxf') res = importDxf(data.toString('utf8'));
+    else if (ext === 'studio3' || ext === 'studio') res = importStudio(data);
     else if (['png', 'jpg', 'jpeg'].includes(ext)) {
       const img = ext === 'png' ? PNG.sync.read(data) : jpeg.decode(data, { useTArray: true, maxMemoryUsageInMB: 1024 });
       const width = o.width ?? Math.min(100, media.w - 2 * pad);
@@ -387,7 +389,7 @@ export class Engine extends EventEmitter {
       const items = trace(img, { mode: 'silhouette', ...o.trace, width });
       res = { items: items.map((i) => ({ ...i, name: title })), width, height: (width * img.height) / img.width, warnings: [] };
       single = o.trace?.mode !== 'colors';
-    } else throw new CommandError(`Dateityp .${ext} wird nicht unterstützt (SVG, PDF, DXF, PNG, JPG) / unsupported file type`);
+    } else throw new CommandError(`Dateityp .${ext} wird nicht unterstützt (SVG, PDF, DXF, STUDIO3, PNG, JPG) / unsupported file type`);
     if (!res.items.length) throw new CommandError('Keine Konturen gefunden / no outlines found');
 
     const box = unionBox(res.items.map((i) => boxOfContours(i.contours)))!;
@@ -395,7 +397,7 @@ export class Engine extends EventEmitter {
     let k = Math.min(1, mw / box.w, mh / box.h);
     if (!Number.isFinite(k)) k = 1;
     if (k < 1) warnings.push('scaled');
-    const inPlace = k === 1 && box.x >= 0 && box.y >= 0 && box.x + box.w <= media.w && box.y + box.h <= media.h && (ext === 'svg' || ext === 'pdf');
+    const inPlace = k === 1 && box.x >= 0 && box.y >= 0 && box.x + box.w <= media.w && box.y + box.h <= media.h && ['svg', 'pdf', 'studio3', 'studio'].includes(ext);
     const m = inPlace ? translate(0, 0) : mul(translate(pad + (mw - box.w * k) / 2, pad + (mh - box.h * k) / 2), [k, 0, 0, k, -box.x * k, -box.y * k]);
     const colors = [...new Set(res.items.map((i) => i.color))];
     const split = !single && (o.layerMode ?? 'colors') === 'colors' && colors.length > 1 && colors.length <= 12;

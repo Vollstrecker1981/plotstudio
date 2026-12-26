@@ -42,7 +42,7 @@ export function pickFiles(accept: string) {
   i.click();
 }
 /** .klinge: projects from before the program was renamed */
-const PROJECT = '.plotstudio,.klinge', IMPORT = `.svg,.pdf,.dxf,.png,.jpg,.jpeg,${PROJECT}`;
+const PROJECT = '.plotstudio,.klinge', IMPORT = `.svg,.pdf,.dxf,.studio3,.studio,.png,.jpg,.jpeg,${PROJECT}`;
 
 const PICK: Issue = { id: 'parts', level: 'error', text: { de: 'Klicke auf der Matte die Teile an, die geschnitten werden sollen.', en: 'Click the parts on the mat that should be cut.' } };
 
@@ -94,7 +94,7 @@ export function App() {
           <Canvas plan={plan} />
           {u.mode === 'design' && !s.doc.objects.length && <div className="empty">
             <h1>{t('Was möchtest du schneiden?', 'What would you like to cut?')}</h1>
-            <p>{t('Zieh eine SVG-, PDF-, DXF- oder Bilddatei hierher oder fang direkt an.', 'Drop an SVG, PDF, DXF or image file here, or start right away.')}</p>
+            <p>{t('Zieh eine SVG-, PDF-, DXF-, STUDIO3- oder Bilddatei hierher oder fang direkt an.', 'Drop an SVG, PDF, DXF, STUDIO3 or image file here, or start right away.')}</p>
             <div><button type="button" className="primary" onClick={() => pickFiles(IMPORT)}><FolderOpen />{t('Datei öffnen', 'Open file')}</button><button type="button" onClick={async () => { const ids = await run({ type: 'add', objects: [{ type: 'text', text: { text: t('Hallo', 'Hello'), size: Math.min(60, Math.round(s.doc!.job.media.h / 4)) } as never }] }); if (ids.length) { await dispatch({ type: 'align', ids, edge: 'center', to: 'media' }); ui.set((x) => ({ focusText: x.focusText + 1 })); } }}><Type />{t('Text schreiben', 'Write text')}</button><button type="button" onClick={() => ui.set({ dialog: 'labels' })}><Tags />{t('Etiketten und Schilder', 'Labels and signs')}</button><button type="button" onClick={() => ui.set({ dialog: 'box' })}><Package />{t('Schachteln', 'Boxes')}</button></div>
           </div>}
           {u.mode === 'cut' && s.doc.job.mirror && <p className="badge">{t('Gespiegelte Ansicht, so schneidet der Plotter', 'Mirrored view, as the cutter cuts it')}</p>}
