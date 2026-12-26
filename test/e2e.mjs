@@ -352,8 +352,8 @@ try {
   await btn('Zwei Farben öffnen').click();
   await until(all);
   await btn('Katzen schließen').click();
-  await btn('Unbenannt schließen').click();
-  await btn('Zwei Farben schließen').click();
+  // Both in the same instant, before the window hears that the first one is gone.
+  await page.evaluate(() => { for (const n of ['Unbenannt', 'Zwei Farben']) document.querySelector(`[aria-label="${n} schließen"]`).click(); });
   await btn('Zwei Farben öffnen').waitFor(); // the last tab leads to the start page
   await page.reload();
   await btn('Zwei Farben öffnen').click();

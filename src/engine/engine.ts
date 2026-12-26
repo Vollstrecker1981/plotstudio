@@ -255,17 +255,19 @@ export class Engine extends EventEmitter {
     this.emit('doc'); this.emit('machine');
   }
   showTab(id: string) { const x = this.open.find((y) => y.id === id); if (x) this.activate(x); }
-  closeTab(id: string) {
+  /** True when that was the last one. The window cannot know: with quick clicks its list is older than this one. */
+  closeTab(id: string): boolean {
     const i = this.open.findIndex((y) => y.id === id);
-    if (i < 0) return;
+    if (i < 0) return false;
     this.release(id);
     this.forget(id);
     const x = this.open[i], rest = this.open.filter((y) => y !== x);
     this.flush();
     if (x.dirty && !this.blank(x)) throw new Error('Das Projekt ließ sich nicht speichern und bleibt deshalb offen. Ist der Datenträger voll? / the project could not be saved and stays open, is the disk full?');
     this.open = rest;
-    if (x !== this.cur) { this.flush(); this.emit('doc'); return; }
+    if (x !== this.cur) { this.flush(); this.emit('doc'); return false; }
     this.activate(rest[Math.min(i, rest.length - 1)] ?? tabOf(this.blankDoc()));
+    return !rest.length;
   }
   private cutting = (id: string) => this.jobTab === id && this.machine.busy;
   /** The result of a finished job goes away together with its project. */

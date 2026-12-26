@@ -92,7 +92,7 @@ export function resetFor(tab: string, before: string) {
   ui.set({ mode: modes.get(tab) ?? 'design', tool: 'select', sel: [], layer: null, sim: null, playing: false, placing: null, scrapping: false, colour: null, parts: null, photo: null, menu: null, focusText: 0 });
 }
 export async function showTab(id: string) { ui.set({ home: false }); if (id !== app.get().tab) await act('tab.show', { id }); }
-export async function closeTab(id: string) { const last = app.get().tabs.length < 2; await act('tab.close', { id }); if (last) ui.set({ home: true }); }
+export async function closeTab(id: string) { if (await act<boolean>('tab.close', { id })) ui.set({ home: true }); }
 export async function newProject(name = t('Unbenannt', 'Untitled')) { await act('new', { name }); ui.set({ home: false }); }
 
 export function saveProject(d?: Doc | null) {
