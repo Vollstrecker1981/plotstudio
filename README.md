@@ -103,7 +103,7 @@ PlotStudio then opens in your browser. `npm run app` starts the app window inste
 |---|---|
 | **Cameo 4** | tried on the real machine, over USB and Bluetooth |
 | **Cameo 5 Alpha** | confirmed by a user with version 0.8 over USB: cutting several materials and drawing with a pen |
-| **Cameo 3** | confirmed by a user with version 0.8.1 over Bluetooth: cutting vinyl with the AutoBlade |
+| **Cameo 3** | confirmed by a user with version 0.8.1 over Bluetooth: cutting vinyl with the AutoBlade, also on Silhouette's A4 mat (set to 12 × 12 inch) |
 | Cameo 4 Plus, Cameo 4 Pro, Cameo 5, 5 Plus, 5 Alpha Plus, Cameo Pro MK-II, Portrait 3, Portrait 4 | set up from published notes, not tried on a real machine yet |
 | Cameo 1 and 2, Portrait 1 and 2 | not supported yet |
 
@@ -111,7 +111,7 @@ PlotStudio recognises the model when you connect it and sets width, mats and com
 
 **Do you have a model that has not been tried yet?** Make the first cut on a piece of scrap, stay with the machine and [tell us how it went](https://github.com/Vollstrecker1981/plotstudio/issues). That is the most helpful thing you can do for this project.
 
-For Bluetooth, choose **Find the cutter** in the settings, there is no need to pair it first. If the machine refuses the direct connection, PlotStudio shows how to pair it. A small mat (8.5 × 12 inch, A4) can now be chosen on a Cameo too. Both are new and not confirmed on a real Cameo yet.
+For Bluetooth, choose **Find the cutter** in the settings, there is no need to pair it first. If the machine refuses the direct connection, PlotStudio shows how to pair it. A small mat (8.5 × 12 inch, A4) can now be chosen on a Cameo too. Both are new and not confirmed on a real Cameo yet. If the cut is misplaced with the small mat, choose 12 × 12 inch and A4 as the size: that worked on a Cameo 3.
 
 ## Connect an AI
 
