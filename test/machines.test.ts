@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { applyCommand as run, emptyDoc, type Command, type NewObject } from '../src/core/commands';
 import { setupCommands, toolCommands } from '../src/core/gpgl';
-import { canUse, findPlotter, MATS, oldModel, plotterByName, plotterByUsb, PLOTTERS } from '../src/core/machines';
+import { canUse, findPlotter, fullMats, MATS, mediaFor, oldModel, plotterByName, plotterByUsb, PLOTTERS } from '../src/core/machines';
 import { MATERIALS, PEN_SETTINGS } from '../src/core/materials';
 import { buildPlan } from '../src/core/plan';
 import { preflight } from '../src/core/preflight';
@@ -36,6 +36,22 @@ describe('cutters', () => {
     expect(setupCommands('24x24', p('cameo4pro'))[0]).toBe('TG9');
     expect(setupCommands('none', p('cameo4')).at(-1)).toBe('Z60000,6096');
     expect(setupCommands('none', p('cameo4pro')).at(-1)).toBe('Z60000,12000');
+  });
+  it('takes the small mat in a Cameo under the number it has always known', () => {
+    expect(setupCommands('8.5x12', p('cameo3'))).toEqual(['TG3', 'FN0', 'TB50,0', '\\0,0', 'Z6096,4318']);
+    expect(setupCommands('8.5x12', p('portrait4'))[0]).toBe('TG11');
+    const a4 = { mat: '8.5x12' as const, media: { w: 210, h: 297 } };
+    expect(errors(doc(10, 180, a4), 'cameo3')).toEqual([]);
+    expect(preflight(doc(10, 180, a4), [], null, undefined, null, p('cameo3')).map((i) => i.id)).toContain('small-mat');
+    expect(fullMats(p('cameo4'))).toEqual(['12x12', '12x24']);
+    expect(fullMats(p('portrait4'))).toContain('8.5x12');
+  });
+  it('fits the sheet to a new mat', () => {
+    const full = { mat: '12x12' as const, media: { w: 304.8, h: 304.8 } }, m = p('cameo4');
+    expect(mediaFor('8.5x12', full, m).w).toBeCloseTo(215.9);
+    expect(mediaFor('12x24', full, m).h).toBeCloseTo(609.6);
+    expect(mediaFor('8.5x12', { ...full, media: { w: 210, h: 297 } }, m)).toEqual({ w: 210, h: 297 });
+    expect(mediaFor('none', full, m)).toEqual(full.media);
   });
   it('speaks the dialect of the machine', () => {
     expect(toolCommands(vinyl, 'blade', true, p('cameo3'))).toEqual(['J1', '!5,1', 'FX10,1', 'FE0,1', 'FF1,0,1', 'FF1,1,1', 'FC0,1,1', 'FC18,1,1', 'TF1,1']);

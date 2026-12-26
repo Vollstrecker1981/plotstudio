@@ -1,4 +1,4 @@
-import { classicAddress, type BluetoothDevice } from '../core/bluetooth';
+import { leAddress, NEEDS_PAIRING, type BluetoothDevice } from '../core/bluetooth';
 import { offsetContours } from '../core/boolean';
 import { VERSION } from '../version';
 import { releasePage, useUpdate } from './updates';
@@ -61,25 +61,25 @@ export function ImportDialog({ file, width: real }: { file: File; width?: number
   );
 }
 
-type PairedCutter = BluetoothDevice & { le: boolean };
-/** Desktop settings cannot choose the kind of Bluetooth, so this one needs the terminal. */
-function PairClassic({ cutter }: { cutter: PairedCutter }) {
-  const to = classicAddress(cutter.address) ?? '00:1B:41:…';
+/** Only needed when the cutter refuses the direct connection. Desktop settings cannot choose the kind of Bluetooth, so this takes the terminal. */
+function PairClassic({ address }: { address: string }) {
   return <>
-    <p className="note warn">{t('Linux hat den Plotter über Bluetooth LE gekoppelt. Zum Schneiden braucht PlotStudio klassisches Bluetooth.', 'Linux paired the cutter over Bluetooth LE. PlotStudio needs classic Bluetooth to cut.')}</p>
-    <p className="note">{t('Entferne die Kopplung im Terminal, schalte den Plotter aus und wieder ein und öffne das Bluetooth-Programm:', 'Remove the pairing in a terminal, turn the cutter off and on again and open the Bluetooth tool:')}</p>
-    <pre className="code" style={{ whiteSpace: 'pre-wrap', margin: 0 }}>{`bluetoothctl remove ${cutter.address}\nbluetoothctl`}</pre>
+    <p className="note warn">{t('Der Plotter lehnt die Verbindung ab und muss zuerst gekoppelt werden, und zwar über klassisches Bluetooth.', 'The cutter refuses the connection. It has to be paired first, over classic Bluetooth.')}</p>
+    <p className="note">{t('Entferne im Terminal eine alte Kopplung, schalte den Plotter aus und wieder ein und öffne das Bluetooth-Programm:', 'Remove an old pairing in a terminal, turn the cutter off and on again and open the Bluetooth tool:')}</p>
+    <pre className="code" style={{ whiteSpace: 'pre-wrap', margin: 0 }}>{`bluetoothctl remove ${leAddress(address)}\nbluetoothctl`}</pre>
     <p className="note">{t('Gib darin die Suche ein, warte auf den Plotter und kopple ihn dann:', 'In there start the search, wait for the cutter, then pair it:')}</p>
-    <pre className="code" style={{ whiteSpace: 'pre-wrap', margin: 0 }}>{`scan bredr\npair ${to}`}</pre>
+    <pre className="code" style={{ whiteSpace: 'pre-wrap', margin: 0 }}>{`scan bredr\npair ${address}`}</pre>
   </>;
 }
 export type SettingsTab = 'machine' | 'calibrate' | 'ai' | 'look';
 export function SettingsDialog({ start }: { start: SettingsTab }) {
   const [tab, setTab] = useState(start);
-  const [cutters, setCutters] = useState<PairedCutter[] | null>(null);
+  const [cutters, setCutters] = useState<BluetoothDevice[] | 'searching' | null>(null);
+  const search = () => { setCutters('searching'); void act<BluetoothDevice[]>('bluetooth.list').then((l) => setCutters(l ?? null)); };
   const [licenses, setLicenses] = useState(false), [reporting, setReporting] = useState(false);
   const { config, machine } = app.use(), update = useUpdate();
   if (!config) return null;
+  const refused = !machine.kind && !!machine.problem?.startsWith(NEEDS_PAIRING);
   const set = (p: Partial<Config>) => void act('config', { simulator: config.simulator, aiCut: config.aiCut, lang: config.lang, theme: config.theme, ...p });
   const copy = (x: string) => void navigator.clipboard.writeText(x).then(() => toast(t('Kopiert', 'Copied')));
   const udev = `echo 'SUBSYSTEM=="usb", ATTR{idVendor}=="0b4d|3844", TAG+="uaccess", MODE="0660", GROUP="lp"' | sudo tee /etc/udev/rules.d/70-plotstudio.rules && sudo udevadm control --reload && sudo udevadm trigger`;
@@ -90,16 +90,16 @@ export function SettingsDialog({ start }: { start: SettingsTab }) {
     <Dialog title={t('Einstellungen', 'Settings')} onClose={close} actions={<button type="button" className="primary" onClick={close}>{t('Fertig', 'Done')}</button>}>
       <div className="tabs" role="tablist">{([['machine', t('Plotter', 'Cutter')], ['calibrate', t('Kalibrieren', 'Calibrate')], ['ai', t('KI', 'AI')], ['look', t('Darstellung', 'Appearance')]] as const).map(([k, n]) => <button type="button" role="tab" key={k} aria-selected={tab === k} onClick={() => setTab(k)}>{n}</button>)}</div>
       {tab === 'machine' && <>
-      <p className="note">{machine.kind ? `${machine.model}${machine.version ? ` · ${machine.version}` : ''}${machine.tool ? ` · ${t('Eingesetzt', 'Inserted')}: ${{ empty: t('nichts', 'nothing'), autoblade: 'AutoBlade', ratchet: t('Ratschenmesser', 'ratchet blade'), pen: t('Stift', 'pen'), deepcut: t('Tiefschnittmesser', 'deep cut blade'), kraft: t('Kraftmesser', 'kraft blade'), rotary: t('Rollmesser', 'rotary blade') }[machine.tool] ?? machine.tool}` : ''}` : MAC ? t('Kein Plotter gefunden. Ist er eingeschaltet und per USB verbunden?', 'No cutter found. Is it on and connected by USB?') : t('Kein Plotter gefunden. Ist er eingeschaltet und per USB oder Bluetooth verbunden?', 'No cutter found. Is it on and connected by USB or Bluetooth?')}{machine.problem ? ` (${pickLang(machine.problem)})` : ''}</p>
+      <p className="note">{machine.kind ? `${machine.model}${machine.version ? ` · ${machine.version}` : ''}${machine.tool ? ` · ${t('Eingesetzt', 'Inserted')}: ${{ empty: t('nichts', 'nothing'), autoblade: 'AutoBlade', ratchet: t('Ratschenmesser', 'ratchet blade'), pen: t('Stift', 'pen'), deepcut: t('Tiefschnittmesser', 'deep cut blade'), kraft: t('Kraftmesser', 'kraft blade'), rotary: t('Rollmesser', 'rotary blade') }[machine.tool] ?? machine.tool}` : ''}` : MAC ? t('Kein Plotter gefunden. Ist er eingeschaltet und per USB verbunden?', 'No cutter found. Is it on and connected by USB?') : t('Kein Plotter gefunden. Ist er eingeschaltet und per USB oder Bluetooth verbunden?', 'No cutter found. Is it on and connected by USB or Bluetooth?')}{machine.problem && !refused ? ` (${pickLang(machine.problem)})` : ''}</p>
       {!MAC && machine.status !== 'ready' && <details open={machine.status === 'no-permission'}><summary>{t('Zugriff unter Linux einrichten', 'Set up access on Linux')}</summary><p className="note">{t('Führe das einmal im Terminal aus und stecke danach das USB-Kabel neu ein:', 'Run this once in a terminal, then replug the USB cable:')}</p><button type="button" className="code" onClick={() => copy(udev)}>{udev}</button></details>}
       {(!machine.kind || machine.kind === 'simulator') && <label className="field"><span>{t('Dein Plotter', 'Your cutter')}</span><select value={plotter().id} onChange={(e) => void act('config', { plotter: e.target.value })}>{PLOTTERS.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}</select></label>}
       {!plotter().tested && <p className="note warn">{t(`Auf der ${plotter().name} ist PlotStudio noch nicht erprobt. Mach den ersten Schnitt mit einem Rest und bleib dabei. `, `PlotStudio has not been tried on a ${plotter().name} yet. Make the first cut on a leftover piece and stay with it. `)}<button type="button" className="link" onClick={() => setReporting(true)}>{t('Sag uns, ob es klappt', 'Tell us whether it works')}</button></p>}
       <Toggle label={t('Virtueller Plotter', 'Virtual cutter')} hint={t('Zum Ausprobieren ohne Maschine', 'Try everything without a machine')} checked={config.simulator} onChange={(simulator) => set({ simulator })} />
       <h3>Bluetooth</h3>
-      {MAC ? <p className="note">{t('Auf dem Mac verbindet sich PlotStudio bisher nur per USB.', 'On the Mac PlotStudio connects by USB only so far.')}</p> : config.bluetooth ? <><p className="note">{t(`Ohne USB-Kabel verbindet sich PlotStudio mit „${config.bluetooth.name}“.`, `Without a USB cable PlotStudio connects to “${config.bluetooth.name}”.`)}{machine.problem && !machine.kind ? ` ${pickLang(machine.problem)}` : ''}</p><button type="button" onClick={() => void act('config', { bluetooth: null })}>{t('Bluetooth nicht mehr verwenden', 'Stop using Bluetooth')}</button></>
-        : <><p className="note">{t('Schalte Bluetooth am Plotter ein und koppele ihn zuerst in den Einstellungen von Linux.', 'Turn on Bluetooth on the cutter and pair it in the Linux settings first.')}</p>
-          <button type="button" onClick={() => void act<PairedCutter[]>('bluetooth.list').then((l) => l && setCutters(l))}>{t('Gekoppelten Plotter suchen', 'Find a paired cutter')}</button>
-          {cutters && (cutters.some((c) => !c.le) ? <div className="chips">{cutters.filter((c) => !c.le).map(({ le: _, ...c }) => <button type="button" key={c.address} onClick={() => { setCutters(null); void act('config', { bluetooth: c }); }}>{c.name}</button>)}</div> : cutters.length ? <PairClassic cutter={cutters[0]} /> : <p className="note warn">{t('Kein gekoppelter Plotter gefunden.', 'No paired cutter found.')}</p>)}</>}
+      {MAC ? <p className="note">{t('Auf dem Mac verbindet sich PlotStudio bisher nur per USB.', 'On the Mac PlotStudio connects by USB only so far.')}</p> : config.bluetooth ? <><p className="note">{t(`Ohne USB-Kabel verbindet sich PlotStudio mit „${config.bluetooth.name}“.`, `Without a USB cable PlotStudio connects to “${config.bluetooth.name}”.`)}{machine.problem && !machine.kind && !refused ? ` ${pickLang(machine.problem)}` : ''}</p>{refused && <PairClassic address={config.bluetooth.address} />}<button type="button" onClick={() => void act('config', { bluetooth: null })}>{t('Bluetooth nicht mehr verwenden', 'Stop using Bluetooth')}</button></>
+        : <><p className="note">{t('Schalte Bluetooth am Plotter und am Computer ein.', 'Turn on Bluetooth on the cutter and on the computer.')}</p>
+          <button type="button" disabled={cutters === 'searching'} onClick={search}>{cutters === 'searching' ? t('Suche läuft, etwa 10 Sekunden …', 'Searching, about 10 seconds …') : t('Plotter suchen', 'Find the cutter')}</button>
+          {Array.isArray(cutters) && (cutters.length ? <div className="chips">{cutters.map((c) => <button type="button" key={c.address} onClick={() => { setCutters(null); void act('config', { bluetooth: c }); }}>{c.name}</button>)}</div> : <p className="note warn">{t('Kein Plotter gefunden. Leuchtet oder blinkt die Bluetooth-Taste am Gerät? Ein anderes Programm oder Handy darf nicht verbunden sein.', 'No cutter found. Is the Bluetooth button on the machine lit or blinking? No other program or phone may be connected.')}</p>)}</>}
       <button type="button" className="link" onClick={() => setReporting(true)}>{t('Bericht über Plotter und System erstellen', 'Create a report on cutter and system')}</button>
       </>}
       {tab === 'calibrate' && <Calibrate close={close} />}

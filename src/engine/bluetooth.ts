@@ -1,5 +1,5 @@
 import { execFile, spawn } from 'node:child_process';
-import type { BluetoothDevice } from '../core/bluetooth';
+import { classicAddress, NEEDS_PAIRING, type BluetoothDevice } from '../core/bluetooth';
 import { plotterByName } from '../core/machines';
 import type { Transport } from './transport';
 
@@ -42,12 +42,23 @@ export function parseDevices(text: string): BluetoothDevice[] {
  */
 export const isLowEnergy = (info: string) => /^Device \S+ \(random\)/m.test(info);
 const ctl = (...args: string[]) => new Promise<string>((res, rej) => {
-  execFile('bluetoothctl', args, { timeout: 6000 }, (e, out) => ((e as NodeJS.ErrnoException | null)?.code === 'ENOENT' ? rej(new Error('Auf diesem Rechner fehlt bluetoothctl (Paket bluez) / bluetoothctl is missing')) : res(out ?? '')));
+  execFile('bluetoothctl', args, { timeout: 15000 }, (e, out) => ((e as NodeJS.ErrnoException | null)?.code === 'ENOENT' ? rej(new Error('Auf diesem Rechner fehlt bluetoothctl (Paket bluez) / bluetoothctl is missing')) : res(out ?? '')));
 });
-/** Paired cutters; `le` marks those that are paired the wrong way */
-export async function listBluetooth(run = ctl): Promise<(BluetoothDevice & { le: boolean })[]> {
-  const all = await Promise.all(parseDevices(await run('devices')).map(async (d) => ({ d, info: await run('info', d.address) })));
-  return all.filter((x) => /^\s*Paired: yes/m.test(x.info)).map((x) => ({ ...x.d, le: isLowEnergy(x.info) }));
+/**
+ * Cutters to choose from. One that is paired already is taken right away, otherwise PlotStudio searches for about
+ * ten seconds. Pairing first is not needed: the machine asks for no confirmation and Linux secures the connection
+ * while it opens (found by the BladePilot project on a Portrait 4). Where only the LE side shows up, the classic
+ * address follows from it.
+ */
+export async function listBluetooth(run = ctl): Promise<BluetoothDevice[]> {
+  const look = async () => Promise.all(parseDevices(await run('devices')).map(async (d) => { const info = await run('info', d.address); return { d, le: isLowEnergy(info), paired: /^\s*Paired: yes/m.test(info) }; }));
+  const paired = (await look()).filter((x) => x.paired && !x.le);
+  if (paired.length) return paired.map((x) => x.d);
+  const said = await run('--timeout', '10', 'scan', 'bredr');
+  if (/NotReady|No default controller/i.test(said)) throw new Error('Bluetooth ist an diesem Computer ausgeschaltet / Bluetooth is turned off on this computer');
+  const out = new Map<string, BluetoothDevice>();
+  for (const { d, le } of await look()) { const address = le ? classicAddress(d.address) : d.address; if (address) out.set(address, { ...d, address }); }
+  return [...out.values()];
 }
 
 export async function openBluetooth({ address, name }: BluetoothDevice, helper = HELPER): Promise<Transport> {
@@ -71,8 +82,11 @@ export async function openBluetooth({ address, name }: BluetoothDevice, helper =
   p.stdout.on('data', (d: Buffer) => { inbox += d.toString('latin1'); wake(); });
   p.stdin.on('error', () => {});
   p.on('error', (e) => { over = new Error((e as NodeJS.ErrnoException).code === 'ENOENT' ? 'Bluetooth braucht Python 3 / Bluetooth needs Python 3' : e.message); wake(); });
-  p.on('close', () => { over ??= !connected && /Errno 13\b/.test(log) ? new Error('Der Plotter ist nicht für klassisches Bluetooth gekoppelt. Wähle ihn in den Einstellungen neu aus. / The cutter is not paired for classic Bluetooth. Pick it again in the settings.') : new Error(`Bluetooth-Verbindung getrennt${log ? ` (${log})` : ''} / Bluetooth connection lost`); wake(); });
+  p.on('close', () => { over ??= !connected && /Errno 13\b/.test(log) ? new Error(`${NEEDS_PAIRING} / The cutter has to be paired for classic Bluetooth first. The settings show how.`) : new Error(`Bluetooth-Verbindung getrennt${log ? ` (${log})` : ''} / Bluetooth connection lost`); wake(); });
   try { if (!(await until(() => connected, 12000))) throw new Error('Der Plotter antwortet nicht über Bluetooth / no answer over Bluetooth'); } catch (e) { p.kill(); throw e; }
+  // An answer to the question of an earlier connection may still arrive and would shift all later ones.
+  await new Promise((r) => setTimeout(r, 300));
+  inbox = '';
   return {
     // The name of the device ends with a number of its own, which belongs in no report.
     kind: 'bluetooth', model: `Silhouette ${plotterByName(name)?.name ?? name.replace(/^silhouette\s*/i, '').replace(/-[0-9A-F]+$/i, '')}`, plotter: plotterByName(name),

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { CircleAlert, Info, Pause, PenLine, Play, Printer, Scissors, Square, Trash2, TriangleAlert, X } from 'lucide-react';
 import type { CutSettings, Layer, MatKind } from '../core/types';
-import { canUse, MATS } from '../core/machines';
+import { canUse, MATS, mediaFor } from '../core/machines';
 import { allMaterials, builtIn, findMaterial, MATERIALS, type Material } from '../core/materials';
 import { layerSettings, measuredOn, type Plan } from '../core/plan';
 import type { Issue } from '../core/preflight';
@@ -59,7 +59,7 @@ export function CutPanel({ plan, issues, colour }: { plan: Plan; issues: Issue[]
   };
   const remember = () => void act('material.remember').then(() => toast(t(`Gemerkt für „${say(mat.name)}“`, `Kept for “${say(mat.name)}”`)));
   const askName = () => setNaming(`${say(mat.name)} 2`);
-  const matPick = <label className="field stack"><span>{t('Matte', 'Mat')}</span><select value={job.mat} onChange={(e) => setJob({ mat: e.target.value as MatKind })}>
+  const matPick = <label className="field stack"><span>{t('Matte', 'Mat')}</span><select value={job.mat} onChange={(e) => { const mat = e.target.value as MatKind; setJob({ mat, media: mediaFor(mat, job, machine) }); }}>
     {!canUse(job.mat, machine) && <option value={job.mat}>{t(`${MATS[job.mat as '12x12'].name}, passt nicht`, `${MATS[job.mat as '12x12'].name}, does not fit`)}</option>}
     {machine.mats.map((m) => <option key={m} value={m}>{MATS[m].name}</option>)}<option value="none">{t('Ohne Matte', 'No mat')}</option></select></label>;
   return (

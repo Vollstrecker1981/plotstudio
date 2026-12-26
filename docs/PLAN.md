@@ -65,10 +65,10 @@ Ein kleiner Dienst auf dem eigenen Rechner besitzt das Dokument und die Maschine
 - [x] Schachteln mit Muster und Namen bedrucken, Bericht für Tester, bewährte Werte merken, große Motive auf mehrere Bögen teilen (0.8)
 - [x] Zeichnen mit Stift: Schriften aus einer Linie, Flächen ausmalen (0.8)
 - [x] Mac-Version für Apple-Chip und Intel, ohne Signatur von Apple, nur USB (0.8.1)
-- [ ] Hinweis auf neue Versionen auch oben rechts neben den Einstellungen, nicht nur auf der Startseite (nächste Version)
+- [x] Hinweis auf neue Versionen oben rechts neben den Einstellungen, in jeder Ansicht (0.9)
 - [ ] Dateien aus Silhouette Studio öffnen (`.studio3`), außer kopiergeschützten (nächste Version)
-- [ ] Bluetooth ohne vorheriges Koppeln, an der Cameo zu testen; laut [BladePilot](https://github.com/TechnikWeber/BladePilot) geht es an der Portrait 4 (nächste Version)
-- [ ] Kleine Matten (A4) auch an der Cameo wählbar machen, Wunsch aus der Community
+- [ ] Bluetooth ohne vorheriges Koppeln: gebaut (0.9), an der Cameo zu bestätigen; laut [BladePilot](https://github.com/TechnikWeber/BladePilot) geht es an der Portrait 4 (nächste Version)
+- [ ] Kleine Matte (A4) an der Cameo: wählbar (0.9), Lage des Schnitts zu bestätigen
 - [ ] Mac: Schnitt am echten Plotter bestätigen, Bluetooth
 - [ ] Schachteln an echtem Karton falten und kleben (Schleifenbox gebaut, Boden danach zum Kleben geändert)
 - [ ] Einzelne Innenlinien eines Motivs vom Schnitt ausnehmen

@@ -107,7 +107,7 @@ PlotStudio recognises the model when you connect it and sets width, mats and com
 
 **Do you have a model that has not been tried yet?** Make the first cut on a piece of scrap, stay with the machine and [tell us how it went](https://github.com/Vollstrecker1981/plotstudio/issues). That is the most helpful thing you can do for this project.
 
-For Bluetooth the cutter has to be paired over classic Bluetooth, not Bluetooth LE. PlotStudio notices the difference and shows the steps.
+For Bluetooth, choose **Find the cutter** in the settings, there is no need to pair it first. If the machine refuses the direct connection, PlotStudio shows how to pair it. A small mat (8.5 × 12 inch, A4) can now be chosen on a Cameo too. Both are new and not confirmed on a real Cameo yet.
 
 ## Connect an AI
 

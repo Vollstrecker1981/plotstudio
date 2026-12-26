@@ -5,7 +5,7 @@ import { booleanRings, closedRings, ringsArea } from './boolean';
 import { objectContours, onlyLines } from './shapes';
 import { findMaterial, type Material } from './materials';
 import { buildPlan, isPen, layerSettings, REG, shiftPlan, type Printer } from './plan';
-import { canUse, DEFAULT_PLOTTER, MATS, reach, sheetLimit, type Plotter } from './machines';
+import { canUse, DEFAULT_PLOTTER, MATS, reach, sheetLimit, SMALL_MAT, type Plotter } from './machines';
 import type { Command } from './commands';
 import { onShape, placeOnMaterial, shrinkOntoMaterial, region, runLayers, within } from './region';
 
@@ -151,6 +151,7 @@ export function preflight(doc: Doc, custom: Material[] = [], tool: string | null
   if (new Set(plan.steps.map((s) => s.kind)).size > 1) out.push({ id: 'toolchange', level: 'info', text: { de: 'Erst wird gezeichnet, dann geschnitten. Dazwischen hält PlotStudio an, damit du den Stift gegen das Messer tauschen kannst. Das Material bleibt dabei eingelegt.', en: 'Drawing comes first, then cutting. PlotStudio pauses in between so you can swap the pen for the blade. Leave the material loaded.' } });
   const pens = runLayers(doc).filter((l) => l.action === 'pen');
   if (!job.separate && new Set(pens.map((l) => l.color.toLowerCase())).size > 1) out.push({ id: 'pens', level: 'info', text: { de: `Es gibt ${pens.length} Ebenen zum Zeichnen in verschiedenen Farben. Sie werden alle mit demselben Stift gezeichnet. Willst du den Stift wechseln, zeichne Farbe für Farbe.`, en: `There are ${pens.length} layers to draw in different colours. They are all drawn with the same pen. To change pens, draw one colour at a time.` }, fix: { label: { de: 'Farbe für Farbe', en: 'Colour by colour' }, commands: [{ type: 'job', patch: { separate: true } }] } });
+  if (job.mat === SMALL_MAT && machine.width > 300) out.push({ id: 'small-mat', level: 'info', text: { de: 'Kleine Matte: Setz die rechte Andruckrolle so um, dass beide Rollen die Matte greifen, und mach zuerst einen Testschnitt.', en: 'Small mat: move the right pinch roller so that both rollers grip the mat, and make a test cut first.' } });
   if (job.mat === 'none' && job.media.w < machine.width - 60) out.push({ id: 'narrow', level: 'info', text: { de: 'Schmales Material ohne Matte: Prüfe, ob beide Andruckrollen das Material greifen.', en: 'Narrow material without a mat: make sure both pinch rollers grip it.' } });
   return out.sort((a, b) => 'ewi'.indexOf(a.level[0]) - 'ewi'.indexOf(b.level[0]));
 }

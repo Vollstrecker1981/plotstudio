@@ -1,6 +1,6 @@
 import type { CutSettings, JobSetup, Pt } from './types';
 import type { Plan, Step } from './plan';
-import { DEFAULT_PLOTTER, MATS, matSize, type Plotter } from './machines';
+import { DEFAULT_PLOTTER, matCode, matSize, type Plotter } from './machines';
 
 /**
  * Graphtec GPGL as spoken by the Cameo 3, 4 and 5 and the Portrait 3 and 4. Command semantics follow the notes collected by the
@@ -16,7 +16,7 @@ const su = (mm: number) => Math.round(mm * 20); // 1/20 mm machine units
 
 export const setupCommands = (mat: JobSetup['mat'], m: Plotter = DEFAULT_PLOTTER) => {
   const { w, h } = matSize(mat, m);
-  return [`TG${mat === 'none' ? 0 : MATS[mat].code}`, 'FN0', 'TB50,0', '\\0,0', `Z${su(h)},${su(w)}`];
+  return [`TG${matCode(mat, m)}`, 'FN0', 'TB50,0', '\\0,0', `Z${su(h)},${su(w)}`];
 };
 
 /**

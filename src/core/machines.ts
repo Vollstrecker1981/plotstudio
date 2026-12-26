@@ -25,7 +25,9 @@ const GRAPHTEC = 0x0b4d, ALPHA = 0x3844;
 /** USB vendor ids that need access rights on Linux */
 export const VENDORS = [GRAPHTEC, ALPHA];
 const p = (id: string, name: string, product: number, width: number, mats: Plotter['mats'], o: Partial<Plotter> = {}): Plotter => ({ id, name, usb: [GRAPHTEC, product], width, feed: width, mats, holders: 2, maxSpeed: 30, dialect: 4, ...o });
-const FOOT: Plotter['mats'] = ['12x12', '12x24'], PLUS: Plotter['mats'] = ['15x15', ...FOOT], PRO: Plotter['mats'] = ['24x24', ...FOOT];
+/** Goes into every Cameo too; the usual mats stay in front */
+export const SMALL_MAT = '8.5x12';
+const FOOT: Plotter['mats'] = ['12x12', '12x24', SMALL_MAT], PLUS: Plotter['mats'] = ['15x15', ...FOOT], PRO: Plotter['mats'] = ['24x24', ...FOOT];
 export const PLOTTERS: Plotter[] = [
   p('cameo4', 'Cameo 4', 0x1137, 304.8, FOOT, { tested: true }),
   p('cameo4plus', 'Cameo 4 Plus', 0x1138, 372, PLUS),
@@ -58,7 +60,7 @@ export const MATS: Record<Exclude<MatKind, 'none'>, { w: number; h: number; code
   '12x12': { w: inch(12), h: inch(12), code: 1, name: '12 × 12″' },
   '12x24': { w: inch(12), h: inch(24), code: 2, name: '12 × 24″' },
   '8x12': { w: inch(8), h: inch(12), code: 3, name: '8 × 12″' },
-  '8.5x12': { w: inch(8.5), h: inch(12), code: 11, name: '8,5 × 12″' },
+  '8.5x12': { w: inch(8.5), h: inch(12), code: 11, name: '8,5 × 12″ (A4)' },
   '15x15': { w: inch(15), h: inch(15), code: 8, name: '15 × 15″' },
   '24x24': { w: inch(24), h: inch(24), code: 9, name: '24 × 24″' },
 };
@@ -66,6 +68,16 @@ export const MAT_KINDS = ['12x12', '12x24', '8x12', '8.5x12', '15x15', '24x24', 
 export const matSize = (mat: MatKind, m: Plotter = DEFAULT_PLOTTER): { w: number; h: number } => (mat === 'none' ? { w: m.width, h: 3000 } : { w: MATS[mat].w, h: MATS[mat].h });
 /** What the blade can reach: a mat may be a little wider than that. */
 export const reach = (mat: MatKind, m: Plotter = DEFAULT_PLOTTER) => { const s = matSize(mat, m); return { w: Math.min(s.w, m.width), h: s.h }; };
+/** Sizes worth offering as a sheet: on a wide machine the small mat adds nothing to A4 */
+export const fullMats = (m: Plotter) => m.mats.filter((k) => k !== SMALL_MAT || m.width < 300);
+/** Cameos knew the small mat of the Portrait long before number 11 came with the Portrait 4. */
+export const matCode = (mat: MatKind, m: Plotter) => (mat === 'none' ? 0 : mat === SMALL_MAT && m.width > 300 ? MATS['8x12'].code : MATS[mat].code);
+/** The sheet after a change of mat: a full mat stays full, anything else shrinks only if it has to. */
+export function mediaFor(mat: MatKind, job: { mat: MatKind; media: { w: number; h: number } }, m: Plotter) {
+  const old = matSize(job.mat, m), now = sheetLimit(mat, m), { w, h } = job.media;
+  if (mat !== 'none' && job.mat !== 'none' && Math.abs(w - old.w) < 0.1 && Math.abs(h - old.h) < 0.1) return matSize(mat, m);
+  return { w: Math.min(w, now.w), h: Math.min(h, now.h) };
+}
 export const canUse = (mat: MatKind, m: Plotter) => mat === 'none' || m.mats.includes(mat);
 /** The largest sheet that can be loaded; on a small machine A4 is wider than the mat */
 export const sheetLimit = (mat: MatKind, m: Plotter = DEFAULT_PLOTTER) => { const s = matSize(mat, m); return { w: Math.max(s.w, m.feed === m.width ? 0 : m.feed), h: s.h }; };

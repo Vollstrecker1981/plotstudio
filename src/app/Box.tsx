@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { BOXES, checkBox, findBox, layoutPieces, boxPieces, lidOf, NAME_FONT, nameSlot, PAPERS, pieceArt, piecePaths, shrinkToFit, type BoxPrint, type BoxKind, type BoxSpec, type Placed, type Window } from '../core/boxes';
 import { INKS, patternSvg, PATTERNS, type PatternId } from '../core/pattern';
 import { boxView, viewBox } from '../core/boxview';
-import { MATS, sheetLimit } from '../core/machines';
+import { fullMats, MATS, sheetLimit } from '../core/machines';
 import { findMaterial } from '../core/materials';
 import { act, lang, plotter, say, t, toast } from './api';
 import { ui } from './ui';
@@ -18,7 +18,7 @@ const KEY = 'box.paper', saved = (): { sheet?: string; paper?: string } => { try
 
 /** Only sheets that some mat of the cutter can carry */
 function sheets() {
-  const m = plotter(), all: [string, number, number][] = [['A4', 210, 297], ['A3', 297, 420], ...m.mats.map((k): [string, number, number] => [MATS[k].name, MATS[k].w, MATS[k].h])];
+  const m = plotter(), all: [string, number, number][] = [['A4', 210, 297], ['A3', 297, 420], ...fullMats(m).map((k): [string, number, number] => [MATS[k].name, MATS[k].w, MATS[k].h])];
   return all.filter(([, w, h]) => m.mats.some((k) => { const s = sheetLimit(k, m); return w <= s.w + 0.01 && h <= s.h + 0.01; }));
 }
 

@@ -1,6 +1,6 @@
 import { createServer, type Socket } from 'node:net';
 import { afterEach, describe, expect, it } from 'vitest';
-import { classicAddress } from '../src/core/bluetooth';
+import { classicAddress, leAddress } from '../src/core/bluetooth';
 import { HELPER, isAddress, listBluetooth, openBluetooth, parseDevices } from '../src/engine/bluetooth';
 import { Machine } from '../src/engine/machine';
 import { Simulator } from '../src/engine/transport';
@@ -25,15 +25,28 @@ describe('Bluetooth', () => {
     expect(parseDevices('Device 00:1B:41:33:44:55 CAMEO 4-1234\nDevice AA:BB:CC:DD:EE:FF Kopfhörer\n')).toEqual([cam]);
     expect(isAddress('00:1B:41:33:44:55; rm')).toBe(false);
   });
-  it('tells a Bluetooth LE pairing from a classic one', async () => {
-    const info: Record<string, string> = {
-      'C0:1B:41:33:44:55': 'Device C0:1B:41:33:44:55 (random)\n\tName: CAMEO 4-1234\n\tPaired: yes\n\tLE.Paired: yes\n',
-      '00:1B:41:33:44:55': 'Device 00:1B:41:33:44:55 (public)\n\tPaired: yes\n', '00:1B:41:00:00:01': 'Device 00:1B:41:00:00:01 (public)\n\tPaired: no\n' };
-    const run = async (cmd: string, a?: string) => (cmd === 'info' ? info[a!] : Object.keys(info).map((k) => `Device ${k} CAMEO 4-1234`).join('\n'));
-    expect((await listBluetooth(run)).map((d) => [d.address, d.le])).toEqual([['C0:1B:41:33:44:55', true], ['00:1B:41:33:44:55', false]]);
-    expect(classicAddress('C0:1B:41:33:44:55')).toBe('00:1B:41:33:44:55');
-    expect(classicAddress('D1:22:33:44:55:66')).toBeNull();
+  const known = (info: Record<string, string>, scan = '', after: Record<string, string> = {}) => {
+    const asked: string[] = [];
+    let all = info;
+    return { asked, run: async (...a: string[]) => { asked.push(a.join(' ')); if (a.includes('scan')) { all = { ...info, ...after }; return scan; } return a[0] === 'info' ? all[a[1]] : Object.keys(all).map((k) => `Device ${k} CAMEO 4-1234`).join('\n'); } };
+  };
+  const le = { 'C0:1B:41:33:44:55': 'Device C0:1B:41:33:44:55 (random)\n\tPaired: yes\n\tLE.Paired: yes\n' };
+  it('takes a paired cutter without a search', async () => {
+    const k = known({ ...le, '00:1B:41:33:44:55': 'Device 00:1B:41:33:44:55 (public)\n\tPaired: yes\n' });
+    expect(await listBluetooth(k.run)).toEqual([{ address: '00:1B:41:33:44:55', name: 'CAMEO 4-1234' }]);
+    expect(k.asked.some((x) => x.includes('scan'))).toBe(false);
   });
+  it('finds a cutter that is not paired, once', async () => {
+    const k = known(le, '', { '00:1B:41:33:44:55': 'Device 00:1B:41:33:44:55 (public)\n\tPaired: no\n' });
+    expect(await listBluetooth(k.run)).toEqual([{ address: '00:1B:41:33:44:55', name: 'CAMEO 4-1234' }]);
+    expect(k.asked).toContain('--timeout 10 scan bredr');
+  });
+  it('knows the classic address where only the LE side shows up', async () => {
+    expect((await listBluetooth(known(le).run)).map((d) => d.address)).toEqual(['00:1B:41:33:44:55']);
+    expect(classicAddress('D1:22:33:44:55:66')).toBeNull();
+    expect(leAddress('00:1B:41:33:44:55')).toBe('C0:1B:41:33:44:55');
+  });
+  it('says when Bluetooth is off', async () => { await expect(listBluetooth(known({}, 'Failed to start discovery: org.bluez.Error.NotReady').run)).rejects.toThrow(/ausgeschaltet/); });
   it('explains a refused connection', async () => { await expect(openBluetooth(cam, "raise PermissionError(13, 'Permission denied')")).rejects.toThrow(/klassisches Bluetooth/); });
   it('cuts through the helper', async () => {
     const { sim, helper } = await cutter(), m = new Machine(async () => Object.assign(await openBluetooth(cam, helper), { pace: 0 }), 1e6);

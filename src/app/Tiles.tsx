@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { contoursToPath, transformContours } from '../core/geometry';
-import { MATS, reach, sheetLimit } from '../core/machines';
+import { fullMats, MATS, reach, sheetLimit } from '../core/machines';
 import { objectContours } from '../core/shapes';
 import { hasPrint, MAX_TILES, planTiles, shown } from '../core/tiles';
 import type { MatKind } from '../core/types';
@@ -43,7 +43,7 @@ export function SplitDialog() {
           {plan && <p className="note">{t(`Fertig ${cm(plan.w)} × ${cm(plan.h)} cm`, `Finished ${cm(plan.w)} × ${cm(plan.h)} cm`)}</p>}
           <label className="field stack"><span>{t('Blatt', 'Sheet')}</span><select value={mat} onChange={(e) => setMat(e.target.value as typeof mat)}>
             <option value="as-is">{t(`Wie eingestellt, ${cm(job.media.w)} × ${cm(job.media.h)} cm`, `As set, ${cm(job.media.w)} × ${cm(job.media.h)} cm`)}</option>
-            {m.mats.filter((x) => x !== job.mat || job.media.w < MATS[x].w - 1 || job.media.h < MATS[x].h - 1).map((x) => <option key={x} value={x}>{t(`Volle Matte ${MATS[x].name}`, `Full mat ${MATS[x].name}`)}</option>)}
+            {fullMats(m).filter((x) => x !== job.mat || job.media.w < MATS[x].w - 1 || job.media.h < MATS[x].h - 1).map((x) => <option key={x} value={x}>{t(`Volle Matte ${MATS[x].name}`, `Full mat ${MATS[x].name}`)}</option>)}
             {job.mat !== 'none' && <option value="none">{t('Folie von der Rolle, ohne Matte', 'Vinyl from the roll, no mat')}</option>}</select></label>
           {mat === 'none' && <Num label={t('Länge der Folie', 'Length of the vinyl')} value={length} min={100} max={3000} step={100} onChange={setLength} />}
           {through && <><Num label={t('Überlappung', 'Overlap')} value={overlap} min={0} max={50} onChange={setOverlap} />

@@ -115,7 +115,7 @@ Danach zum Beispiel: *„Mach mir 12 runde Aufkleber mit 4 cm Durchmesser und �
 
 PlotStudio erkennt das Modell beim Anschließen und stellt Breite, Matten und Befehle darauf ein. Hast du ein noch nicht erprobtes Modell, mach den ersten Schnitt mit einem Reststück und [schreib uns](https://github.com/Vollstrecker1981/plotstudio/issues), wie es lief.
 
-Für Bluetooth muss der Plotter über klassisches Bluetooth gekoppelt sein, nicht über Bluetooth LE. PlotStudio erkennt das und zeigt die Schritte.
+Für Bluetooth genügt in den Einstellungen **Plotter suchen**, vorher koppeln musst du nicht mehr. Lehnt die Maschine die direkte Verbindung ab, zeigt PlotStudio die Schritte zum Koppeln. Eine kleine Matte (8,5 × 12 Zoll, A4) lässt sich auch an der Cameo wählen. Beides ist neu und an einer echten Cameo noch nicht bestätigt.
 
 ## Mehr
 
