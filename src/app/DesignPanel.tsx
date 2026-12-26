@@ -1,9 +1,9 @@
 import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   AlignCenterHorizontal, AlignCenterVertical, AlignEndHorizontal, AlignEndVertical, AlignStartHorizontal, AlignStartVertical, AlignHorizontalSpaceAround, AlignVerticalSpaceAround,
-  Combine, Copy, Eye, EyeOff, FlipHorizontal2, FlipVertical2, Grid3x3, Group, Lock, LockOpen, PackageOpen, Plus, Split, SquaresExclude, SquaresIntersect, SquaresSubtract, SquareDashedBottom, Trash2, Ungroup, Blocks, Focus, TextAlignStart, TextAlignCenter, TextAlignEnd,
+  Combine, Copy, Eye, EyeOff, FlipHorizontal2, FlipVertical2, Grid3x3, Group, Lock, LockOpen, PackageOpen, Plus, Route, Split, SquaresExclude, SquaresIntersect, SquaresSubtract, SquareDashedBottom, Trash2, Ungroup, Blocks, Focus, TextAlignStart, TextAlignCenter, TextAlignEnd,
 } from 'lucide-react';
-import type { DesignObject, Layer, LayerAction, PenFill, ShapeParams, TextParams } from '../core/types';
+import type { DesignObject, Layer, LayerAction, PenFill, ShapeParams, TextParams, TextPath } from '../core/types';
 import { matrixAngle, mul, rotateAbout, scaleAbout, translate } from '../core/geometry';
 import { selectionBox, units, type Edge } from '../core/commands';
 import { fullMats, MATS } from '../core/machines';
@@ -12,6 +12,7 @@ import { isPen } from '../core/plan';
 import { onlyLines } from '../core/shapes';
 import { app, dispatch, plotter, t } from './api';
 import { currentLayer, run, select, ui } from './ui';
+import { ShirtSection } from './Shirt';
 import { IconBtn, Num, Rename, Slider, Toggle } from './controls';
 
 export const ACTIONS: Record<LayerAction, () => string> = { cut: () => t('Schneiden', 'Cut'), perforate: () => t('Perforieren', 'Perforate'), pen: () => t('Zeichnen', 'Draw'), print: () => t('Nur drucken', 'Print only') };
@@ -22,7 +23,7 @@ export function DesignPanel() {
   return (
     <aside className="panel" aria-label={t('Eigenschaften', 'Properties')}>
       <Layers />
-      {objs.length ? <Selection objs={objs} /> : <Sheet />}
+      {objs.length ? <Selection objs={objs} /> : <><ShirtSection /><Sheet /></>}
     </aside>
   );
 }
@@ -128,6 +129,7 @@ function Selection({ objs }: { objs: DesignObject[] }) {
           <button type="button" title={t('Nur die Überlappung bleibt', 'Keeps only the overlap')} onClick={() => void run({ type: 'boolean', op: 'intersect', ids })}><SquaresIntersect />{t('Schnittmenge', 'Intersect')}</button>
           <button type="button" title={t('Nur die Überlappung verschwindet', 'Removes only the overlap')} onClick={() => void run({ type: 'boolean', op: 'xor', ids })}><SquaresExclude />{t('Ausschließen', 'Exclude')}</button>
         </>}
+        {objs.length === 2 && objs.some((o) => o.type === 'text') && objs.some((o) => o.type !== 'text') && <button type="button" title={t('Die Buchstaben folgen dann der Linie', 'The letters then follow the line')} onClick={() => { const text = objs.find((o) => o.type === 'text')!, line = objs.find((o) => o !== text)!; void dispatch({ type: 'along', id: text.id, shape: line.id }).then(() => select([text.id])); }}><Route />{t('Text an Linie setzen', 'Put text on line')}</button>}
         {objs.some((o) => o.contours.length > 1) && <button type="button" onClick={() => void run({ type: 'split', ids })}><Split />{t('Zerlegen', 'Break apart')}</button>}
         {one?.groupId || (objs.length > 1 && groups === 1) ? <button type="button" onClick={() => void dispatch({ type: 'ungroup', ids })}><Ungroup />{t('Gruppe lösen', 'Ungroup')}</button>
           : objs.length > 1 && <button type="button" onClick={() => void dispatch({ type: 'group', ids })}><Group />{t('Gruppieren', 'Group')}</button>}
@@ -185,12 +187,32 @@ function TextProps({ id, p }: { id: string; p: TextParams }) {
         <Num label={t('Zeilenabstand', 'Line height')} unit="×" value={p.lineHeight} step={0.1} digits={2} min={0.3} max={5} onChange={(lineHeight) => set({ lineHeight })} />
         <div className="btn-row end">{([['left', TextAlignStart], ['center', TextAlignCenter], ['right', TextAlignEnd]] as const).map(([a, I]) => <IconBtn key={a} active={p.align === a} label={{ left: t('Linksbündig', 'Left'), center: t('Zentriert', 'Centred'), right: t('Rechtsbündig', 'Right') }[a]} onClick={() => set({ align: a })}><I /></IconBtn>)}</div>
       </div>
-      <Slider label={t('Text biegen', 'Curve text')} unit="°" min={-340} max={340} value={p.bend} onChange={(bend) => set({ bend })} />
+      <Course p={p} set={set} />
       {!lines && <><Toggle label={t('Buchstaben verschmelzen', 'Weld letters')} hint={pen ? undefined : t('Schreibschrift wird in einem Stück geschnitten', 'Script fonts cut as one piece')} checked={p.weld} onChange={(weld) => set({ weld })} />
       {(!pen || !!p.bridge) && <Toggle label={t('Stege für Schablonen', 'Stencil bridges')} hint={t('Das Innere von a, e und o bleibt hängen', 'The inside of a, e and o stays attached')} checked={!!p.bridge} onChange={(on) => set({ bridge: on ? bridgeFor(p.size) : 0 })} />}
       {!!p.bridge && <Num label={t('Breite der Stege', 'Bridge width')} value={p.bridge} step={0.1} min={0.3} max={20} onChange={(bridge) => set({ bridge })} />}</>}
     </section>
   );
+}
+
+/** The line the letters stand on */
+function Course({ p, set }: { p: TextParams; set: (patch: Partial<TextParams>) => void }) {
+  const [asking, setAsking] = useState(false), path = p.path, kind = asking ? 'own' : path?.kind ?? 'line', round = (v: number) => Math.max(5, Math.round(v));
+  const pick = (k: string) => {
+    setAsking(k === 'own' && path?.kind !== 'own');
+    // A guess at the width is enough to start with something that can be seen.
+    const long = Math.max(...p.text.split('\n').map((l) => l.length)) * p.size * 0.55;
+    if (k === 'line') set({ path: undefined }); else if (k === 'wave') set({ path: { kind: 'wave', height: round(p.size * 0.6), length: round(Math.max(p.size * 3, long / 1.5)) } }); else if (k === 'circle') set({ path: { kind: 'circle', d: round(Math.max(p.size * 2, (long * 1.5) / Math.PI)) } });
+  };
+  const on = (patch: Partial<TextPath>) => set({ path: { ...path, ...patch } as TextPath });
+  return <>
+    <label className="field"><span>{t('Verlauf', 'Path')}</span><select value={kind} onChange={(e) => pick(e.target.value)}><option value="line">{t('Gerade oder Bogen', 'Straight or arc')}</option><option value="wave">{t('Welle', 'Wave')}</option><option value="circle">{t('Kreis', 'Circle')}</option><option value="own">{t('Eigene Linie', 'Own line')}</option></select></label>
+    {asking ? <p className="note">{t('Zeichne eine Linie oder Form. Wähle sie dann zusammen mit dem Text aus und klick auf „Text an Linie setzen“.', 'Draw a line or shape. Then select it together with the text and click “Put text on line”.')}</p>
+      : !path ? <Slider label={t('Text biegen', 'Curve text')} unit="°" min={-340} max={340} value={p.bend} onChange={(bend) => set({ bend })} />
+      : path.kind === 'wave' ? <div className="row2"><Num label={t('Wellenhöhe', 'Wave height')} value={path.height} min={-500} max={500} onChange={(height) => on({ height })} /><Num label={t('Wellenlänge', 'Wavelength')} value={path.length} step={5} min={5} max={5000} onChange={(length) => on({ length })} /></div>
+      : path.kind === 'circle' ? <><Num label={t('Durchmesser', 'Diameter')} value={path.d} step={5} min={5} max={5000} onChange={(d) => on({ d })} /><div className="chips" role="group" aria-label={t('Lage am Kreis', 'Side of the circle')}>{([[false, t('Oben herum', 'Around the top')], [true, t('Unten herum', 'Around the bottom')]] as const).map(([b, label]) => <button type="button" key={label} className={!!path.bottom === b ? 'on' : ''} aria-pressed={!!path.bottom === b} onClick={() => on({ bottom: b })}>{label}</button>)}</div></>
+      : <><div className="row2"><Num label={t('Verschieben', 'Move along')} value={path.shift ?? 0} min={-5000} max={5000} onChange={(shift) => on({ shift })} /><Num label={t('Abstand', 'Distance')} value={path.gap ?? 0} step={0.5} min={-500} max={500} onChange={(gap) => on({ gap })} /></div><Toggle label={t('Andere Seite der Linie', 'Other side of the line')} checked={!!path.flip} onChange={(flip) => on({ flip })} /></>}
+  </>;
 }
 
 /** Colouring in. It only shows where a pen draws and there is something closed to fill. */

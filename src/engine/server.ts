@@ -134,6 +134,13 @@ export async function startServer(engine: Engine, wanted = DEFAULT_PORT): Promis
       case 'project.delete': return engine.deleteProject((p as { id: string }).id);
       case 'labels': return engine.createLabels(p as Parameters<Engine['createLabels']>[0]);
       case 'box': return engine.createBox(p as Parameters<Engine['createBox']>[0]);
+      case 'motifs': return engine.motifs();
+      case 'motif.add': return engine.addMotif(p as Parameters<Engine['addMotif']>[0]);
+      case 'tee.picture': return engine.teePicture(p as Parameters<Engine['teePicture']>[0]);
+      case 'tee': return engine.createTee(p as Parameters<Engine['createTee']>[0]);
+      case 'tee.blank': return engine.blankShirt(p as Parameters<Engine['blankShirt']>[0]);
+      case 'team.picture': return engine.teamPictures(p as Parameters<Engine['teamPictures']>[0]);
+      case 'team': return engine.createTeam(p as Parameters<Engine['createTeam']>[0]);
       case 'text.fit': return engine.fitText(p as Parameters<Engine['fitText']>[0]);
       case 'labels.names': return engine.labelNames((p as { items: LabelItem[] }).items);
       case 'import': { const { name, data, options } = p as { name: string; data: string; options?: ImportOptions }; return engine.importFile(name, Buffer.from(data, 'base64'), options); }

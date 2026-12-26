@@ -26,6 +26,9 @@ for (const dir of ['cmaps', 'standard_fonts', 'iccs', 'wasm']) {
 if (missing.length) throw new Error(`No license text for ${missing.join(', ')}. Add it to packaging/licenses.`);
 for (const f of readdirSync('assets/fonts').filter((x) => x.endsWith('-LICENSE.txt'))) add(`${basename(f, '-LICENSE.txt')} (font)`, read(`assets/fonts/${f}`));
 
+add('Fluent Emoji (motifs)', read(`${own}/fluent-emoji.txt`));
+add('emojibase (names of the motifs)', read(`${own}/emojibase.txt`));
+
 const bar = '='.repeat(48), part = (title, text) => `${bar}\n${title}\n${bar}\n\n${text}\n`;
 writeFileSync('dist/app/licenses.txt', [
   part('PlotStudio (GPL-3.0-or-later)', read('LICENSE')),

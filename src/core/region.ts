@@ -3,6 +3,7 @@ import { boxOfPts, flatten, insideRings, mul, polyToContour, rotateAbout, scaleA
 import { offsetRings } from './boolean';
 import { objectContours } from './shapes';
 import type { Command } from './commands';
+import { knockOut } from './knockout';
 
 /** Where material lies, seen as the machine sees the mat: the scrap if one is set, else the whole sheet. */
 export const region = (job: JobSetup): Box => (job.scrap && !job.regmarks ? job.scrap : { x: 0, y: 0, w: job.media.w, h: job.media.h });
@@ -35,7 +36,7 @@ export const runLayers = (doc: Doc) => doc.layers.filter((l) => l.visible && l.a
  * The document reduced to one colour and, if given, to single objects. Everything that has to stay in register
  * still looks at all layers; single objects are repairs and get no crosses.
  */
-export const forRun = (doc: Doc, only?: string | null, ids?: string[] | null): Doc => oneColour(ids ? { ...doc, objects: doc.objects.filter((o) => ids.includes(o.id)), job: { ...doc.job, colorMarks: false } } : doc, only);
+export const forRun = (doc: Doc, only?: string | null, ids?: string[] | null): Doc => { const cut = knockOut(doc); return oneColour(ids ? { ...cut, objects: cut.objects.filter((o) => ids.includes(o.id)), job: { ...cut.job, colorMarks: false } } : cut, only); };
 const oneColour = (doc: Doc, only?: string | null): Doc => (only ? { ...doc, layers: doc.layers.map((l) => (l.id === only || l.action === 'print' ? l : { ...l, visible: false })) } : doc);
 
 /** Box around everything the machine could cut or draw, hidden layers included. */

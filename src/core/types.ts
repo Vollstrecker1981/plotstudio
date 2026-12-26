@@ -62,7 +62,16 @@ export interface TextParams {
   bend: number;
   /** Width in mm of the stencil bridges that hold the inside of letters like "a"; missing or 0 = none */
   bridge?: number;
+  /** The line the letters stand on; `bend` has no effect then */
+  path?: TextPath;
 }
+export type TextPath =
+  /** Height and length of one wave in mm */
+  | { kind: 'wave'; height: number; length: number }
+  /** Around a circle of this diameter, centred at its top, or upright along its lower half */
+  | { kind: 'circle'; d: number; bottom?: boolean }
+  /** Along any line, given as SVG path data in the coordinates of the text. `shift` moves the text along it, `gap` away from it. */
+  | { kind: 'own'; d: string; flip?: boolean; shift?: number; gap?: number };
 
 export type ShapeParams =
   | { kind: 'rect'; w: number; h: number; radius: number }
@@ -115,7 +124,13 @@ export interface JobSetup {
   /** A leftover piece of material, by its place on the mat as the machine sees it */
   scrap?: Scrap | null;
   overrides?: Partial<CutSettings>;
+  /** Colours that lie on top of each other: the lower film gets a hole and only reaches this far (mm) under the upper one */
+  knockout?: number;
+  /** What the design is pressed onto, for the preview */
+  shirt?: ShirtSetup;
 }
+export type ShirtPlace = 'chest' | 'left' | 'back' | 'neck' | 'sleeve';
+export interface ShirtSetup { size: string; place: ShirtPlace; color: string; /** Distance from the collar in mm, if it is not the usual one */ top?: number }
 
 export interface Doc {
   version: 1;

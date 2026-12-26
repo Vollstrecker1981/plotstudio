@@ -17,6 +17,10 @@ import { layerSettings } from '../core/plan';
 import { BOXES, findBox, PAPERS, type BoxKind } from '../core/boxes';
 import { MAT_KINDS, matSize } from '../core/machines';
 import { nameTexts, TEMPLATES, TOPICS, type Template } from '../core/labels';
+import type { ShirtPlace } from '../core/types';
+import { searchMotifs } from '../core/motifs';
+import { PLACES, SHIRTS } from '../core/shirt';
+import { findTee, TEE_FIELDS, TEE_FONTS, TEES, teeSpec } from '../core/tees';
 import { exportSvg } from '../core/svg-export';
 import type { Engine } from './engine';
 import { previewPng } from './render';
@@ -26,13 +30,20 @@ Units are millimetres. The origin is the top left corner of the material, y poin
 Typical flow: get_document -> set_job (material, sheet size) -> add_text / add_shape / import_file -> arrange -> render_preview (look at it!) -> check_job -> test_cut -> start_cut.
 Layers decide what happens: "cut", "perforate", "pen" (draw) or "print" (never cut). Use one layer per vinyl colour.
 Writing with a pen: add_text with one of the pen fonts from list_fonts on a layer with action "pen". Those letters are single strokes; other fonts are drawn as outlines, which edit_objects penFill can colour in. Pen and cut layers go in one job: drawing comes first, then the machine waits for the person to swap pen and blade.
-Heat transfer film (htv-*) must be mirrored: use set_job mirror=true, never mirror the design itself.
+For a T-shirt start with create_tshirt. Heat transfer film (htv-*) must be mirrored: use set_job mirror=true, never mirror the design itself.
 Several projects can be open as tabs. All tools work on the one the person is looking at; use the projects tool to list, open or start one.
 start_cut and test_cut move a real blade. The person confirms them in the app; never retry after a refusal.`;
 
 const round = (n: number) => Math.round(n * 100) / 100;
 const ids = z.array(z.string()).min(1).describe('Object ids; members of a group may be addressed by the group id');
 const settings = z.object({ force: z.number().min(1).max(33), speed: z.number().min(1).max(30), passes: z.number().int().min(1).max(10), depth: z.number().int().min(0).max(10).nullable(), bladeOffset: z.number().min(0).max(2), overcut: z.number().min(0).max(5) }).partial();
+
+const hex = z.string().regex(/^#[0-9a-f]{6}$/i), PLACE_IDS = Object.keys(PLACES) as [ShirtPlace, ...ShirtPlace[]];
+const textPath = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('wave'), height: z.number().min(-500).max(500), length: z.number().min(5).max(5000) }),
+  z.object({ kind: z.literal('circle'), d: z.number().min(5).max(5000), bottom: z.boolean().optional() }),
+  z.object({ kind: z.literal('own'), d: z.string().min(3).max(200_000).describe('SVG path data in mm, relative to the text'), flip: z.boolean().optional(), shift: z.number().optional(), gap: z.number().optional() }),
+]).optional().describe('Line the letters stand on instead of a straight one: wave, circle (bottom = upright along the lower half) or own path. Replaces bend');
 
 export function createMcpServer(engine: Engine): McpServer {
   const server = new McpServer({ name: 'plotstudio', version: VERSION }, { instructions: INSTRUCTIONS });
@@ -62,7 +73,7 @@ export function createMcpServer(engine: Engine): McpServer {
   };
   /** Project this assistant last looked at. Without it, a change of tab would send its work into the wrong project. */
   let seen: string | null = null;
-  const FREE = new Set(['machine_status', 'control_job', 'list_materials', 'list_fonts', 'projects', 'create_labels']), OPENS = new Set(['projects', 'project_file', 'create_labels']);
+  const FREE = new Set(['machine_status', 'control_job', 'list_materials', 'list_fonts', 'projects', 'create_labels', 'create_tshirt']), OPENS = new Set(['projects', 'project_file', 'create_labels', 'create_tshirt']);
   type Schema = z.ZodRawShape;
   const tool = <S extends Schema>(name: string, description: string, input: S, fn: (a: z.infer<z.ZodObject<S>>) => CallToolResult | Promise<CallToolResult>, hints: { readOnlyHint?: boolean; destructiveHint?: boolean } = {}) => {
     const cb = async (a: unknown): Promise<CallToolResult> => {
@@ -116,6 +127,8 @@ export function createMcpServer(engine: Engine): McpServer {
     weedBox: z.boolean().optional(), weedMargin: z.number().min(0).optional(), weedLines: z.number().min(0).optional().describe('Spacing of helper cuts, 0 = off'),
     regmarks: z.boolean().optional().describe('Print and cut with registration marks'),
     separate: z.boolean().optional().describe('Colour by colour: every layer is cut on its own from its own vinyl, see start_cut'),
+    knockout: z.number().min(0).max(10).optional().describe('With separate: cut holes into lower films where upper ones cover them, leaving this much overlap in mm (1 is good); 0 = off. The design itself stays whole'),
+    shirt: z.object({ size: z.enum(SHIRTS.map((s) => s.id) as [string, ...string[]]), place: z.enum(PLACE_IDS), color: hex, top: z.number().min(0).max(600).optional().describe('Distance from the collar in mm') }).optional().describe('What the design is pressed onto, for the preview'),
     colorMarks: z.boolean().optional().describe('Alignment crosses at the same place on every cut layer, for layering vinyl colours'),
     scrap: z.object({ x: z.number().min(0), y: z.number().min(0), w: z.number().min(10), h: z.number().min(10) }).nullable().optional().describe('Leftover piece of material on the mat in mm from the top left corner of the mat; null = whole sheet. check_job then reports "place" if the cut misses it, and its repair moves the design onto it'), overrides: settings.nullable().optional().describe('Settings that replace those of the material; null clears them'),
     remember: z.boolean().optional().describe('Keep the current settings for this material from now on, in all projects. Only after the person said the cut was good'),
@@ -129,7 +142,7 @@ export function createMcpServer(engine: Engine): McpServer {
 
   tool('add_text', 'Add editable text. Letters are welded by default so script fonts cut in one piece. bend curves the line (degrees, positive = arch).', {
     text: z.string().min(1).max(2000), font: z.string().optional().describe('Default Pacifico. For writing with a pen use a pen font from list_fonts'), size: z.number().positive().max(1000).optional().describe('Font size (em) in mm, default 25'),
-    letterSpacing: z.number().optional(), align: z.enum(['left', 'center', 'right']).optional(), bend: z.number().min(-350).max(350).optional(), weld: z.boolean().optional(), bridge: z.number().min(0).max(20).optional().describe('Width in mm of stencil bridges, so that the inside of a, e or o does not fall out when the letters are cut out of a sheet; 0 = none'),
+    letterSpacing: z.number().optional(), align: z.enum(['left', 'center', 'right']).optional(), bend: z.number().min(-350).max(350).optional(), path: textPath, weld: z.boolean().optional(), bridge: z.number().min(0).max(20).optional().describe('Width in mm of stencil bridges, so that the inside of a, e or o does not fall out when the letters are cut out of a sheet; 0 = none'),
     x: z.number().optional(), y: z.number().optional(), layer: z.string().optional(),
   }, async ({ x, y, layer, font, ...t }) => {
     await engine.fonts.ready;
@@ -210,8 +223,10 @@ export function createMcpServer(engine: Engine): McpServer {
     return text({ ok: true, objects: show(l) });
   });
 
-  tool('edit_text', 'Change wording, font or layout of a text object.', { id: z.string(), text: z.string().optional(), font: z.string().optional(), size: z.number().positive().optional(), letterSpacing: z.number().optional(), lineHeight: z.number().positive().optional(), align: z.enum(['left', 'center', 'right']).optional(), bend: z.number().min(-350).max(350).optional(), weld: z.boolean().optional(), bridge: z.number().min(0).max(20).optional().describe('Width in mm of stencil bridges, so that the inside of a, e or o does not fall out when the letters are cut out of a sheet; 0 = none') },
+  tool('edit_text', 'Change wording, font or layout of a text object.', { id: z.string(), text: z.string().optional(), font: z.string().optional(), size: z.number().positive().optional(), letterSpacing: z.number().optional(), lineHeight: z.number().positive().optional(), align: z.enum(['left', 'center', 'right']).optional(), bend: z.number().min(-350).max(350).optional(), path: textPath, weld: z.boolean().optional(), bridge: z.number().min(0).max(20).optional().describe('Width in mm of stencil bridges, so that the inside of a, e or o does not fall out when the letters are cut out of a sheet; 0 = none') },
     ({ id, ...patch }) => { engine.dispatch({ type: 'text', id, patch: defined(patch) }); return text({ ok: true, object: show([id])[0] }); });
+
+  tool('text_on_line', 'Set a text onto the outline of another object. An open line is used up, a closed shape stays. Fine-tune with edit_text path.', { id: z.string().describe('Text'), line: z.string().describe('Line or shape') }, ({ id, line }) => { engine.dispatch({ type: 'along', id, shape: line }); return text({ ok: true, object: show([id])[0] }); });
 
   tool('delete_objects', 'Delete objects (can be undone).', { ids }, ({ ids: l }) => run({ type: 'delete', ids: expand(l) }), { destructiveHint: true });
 
@@ -295,6 +310,30 @@ export function createMcpServer(engine: Engine): McpServer {
     if (!motifs === !project) throw new Error('Pass either motifs or project');
     const r = engine.createLabels(project ? { project, textId, names: names.flatMap((n, i) => Array<string>(counts?.[i] ?? 1).fill(n)), title } : { items: names.map((name, i) => ({ name, template: motifs![i % motifs!.length], line2, count: counts?.[i] })), size, title, colour });
     return text({ ok: true, ...r, id: engine.tab, open: engine.tabs, texts: project ? nameTexts(engine.doc).slice(0, 20) : undefined });
+  });
+
+  tool('motifs', 'Collection of about 1400 ready motifs (animals, sports, food, travel, symbols and more, free to use, also for things that are sold). Pass query to find some, or id to put one into the design at the centre of the sheet. In one colour by default; colourful gives up to three films, each on a layer of its own.', {
+    query: z.string().max(100).optional().describe('English or German words, e.g. "dog" or "Fußball"'), id: z.string().optional(), colourful: z.boolean().optional(), width: z.number().min(5).max(2000).optional().describe('mm'), layer: z.string().optional().describe('Only in one colour'),
+  }, ({ query, id, colourful, width, layer }) => {
+    if (id) return text({ ok: true, created: show(engine.addMotif({ id, colourful, width, layerId: layer })) });
+    if (!query) throw new Error('Pass query or id');
+    const l = searchMotifs(engine.motifs(), query);
+    return text({ total: l.length, motifs: l.slice(0, 40).map((m) => ({ id: m.id, name: m.en, colourful: !!m.s })) });
+  });
+
+  tool('create_tshirt', `A design for a T-shirt from heat transfer film, as a new project with one layer per film, mirrored, at the usual size for the shirt. Either from a template, or with players: names and numbers for a team, one project per sheet. Templates: ${TEES.map((x) => `${x.id} (${x.name.en}; texts: ${TEE_FIELDS[x.layout].texts.map((f) => f.en).join(', ') || 'none'}${TEE_FIELDS[x.layout].motif ? '; motif' : ''})`).join('; ')}. Fonts that suit fabric: ${TEE_FONTS.join(', ')}.`, {
+    template: z.enum(TEES.map((x) => x.id) as [string, ...string[]]).optional(), texts: z.array(z.string().max(60)).max(4).optional().describe('In the order of the template; empty string = leave out'), motif: z.string().nullable().optional().describe('Id from motifs; null = none'), colourful: z.boolean().optional().describe('Motif in up to three colours'),
+    colors: z.object({ motif: hex, m0: hex, m1: hex, m2: hex, text: hex, second: hex, shape: hex }).partial().optional().describe('Film colours. Parts of the same colour share one film. m0 to m2 belong to a colourful motif'),
+    players: z.array(z.object({ name: z.string().max(30).default(''), number: z.string().max(3).default(''), size: z.string().default('') })).min(1).max(60).optional(), color: hex.optional().describe('Film for players, default white'), border: hex.optional().describe('Second film around names and numbers'), height: z.number().min(20).max(400).default(200).describe('Height of the numbers in mm on size M, children get smaller ones'),
+    font: z.enum(TEE_FONTS as [string, ...string[]]).optional(), size: z.enum(SHIRTS.map((s) => s.id) as [string, ...string[]]).optional().describe('Shirt size, default M'), place: z.enum(PLACE_IDS).optional(), shirt: hex.optional().describe('Colour of the fabric'), width: z.number().min(10).max(600).optional().describe('Width of the design in mm, default as usual for size and place'), title: z.string().max(150).optional(),
+  }, async ({ template, players, texts, motif, colors, height, color, border, title, size, ...rest }) => {
+    await engine.fonts.ready;
+    if (!template === !players) throw new Error('Pass either template or players');
+    if (players) { const r = engine.createTeam({ players, font: rest.font ?? 'Bebas Neue', color: color ?? '#ffffff', border, height, size, shirt: rest.shirt, title: title ?? 'Jersey' }); return text({ ok: true, ...r, id: engine.tab, open: engine.tabs }); }
+    const x = findTee(template!)!, base = teeSpec(x, 'en');
+    if (motif && !engine.motif(motif)) throw new Error('Unknown motif, see motifs');
+    const r = engine.createTee({ ...base, ...defined(rest), ...(size ? { size } : {}), texts: texts ?? base.texts, motif: motif === undefined ? base.motif : motif, colors: { ...base.colors, ...defined(colors ?? {}) }, title: title ?? ((texts ?? base.texts).filter(Boolean).join(' ') || x.name.en) });
+    return text({ ok: true, ...r, id: engine.tab, open: engine.tabs, layers: engine.doc.layers.map((l) => ({ id: l.id, name: l.name, color: l.color })), objects: show(engine.doc.objects.map((o) => o.id)) });
   });
 
   tool('create_box', `A folded paper box to glue and fill, with cut lines and perforated folds. Opens one new project per sheet. Sizes are inside sizes in mm. Kinds: ${BOXES.map((b) => `${b.id} (${b.name.en}: ${b.hint.en}; uses ${b.fields.join(', ')}${b.window ? ', window' : ''}; e.g. ${b.start.w} × ${b.start.d} × ${b.start.h})`).join('; ')}. The gable box may not be deeper than wide, the pillow box at most half as thick (d) as wide.`, {

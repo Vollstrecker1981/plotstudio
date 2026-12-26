@@ -6,14 +6,16 @@
 
 ![Designing](docs/img/en/design.jpg)
 
-> **Version 0.9.** Up to 0.1.6 the program was called “Klinge”. Tried on a real Cameo 4: cutting over USB and Bluetooth, test cuts, several colours, leftover pieces, printed stickers with registration marks and control by an AI assistant. Not confirmed there yet: pausing, sublimation, printed boxes, switching between pen and blade, and folding the boxes from real card. Make a test cut on scrap with every new material and stay with the machine. Feedback is very welcome.
+> **Version 0.10.** Up to 0.1.6 the program was called “Klinge”. Tried on a real Cameo 4: cutting over USB and Bluetooth, test cuts, several colours, leftover pieces, printed stickers with registration marks and control by an AI assistant. Not confirmed there yet: the T-shirt functions with real film and press, pausing, sublimation, printed boxes, switching between pen and blade, and folding the boxes from real card. Make a test cut on scrap with every new material and stay with the machine. Feedback is very welcome.
 
 ## What PlotStudio can do
 
 | | |
 |---|---|
 | **Projects** | Start page with previews and several projects in tabs, each with its own undo history. Everything is saved for you |
-| **Design** | Text in every installed font (script letters are welded automatically, text on a curve), shapes, pen tool, node editing, weld, subtract, offset outlines, alignment and snapping guides |
+| **Design** | Text in every installed font (script letters are welded automatically, text on an arc, a wave, a circle or any line), shapes, pen tool, node editing, weld, subtract, offset outlines, alignment and snapping guides |
+| **T-shirts** | Eighteen templates from hen party to football club: change text, motif and colours and see the design in true size on the shirt. Names and numbers for a whole team come from a list. Overlapping films can be cut out so the shirt stays soft, and a guide leads you through pressing |
+| **Motifs** | About 1450 motifs to search in English and German, in one colour or several. You may use them on things you sell, too |
 | **Labels and signs** | Type a list, pick your motifs and get a sheet to print and cut, in colour or for black and white printers. 94 motifs, from a plain tag with a hole to labels for jars, bottles, herb pots and garden beds, each in any number. Or fill a project of your own from a list |
 | **Boxes** | Sixteen kinds to fold: tuck box, box with lid, gable box, handbag box without glue, pillow box, exploding box, polygon box, drawer box, round box, little house, pyramid, basket, card wallet, bow box, heart box and gift bag. Type the size, add a window, and the parts lie on your sheet with cut and fold lines. Print a pattern and a name on them if you like |
 | **Stencils** | Bridges hold the inside of a, e and o in place, with one switch |
@@ -30,6 +32,8 @@
 | **Test cut** | One square, or a comparison of many settings. Click the best square and PlotStudio takes over its values |
 | **Preview** | The real path of the blade as an animation, with an estimated time |
 | **AI (MCP)** | An assistant works live in the same design. The blade only moves after you confirm in the window |
+
+![T-shirts](docs/img/en/shirts.jpg)
 
 ![Boxes](docs/img/en/boxes.jpg)
 
@@ -67,7 +71,7 @@ An Apple developer account costs 99 US dollars a year. If you like PlotStudio, a
 
 ### Updates
 
-PlotStudio asks GitHub once a day whether there is a newer version and shows a hint on the start page. It installs nothing by itself, and you can switch this off under Settings, Appearance.
+PlotStudio asks GitHub once a day whether there is a newer version and shows a hint at the top right. It installs nothing by itself, and you can switch this off under Settings, Appearance.
 
 ### From source
 
@@ -123,4 +127,4 @@ Then try: *“Make 12 round stickers, 4 cm across, with ‘Grandma's jam’ on a
 
 PlotStudio is free. If it helps you, you can [buy me a coffee](https://buymeacoffee.com/plotstudio). ☕
 
-License: [GPL-3.0-or-later](LICENSE). The license texts of all bundled parts come with every download, see Settings, Licences. The Silhouette Studio file format was described by [studio3svg](https://github.com/zaydmulani09/studio3svg) and [craft-libs](https://github.com/storytold/craft-libs). The machine protocol is known thanks to the notes of the [inkscape-silhouette](https://github.com/fablabnbg/inkscape-silhouette) project. PlotStudio is independent and not affiliated with Silhouette America.
+License: [GPL-3.0-or-later](LICENSE). The motifs are [Fluent Emoji](https://github.com/microsoft/fluentui-emoji) by Microsoft under the MIT license. The license texts of all bundled parts come with every download, see Settings, Licences. The Silhouette Studio file format was described by [studio3svg](https://github.com/zaydmulani09/studio3svg) and [craft-libs](https://github.com/storytold/craft-libs). The machine protocol is known thanks to the notes of the [inkscape-silhouette](https://github.com/fablabnbg/inkscape-silhouette) project. PlotStudio is independent and not affiliated with Silhouette America.

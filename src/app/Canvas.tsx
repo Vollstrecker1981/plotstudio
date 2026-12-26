@@ -1,4 +1,5 @@
 import { Fragment, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent, type PointerEvent as PE } from 'react';
+import { lineColor } from '../core/films';
 import type { Box, Contour, DesignObject, Doc, JobSetup, Layer, Matrix, PathNode, Pt, ShapeParams } from '../core/types';
 import { applyPt, contoursToPath, IDENTITY, mul, rotateAbout, scaleAbout, transformContours, translate } from '../core/geometry';
 import { objectBox, selectionBox } from '../core/commands';
@@ -38,14 +39,14 @@ const Obj = memo(function Obj({ o, layer, k, dim, pen = false, sheet }: { o: Des
   const fill = useMemo(() => (pen && o.fill ? fillPaths({ ...o, matrix: [a, b, c, e, 0, 0] }).map((p) => `M${p.map((q) => `${q[0].toFixed(2)} ${q[1].toFixed(2)}`).join('L')}`).join('') : ''), [pen, o.contours, o.fill, a, b, c, e]);
   const tr = `matrix(${o.matrix.join(' ')})`;
   if (o.type === 'image') return <image data-id={o.id} href={o.image.href} width={o.image.w} height={o.image.h} preserveAspectRatio="none" transform={tr} opacity={dim ? 0.35 : 1} />;
-  const open = !o.contours.some((c) => c.closed), print = layer.action === 'print';
+  const open = !o.contours.some((c) => c.closed), print = layer.action === 'print', ink = print ? layer.color : lineColor(layer.color);
   return (
     <g opacity={dim ? 0.3 : 1}>
       {open && <path data-id={o.id} d={d} transform={tr} fill="none" stroke="transparent" strokeWidth={12} vectorEffect="non-scaling-stroke" />}
       {off && !(layer.action === 'print' && !open) && <path d={d} transform={tr} fill="none" stroke="#fff" strokeWidth={4.4} strokeOpacity={0.9} vectorEffect="non-scaling-stroke" />}
-      {fill && <path d={fill} transform={`translate(${x} ${y})`} className="pen-fill" stroke={layer.color} vectorEffect="non-scaling-stroke" />}
-      <path data-id={o.id} d={d} transform={tr} fillRule="evenodd" fill={open || pen || layer.action === 'perforate' ? 'transparent' : layer.color} fillOpacity={print ? 1 : 0.14}
-        stroke={(print && !open) || (fill && o.fill!.outline === false) ? 'none' : layer.color} strokeWidth={print ? Math.max(1, k / 2) : k > 6 ? 2 : 1.4} strokeDasharray={layer.action === 'perforate' ? '6 4' : undefined} vectorEffect="non-scaling-stroke" strokeLinejoin="round" pointerEvents={open ? 'stroke' : 'all'} />
+      {fill && <path d={fill} transform={`translate(${x} ${y})`} className="pen-fill" stroke={ink} vectorEffect="non-scaling-stroke" />}
+      <path data-id={o.id} d={d} transform={tr} fillRule="evenodd" fill={open || pen || layer.action === 'perforate' ? 'transparent' : ink} fillOpacity={print ? 1 : 0.14}
+        stroke={(print && !open) || (fill && o.fill!.outline === false) ? 'none' : ink} strokeWidth={print ? Math.max(1, k / 2) : k > 6 ? 2 : 1.4} strokeDasharray={layer.action === 'perforate' ? '6 4' : undefined} vectorEffect="non-scaling-stroke" strokeLinejoin="round" pointerEvents={open ? 'stroke' : 'all'} />
     </g>
   );
 });
@@ -129,7 +130,7 @@ function Toolpath({ plan, sim, k, onMat }: { plan: Plan; sim: number | null; k: 
       const travel = Math.hypot(p[0][0] - last[0], p[0][1] - last[1]);
       let len = 0;
       for (let i = 1; i < p.length; i++) len += Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]);
-      const it = { p, d: `M${p.map((q) => `${q[0].toFixed(2)} ${q[1].toFixed(2)}`).join('L')}`, color: s.color, from: last, start: at, travel: travel / 4, len, pen: s.kind === 'pen' };
+      const it = { p, d: `M${p.map((q) => `${q[0].toFixed(2)} ${q[1].toFixed(2)}`).join('L')}`, color: lineColor(s.color), from: last, start: at, travel: travel / 4, len, pen: s.kind === 'pen' };
       at += travel / 4 + len; last = p[p.length - 1];
       return it;
     }));

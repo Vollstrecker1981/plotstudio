@@ -409,6 +409,47 @@ try {
   await page.getByRole('tab', { name: 'Schneiden' }).click();
   await page.locator('.cutbar li.error').waitFor({ state: 'detached' });
 
+  // A shirt from a template: text, motif and colours change the preview, the project has one layer per film.
+  await page.locator('.tabs-bar button').first().click();
+  await page.getByRole('button', { name: /^T-Shirts/ }).click();
+  await page.locator('.tees button', { hasText: 'Für Mama' }).click();
+  await page.getByLabel('Zeile 2').fill('Oma');
+  await page.getByText('2 Folien: Weiß, Rot').waitFor();
+  await btn('Fläche').click();
+  await page.getByRole('radio', { name: 'Weiß' }).last().click();
+  await page.getByText('Eine Folie: Weiß').waitFor();
+  await page.getByRole('radio', { name: 'Lila' }).click();
+  await page.getByText('2 Folien: Weiß, Lila').waitFor();
+  await shot('24b-shirt');
+  await btn('Projekt anlegen').click();
+  await page.locator('.layers').getByText('Lila').waitFor();
+  await page.locator('.shirt-btn').click();
+  await btn('Rücken').click();
+  await btn('Fertig').click();
+  await page.locator('.shirt-btn', { hasText: 'Rücken' }).waitFor();
+  await page.getByRole('tab', { name: 'Schneiden' }).click();
+  await page.locator('.cutbar li.error').waitFor({ state: 'detached' });
+  await page.getByText('Überlappungen aussparen').click();
+  await page.getByLabel('Rand unter der oberen Folie').waitFor();
+  await btn('Anleitung').click();
+  assert.equal(await page.locator('.steps li:has(i)').count(), 2, 'one step per film');
+  await shot('24c-pressen');
+  await btn('Fertig').click();
+
+  // A motif from the collection, then a name and a number for two shirts.
+  await page.getByRole('tab', { name: 'Gestalten' }).click();
+  const onShirt = await objects();
+  await btn('Motive').click();
+  await page.getByRole('searchbox').fill('fussball');
+  await btn('Fußball').click();
+  await until(onShirt + 1);
+  await page.locator('.tabs-bar button').first().click();
+  await page.getByRole('button', { name: /^T-Shirts/ }).click();
+  await page.getByRole('tab', { name: 'Namen und Nummern' }).click();
+  await page.getByLabel('Name, Nummer, Größe').fill('Emma, 7, 128\nJana, 23, M');
+  await btn('2 Shirts anlegen').click();
+  await page.locator('.tabs-bar').getByText('Trikot Emma 7').waitFor();
+
   // A folded box: sizes that cannot work are explained, the rest becomes a project with folds and outline.
   await page.locator('.tabs-bar button').first().click();
   await page.getByRole('button', { name: /^Schachteln/ }).click();

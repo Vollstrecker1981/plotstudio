@@ -2,10 +2,12 @@ import type { BluetoothDevice } from '../core/bluetooth';
 import { isAddress, openBluetooth } from './bluetooth';
 import { offsetContours } from '../core/boolean';
 import { EventEmitter } from 'node:events';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { gunzipSync } from 'node:zlib';
 import jpeg from 'jpeg-js';
 import { PNG } from 'pngjs';
-import type { JobSetup, Doc, MatKind, Pt } from '../core/types';
+import type { JobSetup, Doc, MatKind, Matrix, Pt, ShirtSetup } from '../core/types';
 import { findMaterial } from '../core/materials';
 import { applyCommand, emptyDoc, newId, CommandError, type Command, type NewObject } from '../core/commands';
 import { boxOfContours, contoursToPath, mul, transformContours, translate, unionBox } from '../core/geometry';
@@ -30,7 +32,11 @@ import { report, type Trouble } from './report';
 import { Library, readJson, writeText } from './library';
 import { Machine, simulatorSource } from './machine';
 import { findDevice } from './transport';
-import { CONFIG_DIR, DATA_DIR } from './paths';
+import { CONFIG_DIR, DATA_DIR, ROOT } from './paths';
+import { motifFilms, motifOutline, type MotifData } from '../core/motifs';
+import { FILMS, nearestFilm } from '../core/films';
+import { filmJob, roomFor, teeDoc, teePicture, type TeeSpec } from '../core/tees';
+import { MAX_PLAYERS, playerPicture, teamDocs, type TeamSpec } from '../core/team';
 
 export interface Config {
   custom: Material[];
@@ -63,7 +69,10 @@ export interface ImportAnswer { created: string[]; warnings: string[]; pages?: P
 const DEFAULTS: Config = { custom: [], simulator: false, aiCut: 'ask', lang: null, theme: null, matUnit: 'in', updates: true, offset: { x: 0, y: 0 }, search: { x: 0, y: 0 }, printer: null, bluetooth: null, plotter: null };
 const writeJson = (dir: string, name: string, data: unknown) => writeText(dir, name, JSON.stringify(data));
 
-const MAX_SHEETS = 12;
+const MAX_SHEETS = 12, MAX_TEAM_SHEETS = 30, MOTIF_FILE = join(ROOT, 'assets/motifs.json.gz');
+const isColor = (c: unknown): c is string => typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c);
+/** What comes from outside is cut down to what the templates know. */
+const cleanTee = (q: TeeSpec): TeeSpec => ({ ...q, texts: (q.texts ?? []).slice(0, 4).map((x) => String(x ?? '').slice(0, 60)), colors: Object.fromEntries(Object.entries(q.colors ?? {}).filter(([, c]) => isColor(c))), shirt: isColor(q.shirt) ? q.shirt : undefined, width: q.width !== undefined && q.width >= 10 && q.width <= 1000 ? q.width : undefined });
 /** An open project with its own undo history. `born`: its first name, to tell an untouched one */
 interface Tab { id: string; born: string; doc: Doc; past: Doc[]; future: Doc[]; cutLayers: string[]; /** changed since it was last written */ dirty: boolean }
 const tabOf = (doc: Doc, id = Library.id(), dirty = true): Tab => ({ id, born: doc.name, doc, past: [], future: [], cutLayers: [], dirty });
@@ -119,6 +128,54 @@ export class Engine extends EventEmitter {
     if (plan.tiles.length > MAX_TILES) throw new CommandError(`Das wären ${plan.tiles.length} Bögen. Nimm ein längeres Blatt oder mach das Motiv kleiner. / that would be ${plan.tiles.length} sheets, use a longer sheet or a smaller design`);
     const docs = buildTiles(doc, plan);
     return { sheets: this.openSheets(docs), rows: plan.ys.length + 1, cols: plan.xs.length + 1, turned: plan.turned };
+  }
+  private motifList: MotifData[] | null = null;
+  private motifMap = new Map<string, MotifData>();
+  /** The collection is only unpacked when somebody wants a motif. */
+  motifs(): MotifData[] {
+    if (!this.motifList) { this.motifList = JSON.parse(gunzipSync(readFileSync(MOTIF_FILE)).toString()) as MotifData[]; this.motifMap = new Map(this.motifList.map((m) => [m.id, m])); }
+    return this.motifList;
+  }
+  readonly motif = (id: string) => { this.motifs(); return this.motifMap.get(id); };
+  /** Puts a motif into the open design, in one colour onto the given layer or with a layer for each of its films */
+  addMotif(q: { id: string; colourful?: boolean; width?: number; layerId?: string }) {
+    const m = this.motif(q.id);
+    if (!m) throw new CommandError('Motiv nicht gefunden / motif not found');
+    const { media } = this.doc.job, films = q.colourful && m.s ? motifFilms(m) : null, all = films ? films.flatMap((f) => f.contours) : motifOutline(m), b = boxOfContours(all)!;
+    const k = Math.max(5, Math.min(q.width ?? Math.min(80, media.w * 0.4), 2000)) / b.w, matrix: Matrix = [k, 0, 0, k, media.w / 2 - (b.x + b.w / 2) * k, media.h / 2 - (b.y + b.h / 2) * k], name = m[this.lang];
+    if (!films) return this.dispatch({ type: 'add', objects: [{ type: 'path', name, layerId: q.layerId, contours: all, matrix } as NewObject] }).created;
+    const groupId = newId('g'), taken = new Set(this.doc.layers.map((l) => l.name)), cmds = films.map((f): Command => {
+      const name = this.word(nearestFilm(f.color).de); let l = name;
+      for (let n = 2; taken.has(l); n++) l = `${name} ${n}`;
+      taken.add(l);
+      return { type: 'layer.add', layer: { name: l, color: f.color, action: 'cut' } };
+    });
+    return this.addOnNewLayers(cmds, films.map((f, i) => ({ type: 'path', name, layerId: String(i), groupId, contours: f.contours, matrix } as NewObject)));
+  }
+  private filmMat = () => { const now = this.doc.job.mat; return now === 'none' ? this.plotter.mats[0] : now; };
+  /** Outlines of a shirt design for the preview, and how wide this cutter can make it */
+  teePicture(q: TeeSpec) {
+    try { const p = teePicture(cleanTee(q), this.fonts.layout, this.motif); return { ...p, films: p.films.map((f) => ({ ...f, name: this.word(f.name) })), max: roomFor({ ...this.doc.job, mat: this.filmMat() }, p.h / p.w, p.films.length) }; }
+    catch (e) { throw new CommandError((e as Error).message); }
+  }
+  createTee(q: TeeSpec & { title: string }) {
+    let doc: Doc;
+    try { doc = teeDoc(cleanTee(q), this.fonts.layout, this.motif, this.doc.job, this.filmMat(), String(q.title).slice(0, 180), this.config.custom); } catch (e) { throw new CommandError((e as Error).message); }
+    this.openSheets([doc]);
+    return { films: doc.layers.map((l) => ({ name: this.word(l.name), color: l.color })) };
+  }
+  /** An empty project for a shirt */
+  blankShirt(q: { shirt: ShirtSetup; title: string }) {
+    const d = this.fresh(String(q.title).slice(0, 180)), mat = this.filmMat();
+    this.openSheets([{ ...d, job: { ...filmJob(this.doc.job, d.job, 1, mat, this.config.custom), shirt: q.shirt } }]);
+  }
+  teamPictures(q: TeamSpec) { return q.players.slice(0, 12).map((p) => playerPicture(q, p, this.fonts.layout)); }
+  createTeam(q: TeamSpec & { title: string; mat?: MatKind }) {
+    if (!(q.height >= 20 && q.height <= 400)) throw new CommandError('Die Höhe muss zwischen 2 und 40 cm liegen / the height has to be between 2 and 40 cm');
+    let docs: Doc[];
+    try { docs = teamDocs({ ...q, players: q.players.slice(0, MAX_PLAYERS) }, this.fonts.layout, this.doc.job, q.mat && q.mat !== 'none' && this.plotter.mats.includes(q.mat) ? q.mat : this.filmMat(), String(q.title).slice(0, 150), this.config.custom); } catch (e) { throw new CommandError((e as Error).message); }
+    if (docs.length > MAX_TEAM_SHEETS) throw new CommandError(`Das wären ${docs.length} Bögen. Teile die Liste auf oder mach die Nummern kleiner. / that would be ${docs.length} sheets, split the list or use smaller numbers`);
+    return { sheets: this.openSheets(docs), players: q.players.length };
   }
   /** Opens one tab per sheet and shows the first one */
   private openSheets(docs: Doc[]) {
@@ -261,7 +318,7 @@ export class Engine extends EventEmitter {
   get history() { return { undo: this.cur.past.length > 0, redo: this.cur.future.length > 0 }; }
 
   /** Generated layer names in the language of the person */
-  private word = (de: string) => (this.lang === 'en' ? WORDS[de] ?? de : de);
+  private word = (de: string) => (this.lang === 'en' ? WORDS[de] ?? de.split(' ').map((w) => WORDS[w] ?? w).join(' ') : de);
   /** What the window shows when the settings follow the system. Only the window knows that. */
   private shown: 'de' | 'en' = 'de';
   private get lang() { return this.config.lang ?? this.shown; }
@@ -281,7 +338,7 @@ export class Engine extends EventEmitter {
   }
   private fresh(name?: string): Doc { const d = emptyDoc(name), mat = this.plotter.mats[0]; return { ...d, layers: [{ ...d.layers[0], name: this.word(d.layers[0].name) }], job: { ...d.job, mat, media: matSize(mat) } }; }
   /** Same material and sheet as before, everything else fresh */
-  private blankDoc = (name = UNTITLED[this.lang]): Doc => ({ ...this.fresh(name), job: { ...this.doc.job, overrides: undefined, scrap: null, separate: false, colorMarks: false, regmarks: false } });
+  private blankDoc = (name = UNTITLED[this.lang]): Doc => ({ ...this.fresh(name), job: { ...this.doc.job, overrides: undefined, scrap: null, separate: false, colorMarks: false, regmarks: false, knockout: undefined, shirt: undefined } });
   newDoc(name?: string) { this.activate(tabOf(this.blankDoc(name))); }
   /** Opens one project per sheet with a label for every name, either from the motifs or from a project of the person. */
   createLabels(q: { items?: LabelItem[]; size?: number; project?: string; textId?: string; names?: string[]; title: string; colour?: boolean }) {
@@ -515,7 +572,7 @@ export function isDoc(d: unknown): d is Doc {
 }
 
 const UNTITLED = { de: 'Unbenannt', en: 'Untitled' };
-const WORDS: Record<string, string> = { Motiv: 'Design', Druck: 'Print', Kontur: 'Outline', Schrift: 'Lettering', 'Weiße Schrift': 'White lettering', Rand: 'Border', Schwarz: 'Black', Weiß: 'White', Grau: 'Grey', Braun: 'Brown', Rot: 'Red', Gelb: 'Yellow', Grün: 'Green', Türkis: 'Turquoise', Blau: 'Blue', Violett: 'Purple', Falzen: 'Fold', Muster: 'Pattern', Stift: 'Pen' };
+const WORDS: Record<string, string> = { ...Object.fromEntries(FILMS.map((f) => [f.de, f.en])), Motiv: 'Design', Druck: 'Print', Kontur: 'Outline', Schrift: 'Lettering', 'Weiße Schrift': 'White lettering', Rand: 'Border', Schwarz: 'Black', Weiß: 'White', Grau: 'Grey', Braun: 'Brown', Rot: 'Red', Gelb: 'Yellow', Grün: 'Green', Türkis: 'Turquoise', Blau: 'Blue', Violett: 'Purple', Falzen: 'Fold', Muster: 'Pattern', Stift: 'Pen' };
 /** Readable layer names for imported colours; people can rename them. */
 function colorName(hex: string): string {
   const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255), hi = Math.max(r, g, b), lo = Math.min(r, g, b), d = hi - lo;

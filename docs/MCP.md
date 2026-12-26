@@ -29,6 +29,9 @@ Aus dem Quellcode: `"command": "node", "args": ["/pfad/zu/plotstudio/dist/engine
 | `add_qr` | QR-Code für Text, Link oder WLAN |
 | `set_job` | Material, Blattgröße, Matte, Spiegeln, Entgittern, Passermarken, Farbe für Farbe (`separate`) mit Passkreuzen (`colorMarks`), Reststück (`scrap`). `remember` merkt sich Kraft und Tempo für dieses Material |
 | `add_text`, `add_shape`, `add_path`, `import_file` | Inhalte anlegen oder importieren |
+| `create_tshirt` | T-Shirt aus einer Vorlage oder Namen und Nummern für ein Team, mit einer Ebene je Folie |
+| `motifs` | Motive in der Sammlung suchen und einfügen |
+| `text_on_line` | Text an eine Linie oder Form setzen |
 | `create_labels` | Etiketten und Schilder aus fertigen Motiven oder aus einem eigenen Projekt, als neuer Druckbogen |
 | `create_box` | Schachtel zum Falten und Kleben nach Innenmaßen, auf Wunsch mit Muster und Namen bedruckt (`print`), ein neues Projekt je Bogen |
 | `split_design` | Großes Motiv auf mehrere Bögen teilen, je Bogen ein neues Projekt |

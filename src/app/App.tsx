@@ -1,6 +1,6 @@
 import { forRun } from '../core/region';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type DragEvent } from 'react';
-import { ChevronDown, Circle, FilePlus2, FolderOpen, Heart, Hexagon, ImageDown, Grid2x2, Maximize, Minus, MousePointer2, PenTool, Printer, QrCode, Redo2, Save, Settings, Shapes, Spline, Square, Star, Package, Tags, Type, Undo2, FileCode2, X } from 'lucide-react';
+import { ChevronDown, Circle, FilePlus2, FolderOpen, Heart, Hexagon, ImageDown, Grid2x2, Maximize, Minus, MousePointer2, PenTool, Printer, QrCode, Redo2, Save, Settings, Shapes, Spline, Sticker, Square, Star, Package, Tags, Type, Undo2, FileCode2, X } from 'lucide-react';
 import { buildPlan } from '../core/plan';
 import { BoxDialog } from './Box';
 import { PhoneDialog } from './Phone';
@@ -21,6 +21,8 @@ import { ImportDialog, RequestDialog, SettingsDialog } from './dialogs';
 import { isPdf, PdfDialog, takePdf } from './Pdf';
 import { PhotoDialog } from './Photo';
 import { QrDialog } from './Qr';
+import { MotifDialog } from './Motifs';
+import { PressDialog, ShirtDialog, TeeDialog } from './Shirt';
 import { FillDialog, LabelsDialog } from './Labels';
 import { IconBtn, Menu } from './controls';
 
@@ -110,6 +112,10 @@ export function App() {
       {u.dialog === 'qr' && <QrDialog />}
       {u.dialog === 'labels' && <LabelsDialog />}
       {u.dialog === 'box' && <BoxDialog />}
+      {u.dialog === 'tee' && <TeeDialog />}
+      {u.dialog === 'motif' && <MotifDialog />}
+      {u.dialog === 'shirt' && <ShirtDialog />}
+      {u.dialog === 'press' && <PressDialog />}
       {u.dialog && typeof u.dialog === 'object' && 'fill' in u.dialog && <FillDialog project={u.dialog.fill} />}
       {u.dialog === 'split' && <SplitDialog />}
       {u.dialog === 'phone' && <PhoneDialog />}
@@ -172,6 +178,7 @@ function ToolRail() {
       {b('rect', t('Rechteck', 'Rectangle'), 'R', <Square />)}
       {b('ellipse', t('Kreis', 'Circle'), 'O', <Circle />)}
       <Menu align="side" label={t('Weitere Formen', 'More shapes')} button={more.find(([x]) => x === tool)?.[2] ?? <Shapes />}>{more.map(([id, n, i]) => <button type="button" role="menuitem" key={id} onClick={() => ui.set({ tool: id })}>{i}{n}</button>)}<button type="button" role="menuitem" onClick={() => ui.set({ dialog: 'qr' })}><QrCode />{t('QR-Code', 'QR code')}</button></Menu>
+      <IconBtn label={t('Motive', 'Motifs')} onClick={() => ui.set({ dialog: 'motif' })}><Sticker /></IconBtn>
       {b('pen', t('Zeichenfeder', 'Pen'), 'P', <PenTool />)}
       <hr />
       <IconBtn label={t('Motiv importieren', 'Import artwork')} keys={ctrl('I', '+')} onClick={() => pickFiles(IMPORT)}><ImageDown /></IconBtn>

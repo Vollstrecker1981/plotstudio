@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { CircleAlert, Info, Pause, PenLine, Play, Printer, Scissors, Square, Trash2, TriangleAlert, X } from 'lucide-react';
+import { CircleAlert, Info, Pause, PenLine, Play, Printer, Scissors, Shirt, Square, Trash2, TriangleAlert, X } from 'lucide-react';
 import type { CutSettings, Layer, MatKind } from '../core/types';
 import { canUse, MATS, mediaFor } from '../core/machines';
 import { allMaterials, builtIn, findMaterial, MATERIALS, type Material } from '../core/materials';
@@ -8,6 +8,8 @@ import type { Issue } from '../core/preflight';
 import { newId } from '../core/commands';
 import { act, app, dispatch, MAC, pickLang, plotter, say, t, toast } from './api';
 import { select, ui, showTab } from './ui';
+import { PressLine } from './Shirt';
+import { pressOf } from '../core/press';
 import { Position } from './Position';
 import { percent, size } from './Calibrate';
 import { SheetSize } from './DesignPanel';
@@ -72,6 +74,7 @@ export function CutPanel({ plan, issues, colour }: { plan: Plan; issues: Issue[]
             {(Object.keys(GROUPS) as Material['group'][]).map((g) => { const l = all.filter((m) => m.group === g); return l.length ? <optgroup key={g} label={GROUPS[g]()}>{l.map((m) => <option key={m.id} value={m.id}>{say(m.name)}</option>)}</optgroup> : null; })}
           </select>
           {mat.tip && <p className="note tip">{say(mat.tip)}</p>}</>}
+          {!onlyPens && <PressLine />}
           {!job.scrap || job.regmarks ? <SheetSize>{matPick}</SheetSize> : matPick}
           {!job.regmarks && <Scrap />}
           {plan.bounds && !job.scrap && !scrapping && <p className="note where">{position(plan.bounds, draws)}</p>}
@@ -182,6 +185,7 @@ function CutBar({ plan, lead, colour, keep }: { plan: Plan; lead: Issue | null; 
           {job.phase === 'running' && <button type="button" onClick={() => void act('pause')} disabled={pausing}><Pause />{t('Anhalten', 'Pause')}</button>}
           {(job.phase === 'paused' || job.phase === 'toolchange') && <button type="button" className="primary" onClick={() => void act('resume')}><Play />{t('Weiter', 'Continue')}</button>}
           {next && <button type="button" className="primary" onClick={() => { ui.set({ colour: next.id }); void act('dismiss'); }}><i className="dot" style={{ background: next.color }} />{t(`Weiter: ${next.name}`, `Next: ${next.name}`)}</button>}
+          {job.phase === 'done' && running === 'cut' && !next && !draws && pressOf(findMaterial(doc!.job.materialId, config?.custom)) && <button type="button" className="primary" onClick={() => ui.set({ dialog: 'press' })}><Shirt />{t('So wird gepresst', 'How to press it')}</button>}
           {finished ? <button type="button" onClick={() => { ui.set({ colour: null }); void act('dismiss'); }}><X />{t('Schließen', 'Close')}</button> : <button type="button" className="danger" onClick={() => void act('cancel')}><Square />{t('Abbrechen', 'Cancel')}</button>}
         </div>
       </div>

@@ -1,8 +1,10 @@
+import { useMemo } from 'react';
 import { Camera, Check, Crop, RotateCcw } from 'lucide-react';
 import { boxOfPts } from '../core/geometry';
 import { matSize } from '../core/machines';
 import type { Box, Layer, Scrap as Piece } from '../core/types';
 import { act, app, dispatch, t } from './api';
+import { overlaps, OVERLAP } from '../core/knockout';
 import { findMaterial } from '../core/materials';
 import { cuttableIds, ui } from './ui';
 import { Num, Toggle } from './controls';
@@ -46,6 +48,7 @@ export function Scrap() {
 export function Colours({ runs, current, busy }: { runs: Layer[]; current: Layer | null; busy: boolean }) {
   const { doc, cutLayers } = app.use(), { job } = doc!, all = doc!.layers.filter((l) => l.action !== 'print' && doc!.objects.some((o) => o.layerId === l.id));
   const setJob = (patch: Partial<typeof job>) => void dispatch({ type: 'job', patch });
+  const overlapping = useMemo(() => !!job.separate && !busy && overlaps(doc!), [doc!.objects, doc!.layers, job.separate, busy]);
   if (all.length < 2) return null;
   const pens = all.every((l) => l.action === 'pen'), finished = runs.length > 0 && runs.every((l) => cutLayers.includes(l.id));
   return (
@@ -56,6 +59,8 @@ export function Colours({ runs, current, busy }: { runs: Layer[]; current: Layer
         <div className="colours" role="radiogroup" aria-label={t('Farbe wählen', 'Choose a colour')}>{runs.map((l) => { const done = cutLayers.includes(l.id); return (
           <button type="button" key={l.id} role="radio" aria-checked={l.id === current?.id} disabled={busy} className={l.id === current?.id ? 'on' : ''} onClick={() => ui.set({ colour: l.id })}><i style={{ background: l.color }} /><b>{l.name}</b><small>{done ? <><Check size={14} /> {l.action === 'pen' ? t('gezeichnet', 'drawn') : t('geschnitten', 'cut')}</> : l.id === current?.id ? t('jetzt', 'now') : ACTIONS[l.action]()}</small></button>); })}</div>
         {!job.regmarks && !pens && <Toggle label={t('Passkreuze', 'Alignment crosses')} hint={t('Gleiche Kreuze auf jeder Farbe zum Ausrichten', 'The same crosses on every colour for lining up')} checked={!!job.colorMarks} onChange={(colorMarks) => setJob({ colorMarks })} />}
+        {!pens && (job.knockout ? true : overlapping) && <><Toggle label={t('Überlappungen aussparen', 'Cut out overlaps')} hint={t('Von der unteren Folie bleibt nur ein schmaler Rand unter der oberen. Das Shirt bleibt weicher.', 'Only a narrow edge of the lower film stays under the upper one. The shirt stays softer.')} checked={!!job.knockout} onChange={(on) => setJob({ knockout: on ? OVERLAP : undefined })} />
+          {!!job.knockout && <div className="sub"><Num label={t('Rand unter der oberen Folie', 'Edge under the upper film')} value={job.knockout} step={0.1} min={0.3} max={10} onChange={(knockout) => setJob({ knockout })} /></div>}</>}
         <p className="note">{pens ? finished ? t('Alles ist gezeichnet.', 'Everything is drawn.') : current && t(`Setz den Stift für „${current.name}“ ein. Lass das Material eingelegt, bis alle Farben fertig sind.`, `Insert the pen for “${current.name}”. Leave the material loaded until all colours are done.`) : finished ? job.colorMarks ? findMaterial(job.materialId, app.get().config?.custom).group === 'htv' ? t('Alle Farben sind geschnitten. Klebe vor dem Pressen Hitzeklebeband auf den Stoff, wo die Kreuze liegen, sonst bleiben sie auf dem Shirt. Presse jede Farbe nur kurz an, zieh das Band samt Kreuzen ab und presse dann einmal mit voller Zeit.', 'All colours are cut. Before pressing, put heat tape on the fabric where the crosses go, or they will stay on the shirt. Press each colour only briefly, peel off the tape with the crosses, then press once for the full time.') : t('Alle Farben sind geschnitten. Bring die erste Farbe samt Kreuzen auf, lege die Kreuze der nächsten genau darüber und zieh die Kreuze zum Schluss ab.', 'All colours are cut. Apply the first colour with its crosses, line up the crosses of the next one on top, and peel the crosses off at the end.') : t('Alle Farben sind geschnitten.', 'All colours are cut.')
           : current && t(`Lege das Material für „${current.name}“ ein. Ändere Größe und Form des Motivs erst wieder, wenn alle Farben geschnitten sind.`, `Load the material for “${current.name}”. Leave the size and shape of the design alone until all colours are cut.`)}</p>
       </> : <>

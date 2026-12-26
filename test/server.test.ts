@@ -330,6 +330,23 @@ describe('server and MCP', () => {
     await until(() => engine.viewers === 0);
   });
 
+  it('designs shirts: template, motif, jerseys and text on a line', async () => {
+    const r = await ok('create_tshirt', { template: 'camping', texts: ['Zeltlager'], motif: 'fire', size: 'L', place: 'back' });
+    expect(r.films).toHaveLength(r.layers.length); expect(r.layers.length).toBeGreaterThan(1); expect(engine.doc.job).toMatchObject({ mirror: true, separate: true, shirt: { size: 'L', place: 'back' } });
+    expect((await call('create_tshirt', { template: 'camping', motif: 'no-such-motif' })).isError).toBe(true);
+    expect((await call('create_tshirt', {})).isError).toBe(true);
+    await ok('set_job', { knockout: 1 }); expect(engine.doc.job.knockout).toBe(1);
+    const team = await ok('create_tshirt', { players: [{ name: 'Emma', number: '7', size: '128' }, { name: 'Jana', number: '23' }], border: '#111111' });
+    expect(team.players).toBe(2); expect(engine.doc.layers).toHaveLength(2);
+    fresh();
+    const found = await ok('motifs', { query: 'dog' }); expect(found.motifs.map((m: { id: string }) => m.id)).toContain('dog');
+    expect((await ok('motifs', { id: 'dog', colourful: true, width: 60 })).created.length).toBeGreaterThan(1);
+    const [text] = (await ok('add_text', { text: 'Rundherum', path: { kind: 'circle', d: 80 } })).created, [ring] = (await ok('add_shape', { shape: { kind: 'ellipse', w: 90, h: 60 } })).created;
+    expect(text.text.path).toEqual({ kind: 'circle', d: 80 });
+    expect((await ok('text_on_line', { id: text.id, line: ring.id })).object.text.path.kind).toBe('own');
+    await ok('set_job', { material: 'vinyl-gloss', mirror: false });
+    fresh(); expect(engine.doc.job.shirt).toBeUndefined();
+  });
   it('lists tools, none of which can change what the AI may cut', async () => {
     const { tools } = await client.listTools();
     expect(tools.map((t) => t.name)).toEqual(expect.arrayContaining(['get_document', 'add_text', 'add_shape', 'edit_objects', 'combine', 'render_preview', 'check_job', 'project_file', 'start_cut']));

@@ -1,3 +1,4 @@
+import { lineColor } from '../core/films';
 import { existsSync } from 'node:fs';
 import { Resvg } from '@resvg/resvg-js';
 import type { Template } from '../core/labels';
@@ -50,7 +51,7 @@ function objects(doc: Doc, only: (action: string) => boolean): string {
     if (l.action === 'print' && onlyLines(o)) return `<path d="${d}" fill="none" stroke="${esc(l.color)}" stroke-width="${0.5 / matrixScale(o.matrix)}" stroke-linecap="round" stroke-linejoin="round" ${t}/>`;
     if (fill.length) return `<path d="${fill.map((p) => `M${p.map((q) => q.map((v) => v.toFixed(2)).join(' ')).join('L')}`).join('')}" fill="none" stroke="${esc(l.color)}" stroke-opacity=".7" stroke-width=".4"/><path d="${d}" fill="none" stroke="${esc(l.color)}" stroke-width="1.6" vector-effect="non-scaling-stroke" ${t}/>`;
     return l.action === 'print' ? `<path d="${d}" fill="${esc(l.color)}" fill-rule="evenodd" ${t}/>`
-      : `<path d="${d}" fill="${l.action === 'cut' ? esc(l.color) : 'none'}" fill-opacity=".12" fill-rule="evenodd" stroke="${esc(l.color)}" stroke-width="1.6" vector-effect="non-scaling-stroke" ${l.action === 'perforate' ? 'stroke-dasharray="6 3"' : ''} ${t}/>`;
+      : `<path d="${d}" fill="${l.action === 'cut' ? esc(lineColor(l.color)) : 'none'}" fill-opacity=".12" fill-rule="evenodd" stroke="${esc(lineColor(l.color))}" stroke-width="1.6" vector-effect="non-scaling-stroke" ${l.action === 'perforate' ? 'stroke-dasharray="6 3"' : ''} ${t}/>`;
   }).join('')).join('');
 }
 
@@ -87,7 +88,7 @@ export function previewPng(doc: Doc, custom: Material[], printer: Printer | null
   let body = objects(doc, () => true) + crosses;
   if (o.toolpath) {
     const plan = buildPlan(doc, custom, printer);
-    body = plan.steps.map((s) => s.paths.map((q, i) => `<path d="M${q.map((v) => v.map((n) => n.toFixed(2)).join(' ')).join('L')}" fill="none" stroke="${s.color}" stroke-width=".5"/>${i < 300 ? `<circle cx="${q[0][0]}" cy="${q[0][1]}" r=".9" fill="#111"/>` : ''}`).join('')).join('');
+    body = plan.steps.map((s) => s.paths.map((q, i) => `<path d="M${q.map((v) => v.map((n) => n.toFixed(2)).join(' ')).join('L')}" fill="none" stroke="${lineColor(s.color)}" stroke-width=".5"/>${i < 300 ? `<circle cx="${q[0][0]}" cy="${q[0][1]}" r=".9" fill="#111"/>` : ''}`).join('')).join('');
   }
   const labels = o.labels === false ? '' : doc.objects.slice(0, 200).map((x) => { const b = objectBox(x); return b ? `<text x="${b.x}" y="${b.y - 1}" font-size="3.6" fill="#111">${esc(x.id)}${x.name ? ` ${esc(x.name.slice(0, 24))}` : ''}</text>` : ''; }).join('');
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${-p} ${-p} ${W + p + 4} ${H + p + 4}"><rect x="${-p}" y="${-p}" width="${W + p + 4}" height="${H + p + 4}" fill="#e8ebee"/><rect width="${W}" height="${H}" fill="#2f6b5e"/>${shape ? `<path d="${shape.map((q) => `M${q.map((v) => v.join(' ')).join('L')}Z`).join('')}" fill="#fff" fill-rule="evenodd"/>` : `<rect x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}" fill="#fff"/>`}${g.replaceAll('#fff', '#8aa')}${doc.job.regmarks ? regmarkSvg(media.w, media.h, doc.job.regInset) : ''}${body}${labels}</svg>`;

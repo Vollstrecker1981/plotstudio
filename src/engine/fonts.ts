@@ -8,12 +8,13 @@ import type { Contour, TextParams } from '../core/types';
 import { contoursToPath, parsePath, rotateAbout, transformContours, translate, mul, boxOfContours } from '../core/geometry';
 import { weldNonZero } from '../core/boolean';
 import { addBridges } from '../core/bridges';
+import { trackOf } from '../core/text-path';
 import { ROOT } from './paths';
 import { readPenFont, type PenFont } from './penfonts';
 
 interface Letter { adv: number; /** Moves it closer to the letter before */ kern: number; contours: () => Contour[] }
 export interface FontInfo { name: string; file: string; bundled?: string; /** Letters are single strokes for a pen; the picture shows the name in its own writing */ pen?: { d: string; w: number } }
-const BUNDLED: Record<string, string> = { Pacifico: 'pacifico', Lobster: 'lobster', Fredoka: 'fredoka', 'Allerta Stencil': 'allerta-stencil', 'Bebas Neue': 'bebas-neue' };
+const BUNDLED: Record<string, string> = { Pacifico: 'pacifico', Lobster: 'lobster', Fredoka: 'fredoka', 'Allerta Stencil': 'allerta-stencil', 'Bebas Neue': 'bebas-neue', Graduate: 'graduate', 'Alfa Slab One': 'alfa-slab-one', Bangers: 'bangers', 'Permanent Marker': 'permanent-marker' };
 
 const PEN = ['EMS Neato', 'EMS Casual Hand', 'EMS Capitol', 'EMS Allure', 'EMS Little Princess', 'EMS Delight', 'EMS Tech'];
 /** Height of the picture of a pen font, with the baseline at 0 */
@@ -96,6 +97,7 @@ export class FontLibrary {
   layout = (t: TextParams): Contour[] => {
     const pen = this.pen(t.font), out: Contour[] = [];
     const letters = pen ? (line: string): Letter[] => [...line.normalize('NFC')].map(pen).map((g) => ({ adv: g.adv * t.size, kern: 0, contours: () => transformContours(g.contours, [t.size, 0, 0, t.size, 0, 0]) })) : this.outlines(t);
+    const track = t.path ? trackOf(t.path, t.align, t.size) : null;
     t.text.slice(0, 5000).split('\n').forEach((line, row) => {
       const glyphs = letters(line), at: number[] = [];
       let x = 0;
@@ -106,12 +108,13 @@ export class FontLibrary {
       });
       const shift = t.align === 'center' ? -x / 2 : t.align === 'right' ? -x : 0, y = row * t.size * t.lineHeight;
       // Bent lines share one circle whose arc length matches the straight line.
-      const radius = t.bend ? x / ((t.bend * Math.PI) / 180) : 0;
+      const on = track?.(x), radius = t.bend && !on ? x / ((t.bend * Math.PI) / 180) : 0;
       glyphs.forEach((g, i) => {
         const { adv } = g, cs = g.contours();
         if (!cs.length) return;
         let m = translate(at[i] + shift, y);
-        if (radius) {
+        if (on) m = mul(on(at[i] + adv / 2, -y), translate(-adv / 2, 0));
+        else if (radius) {
           const deg = (((at[i] + adv / 2 - x / 2) / radius) * 180) / Math.PI;
           m = mul(translate(shift + x / 2, y), mul(rotateAbout(deg, 0, radius), translate(-adv / 2, 0)));
         }

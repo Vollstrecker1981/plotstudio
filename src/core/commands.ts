@@ -1,9 +1,10 @@
 import { regionInDesign } from './region';
 import type { Box, Contour, DesignObject, Doc, JobSetup, Layer, Matrix, PenFill, Pt, ShapeParams, TextParams } from './types';
-import { boxOfPts, applyPt, boxOfContours, flatten, IDENTITY, insideRings, mul, rotateAbout, translate, unionBox } from './geometry';
+import { boxOfPts, applyPt, boxOfContours, contoursToPath, flatten, IDENTITY, insideRings, matrixScale, mul, polyLength, rotateAbout, translate, unionBox } from './geometry';
 import { booleanOp, offsetContours, type BooleanOp } from './boolean';
 import { objectContours, onlyLines, shapeContours } from './shapes';
 import { nest } from './nest';
+import { guideLine } from './text-path';
 import { cleanFill, sheetAngle } from './hatch';
 
 export type Edge = 'left' | 'hcenter' | 'right' | 'top' | 'vcenter' | 'bottom' | 'center' | 'inside';
@@ -21,6 +22,8 @@ export type Command =
   | { type: 'transform'; ids: string[]; matrix: Matrix }
   | { type: 'text'; id: string; patch: Partial<TextParams> }
   | { type: 'shape'; id: string; shape: ShapeParams }
+  /** Sets a text onto the outline of another object. A plain line is used up, a closed shape stays. */
+  | { type: 'along'; id: string; shape: string }
   | { type: 'contours'; id: string; contours: Contour[] }
   | { type: 'delete'; ids: string[] }
   | { type: 'duplicate'; ids: string[]; dx: number; dy: number }
@@ -150,6 +153,22 @@ export function applyCommand(doc: Doc, cmd: Command, ctx: CommandContext): Comma
       moveMany(new Map(pick(cmd.ids).map((o) => [o.id, m])));
       return done();
     }
+    case 'along': {
+      const [t] = pick([cmd.id]), [s] = pick([cmd.shape]);
+      if (t.type !== 'text' || s.type === 'image' || s === t) throw new CommandError('Wähle einen Text und eine Linie oder Form / pick a text and a line or shape');
+      const d = contoursToPath(objectContours(s)), g = guideLine(d);
+      if (!g) throw new CommandError('Diese Linie ist zu kurz / this line is too short');
+      const size = t.text.size * matrixScale(t.matrix), length = polyLength(g.line), k = size / t.text.size;
+      const text: TextParams = { ...t.text, size, letterSpacing: t.text.letterSpacing * k, bend: 0, align: 'center', path: { kind: 'own', d, gap: 0 } }, straight = boxOfContours(ctx.layoutText({ ...text, path: undefined }));
+      // A text that is longer than the line gets just small enough for it.
+      const wide = straight?.w ?? 0, room = length * (g.closed ? 0.92 : 0.98);
+      if (wide > room) { text.size *= room / wide; text.letterSpacing *= room / wide; }
+      // Letters with a tail must not reach into the shape they stand on.
+      const f = text.size / size, tail = g.closed && straight ? Math.max(0, straight.y + straight.h) * f : 0;
+      text.path = { kind: 'own', d, gap: Math.round((tail + text.size * 0.05) * 10) / 10 };
+      const next: DesignObject = { ...t, matrix: IDENTITY, text, contours: ctx.layoutText(text) };
+      return done({ objects: doc.objects.filter((o) => g.closed || o !== s).map((o) => (o === t ? next : o)) });
+    }
     case 'text': case 'shape': case 'contours': {
       const [t] = pick([cmd.id]);
       let next: DesignObject;
@@ -157,6 +176,8 @@ export function applyCommand(doc: Doc, cmd: Command, ctx: CommandContext): Comma
         if (t.type !== 'text') throw new CommandError('Kein Textobjekt / not a text object');
         const text = { ...t.text, ...cmd.patch };
         next = { ...t, text, contours: ctx.layoutText(text) };
+        // Another kind of line starts somewhere else, the text itself should stay where it is.
+        if (text.path?.kind !== t.text.path?.kind) { const a = objectBox(t), b = objectBox(next); if (a && b) next = { ...next, matrix: mul(translate(a.x + a.w / 2 - b.x - b.w / 2, a.y + a.h / 2 - b.y - b.h / 2), next.matrix) }; }
       } else if (cmd.type === 'shape') {
         if (t.type !== 'shape') throw new CommandError('Keine Form / not a shape');
         next = { ...t, shape: cmd.shape, contours: shapeContours(cmd.shape) };

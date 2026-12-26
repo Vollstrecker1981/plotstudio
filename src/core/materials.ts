@@ -1,4 +1,5 @@
 import type { CutSettings } from './types';
+import type { Press } from './press';
 
 export interface Material {
   id: string;
@@ -10,6 +11,8 @@ export interface Material {
   /** Needs a carrier mat even when it could be fed directly */
   needsMat?: boolean;
   tip?: { de: string; en: string };
+  /** Values for the press that somebody has set */
+  press?: Press;
 }
 
 export const BLADE: Pick<CutSettings, 'tool' | 'bladeOffset' | 'overcut' | 'passes'> = { tool: 1, bladeOffset: 0.9, overcut: 0.5, passes: 1 };

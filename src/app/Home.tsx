@@ -1,3 +1,4 @@
+import { TeeSample } from './Shirt';
 import { useEffect, useMemo, useState, type MouseEvent } from 'react';
 import { CopyPlus, Ellipsis, FilePlus2, FolderOpen, Pencil, Save, Search, Tags, Trash2, X } from 'lucide-react';
 import type { Doc } from '../core/types';
@@ -19,12 +20,16 @@ const day = (ms: number) => {
 
 const shown = (): LabelItem[] => [{ template: 'etikett-kirsche', name: t('Kirsche', 'Cherry') }, { template: 'katze', name: 'Minka' }, { template: 'hund', name: 'Bello' }];
 const SHOWN_BOX: BoxSpec = { kind: 'gable', w: 85, d: 45, h: 60, paper: 0.3, window: 'heart' };
-/** The two helpers that build a whole project, each shown lying on the cutting mat */
+/** The helpers that build a whole project, each shown lying on the cutting mat */
 function Makers() {
   const [names, setNames] = useState<string[]>([]), net = useMemo(() => { const [p] = boxPieces(SHOWN_BOX); return { ...piecePaths(p), w: p.w, h: p.h }; }, []);
   useEffect(() => { void act<string[]>('labels.names', { items: shown() }).then((r) => { if (r) setNames(r); }); }, [lang()]);
   return (
     <div className="makers">
+      <button type="button" onClick={() => ui.set({ dialog: 'tee' })}>
+        <span className="on-mat">{['mama', 'camping'].map((id) => <TeeSample key={id} id={id} />)}</span>
+        <b>{t('T-Shirts', 'T-shirts')}</b><small>{t('Vorlagen, Motive, Namen und Nummern', 'Templates, motifs, names and numbers')}</small>
+      </button>
       <button type="button" onClick={() => ui.set({ dialog: 'labels' })}>
         <span className="on-mat">{shown().map((i, n) => <Motif key={i.template} m={findTemplate(i.template)!} name={names[n] ?? ''} colour />)}</span>
         <b>{t('Etiketten und Schilder', 'Labels and signs')}</b><small>{t('Für Geschenke, Gläser, Pflanzen und mehr', 'For gifts, jars, plants and more')}</small>

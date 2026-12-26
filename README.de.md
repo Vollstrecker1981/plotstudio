@@ -6,14 +6,16 @@
 
 ![Gestalten](docs/img/de/design.jpg)
 
-> **Stand: Version 0.9.** Bis 0.1.6 hieß das Programm „Klinge“. An einer echten Cameo 4 erprobt sind Schneiden per USB und Bluetooth, Testschnitt, mehrere Farben, Reststücke, gedruckte Aufkleber mit Passermarken und die Bedienung per KI. Anhalten, Sublimation, bedruckte Schachteln und der Wechsel zwischen Stift und Messer sind dort noch nicht bestätigt. Mach bei jedem neuen Material einen Testschnitt auf einem Reststück und bleib daneben stehen. Rückmeldungen sind sehr willkommen.
+> **Stand: Version 0.10.** Bis 0.1.6 hieß das Programm „Klinge“. An einer echten Cameo 4 erprobt sind Schneiden per USB und Bluetooth, Testschnitt, mehrere Farben, Reststücke, gedruckte Aufkleber mit Passermarken und die Bedienung per KI. Die T-Shirt-Funktionen mit echter Folie und Presse, Anhalten, Sublimation, bedruckte Schachteln und der Wechsel zwischen Stift und Messer sind dort noch nicht bestätigt. Mach bei jedem neuen Material einen Testschnitt auf einem Reststück und bleib daneben stehen. Rückmeldungen sind sehr willkommen.
 
 ## Was PlotStudio kann
 
 | | |
 |---|---|
 | **Projekte** | Startseite mit Vorschaubildern, mehrere Projekte in Tabs, jedes mit eigenem Rückgängig. Gespeichert wird von selbst |
-| **Gestalten** | Text mit allen installierten Schriften (Schreibschrift wird automatisch verschweißt, Text im Bogen), Formen, Zeichenfeder, Punktbearbeitung, Verschmelzen, Abziehen, Konturen mit Abstand, Ausrichten, magnetische Hilfslinien |
+| **Gestalten** | Text mit allen installierten Schriften (Schreibschrift wird automatisch verschweißt, Text im Bogen, als Welle, im Kreis oder entlang jeder Linie), Formen, Zeichenfeder, Punktbearbeitung, Verschmelzen, Abziehen, Konturen mit Abstand, Ausrichten, magnetische Hilfslinien |
+| **T-Shirts** | Achtzehn Vorlagen vom Junggesellinnenabschied bis zum Fußballverein: Text, Motiv und Farben ändern und das Ergebnis in echter Größe auf dem Shirt sehen. Namen und Nummern für ein ganzes Team kommen aus einer Liste. Überlappende Folien lassen sich aussparen, damit das Shirt weich bleibt, und eine Anleitung führt durchs Pressen |
+| **Motive** | Rund 1450 Motive, durchsuchbar auf Deutsch und Englisch, ein- oder mehrfarbig. Du darfst sie auch für Sachen nehmen, die du verkaufst |
 | **Etiketten und Schilder** | Texte eintippen, Motive wählen, fertig ist der Druckbogen mit Schnittlinien, in Farbe oder für Schwarz-Weiß-Drucker. 94 Motive nach Themen, vom schlichten Anhänger mit Loch bis zum Dinosaurier, mit Etiketten für Gläser, Flaschen, Kräutertöpfe und Beete, jedes in beliebiger Menge, dazu Schriftzüge aus Folie. Oder ein eigenes Projekt mit einer Liste füllen |
 | **Schachteln** | Sechzehn Arten zum Falten: Faltschachtel, Schachtel mit Deckel, Tragebox, Henkelbox ohne Kleber, Kissenschachtel, Explosionsbox, Vieleckschachtel, Schubladenbox, runde Dose, Häuschen, Pyramide, Körbchen, Gutscheinbox, Schleifenbox, Herzbox und Geschenktüte mit Wellenrand. Innenmaße eintippen, Fenster dazu, und die Teile liegen mit Schnitt- und Falzlinien auf dem Blatt, wenn nötig schräg. Mit Muster und Namen bedrucken geht auch |
 | **Schablonen** | Stege halten das Innere von a, e und o fest, mit einem Schalter beim Text |
@@ -30,6 +32,8 @@
 | **Testschnitt** | Ein Kästchen oder ein Vergleich vieler Einstellungen. Du tippst das beste Kästchen an, PlotStudio übernimmt die Werte |
 | **Vorschau** | Der echte Messerweg als Animation, mit geschätzter Dauer |
 | **KI (MCP)** | Ein Assistent arbeitet live im selben Entwurf. Geschnitten wird nur, wenn du es im Fenster bestätigst |
+
+![T-Shirts](docs/img/de/shirts.jpg)
 
 ![Schachteln](docs/img/de/boxes.jpg)
 
@@ -67,7 +71,7 @@ Ein Entwicklerkonto bei Apple kostet 99 US-Dollar im Jahr. Wenn dir PlotStudio g
 
 ### Neue Versionen
 
-PlotStudio fragt einmal am Tag bei GitHub nach, ob es eine neue Version gibt, und zeigt dann einen Hinweis auf der Startseite. Installiert wird nichts von selbst. Abschalten kannst du das unter Einstellungen, Darstellung.
+PlotStudio fragt einmal am Tag bei GitHub nach, ob es eine neue Version gibt, und zeigt dann einen Hinweis oben rechts. Installiert wird nichts von selbst. Abschalten kannst du das unter Einstellungen, Darstellung.
 
 ### Aus dem Quellcode
 
@@ -124,4 +128,4 @@ Für Bluetooth genügt in den Einstellungen **Plotter suchen**, vorher koppeln m
 
 PlotStudio ist kostenlos. Wenn es dir hilft, freue ich mich über einen [Kaffee](https://buymeacoffee.com/plotstudio). ☕
 
-Lizenz: [GPL-3.0-or-later](LICENSE). Die Lizenztexte aller mitgelieferten Bausteine liegen jedem Download bei, siehe Einstellungen, Lizenzen. Das Dateiformat von Silhouette Studio haben [studio3svg](https://github.com/zaydmulani09/studio3svg) und [craft-libs](https://github.com/storytold/craft-libs) beschrieben. Das Maschinenprotokoll ist dank der Notizen des Projekts [inkscape-silhouette](https://github.com/fablabnbg/inkscape-silhouette) bekannt. PlotStudio ist unabhängig und steht in keiner Verbindung zu Silhouette America.
+Lizenz: [GPL-3.0-or-later](LICENSE). Die Motive sind [Fluent Emoji](https://github.com/microsoft/fluentui-emoji) von Microsoft unter der MIT-Lizenz. Die Lizenztexte aller mitgelieferten Bausteine liegen jedem Download bei, siehe Einstellungen, Lizenzen. Das Dateiformat von Silhouette Studio haben [studio3svg](https://github.com/zaydmulani09/studio3svg) und [craft-libs](https://github.com/storytold/craft-libs) beschrieben. Das Maschinenprotokoll ist dank der Notizen des Projekts [inkscape-silhouette](https://github.com/fablabnbg/inkscape-silhouette) bekannt. PlotStudio ist unabhängig und steht in keiner Verbindung zu Silhouette America.
