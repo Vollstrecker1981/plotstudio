@@ -66,6 +66,8 @@ Ein kleiner Dienst auf dem eigenen Rechner besitzt das Dokument und die Maschine
 - [x] Zeichnen mit Stift: Schriften aus einer Linie, Flächen ausmalen (0.8)
 - [x] Mac-Version für Apple-Chip und Intel, ohne Signatur von Apple, nur USB (0.8.1)
 - [ ] Hinweis auf neue Versionen auch oben rechts neben den Einstellungen, nicht nur auf der Startseite (nächste Version)
+- [ ] Dateien aus Silhouette Studio öffnen (`.studio3`), außer kopiergeschützten (nächste Version)
+- [ ] Bluetooth ohne vorheriges Koppeln, an der Cameo zu testen; laut [BladePilot](https://github.com/TechnikWeber/BladePilot) geht es an der Portrait 4 (nächste Version)
 - [ ] Kleine Matten (A4) auch an der Cameo wählbar machen, Wunsch aus der Community
 - [ ] Mac: Schnitt am echten Plotter bestätigen, Bluetooth
 - [ ] Schachteln an echtem Karton falten und kleben (Schleifenbox gebaut, Boden danach zum Kleben geändert)
