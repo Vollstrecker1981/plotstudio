@@ -35,7 +35,7 @@ export function report(q: ReportInput, now = Date.now()): string {
     ['Firmware', clean(m.version) || 'unknown'],
     ['Connection', m.kind ? { usb: 'USB', lp: 'USB (printer driver)', bluetooth: 'Bluetooth', simulator: 'virtual' }[m.kind] : q.hasBluetooth ? 'Bluetooth chosen, not connected' : 'none'],
     ['Seen on USB', usb.map((x) => clean(x)).join('; ') || (process.platform === 'linux' ? 'no cutter' : 'not checked')],
-    ['State', `${m.status}${m.tool ? `, blade: ${m.tool}` : ''}${m.problem ? `, ${clean(m.problem)}` : ''}`],
+    ['State', `${m.status}${m.tool ? `, blade: ${m.tool}` : m.kind && findPlotter(m.plotter).dialect === 3 ? ', blade: this model does not tell, please add it' : ''}${m.problem ? `, ${clean(m.problem)}` : ''}`],
     ['Last job', job.phase === 'idle' ? 'none' : `${q.running}, ${job.phase}, ${Math.round(job.progress * 100)} %`],
     // The name of a custom material is the person's own.
     ['Material', `${own ? 'custom' : mat.name.en}, ${num(doc.job.media.w)} × ${num(doc.job.media.h)} mm, mat ${doc.job.mat}${doc.job.regmarks ? `, registration marks at ${num(doc.job.regInset)} mm` : ''}${doc.job.mirror ? ', mirrored' : ''}`],

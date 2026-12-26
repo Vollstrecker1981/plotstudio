@@ -38,7 +38,7 @@ describe('Bluetooth', () => {
   it('cuts through the helper', async () => {
     const { sim, helper } = await cutter(), m = new Machine(async () => Object.assign(await openBluetooth(cam, helper), { pace: 0 }), 1e6);
     await m.poll();
-    expect(m.state).toMatchObject({ kind: 'bluetooth', status: 'ready', model: 'Silhouette CAMEO 4-1234' });
+    expect(m.state).toMatchObject({ kind: 'bluetooth', status: 'ready', model: 'Silhouette Cameo 4' });
     const { doc } = applyCommand(emptyDoc(), { type: 'add', objects: [{ type: 'shape', shape: { kind: 'star', points: 60, r: 50, inner: 0.6 }, matrix: [1, 0, 0, 1, 80, 80] }] }, {} as never);
     await m.run(buildPlan(doc));
     expect(m.job.phase).toBe('done');

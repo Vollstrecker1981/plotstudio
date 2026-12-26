@@ -22,6 +22,11 @@ describe('report for testers', () => {
     expect(r).toContain('Material: custom');
     expect(r).toContain('cut: force 7, speed 3');
   });
+  it('asks for the blade where the cutter cannot tell', () => {
+    const r = (plotter: string) => report(input({ machine: { ...input().machine, plotter, tool: null } }));
+    expect(r('cameo3')).toContain('blade: this model does not tell');
+    expect(r('cameo5')).not.toContain('blade');
+  });
   it('knows the name of the distribution', () => {
     expect(linuxName('NAME="CachyOS Linux"\nPRETTY_NAME="CachyOS"\nID=cachyos')).toBe('CachyOS');
     expect(linuxName('PRETTY_NAME=Debian')).toBe('Debian');

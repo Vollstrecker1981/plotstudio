@@ -49,7 +49,7 @@ Ein kleiner Dienst auf dem eigenen Rechner besitzt das Dokument und die Maschine
 - [x] Aufkleber mit Schnittlinie und gespiegelter Druck für Sublimation
 - [x] Foto direkt vom Handy an PlotStudio schicken (0.8)
 - [x] Weitere Modelle von Cameo 3 bis 5 und Portrait 3 und 4 (0.6)
-- [ ] Weitere Modelle an echten Maschinen erproben (Cameo 5 Alpha aus der Community bestätigt), Werkzeughalter 2
+- [ ] Weitere Modelle an echten Maschinen erproben (Cameo 5 Alpha und Cameo 3 aus der Community bestätigt), Werkzeughalter 2
 - [x] PDF-Import (0.8)
 
 **Übersicht geht vor Umfang**
@@ -66,6 +66,7 @@ Ein kleiner Dienst auf dem eigenen Rechner besitzt das Dokument und die Maschine
 - [x] Zeichnen mit Stift: Schriften aus einer Linie, Flächen ausmalen (0.8)
 - [x] Mac-Version für Apple-Chip und Intel, ohne Signatur von Apple, nur USB (0.8.1)
 - [ ] Hinweis auf neue Versionen auch oben rechts neben den Einstellungen, nicht nur auf der Startseite (nächste Version)
+- [ ] Kleine Matten (A4) auch an der Cameo wählbar machen, Wunsch aus der Community
 - [ ] Mac: Schnitt am echten Plotter bestätigen, Bluetooth
 - [ ] Schachteln an echtem Karton falten und kleben (Schleifenbox gebaut, Boden danach zum Kleben geändert)
 - [ ] Einzelne Innenlinien eines Motivs vom Schnitt ausnehmen

@@ -74,7 +74,8 @@ export async function openBluetooth({ address, name }: BluetoothDevice, helper =
   p.on('close', () => { over ??= !connected && /Errno 13\b/.test(log) ? new Error('Der Plotter ist nicht für klassisches Bluetooth gekoppelt. Wähle ihn in den Einstellungen neu aus. / The cutter is not paired for classic Bluetooth. Pick it again in the settings.') : new Error(`Bluetooth-Verbindung getrennt${log ? ` (${log})` : ''} / Bluetooth connection lost`); wake(); });
   try { if (!(await until(() => connected, 12000))) throw new Error('Der Plotter antwortet nicht über Bluetooth / no answer over Bluetooth'); } catch (e) { p.kill(); throw e; }
   return {
-    kind: 'bluetooth', model: `Silhouette ${name.replace(/^silhouette\s*/i, '')}`, plotter: plotterByName(name),
+    // The name of the device ends with a number of its own, which belongs in no report.
+    kind: 'bluetooth', model: `Silhouette ${plotterByName(name)?.name ?? name.replace(/^silhouette\s*/i, '').replace(/-[0-9A-F]+$/i, '')}`, plotter: plotterByName(name),
     async write(data) {
       if (over) throw over;
       const b = Buffer.from(data, 'latin1');
