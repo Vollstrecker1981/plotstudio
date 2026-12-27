@@ -2,7 +2,7 @@ import { ImagePlus } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { contoursToPath } from '../core/geometry';
 import { qrContours } from '../core/qr';
-import { call, MAC, pickLang, t, lang, toast } from './api';
+import { call, MAC, WIN, pickLang, t, lang, toast } from './api';
 import { ui } from './ui';
 import { Dialog } from './controls';
 
@@ -43,7 +43,7 @@ export function PhoneDialog() {
           {door && door.urls.length > 1 && <div className="chips" role="group" aria-label={t('Netzwerk', 'Network')}>{door.urls.map((u, i) => <button type="button" key={u} className={i === at ? 'on' : ''} aria-pressed={i === at} onClick={() => setAt(i)}>{new URL(u).hostname}</button>)}</div>}
           {door && <details><summary>{t('Die Seite öffnet sich nicht?', 'The page does not open?')}</summary>
             {door.urls.length > 1 && <p className="note">{t('Dieser Rechner hat mehrere Adressen. Probiere die andere.', 'This computer has several addresses. Try the other one.')}</p>}
-            {MAC ? <p className="note">{t('Meist hält die Firewall das Handy ab. Erlaube PlotStudio eingehende Verbindungen in den Systemeinstellungen unter Netzwerk, Firewall.', 'Usually the firewall keeps the phone out. Allow incoming connections for PlotStudio in System Settings under Network, Firewall.')}</p> : <><p className="note">{t('Meist hält die Firewall das Handy ab. Bei CachyOS und Ubuntu erlaubst du es einmalig im Terminal:', 'Usually the firewall keeps the phone out. On CachyOS and Ubuntu allow it once in a terminal:')}</p>
+            {WIN ? <p className="note">{t('Meist hält die Firewall das Handy ab. Fragt Windows nach dem Zugriff, erlaube PlotStudio private Netzwerke. Das WLAN muss in Windows als privates Netzwerk eingestellt sein.', 'Usually the firewall keeps the phone out. When Windows asks, allow PlotStudio on private networks. Your Wi-Fi has to be set to private in Windows.')}</p> : MAC ? <p className="note">{t('Meist hält die Firewall das Handy ab. Erlaube PlotStudio eingehende Verbindungen in den Systemeinstellungen unter Netzwerk, Firewall.', 'Usually the firewall keeps the phone out. Allow incoming connections for PlotStudio in System Settings under Network, Firewall.')}</p> : <><p className="note">{t('Meist hält die Firewall das Handy ab. Bei CachyOS und Ubuntu erlaubst du es einmalig im Terminal:', 'Usually the firewall keeps the phone out. On CachyOS and Ubuntu allow it once in a terminal:')}</p>
             <button type="button" className="code" onClick={() => copy(rule)}>{rule}</button></>}
             <p className="note">{t('Im Gäste-WLAN sehen sich die Geräte oft nicht.', 'In a guest Wi-Fi devices often cannot see each other.')}</p></details>}
         </div>

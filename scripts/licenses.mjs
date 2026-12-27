@@ -6,7 +6,7 @@ const read = (f) => readFileSync(f, 'utf8').replace(/\r/g, '').trim(), own = 'pa
 const BUNDLED = ['react', 'react-dom', 'scheduler', 'lucide-react', 'pdfjs-dist', '@fontsource-variable/hanken-grotesk'];
 /** Packages that name their license but do not carry the text */
 const TEXT = { 'clipper-lib': `${own}/clipper-lib.txt`, 'qrcode-generator': `${own}/qrcode-generator.txt` };
-const PARENT = [[/^@node-usb\//, 'node_modules/usb'], [/^@resvg\//, 'node_modules/@resvg/resvg-js']];
+const PARENT = [[/^@koromix\//, 'node_modules/koffi'], [/^@node-usb\//, 'node_modules/usb'], [/^@resvg\//, 'node_modules/@resvg/resvg-js']];
 const inside = (dir) => { const f = readdirSync(dir).find((x) => /^(licen[cs]e|copying)/i.test(x)); return f && `${dir}/${f}`; };
 
 const texts = new Map(), missing = [];

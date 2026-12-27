@@ -29,6 +29,7 @@
     "@xmldom/xmldom": "^0.9.12",
     "clipper-lib": "^6.4.2",
     "jpeg-js": "^0.4.4",
+    "koffi": "^3.5.1",
     "opentype.js": "^2.0.2",
     "pngjs": "^7.0.0",
     "qrcode-generator": "^2.0.4",

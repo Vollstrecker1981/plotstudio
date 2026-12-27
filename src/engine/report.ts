@@ -1,6 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { readdirSync, readFileSync } from 'node:fs';
 import { homedir, release } from 'node:os';
+import { seenOnUsb } from './windows';
 import { VERSION } from '../version';
 import { findMaterial, type Material } from '../core/materials';
 import { layerSettings, type Printer } from '../core/plan';
@@ -14,6 +15,8 @@ export interface Trouble { at: number; text: string }
 
 const read = (f: string) => { try { return readFileSync(f, 'utf8').trim(); } catch { return ''; } };
 export const linuxName = (osRelease = read('/etc/os-release')) => /^PRETTY_NAME="?([^"\n]*)"?$/m.exec(osRelease)?.[1] || process.platform;
+// Windows 11 still calls itself 10 inside; the build number tells them apart.
+const windowsName = () => (Number(release().split('.')[2]) >= 22000 ? 'Windows 11' : 'Windows 10');
 const macName = () => { try { return `macOS ${execFileSync('/usr/bin/sw_vers', ['-productVersion'], { encoding: 'utf8', timeout: 2000 }).trim()}`; } catch { return 'macOS'; } };
 /** Cutters on the USB bus, whether or not PlotStudio can talk to them. Only model numbers, no serial numbers. */
 function usbCutters(dir = '/sys/bus/usb/devices'): string[] {
@@ -26,15 +29,15 @@ export interface ReportInput { machine: MachineState; job: JobState; running: st
 /** Plain text that somebody can post. It names neither the person nor the project. In English, so that everyone can help. */
 export function report(q: ReportInput, now = Date.now()): string {
   const { machine: m, doc, job } = q, mat = findMaterial(doc.job.materialId, q.custom), own = mat.group === 'custom', num = (v: number) => String(Math.round(v * 1000) / 1000);
-  const app = process.env.APPIMAGE ? 'AppImage' : process.versions.electron ? 'package' : 'source', usb = usbCutters(), away = (o: { x: number; y: number }) => (o.x || o.y ? `${num(o.x)} / ${num(o.y)} mm` : 'none');
+  const app = process.env.APPIMAGE ? 'AppImage' : process.versions.electron ? 'package' : 'source', usb = process.platform === 'win32' ? seenOnUsb() : usbCutters(), away = (o: { x: number; y: number }) => (o.x || o.y ? `${num(o.x)} / ${num(o.y)} mm` : 'none');
   const settings = runLayers(doc).slice(0, 6).map((l) => { const s = layerSettings(doc, l, q.custom); return `${l.action}: force ${s.force}, speed ${s.speed}, passes ${s.passes}, depth ${s.depth ?? '–'}`; });
   const lines: [string, string][] = [
     ['PlotStudio', `${VERSION} (${app})`],
-    ['System', clean(`${process.platform === 'darwin' ? macName() : linuxName()}, kernel ${release()}, ${process.arch}${process.env.XDG_CURRENT_DESKTOP ? `, ${process.env.XDG_CURRENT_DESKTOP}` : ''}${process.env.XDG_SESSION_TYPE ? ` (${process.env.XDG_SESSION_TYPE})` : ''}`)],
+    ['System', clean(`${process.platform === 'darwin' ? macName() : process.platform === 'win32' ? windowsName() : linuxName()}, kernel ${release()}, ${process.arch}${process.env.XDG_CURRENT_DESKTOP ? `, ${process.env.XDG_CURRENT_DESKTOP}` : ''}${process.env.XDG_SESSION_TYPE ? ` (${process.env.XDG_SESSION_TYPE})` : ''}`)],
     ['Cutter', m.kind ? `${m.model}${m.kind === 'simulator' ? ' – nothing was really cut' : ''}` : `not connected (set up for ${findPlotter(q.plotter).name})`],
     ['Firmware', clean(m.version) || 'unknown'],
     ['Connection', m.kind ? { usb: 'USB', lp: 'USB (printer driver)', bluetooth: 'Bluetooth', simulator: 'virtual' }[m.kind] : q.hasBluetooth ? 'Bluetooth chosen, not connected' : 'none'],
-    ['Seen on USB', usb.map((x) => clean(x)).join('; ') || (process.platform === 'linux' ? 'no cutter' : 'not checked')],
+    ['Seen on USB', usb.map((x) => clean(x)).join('; ') || (process.platform !== 'darwin' ? 'no cutter' : 'not checked')],
     ['State', `${m.status}${m.tool ? `, blade: ${m.tool}` : m.kind && findPlotter(m.plotter).dialect === 3 ? ', blade: this model does not tell, please add it' : ''}${m.problem ? `, ${clean(m.problem)}` : ''}`],
     ['Last job', job.phase === 'idle' ? 'none' : `${q.running}, ${job.phase}, ${Math.round(job.progress * 100)} %`],
     // The name of a custom material is the person's own.

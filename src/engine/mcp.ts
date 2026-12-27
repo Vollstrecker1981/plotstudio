@@ -356,5 +356,5 @@ export function createMcpServer(engine: Engine): McpServer {
 
   return server;
 }
-const userPath = (p: string) => resolve(p.replace(/^~(?=\/|$)/, homedir()));
+const userPath = (p: string) => resolve(p.replace(/^~(?=[\\/]|$)/, homedir()));
 const defined = <T extends object>(o: T) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined)) as T;

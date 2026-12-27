@@ -20,6 +20,14 @@ export class PermissionError extends Error {}
 
 
 export async function findDevice(): Promise<Transport | null> {
+  if (process.platform !== 'win32') return findUsb();
+  const p = await (await import('./windows')).findPrinter();
+  if (p !== 'other') return p;
+  // Somebody has given the cutter another driver, for Inkscape for example. If it is one that lets programs in, this works.
+  try { const d = await findUsb(); if (d) return d; } catch (e) { console.error('usb:', (e as Error).message ?? e); }
+  throw new Error('Windows hat den Plotter gefunden, aber nicht als Drucker eingerichtet. Zieh das USB-Kabel ab und steck es wieder ein. Hilft das nicht, schick uns bitte den Bericht. / Windows has found the cutter but did not set it up as a printer. Unplug the USB cable and plug it in again. If that does not help, please send us the report.');
+}
+async function findUsb(): Promise<Transport | null> {
   const { usb } = await import('usb');
   const all = await usb.getDevices(), dev = all.find((d) => plotterByUsb(d.vendorId, d.productId));
   if (!dev) {

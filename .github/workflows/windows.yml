@@ -1,0 +1,41 @@
+# Builds the Windows app on a real Windows, installs it there and starts it. Pushing a tag such as windows-test-1
+# also attaches the installer to the (pre-)release with that tag.
+name: Windows
+on: { push: { branches: [main, 'windows-**'], tags: ['windows-*'] } }
+permissions: { contents: write }
+jobs:
+  app:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    defaults: { run: { shell: bash } }
+    steps:
+      # The tests compare files byte by byte.
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npx vitest run
+      - run: npm run build
+      - run: npx electron-builder --win --publish never
+      - name: Install it like a person and start it
+        run: |
+          "./release/PlotStudio-$(node -p "require('./package.json').version")-windows.exe" //S
+          app="$LOCALAPPDATA/Programs/plotstudio/PlotStudio.exe"; for i in $(seq 30); do [ -f "$app" ] && break; sleep 2; done
+          ls "$LOCALAPPDATA/Programs"
+          (sleep 25; powershell -File scripts/screen.ps1 release/screen.png || true) &
+          node test/app-smoke.mjs "$(cygpath -w "$app")"
+          wait
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          retention-days: 7
+          path: |
+            release/*.exe
+            release/*.png
+      - name: Attach to the release
+        if: startsWith(github.ref, 'refs/tags/')
+        run: |
+          for i in $(seq 40); do gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 && break; sleep 15; done
+          gh release upload "$GITHUB_REF_NAME" release/*-windows.exe --clobber
+        env: { GH_TOKEN: '${{ github.token }}' }

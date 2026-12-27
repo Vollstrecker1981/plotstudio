@@ -1,7 +1,7 @@
 import { execFile } from 'node:child_process';
 import { homedir } from 'node:os';
 import { readdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { isAbsolute, join } from 'node:path';
 import { promisify } from 'node:util';
 import opentype, { type Font } from 'opentype.js';
 import type { Contour, TextParams } from '../core/types';
@@ -23,6 +23,8 @@ const LINE = 20;
 /** Parts of macOS itself: names with a dot in front, and one Noto font for each rare script */
 const INTERNAL = /^\.|^Noto(Sans|Serif)[A-Z]/;
 
+/** "Arial Bold (TrueType)    REG_SZ    arialbd.ttf" */
+export const registryFonts = (text: string) => [...text.matchAll(/^\s+(.+?)\s+(?:\([^()]*\)\s+)?REG_SZ\s+(.+\.(?:ttf|otf))\s*$/gim)].map((m) => [m[1], m[2]] as const);
 export class FontLibrary {
   private pens = new Map<string, PenFont>();
   private fonts = new Map<string, FontInfo>();
@@ -34,7 +36,16 @@ export class FontLibrary {
     for (const name of PEN) this.fonts.set(name, { name, file: join(ROOT, 'assets/fonts', `${name.toLowerCase().replaceAll(' ', '-')}.svg`), bundled: name.toLowerCase().replaceAll(' ', '-'), pen: { d: '', w: 0 } });
     this.ready = this.scan();
   }
+  /** The registry knows the proper names; the files are called ARIBLK.TTF and the like. */
+  private async windowsFonts() {
+    const root = process.env.SystemRoot ?? 'C:\\Windows';
+    for (const hive of ['HKLM', 'HKCU']) {
+      const { stdout } = await promisify(execFile)(join(root, 'System32/reg.exe'), ['query', `${hive}\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Fonts`], { maxBuffer: 1 << 26 }).catch(() => ({ stdout: '' }));
+      for (const [name, file] of registryFonts(stdout)) if (!this.fonts.has(name)) this.fonts.set(name, { name, file: isAbsolute(file) ? file : join(root, 'Fonts', file) });
+    }
+  }
   private async scan() {
+    if (process.platform === 'win32') return this.windowsFonts();
     try {
       // Few Macs have fontconfig. All of them take the way below, so that fonts have the same names everywhere.
       if (process.platform === 'darwin') throw new Error('no fontconfig');

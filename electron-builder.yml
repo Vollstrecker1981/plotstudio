@@ -7,6 +7,7 @@ asar: false
 npmRebuild: false
 extraResources: [{ from: packaging/70-plotstudio.rules, to: 70-plotstudio.rules }]
 linux:
+  files: ['!node_modules/koffi/**', '!node_modules/@koromix/**']
   target: [AppImage, deb]
   category: Graphics
   icon: packaging/icon.png
@@ -15,6 +16,7 @@ linux:
   artifactName: PlotStudio-${version}-${arch}.${ext}
   fileAssociations: [{ ext: plotstudio, name: PlotStudio project, mimeType: application/x-plotstudio }]
 mac:
+  files: ['!node_modules/koffi/**', '!node_modules/@koromix/**']
   target: [dmg]
   category: public.app-category.graphics-design
   icon: packaging/icon.png
@@ -24,6 +26,13 @@ mac:
   hardenedRuntime: false
   notarize: false
   extendInfo: { CFBundleDisplayName: PlotStudio }
+win:
+  target: [{ target: nsis, arch: [x64] }]
+  icon: packaging/icon.png
+  artifactName: PlotStudio-${version}-windows.${ext}
+  fileAssociations: [{ ext: plotstudio, name: PlotStudio project }]
+# Installs for one person, so nobody has to be an administrator. Not signed: Windows asks before the first start.
+nsis: { oneClick: true, perMachine: false }
 dmg: { sign: false }
 deb:
   # The program was called Klinge until 0.1.7; installing this package takes its place.
