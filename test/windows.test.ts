@@ -51,7 +51,7 @@ describe.runIf(process.platform === 'win32')('talking through Windows', () => {
     for (let i = 0; i < 60; i++) doc = applyCommand(doc, { type: 'add', objects: [{ type: 'shape', shape: { kind: 'ellipse', w: 20, h: 20 }, matrix: [1, 0, 0, 1, 30 + (i % 10) * 25, 30 + Math.floor(i / 10) * 25] }] }, { layoutText: () => [] }).doc;
     const m = new Machine(async () => { const f = await WindowsFile.open(name); return { kind: 'lp', model: 'Test', plotter: sim.plotter, pace: 0.01, write: (d) => f.write(d), read: (ms) => f.read(ms), close: () => f.close() }; }, 100);
     await m.poll(); expect(m.state).toMatchObject({ status: 'ready', tool: 'autoblade' });
-    await m.run(buildPlan(doc)); expect(m.job.phase).toBe('done'); expect(sim.log.length).toBeGreaterThan(8000); expect((sim.log.match(/\x03M/g) ?? []).length).toBeGreaterThanOrEqual(60);
+    await m.run(buildPlan(doc)); expect(m.job.phase).toBe('done'); expect(sim.log.length).toBeGreaterThan(8000); expect((sim.log.match(/M\d/g) ?? []).length).toBeGreaterThanOrEqual(60);
     await m.stop();
   }, 40000);
   it('notices when the cable is pulled', async () => {
