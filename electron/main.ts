@@ -1,4 +1,5 @@
 import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { app, BrowserWindow, Menu, session, shell } from 'electron';
 import { VERSION } from '../src/version';
 
@@ -14,7 +15,7 @@ else {
 }
 
 async function start() {
-  const { Engine, startServer, runningUrl } = (await import(join(__dirname, '../engine/lib.js'))) as typeof import('../src/engine/lib');
+  const { Engine, startServer, runningUrl } = (await import(pathToFileURL(join(__dirname, '../engine/lib.js')).href)) as typeof import('../src/engine/lib');
   const running = await runningUrl();
   const own = running ? null : await startServer(new Engine());
   const url = running ?? own!.url;
