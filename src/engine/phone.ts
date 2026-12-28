@@ -1,6 +1,7 @@
 import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { networkInterfaces } from 'node:os';
+import { tr, type Lang } from '../core/i18n';
 
 /** Fixed, so that somebody with a firewall needs to allow it only once */
 export const PHONE_PORT = 4748;
@@ -13,9 +14,9 @@ export function lanAddresses(all = networkInterfaces()): string[] {
     .flatMap(([, l]) => (l ?? []).filter((x) => x.family === 'IPv4' && !x.internal && !x.address.startsWith('169.254.')).map((x) => x.address));
 }
 
-const page = (de: boolean) => {
-  const t = (a: string, b: string) => (de ? a : b);
-  return `<!doctype html><html lang="${de ? 'de' : 'en'}"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>PlotStudio</title><style>
+const page = (lang: Lang) => {
+  const t = (a: string, b: string) => tr(lang, a, b);
+  return `<!doctype html><html lang="${lang}"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>PlotStudio</title><style>
 body{margin:0;min-height:100vh;box-sizing:border-box;padding:28px 22px;background:#2f6b5e;color:#fff;font:18px/1.45 system-ui,sans-serif;display:flex;flex-direction:column;gap:18px;justify-content:center;text-align:center}
 h1{font-size:26px;line-height:1.2;margin:0;text-wrap:balance}p{margin:0;text-wrap:balance}label{background:#fff;color:#16211f;border-radius:14px;padding:20px;font-size:20px;font-weight:650}input{position:absolute;opacity:0;width:1px;height:1px}label:focus-within{outline:4px solid #9fd8ff}
 svg{width:min(56vw,230px);margin:0 auto}[hidden]{display:none}</style>
@@ -48,7 +49,7 @@ export class PhoneDoor {
 
   constructor(private port = PHONE_PORT, private addresses = lanAddresses) {}
 
-  async open(lang: 'de' | 'en'): Promise<{ urls: string[]; port: number }> {
+  async open(lang: Lang): Promise<{ urls: string[]; port: number }> {
     this.close();
     const hosts = this.addresses();
     if (!hosts.length) throw new Error('Dieser Rechner ist in keinem Netzwerk. Verbinde ihn mit demselben WLAN wie dein Handy. / this computer is not in a network, connect it to the same Wi-Fi as your phone');
@@ -75,14 +76,14 @@ export class PhoneDoor {
     if (h) { h.close(); setTimeout(() => h.closeAllConnections(), photo ? 1500 : 0).unref?.(); }
   }
 
-  private async handle(http: Server, req: IncomingMessage, res: ServerResponse, want: Buffer, lang: 'de' | 'en') {
+  private async handle(http: Server, req: IncomingMessage, res: ServerResponse, want: Buffer, lang: Lang) {
     const got = Buffer.from(req.url ?? '');
     if (this.http !== http || got.length !== want.length || !timingSafeEqual(got, want)) { res.writeHead(404, { connection: 'close' }).end(); return; }
     res.setHeader('cache-control', 'no-store'); res.setHeader('referrer-policy', 'no-referrer'); res.setHeader('x-content-type-options', 'nosniff'); res.setHeader('connection', 'close');
     if (req.method === 'GET') {
       res.setHeader('content-security-policy', "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src blob:; connect-src 'self'; form-action 'none'; frame-ancestors 'none'");
       res.setHeader('content-type', 'text/html; charset=utf-8');
-      res.end(page(lang === 'de'));
+      res.end(page(lang));
       return;
     }
     if (req.method !== 'POST') { res.writeHead(405).end(); return; }

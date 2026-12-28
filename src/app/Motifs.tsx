@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { MOTIF_GROUPS, searchMotifs, type MotifData, type MotifGroup } from '../core/motifs';
-import { act, lang, t } from './api';
+import { act, lang, say, t } from './api';
 import { activeLayer, select, ui } from './ui';
 import { Dialog } from './controls';
 
@@ -31,9 +31,9 @@ export function MotifPicker({ colourful, onColourful, onPick, picked }: { colour
         <input type="search" autoFocus value={query} placeholder={t('Motiv suchen, z. B. Hund, Fußball, Stern', 'Search motifs, e.g. dog, football, star')} aria-label={t('Motiv suchen', 'Search motifs')} onChange={(e) => setQuery(e.target.value)} />
         <div className="chips" role="group" aria-label={t('Farben', 'Colours')}>{([[false, t('Einfarbig', 'One colour')], [true, t('Mehrfarbig', 'Several colours')]] as const).map(([on, label]) => <button type="button" key={label} className={on === colourful ? 'on' : ''} aria-pressed={on === colourful} onClick={() => onColourful(on)}>{label}</button>)}</div>
       </div>
-      <div className="chips" role="group" aria-label={t('Thema', 'Topic')}>{(Object.keys(MOTIF_GROUPS) as MotifGroup[]).map((g) => <button type="button" key={g} className={!searching && g === group ? 'on' : ''} aria-pressed={!searching && g === group} onClick={() => { setQuery(''); setGroup(g); }}>{MOTIF_GROUPS[g][lang()]}</button>)}</div>
+      <div className="chips" role="group" aria-label={t('Thema', 'Topic')}>{(Object.keys(MOTIF_GROUPS) as MotifGroup[]).map((g) => <button type="button" key={g} className={!searching && g === group ? 'on' : ''} aria-pressed={!searching && g === group} onClick={() => { setQuery(''); setGroup(g); }}>{say(MOTIF_GROUPS[g])}</button>)}</div>
       <div className="motifs" ref={box}>
-        {found.slice(0, n).map((m) => <button type="button" key={m.id} title={m[lang()]} aria-label={m[lang()]} aria-pressed={m.id === picked} onClick={() => onPick(m)}><MotifPic m={m} colourful={colourful} /></button>)}
+        {found.slice(0, n).map((m) => <button type="button" key={m.id} title={say(m)} aria-label={say(m)} aria-pressed={m.id === picked} onClick={() => onPick(m)}><MotifPic m={m} colourful={colourful} /></button>)}
         {list && !found.length && <p className="note">{t('Dazu gibt es kein Motiv. Versuch ein anderes Wort oder importiere eine eigene Datei.', 'No motif for that. Try another word or import a file of your own.')}</p>}
         {!list && <p className="note">{t('Motive werden geladen', 'Loading motifs')}</p>}
         {found.length > n && <span ref={end} />}

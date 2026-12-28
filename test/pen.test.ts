@@ -207,6 +207,9 @@ describe('drawing that does not fit', () => {
     expect(ids('cameo5alpha', ['empty', 'pen'])).toEqual(['holder-empty']);
     expect(ids('cameo5alpha', ['autoblade', 'empty'])).toEqual(['pen']);
     expect(preflight(two, [], 'autoblade', undefined, null, findPlotter('cameo5alpha'), ['autoblade', 'empty'])[0].text.en).toContain('right holder');
+    // The hint names the side the blade really sits on.
+    const right: Doc = { ...d, layers: d.layers.map((l) => (l.action === 'cut' ? { ...l, settings: { tool: 2 } } : l)) };
+    expect(preflight(right, [], 'pen', undefined, null, findPlotter('cameo5alpha'), ['pen', 'empty']).find((x) => x.id === 'holder-empty')!.text).toMatchObject({ de: expect.stringContaining('rechts'), en: expect.stringContaining('right holder') });
     // A single holder: still one after the other.
     expect(ids('portrait4', ['autoblade'])).toEqual(expect.arrayContaining(['pen', 'toolchange']));
   });

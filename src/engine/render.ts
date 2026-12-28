@@ -1,4 +1,5 @@
 import { lineColor } from '../core/films';
+import { pick, type Lang } from '../core/i18n';
 import { existsSync } from 'node:fs';
 import { Resvg } from '@resvg/resvg-js';
 import type { Template } from '../core/labels';
@@ -94,4 +95,4 @@ export function previewPng(doc: Doc, custom: Material[], printer: Printer | null
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${-p} ${-p} ${W + p + 4} ${H + p + 4}"><rect x="${-p}" y="${-p}" width="${W + p + 4}" height="${H + p + 4}" fill="#e8ebee"/><rect width="${W}" height="${H}" fill="#2f6b5e"/>${shape ? `<path d="${shape.map((q) => `M${q.map((v) => v.join(' ')).join('L')}Z`).join('')}" fill="#fff" fill-rule="evenodd"/>` : `<rect x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}" fill="#fff"/>`}${g.replaceAll('#fff', '#8aa')}${doc.job.regmarks ? regmarkSvg(media.w, media.h, doc.job.regInset) : ''}${body}${labels}</svg>`;
   return Buffer.from(new Resvg(svg, { fitTo: { mode: 'width', value: Math.min(2400, o.width ?? 1200) }, font: LABELS }).render().asPng());
 }
-export const materialName = (id: string, custom: Material[], lang: 'de' | 'en') => findMaterial(id, custom).name[lang];
+export const materialName = (id: string, custom: Material[], lang: Lang) => pick(lang, findMaterial(id, custom).name);

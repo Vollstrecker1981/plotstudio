@@ -6,7 +6,7 @@ import { allMaterials, builtIn, findMaterial, MATERIALS, type Material } from '.
 import { layerSettings, measuredOn, type Plan } from '../core/plan';
 import type { Issue } from '../core/preflight';
 import { newId } from '../core/commands';
-import { act, app, dispatch, USB_ONLY, pickLang, plotter, say, t, toast } from './api';
+import { act, app, dispatch, matName, USB_ONLY, pickLang, plotter, say, t, toast } from './api';
 import { select, ui, showTab } from './ui';
 import { PressLine } from './Shirt';
 import { pressOf } from '../core/press';
@@ -62,8 +62,8 @@ export function CutPanel({ plan, issues, colour }: { plan: Plan; issues: Issue[]
   const remember = () => void act('material.remember').then(() => toast(t(`Gemerkt für „${say(mat.name)}“`, `Kept for “${say(mat.name)}”`)));
   const askName = () => setNaming(`${say(mat.name)} 2`);
   const matPick = <label className="field stack"><span>{t('Matte', 'Mat')}</span><select value={job.mat} onChange={(e) => { const mat = e.target.value as MatKind; setJob({ mat, media: mediaFor(mat, job, machine) }); }}>
-    {!canUse(job.mat, machine) && <option value={job.mat}>{t(`${MATS[job.mat as '12x12'].name}, passt nicht`, `${MATS[job.mat as '12x12'].name}, does not fit`)}</option>}
-    {machine.mats.map((m) => <option key={m} value={m}>{MATS[m].name}</option>)}<option value="none">{t('Ohne Matte', 'No mat')}</option></select></label>;
+    {!canUse(job.mat, machine) && <option value={job.mat}>{t(`${matName(job.mat)}, passt nicht`, `${matName(job.mat)}, does not fit`)}</option>}
+    {machine.mats.map((m) => <option key={m} value={m}>{matName(m)}</option>)}<option value="none">{t('Ohne Matte', 'No mat')}</option></select></label>;
   return (
     <aside className="panel cut" aria-label={t('Schneiden', 'Cut')}>
       <fieldset disabled={busy}>
@@ -87,6 +87,7 @@ export function CutPanel({ plan, issues, colour }: { plan: Plan; issues: Issue[]
         {!draws && <TestCut busy={busy} cur={cur} over={over} material={mat} changed={changed} onSave={remember} />}
         {ink && <section>
           <header><h3>{t('Stift', 'Pen')}</h3>{penLayers.some((l) => l.settings && Object.keys(l.settings).length > 0) && <button type="button" className="link" onClick={() => setInk(undefined)}>{t('Zurücksetzen', 'Reset')}</button>}</header>
+          {machine.holders === 2 && <label className="field stack"><span>{t('Werkzeughalter', 'Tool holder')}</span><select value={ink.tool} onChange={(e) => setInk({ tool: Number(e.target.value) as 1 | 2 })}><option value={1}>{t('Links, statt des Messers', 'Left, instead of the blade')}</option><option value={2}>{t('Rechts, das Messer bleibt drin', 'Right, the blade stays in')}</option></select></label>}
           <div className="sliders">
             <Slider label={t('Kraft', 'Force')} min={1} max={33} value={ink.force} onChange={(force) => setInk({ force })} hint={t('Mehr, wenn die Linie aussetzt', 'More if the line has gaps')} />
             <p className="note">{t('Gelstift etwa 10, Kugelschreiber etwa 20', 'Gel pen about 10, ballpoint about 20')}</p>
@@ -173,6 +174,7 @@ function CutBar({ plan, lead, colour, keep }: { plan: Plan; lead: Issue | null; 
     const ask = job.phase === 'done' && running === 'cut' && !virtual && !!keep;
     const el = job.startedAt ? (now - job.startedAt) / 1000 : 0, left = job.progress > 0.08 ? (el / job.progress) * (1 - job.progress) : null;
     const title = { registering: t('Suche Passermarken', 'Looking for registration marks'), running: pausing ? t('Hält nach dieser Form an', 'Pausing after this shape') : virtual ? t('Simuliert', 'Simulating') : draws ? t('Zeichnet', 'Drawing') : t('Schneidet', 'Cutting'), paused: t('Angehalten', 'Paused'), toolchange: job.needs === 'blade' ? t('Bitte Messer einsetzen', 'Please insert the blade') : t('Bitte Stift einsetzen', 'Please insert the pen'), done: virtual ? t('Simulation fertig', 'Simulation finished') : draws ? t('Fertig gezeichnet', 'Finished drawing') : t('Fertig geschnitten', 'Finished cutting'), cancelled: t('Abgebrochen', 'Cancelled'), error: t('Es gab ein Problem', 'Something went wrong') }[job.phase];
+    const side = job.holder === 2 ? t('rechten', 'right') : t('linken', 'left');
     return (
       <div className={`cutbar ${job.phase}`} role="status">
         <div className="job-head"><b>{title}</b>{!finished && job.phase !== 'registering' && <span>{pct} %{left !== null && job.phase === 'running' ? ` · ${t('noch', 'about')} ${duration(left)}` : ''}</span>}</div>
@@ -180,8 +182,8 @@ function CutBar({ plan, lead, colour, keep }: { plan: Plan; lead: Issue | null; 
         {job.error && <p className="note">{pickLang(job.error)}{job.error.startsWith('Passermarken nicht gefunden') && <> <button type="button" className="link" onClick={() => ui.set({ dialog: 'calibrate' })}>{t('Zur Kalibrierung', 'Open calibration')}</button></>}</p>}
         {job.phase === 'done' && <p className="note">{virtual ? t('Es wurde nichts geschnitten: Der virtuelle Plotter ist aktiv.', 'Nothing was cut: the virtual cutter is active.') : running === 'position' ? t('Du kannst die Matte zum Messen herausnehmen. Trag die Werte oben ein.', 'You can take the mat out to measure. Enter the values above.') : running !== 'cut' ? t('Lass das Material eingelegt und beurteile oben den Test.', 'Leave the material loaded and judge the test above.') : draws ? t('Lass die Tinte kurz trocknen, bevor du das Material herausnimmst.', 'Let the ink dry for a moment before you take the material out.') : t('Prüfe den Schnitt, bevor du das Material auswirfst.', 'Check the cut before you unload the material.')}</p>}
         {job.phase === 'toolchange' && <p className="note">{job.swap === false ? (job.needs === 'blade'
-          ? t(`Das Gezeichnete ist fertig. Setz das Messer in den ${job.holder === 2 ? 'rechten' : 'linken'} Halter und verriegle es. Der Stift kann bleiben, wo er ist. Lass das Material eingelegt.`, `The drawing is done. Put the blade into the ${job.holder === 2 ? 'right' : 'left'} holder and lock it. The pen can stay where it is. Leave the material loaded.`)
-          : t(`Setz den Stift in den ${job.holder === 2 ? 'rechten' : 'linken'} Halter und verriegle ihn. Das Messer kann bleiben, wo es ist. Lass das Material eingelegt.`, `Put the pen into the ${job.holder === 2 ? 'right' : 'left'} holder and lock it. The blade can stay where it is. Leave the material loaded.`))
+          ? t(`Das Gezeichnete ist fertig. Setz das Messer in den ${side} Halter und verriegle es. Der Stift kann bleiben, wo er ist. Lass das Material eingelegt.`, `The drawing is done. Put the blade into the ${side} holder and lock it. The pen can stay where it is. Leave the material loaded.`)
+          : t(`Setz den Stift in den ${side} Halter und verriegle ihn. Das Messer kann bleiben, wo es ist. Lass das Material eingelegt.`, `Put the pen into the ${side} holder and lock it. The blade can stay where it is. Leave the material loaded.`))
           : job.needs === 'blade' ? t('Das Gezeichnete ist fertig. Nimm den Stift heraus und setz das Messer in denselben Halter. Lass das Material eingelegt.', 'The drawing is done. Take out the pen and put the blade into the same holder. Leave the material loaded.') : t('Nimm das Messer heraus und setz den Stift in denselben Halter. Lass das Material eingelegt.', 'Take out the blade and put the pen into the same holder. Leave the material loaded.')}</p>}
         {ask && <div className="keep"><p>{t(`War der Schnitt gut? Dann merkt sich PlotStudio ${keep!.what} für „${keep!.name}“.`, `Was the cut good? PlotStudio can keep ${keep!.what} for “${keep!.name}”.`)}</p><button type="button" className="primary" onClick={() => { keep!.save(); if (!next) void act('dismiss'); }}>{t('Ja, merken', 'Yes, keep')}</button></div>}
         <div className="acts">

@@ -30,7 +30,7 @@ export const SMALL_MAT = '8.5x12';
 const FOOT: Plotter['mats'] = ['12x12', '12x24', SMALL_MAT], PLUS: Plotter['mats'] = ['15x15', ...FOOT], PRO: Plotter['mats'] = ['24x24', ...FOOT];
 export const PLOTTERS: Plotter[] = [
   p('cameo4', 'Cameo 4', 0x1137, 304.8, FOOT, { tested: true }),
-  p('cameo4plus', 'Cameo 4 Plus', 0x1138, 372, PLUS),
+  p('cameo4plus', 'Cameo 4 Plus', 0x1138, 372, PLUS, { tested: true }),
   p('cameo4pro', 'Cameo 4 Pro', 0x1139, 600, PRO),
   p('cameo5', 'Cameo 5', 0x1140, 330.2, FOOT),
   p('cameo5plus', 'Cameo 5 Plus', 0x1141, 372, PLUS),
@@ -68,6 +68,12 @@ export const MATS: Record<Exclude<MatKind, 'none'>, { w: number; h: number; code
 };
 export const MAT_KINDS = ['12x12', '12x24', '8x12', '8.5x12', '15x15', '24x24', 'none'] as const satisfies readonly MatKind[];
 export const matSize = (mat: MatKind, m: Plotter = DEFAULT_PLOTTER): { w: number; h: number } => (mat === 'none' ? { w: m.width, h: 3000 } : { w: MATS[mat].w, h: MATS[mat].h });
+/** A mat by its name: the inches that stand on it, or the same size in centimetres. `cm`: the sizes in centimetres, `dot`: 30.5 instead of 30,5 */
+export const matLabel = (mat: MatKind, cm = false, dot = true): string => {
+  if (mat === 'none') return '';
+  const m = MATS[mat], n = (v: number) => (v / 10).toFixed(1).replace(/\.0$/, '').replace('.', dot ? '.' : ',');
+  return cm ? `${n(m.w)} × ${n(m.h)} cm${m.name.replace(/^.*″/, '')}` : m.name;
+};
 /** What the blade can reach: a mat may be a little wider than that. */
 export const reach = (mat: MatKind, m: Plotter = DEFAULT_PLOTTER) => { const s = matSize(mat, m); return { w: Math.min(s.w, m.width), h: s.h }; };
 /** Sizes worth offering as a sheet: on a wide machine the small mat adds nothing to A4 */

@@ -1,6 +1,7 @@
-import { findPlotter } from '../core/machines';
+import { findPlotter, matLabel } from '../core/machines';
+import { tr, trMsg, type Lang } from '../core/i18n';
 import { useSyncExternalStore } from 'react';
-import type { Doc } from '../core/types';
+import type { Doc, MatKind } from '../core/types';
 import type { Command } from '../core/commands';
 import type { TestCell } from '../core/plan';
 import type { Config, CutRequest, ImportAnswer, ImportOptions } from '../engine/engine';
@@ -106,7 +107,7 @@ export function call<T = unknown>(method: string, params?: unknown): Promise<T> 
   });
 }
 /** Messages from the engine carry both languages, "de / en". */
-export const pickLang = (m: string) => { const p = m.split(' / '); return p.length === 2 ? p[lang() === 'de' ? 0 : 1] : m; };
+export const pickLang = (m: string) => trMsg(lang(), m);
 /** Runs a request and reports failure where the person can see it. */
 export const act = <T = unknown>(method: string, params?: unknown) => call<T>(method, params).catch((e: Error) => { toast(pickLang(e.message), 'error'); return undefined; });
 
@@ -136,9 +137,14 @@ export async function sendFile(file: File, options?: ImportOptions): Promise<Imp
   return r;
 }
 export const importFile = (file: File, options?: ImportOptions): Promise<string[]> => sendFile(file, options).then((r) => r.created, (e: Error) => { toast(pickLang(e.message), 'error'); return []; });
-export const lang = (): 'de' | 'en' => app.get().config?.lang ?? (navigator.language.startsWith('de') ? 'de' : 'en');
-export const t = (de: string, en: string) => (lang() === 'de' ? de : en);
-export const say = (x: { de: string; en: string }) => x[lang()];
+export const lang = (): Lang => {
+  const c = app.get().config?.lang;
+  if (c) return c;
+  const n = navigator.language;
+  return n.startsWith('de') ? 'de' : n.startsWith('fr') ? 'fr' : 'en';
+};
+export const t = (de: string, en: string) => tr(lang(), de, en);
+export const say = (x: { de: string; en: string }) => tr(lang(), x.de, x.en);
 
 export function download(name: string, data: string, type: string) {
   const a = document.createElement('a');
@@ -150,3 +156,5 @@ export function download(name: string, data: string, type: string) {
 
 /** A spot on the mat in the unit that is printed on the person's mat */
 export const place = (mm: number) => { const inch = app.get().config?.matUnit !== 'cm'; return `${(mm / (inch ? 25.4 : 10)).toFixed(1).replace('.', t(',', '.'))} ${inch ? t('Zoll', 'inches') : 'cm'}`; };
+/** A mat by its name: the inches that stand on the mat itself, or the same size in centimetres when those are picked for the mat. */
+export const matName = (mat: MatKind) => matLabel(mat, app.get().config?.matUnit === 'cm', t(',', '.') === '.');

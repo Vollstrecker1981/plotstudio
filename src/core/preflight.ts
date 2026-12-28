@@ -5,7 +5,7 @@ import { booleanRings, closedRings, ringsArea } from './boolean';
 import { objectContours, onlyLines } from './shapes';
 import { findMaterial, type Material } from './materials';
 import { buildPlan, isPen, layerSettings, REG, shiftPlan, type Printer } from './plan';
-import { canUse, DEFAULT_PLOTTER, holderOf, MATS, reach, sheetLimit, SMALL_MAT, type Plotter } from './machines';
+import { canUse, DEFAULT_PLOTTER, holderOf, MATS, matLabel, reach, sheetLimit, SMALL_MAT, type Plotter } from './machines';
 import type { Command } from './commands';
 import { onShape, placeOnMaterial, shrinkOntoMaterial, region, runLayers, within } from './region';
 
@@ -28,7 +28,7 @@ function inZones(lines: Pt[][], closed: boolean, zones: number[][], a: number): 
   })) || (closed && insideRings(x + a / 2, y + a / 2, lines)));
 }
 /** `offset`: position correction of the machine. `tool`: what the machine reports for holder 1, if a machine is connected, `tools`: for each holder */
-export function preflight(doc: Doc, custom: Material[] = [], tool: string | null = null, offset: { x: number; y: number } = { x: 0, y: 0 }, printer?: Printer | null, machine: Plotter = DEFAULT_PLOTTER, tools: string[] = []): Issue[] {
+export function preflight(doc: Doc, custom: Material[] = [], tool: string | null = null, offset: { x: number; y: number } = { x: 0, y: 0 }, printer?: Printer | null, machine: Plotter = DEFAULT_PLOTTER, tools: string[] = [], matUnit: 'in' | 'cm' = 'in'): Issue[] {
   const out: Issue[] = [], { job } = doc, mat = findMaterial(job.materialId, custom);
   const plan = buildPlan(doc, custom, printer);
   const active = new Map(doc.layers.filter((l) => l.visible && l.action !== 'print').map((l) => [l.id, l]));
@@ -66,8 +66,8 @@ export function preflight(doc: Doc, custom: Material[] = [], tool: string | null
   if (!canUse(job.mat, machine)) {
     const s = sheetLimit(usual, machine);
     out.push({
-      id: 'mat-model', level: 'error', text: { de: `Die Matte ${MATS[job.mat as typeof usual].name} passt nicht in die ${machine.name}.`, en: `The ${MATS[job.mat as typeof usual].name} mat does not fit the ${machine.name}.` },
-      fix: { label: { de: `Matte ${MATS[usual].name} verwenden`, en: `Use the ${MATS[usual].name} mat` }, commands: [{ type: 'job', patch: { mat: usual, media: { w: Math.min(job.media.w, s.w), h: Math.min(job.media.h, s.h) } } }] },
+      id: 'mat-model', level: 'error', text: { de: `Die Matte ${matLabel(job.mat, matUnit === 'cm', false)} passt nicht in die ${machine.name}.`, en: `The ${matLabel(job.mat, matUnit === 'cm')} mat does not fit the ${machine.name}.` },
+      fix: { label: { de: `Matte ${matLabel(usual, matUnit === 'cm', false)} verwenden`, en: `Use the ${matLabel(usual, matUnit === 'cm')} mat` }, commands: [{ type: 'job', patch: { mat: usual, media: { w: Math.min(job.media.w, s.w), h: Math.min(job.media.h, s.h) } } }] },
     });
   }
   const m = sheetLimit(job.mat, machine), far = reach(job.mat, machine), mm = (v: number) => Math.round(v * 10) / 10;
@@ -145,7 +145,10 @@ export function preflight(doc: Doc, custom: Material[] = [], tool: string | null
   const pen = plan.steps.find((s) => s.kind === 'pen'), knife = plan.steps.find((s) => s.kind === 'blade'), sits = (n: 1 | 2) => (n === 1 ? tool : tools[1] ?? null);
   // In holders of their own, pen and blade can both be in place from the start.
   const penAt = pen && holderOf(pen.settings, machine), swap = !!pen && !!knife && holderOf(knife.settings, machine) === penAt;
-  if (knife && !swap && sits(holderOf(knife.settings, machine)) === 'empty') out.push({ id: 'holder-empty', level: 'warning', text: { de: `Der Plotter meldet, dass kein Messer eingesetzt ist. Setz es ${machine.holders === 2 ? 'links ' : ''}bis zum Anschlag ein und verriegle es.`, en: `The cutter reports that no blade is inserted. Push it all the way into the ${machine.holders === 2 ? 'left ' : ''}holder and lock it.` } });
+  if (knife && !swap && sits(holderOf(knife.settings, machine)) === 'empty') {
+    const side = machine.holders === 1 ? { de: '', en: '' } : holderOf(knife.settings, machine) === 2 ? { de: 'rechts ', en: 'right ' } : { de: 'links ', en: 'left ' };
+    out.push({ id: 'holder-empty', level: 'warning', text: { de: `Der Plotter meldet, dass kein Messer eingesetzt ist. Setz es ${side.de}bis zum Anschlag ein und verriegle es.`, en: `The cutter reports that no blade is inserted. Push it all the way into the ${side.en}holder and lock it.` } });
+  }
   if (blade && tool === 'ratchet') out.push({ id: 'ratchet', level: 'info', text: { de: 'Ratschenmesser erkannt: Stell die Tiefe am Messer selbst ein, der Regler für die Messertiefe wirkt hier nicht.', en: 'Ratchet blade detected: set the depth on the blade itself, the blade depth slider has no effect.' } });
   const colours = runLayers(doc).filter((l) => l.action === 'cut');
   if (!job.separate && !job.regmarks && new Set(colours.map((l) => l.color.toLowerCase())).size > 1) out.push({ id: 'colors', level: 'info', text: { de: `Das Motiv hat ${colours.length} Farben, sie würden alle aus demselben Material geschnitten. Sollen es verschiedene werden, schneide Farbe für Farbe.`, en: `The design has ${colours.length} colours, which would all be cut from the same material. For different materials, cut one colour at a time.` }, fix: { label: { de: 'Farbe für Farbe', en: 'Colour by colour' }, commands: [{ type: 'job', patch: { separate: true, colorMarks: true } }] } });

@@ -256,7 +256,7 @@ export function createMcpServer(engine: Engine): McpServer {
     }
   });
 
-  tool('set_layer', 'Create a layer (no id) or change one. Settings override the material for this layer only.', { id: z.string().optional(), name: z.string().optional(), color: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(), action: z.enum(['cut', 'perforate', 'pen', 'print']).optional(), visible: z.boolean().optional(), settings: settings.optional(), delete: z.boolean().optional() },
+  tool('set_layer', 'Create a layer (no id) or change one. Settings override the material for this layer only.', { id: z.string().optional(), name: z.string().optional(), color: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(), action: z.enum(['cut', 'perforate', 'pen', 'print']).optional(), visible: z.boolean().optional(), settings: settings.extend({ tool: z.union([z.literal(1), z.literal(2)]).optional().describe('Tool holder: 1 = left (usual), 2 = right. A pen in 2 and the blade in 1 need no swap in between; only for cutters with two holders') }).optional(), delete: z.boolean().optional() },
     ({ id, delete: del, ...p }) => {
       const patch = defined(p) as Partial<Layer>;
       if (id && del) engine.dispatch({ type: 'layer.delete', id });
