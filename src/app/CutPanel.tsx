@@ -6,7 +6,7 @@ import { allMaterials, builtIn, findMaterial, MATERIALS, type Material } from '.
 import { layerSettings, measuredOn, type Plan } from '../core/plan';
 import type { Issue } from '../core/preflight';
 import { newId } from '../core/commands';
-import { act, app, dispatch, USB_ONLY, pickLang, plotter, say, t, toast } from './api';
+import { act, app, dispatch, matName, USB_ONLY, pickLang, plotter, say, t, toast } from './api';
 import { select, ui, showTab } from './ui';
 import { PressLine } from './Shirt';
 import { pressOf } from '../core/press';
@@ -62,8 +62,8 @@ export function CutPanel({ plan, issues, colour }: { plan: Plan; issues: Issue[]
   const remember = () => void act('material.remember').then(() => toast(t(`Gemerkt für „${say(mat.name)}“`, `Kept for “${say(mat.name)}”`)));
   const askName = () => setNaming(`${say(mat.name)} 2`);
   const matPick = <label className="field stack"><span>{t('Matte', 'Mat')}</span><select value={job.mat} onChange={(e) => { const mat = e.target.value as MatKind; setJob({ mat, media: mediaFor(mat, job, machine) }); }}>
-    {!canUse(job.mat, machine) && <option value={job.mat}>{t(`${MATS[job.mat as '12x12'].name}, passt nicht`, `${MATS[job.mat as '12x12'].name}, does not fit`)}</option>}
-    {machine.mats.map((m) => <option key={m} value={m}>{MATS[m].name}</option>)}<option value="none">{t('Ohne Matte', 'No mat')}</option></select></label>;
+    {!canUse(job.mat, machine) && <option value={job.mat}>{t(`${matName(job.mat)}, passt nicht`, `${matName(job.mat)}, does not fit`)}</option>}
+    {machine.mats.map((m) => <option key={m} value={m}>{matName(m)}</option>)}<option value="none">{t('Ohne Matte', 'No mat')}</option></select></label>;
   return (
     <aside className="panel cut" aria-label={t('Schneiden', 'Cut')}>
       <fieldset disabled={busy}>

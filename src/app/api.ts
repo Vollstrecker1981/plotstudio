@@ -1,7 +1,7 @@
-import { findPlotter } from '../core/machines';
+import { findPlotter, MATS } from '../core/machines';
 import { tr, trMsg, type Lang } from '../core/i18n';
 import { useSyncExternalStore } from 'react';
-import type { Doc } from '../core/types';
+import type { Doc, MatKind } from '../core/types';
 import type { Command } from '../core/commands';
 import type { TestCell } from '../core/plan';
 import type { Config, CutRequest, ImportAnswer, ImportOptions } from '../engine/engine';
@@ -156,3 +156,11 @@ export function download(name: string, data: string, type: string) {
 
 /** A spot on the mat in the unit that is printed on the person's mat */
 export const place = (mm: number) => { const inch = app.get().config?.matUnit !== 'cm'; return `${(mm / (inch ? 25.4 : 10)).toFixed(1).replace('.', t(',', '.'))} ${inch ? t('Zoll', 'inches') : 'cm'}`; };
+/** A mat by its name: the inches that stand on the mat itself, or the same size in centimetres when those are picked for the mat. */
+export const matName = (mat: MatKind) => {
+  const name = MATS[mat as Exclude<MatKind, 'none'>]?.name ?? '';
+  if (!name || app.get().config?.matUnit !== 'cm') return name;
+  const n = (mm: number) => (mm / 10).toFixed(1).replace(/\.0$/, '').replace('.', t(',', '.'));
+  const m = MATS[mat as Exclude<MatKind, 'none'>];
+  return `${n(m.w)} × ${n(m.h)} cm${name.replace(/^.*″/, '')}`;
+};

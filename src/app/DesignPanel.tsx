@@ -10,7 +10,7 @@ import { fullMats, MATS } from '../core/machines';
 import { cleanFill, DEFAULT_FILL } from '../core/hatch';
 import { isPen } from '../core/plan';
 import { onlyLines } from '../core/shapes';
-import { app, dispatch, plotter, t } from './api';
+import { app, dispatch, matName, plotter, t } from './api';
 import { currentLayer, run, select, ui } from './ui';
 import { ShirtSection } from './Shirt';
 import { IconBtn, Num, Rename, Slider, Toggle } from './controls';
@@ -69,7 +69,7 @@ function Sheet() {
 export function SheetSize({ children }: { children?: ReactNode }) {
   const { job } = app.use().doc!, set = (w: number, h: number) => void dispatch({ type: 'job', patch: { media: { w, h } } });
   const mine = plotter(), widest = Math.max(mine.feed, ...mine.mats.map((m) => MATS[m].w));
-  const presets = [['A4', 210, 297], [t('A4 quer', 'A4 landscape'), 297, 210], [t('Umschlag DL', 'Envelope DL'), 220, 110], [t('Umschlag C6', 'Envelope C6'), 162, 114], ...mine.mats.filter((m) => m === job.mat || fullMats(mine).includes(m)).map((m) => [MATS[m].name, MATS[m].w, MATS[m].h] as const)].filter(([, w]) => (w as number) <= widest) as [string, number, number][];
+  const presets = [['A4', 210, 297], [t('A4 quer', 'A4 landscape'), 297, 210], [t('Umschlag DL', 'Envelope DL'), 220, 110], [t('Umschlag C6', 'Envelope C6'), 162, 114], ...mine.mats.filter((m) => m === job.mat || fullMats(mine).includes(m)).map((m) => [matName(m), MATS[m].w, MATS[m].h] as const)].filter(([, w]) => (w as number) <= widest) as [string, number, number][];
   const at = presets.findIndex(([, w, h]) => Math.abs(job.media.w - w) < 0.05 && Math.abs(job.media.h - h) < 0.05), [own, setOwn] = useState(false), free = own || at < 0;
   return <>
     <div className="row2">

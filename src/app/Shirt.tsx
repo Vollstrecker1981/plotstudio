@@ -10,7 +10,7 @@ import { DEFAULT_SHIRT, findShirt, isBack, PLACES, pressBox, pressed, SHIRTS, sh
 import { findTee, TEE_FIELDS, TEE_FONTS, TEES, teeSpec, type Role, type TeePicture, type TeeSpec } from '../core/tees';
 import { parsePlayers, type Player } from '../core/team';
 import { cleanPress, pressFilms, pressOf, pressSteps, type Press } from '../core/press';
-import { act, app, call, dispatch, lang, pickLang, plotter, say, t, toast } from './api';
+import { act, app, call, dispatch, lang, matName, pickLang, plotter, say, t, toast } from './api';
 import { ui } from './ui';
 import { Dialog, Num, Toggle } from './controls';
 import { MotifPic, MotifPicker, useMotifs } from './Motifs';
@@ -183,7 +183,7 @@ function Team({ onReady, onWrong, onDone }: { onReady: (v: { go: () => void; n: 
         <Toggle label={t('Rand in zweiter Farbe', 'Border in a second colour')} checked={!!border} onChange={(on) => { setBorder(on ? (color === '#111111' ? '#ffffff' : '#111111') : null); setOpen(on ? 'border' : null); }} />
         <div className="row2 sized"><Num label={t('Höhe der Nummer', 'Number height')} value={height} digits={0} step={10} min={20} max={400} onChange={setHeight} /><Sizes label={t('Sonst Größe', 'Otherwise size')} value={size} onPick={setSize} /></div>
         <p className="note">{t('Die Höhe gilt für Größe M. Kleinere Shirts bekommen kleinere Nummern.', 'The height is for size M. Smaller shirts get smaller numbers.')}</p>
-        <label className="field"><span>{t('Folie', 'Film')}</span><select value={mat} onChange={(e) => setMat(e.target.value as MatKind)}>{mats.map((m) => <option key={m} value={m}>{t(`Auf der Matte ${MATS[m].name}`, `On the ${MATS[m].name} mat`)}</option>)}<option value="none">{t('Von der Rolle, ohne Matte', 'From the roll, no mat')}</option></select></label>
+        <label className="field"><span>{t('Folie', 'Film')}</span><select value={mat} onChange={(e) => setMat(e.target.value as MatKind)}>{mats.map((m) => <option key={m} value={m}>{t(`Auf der Matte ${matName(m)}`, `On the ${matName(m)} mat`)}</option>)}<option value="none">{t('Von der Rolle, ohne Matte', 'From the roll, no mat')}</option></select></label>
         {mat === 'none' && <><div className="row2 sized"><Num label={t('Breite der Folie', 'Width of the film')} value={film.w} min={50} max={most.w} onChange={(w) => setFilm({ ...film, w })} /><Num label={t('Höchstens am Stück', 'Longest piece')} value={film.l} digits={0} step={100} min={100} max={most.h} onChange={(l) => setFilm({ ...film, l })} /></div>
           <p className="note">{t('Mehr verteilt PlotStudio auf mehrere Stücke. Sehr lange Bahnen können beim Schneiden schief laufen.', 'PlotStudio splits anything longer into several pieces. Very long ones can drift while cutting.')}</p></>}
       </div>
