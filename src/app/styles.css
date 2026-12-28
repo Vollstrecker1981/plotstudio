@@ -54,7 +54,13 @@ input[type='range'] { width: 100%; accent-color: var(--accent); margin: 0; heigh
 .modes { position: absolute; left: 50%; translate: -50%; display: flex; background: var(--field); padding: 3px; border-radius: 10px; }
 .modes button, .modes button:not(.on):hover:not(:disabled) { background: none; min-height: 32px; padding: 4px 20px; border-radius: 7px; color: var(--muted); font-weight: 600; }
 .modes button[aria-selected='true'], .modes button[aria-selected='true']:not(.on):hover:not(:disabled) { background: var(--panel); color: var(--ink); box-shadow: 0 1px 3px rgb(0 0 0 / .16); }
-.machine { background: none; font-weight: 550; } .machine i { width: 9px; height: 9px; border-radius: 50%; background: var(--muted); }
+.machine { flex-direction: column; align-items: stretch; gap: 3px; height: 44px; padding: 3px 9px; background: none; border: 1px solid var(--line); border-radius: 10px; font-weight: 550; font-size: 13px; line-height: 17px; white-space: nowrap; }
+.machine .state { display: flex; align-items: center; gap: 7px; }
+.machine .slots { display: flex; gap: 4px; } .slot { flex: 1; display: flex; align-items: center; gap: 5px; padding-right: 7px; border-radius: 5px; background: var(--mat-soft); font-size: 11.5px; line-height: 16px; }
+.slot b { width: 16px; border-radius: 5px 0 0 5px; background: var(--mat); color: #fff; text-align: center; font-weight: 650; }
+.slot[data-tool='empty'] { background: var(--field); color: var(--muted); font-weight: 500; } .slot[data-tool='empty'] b { background: var(--line); color: var(--muted); }
+.slot[data-tool='error'], .slot[data-tool='unknown'] { background: var(--warn-bg); color: var(--warn); } .slot[data-tool='error'] b, .slot[data-tool='unknown'] b { background: var(--warn); color: var(--panel); }
+.machine i { width: 9px; height: 9px; border-radius: 50%; background: var(--muted); }
 .machine.ready i { background: var(--ok); } .machine.moving i { background: var(--sel); } .machine.unloaded i, .machine.no-permission i, .machine.paused i { background: #e79a1b; }
 .ai { background: var(--mat-soft); color: var(--ink); border-radius: 20px; padding: 3px 11px; font-size: 13px; font-weight: 550; }
 .menu { position: relative; }
@@ -106,9 +112,9 @@ p:has(+ .licenses) a { color: inherit; text-underline-offset: 3px; }
 .hud rect { fill: #16211f; } .hud text { fill: #fff; text-anchor: middle; font-size: 13px; font-weight: 600; }
 .zoom { position: absolute; right: 12px; bottom: 12px; } .zoom .icon-btn { background: var(--panel); box-shadow: 0 1px 4px rgb(0 0 0 / .2); }
 .badge { position: absolute; top: 34px; left: 50%; translate: -50%; background: #16211f; color: #fff; border-radius: 20px; padding: 5px 14px; font-size: 13px; white-space: nowrap; }
-.empty { position: absolute; inset: 22px 0 0 22px; display: grid; place-content: center; justify-items: center; gap: 10px; text-align: center; pointer-events: none; color: #16211f; }
-.empty h1 { font-size: 27px; font-weight: 720; letter-spacing: -.02em; text-wrap: balance; } .empty p { max-width: 38ch; color: #4b5a56; } .empty div { display: flex; flex-wrap: wrap; justify-content: center; max-width: 460px; gap: 10px; margin-top: 10px; pointer-events: auto; }
-.empty button { background: #e4eae8; color: #16211f; } .empty button.primary { background: #16211f; color: #fff; }
+/* A panel of its own: the words would run across sheet, mat and desk. */
+.empty { position: absolute; inset: 22px 0 0 22px; margin: auto; width: fit-content; max-width: calc(100% - 32px); height: fit-content; padding: 28px 32px 30px; display: grid; justify-items: center; gap: 10px; text-align: center; pointer-events: none; background: var(--panel); border-radius: 16px; box-shadow: var(--shadow); }
+.empty h1 { font-size: 27px; font-weight: 720; letter-spacing: -.02em; text-wrap: balance; } .empty p { max-width: 38ch; color: var(--muted); } .empty div { display: flex; flex-wrap: wrap; justify-content: center; max-width: 460px; gap: 10px; margin-top: 10px; pointer-events: auto; }
 .dropzone { position: absolute; inset: 34px 12px 12px 34px; border: 2px dashed var(--sel); border-radius: 14px; background: color-mix(in srgb, var(--sel) 12%, transparent); display: grid; place-content: center; font-size: 20px; font-weight: 650; pointer-events: none; }
 
 .panel { width: 316px; background: var(--panel); border-left: 1px solid var(--line); overflow-y: auto; scrollbar-width: thin; flex: none; }
@@ -155,7 +161,7 @@ dialog.cut { border-top: 5px solid var(--cut); }
 .trace { display: grid; grid-template-columns: 1.2fr 1fr; gap: 20px; } .trace-view { background: #fff; border-radius: 10px; border: 1px solid var(--line); display: grid; place-items: center; min-height: 320px; } .trace-view svg { width: 100%; max-height: 420px; } .trace-opts { display: grid; gap: 12px; align-content: start; }
 .radios { display: grid; gap: 4px; } .radios label { display: grid; grid-template-columns: auto 1fr; column-gap: 10px; padding: 7px 10px; border-radius: 9px; cursor: pointer; } .radios label.on { background: var(--mat-soft); } .radios small { grid-column: 2; color: var(--muted); } .radios b { font-weight: 580; }
 @media (max-width: 1000px) { .modes { position: static; translate: none; } .panel { width: 280px; } }
-@media (max-width: 760px) { .top .machine:not(.lost) { font-size: 0; gap: 0; } }
+@media (max-width: 760px) { .top .machine:not(.lost), .top .machine:not(.lost) .slot { font-size: 0; gap: 0; } .top .slot { padding: 0; } .top .slot b { font-size: 11.5px; border-radius: 5px; } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 
 .loupe { pointer-events: none; } .loupe path { stroke: var(--cut); stroke-width: 1.5; fill: none; } .loupe .edge { fill: none; stroke: #fff; stroke-width: 5; }

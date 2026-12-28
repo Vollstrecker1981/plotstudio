@@ -42,6 +42,8 @@ export const PLOTTERS: Plotter[] = [
   p('portrait4', 'Portrait 4', 0x113f, 216, ['8.5x12', '8x12'], { holders: 1 }),
 ];
 export const DEFAULT_PLOTTER = PLOTTERS[0];
+/** The holder a step really uses: machines with a single one have no second */
+export const holderOf = (s: { tool: 1 | 2 }, m: Plotter = DEFAULT_PLOTTER): 1 | 2 => (m.holders === 1 ? 1 : s.tool);
 /** Recognised, but without a mat command nobody could tell where their cut would land. */
 const TOO_OLD: Record<number, string> = { 0x1121: 'Cameo', 0x112b: 'Cameo 2', 0x1123: 'Portrait', 0x1132: 'Portrait 2' };
 

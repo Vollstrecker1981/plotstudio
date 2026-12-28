@@ -5,7 +5,7 @@ import { booleanRings, closedRings, ringsArea } from './boolean';
 import { objectContours, onlyLines } from './shapes';
 import { findMaterial, type Material } from './materials';
 import { buildPlan, isPen, layerSettings, REG, shiftPlan, type Printer } from './plan';
-import { canUse, DEFAULT_PLOTTER, MATS, reach, sheetLimit, SMALL_MAT, type Plotter } from './machines';
+import { canUse, DEFAULT_PLOTTER, holderOf, MATS, reach, sheetLimit, SMALL_MAT, type Plotter } from './machines';
 import type { Command } from './commands';
 import { onShape, placeOnMaterial, shrinkOntoMaterial, region, runLayers, within } from './region';
 
@@ -27,8 +27,8 @@ function inZones(lines: Pt[][], closed: boolean, zones: number[][], a: number): 
     return false;
   })) || (closed && insideRings(x + a / 2, y + a / 2, lines)));
 }
-/** `offset`: position correction of the machine. `tool`: what the machine reports for holder 1, if a machine is connected */
-export function preflight(doc: Doc, custom: Material[] = [], tool: string | null = null, offset: { x: number; y: number } = { x: 0, y: 0 }, printer?: Printer | null, machine: Plotter = DEFAULT_PLOTTER): Issue[] {
+/** `offset`: position correction of the machine. `tool`: what the machine reports for holder 1, if a machine is connected, `tools`: for each holder */
+export function preflight(doc: Doc, custom: Material[] = [], tool: string | null = null, offset: { x: number; y: number } = { x: 0, y: 0 }, printer?: Printer | null, machine: Plotter = DEFAULT_PLOTTER, tools: string[] = []): Issue[] {
   const out: Issue[] = [], { job } = doc, mat = findMaterial(job.materialId, custom);
   const plan = buildPlan(doc, custom, printer);
   const active = new Map(doc.layers.filter((l) => l.visible && l.action !== 'print').map((l) => [l.id, l]));
@@ -142,13 +142,18 @@ export function preflight(doc: Doc, custom: Material[] = [], tool: string | null
     const s = layerSettings(doc, l, custom);
     if (s.force > 33 || s.force < 1 || s.speed < 1 || s.speed > machine.maxSpeed || (s.depth !== null && (s.depth < 0 || s.depth > 10))) out.push({ id: `range-${l.id}`, level: 'error', text: { de: `Ebene „${l.name}“: Kraft 1–33, Tempo 1–${machine.maxSpeed} und Tiefe 0–10 sind erlaubt.`, en: `Layer “${l.name}”: force must be 1–33, speed 1–${machine.maxSpeed} and depth 0–10.` } });
   }
-  if (plan.steps[0].kind === 'blade' && tool === 'empty') out.push({ id: 'holder-empty', level: 'warning', text: { de: `Der Plotter meldet, dass kein Messer eingesetzt ist. Setz es ${machine.holders === 2 ? 'links ' : ''}bis zum Anschlag ein und verriegle es.`, en: `The cutter reports that no blade is inserted. Push it all the way into the ${machine.holders === 2 ? 'left ' : ''}holder and lock it.` } });
+  const pen = plan.steps.find((s) => s.kind === 'pen'), knife = plan.steps.find((s) => s.kind === 'blade'), sits = (n: 1 | 2) => (n === 1 ? tool : tools[1] ?? null);
+  // In holders of their own, pen and blade can both be in place from the start.
+  const penAt = pen && holderOf(pen.settings, machine), swap = !!pen && !!knife && holderOf(knife.settings, machine) === penAt;
+  if (knife && !swap && sits(holderOf(knife.settings, machine)) === 'empty') out.push({ id: 'holder-empty', level: 'warning', text: { de: `Der Plotter meldet, dass kein Messer eingesetzt ist. Setz es ${machine.holders === 2 ? 'links ' : ''}bis zum Anschlag ein und verriegle es.`, en: `The cutter reports that no blade is inserted. Push it all the way into the ${machine.holders === 2 ? 'left ' : ''}holder and lock it.` } });
   if (blade && tool === 'ratchet') out.push({ id: 'ratchet', level: 'info', text: { de: 'Ratschenmesser erkannt: Stell die Tiefe am Messer selbst ein, der Regler für die Messertiefe wirkt hier nicht.', en: 'Ratchet blade detected: set the depth on the blade itself, the blade depth slider has no effect.' } });
   const colours = runLayers(doc).filter((l) => l.action === 'cut');
   if (!job.separate && !job.regmarks && new Set(colours.map((l) => l.color.toLowerCase())).size > 1) out.push({ id: 'colors', level: 'info', text: { de: `Das Motiv hat ${colours.length} Farben, sie würden alle aus demselben Material geschnitten. Sollen es verschiedene werden, schneide Farbe für Farbe.`, en: `The design has ${colours.length} colours, which would all be cut from the same material. For different materials, cut one colour at a time.` }, fix: { label: { de: 'Farbe für Farbe', en: 'Colour by colour' }, commands: [{ type: 'job', patch: { separate: true, colorMarks: true } }] } });
-  const holder = machine.holders === 2 ? { de: 'in den linken Halter', en: 'into the left holder' } : { de: 'in den Halter', en: 'into the holder' };
-  if (plan.steps[0].kind === 'pen') out.push({ id: 'pen', level: plan.steps.some((s) => s.kind !== 'pen') || (tool && tool !== 'empty') ? 'warning' : 'info', text: { de: `Setz den Stift ${holder.de}, wo sonst das Messer sitzt, und verriegle ihn. Dünne Stifte brauchen dafür einen Stiftadapter.`, en: `Put the pen ${holder.en}, where the blade usually sits, and lock it. Thin pens need a pen adapter for this.` } });
-  if (new Set(plan.steps.map((s) => s.kind)).size > 1) out.push({ id: 'toolchange', level: 'info', text: { de: 'Erst wird gezeichnet, dann geschnitten. Dazwischen hält PlotStudio an, damit du den Stift gegen das Messer tauschen kannst. Das Material bleibt dabei eingelegt.', en: 'Drawing comes first, then cutting. PlotStudio pauses in between so you can swap the pen for the blade. Leave the material loaded.' } });
+  if (penAt && sits(penAt) !== 'pen') {
+    const holder = machine.holders === 1 ? { de: 'in den Halter, wo sonst das Messer sitzt,', en: 'into the holder, where the blade usually sits,' } : penAt === 1 ? { de: 'in den linken Halter, wo sonst das Messer sitzt,', en: 'into the left holder, where the blade usually sits,' } : { de: 'in den rechten Halter', en: 'into the right holder' };
+    out.push({ id: 'pen', level: swap || (sits(penAt) && sits(penAt) !== 'empty') ? 'warning' : 'info', text: { de: `Setz den Stift ${holder.de} und verriegle ihn. Dünne Stifte brauchen dafür einen Stiftadapter.`, en: `Put the pen ${holder.en} and lock it. Thin pens need a pen adapter for this.` } });
+  }
+  if (swap) out.push({ id: 'toolchange', level: 'info', text: { de: 'Erst wird gezeichnet, dann geschnitten. Dazwischen hält PlotStudio an, damit du den Stift gegen das Messer tauschen kannst. Das Material bleibt dabei eingelegt.', en: 'Drawing comes first, then cutting. PlotStudio pauses in between so you can swap the pen for the blade. Leave the material loaded.' } });
   const pens = runLayers(doc).filter((l) => l.action === 'pen');
   if (!job.separate && new Set(pens.map((l) => l.color.toLowerCase())).size > 1) out.push({ id: 'pens', level: 'info', text: { de: `Es gibt ${pens.length} Ebenen zum Zeichnen in verschiedenen Farben. Sie werden alle mit demselben Stift gezeichnet. Willst du den Stift wechseln, zeichne Farbe für Farbe.`, en: `There are ${pens.length} layers to draw in different colours. They are all drawn with the same pen. To change pens, draw one colour at a time.` }, fix: { label: { de: 'Farbe für Farbe', en: 'Colour by colour' }, commands: [{ type: 'job', patch: { separate: true } }] } });
   if (job.mat === SMALL_MAT && machine.width > 300) out.push({ id: 'small-mat', level: 'info', text: { de: 'Kleine Matte: Setz die rechte Andruckrolle so um, dass beide Rollen die Matte greifen, und mach zuerst einen Testschnitt.', en: 'Small mat: move the right pinch roller so that both rollers grip the mat, and make a test cut first.' } });

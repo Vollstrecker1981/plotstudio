@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { applyCommand, emptyDoc, type NewObject } from '../src/core/commands';
 import { cutLength, encode, homeCommands, INIT, packets, pathCommands, planToGpgl, regmarkCommands, setupCommands, toolCommands } from '../src/core/gpgl';
+import { findPlotter } from '../src/core/machines';
 import { findMaterial, PEN_SETTINGS } from '../src/core/materials';
 import { buildPlan, measuredOn, printScale, type Plan } from '../src/core/plan';
 import { translate } from '../src/core/geometry';
@@ -155,6 +156,23 @@ describe('machine with simulator', () => {
     expect(sim.log).toContain('FC18,1,1');
     expect(m.job.phase).toBe('done');
   });
+  it('pen and blade in holders of their own: no stop, unless the blade is missing', async () => {
+    const two = penJob();
+    two.steps[0].settings = { ...two.steps[0].settings, tool: 2 };
+    const seen = async (tools: string) => {
+      const sim = new Simulator(0.001), holds: unknown[] = [];
+      sim.tools = tools;
+      const { m } = await setup(sim);
+      m.on('change', () => { if (m.job.phase === 'toolchange') { holds.push([m.job.needs, m.job.holder, m.job.swap]); void m.resume(); } });
+      await m.run(two);
+      expect(m.job.phase).toBe('done');
+      expect(sim.log.indexOf('J2\x03')).toBeGreaterThan(-1);
+      expect(sim.log.indexOf('J1\x03')).toBeGreaterThan(sim.log.indexOf('J2\x03'));
+      return holds;
+    };
+    expect(await seen('2,7')).toEqual([]);
+    expect(await seen('0,7')).toEqual([['blade', 1, false]]);
+  });
   it('resume or cancel right when the tool change is announced is not lost', async () => {
     for (const act of ['resume', 'cancel'] as const) {
       const { m } = await setup();
@@ -202,6 +220,17 @@ describe('machine with simulator', () => {
     plugged = true;
     await until(() => m.state.status === 'ready');
     expect(m.state.kind).toBe('simulator');
+  });
+
+  it('tells what sits in each holder', async () => {
+    // A Cameo 5 Alpha pads its numbers.
+    for (const [reply, id, tools] of [[' 2, 0', 'cameo5alpha', ['autoblade', 'empty']], ['0,7', 'cameo5alpha', ['empty', 'pen']], ['2,9', 'cameo4', ['autoblade', 'unknown']], ['2,0', 'portrait4', ['autoblade']], ['2,0', 'cameo3', []]] as const) {
+      const sim = new Simulator(0.001, findPlotter(id));
+      sim.tools = reply;
+      const { m } = await setup(sim);
+      expect(m.state.tools).toEqual(tools);
+      expect(m.state.tool).toBe(tools[0] ?? null);
+    }
   });
 
   it('TF depth is only sent to an AutoBlade', async () => {

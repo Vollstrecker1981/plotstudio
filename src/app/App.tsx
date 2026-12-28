@@ -5,6 +5,7 @@ import { buildPlan } from '../core/plan';
 import { BoxDialog } from './Box';
 import { PhoneDialog } from './Phone';
 import { SplitDialog } from './Tiles';
+import { MachineCard } from './MachineCard';
 import { findPlotter } from '../core/machines';
 import { preflight, type Issue } from '../core/preflight';
 import { translate } from '../core/geometry';
@@ -59,7 +60,7 @@ export function App() {
   const only = live && s.doc?.job.separate && s.runLayer ? s.runLayer : colour?.id;
   const runDoc = useMemo(() => s.doc && forRun(s.doc, only, parts), [s.doc, only, parts]);
   const plan = useMemo(() => (runDoc && u.mode === 'cut' ? buildPlan(runDoc, s.config?.custom, s.config?.printer) : null), [runDoc, s.config?.custom, s.config?.printer, u.mode]);
-  const issues = useMemo(() => (!runDoc || u.mode !== 'cut' ? [] : parts && !parts.length ? [PICK] : u.scrapping && !runDoc.job.scrap ? [WHERE] : preflight(runDoc, s.config?.custom, s.machine.tool, s.config?.offset, s.config?.printer, findPlotter(s.config?.plotter))), [runDoc, parts, s.config, s.machine.tool, u.mode, u.scrapping]);
+  const issues = useMemo(() => (!runDoc || u.mode !== 'cut' ? [] : parts && !parts.length ? [PICK] : u.scrapping && !runDoc.job.scrap ? [WHERE] : preflight(runDoc, s.config?.custom, s.machine.tool, s.config?.offset, s.config?.printer, findPlotter(s.config?.plotter), s.machine.tools)), [runDoc, parts, s.config, s.machine.tool, s.machine.tools, u.mode, u.scrapping]);
   useShortcuts();
   useEffect(() => { document.documentElement.lang = lang(); document.documentElement.dataset.theme = s.config?.theme ?? ''; }, [s.config]);
   const updates = s.config?.updates;
@@ -133,7 +134,6 @@ function Header() {
   const had = useRef(false);
   if (m.status !== 'offline') had.current = m.kind !== 'simulator';
   const lost = m.status === 'offline' && had.current;
-  const status = lost ? t('Plotter getrennt', 'Cutter disconnected') : m.status === 'offline' ? t('Kein Plotter gefunden', 'No cutter found') : m.status === 'no-permission' ? t('Kein Zugriff auf den Plotter', 'No access to the cutter') : `${m.model.replace('Silhouette ', '')}${m.kind === 'simulator' ? t(' (virtuell)', ' (virtual)') : ''} · ${{ ready: t('bereit', 'ready'), moving: t('in Bewegung', 'moving'), unloaded: t('kein Material', 'no material'), paused: t('angehalten', 'paused'), cancelled: t('abgebrochen', 'cancelled') }[m.status]}`;
   const printable = doc.job.regmarks || doc.layers.some((l) => l.visible && l.action === 'print' && doc.objects.some((o) => o.layerId === l.id));
   const exp = async (format: 'svg' | 'gpgl') => { const d = await act<string>('export', { format }); if (d) download(`${doc.name}.${format}`, d, format === 'svg' ? 'image/svg+xml' : 'application/octet-stream'); };
   return (
@@ -159,7 +159,7 @@ function Header() {
       <span className="grow" />
       {s.unsaved && <span className="unsaved" role="alert" title={t('Der Datenträger ist voll oder schreibgeschützt. Sichere das Projekt über Datei, Als Datei speichern.', 'The disk is full or write-protected. Keep the project with File, Save as file.')}>{t('Speichern klappt nicht', 'Saving fails')}</span>}
       {s.mcpClients > 0 && <span className="ai" title={t('Ein KI-Assistent ist über MCP verbunden und kann den Entwurf bearbeiten', 'An AI assistant is connected through MCP and can edit the design')}>{t('KI verbunden', 'AI connected')}</span>}
-      {s.online ? <button type="button" className={`machine ${lost ? 'lost' : m.status}`} onClick={() => ui.set(m.status === 'offline' || m.status === 'no-permission' ? { dialog: 'settings' } : { mode: 'cut', home: false })}><i />{status}</button>
+      {s.online ? <MachineCard lost={lost} />
         : <span className="offline" role="alert" title={t('Der Programmkern von PlotStudio antwortet nicht. Bleibt das so, starte PlotStudio neu.', 'The PlotStudio engine does not respond. If this stays, restart PlotStudio.')}>{t('PlotStudio verbindet sich neu …', 'PlotStudio is reconnecting …')}</span>}
       {update && !update.hidden && ['idle', 'done', 'error', 'cancelled'].includes(s.job.phase) && <span className="update" role="status"><a href={releasePage(update.version)} target="_blank" rel="noreferrer" title={t('Ansehen und herunterladen', 'View and download')}>{t(`Version ${update.version} ist da`, `Version ${update.version} is out`)}</a><button type="button" aria-label={t('Hinweis schließen', 'Close hint')} onClick={hideUpdate}><X /></button></span>}
       <IconBtn label={t('Einstellungen', 'Settings')} onClick={() => ui.set({ dialog: 'settings' })}><Settings /></IconBtn>

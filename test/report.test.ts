@@ -5,7 +5,7 @@ import { emptyDoc } from '../src/core/commands';
 import { VERSION } from '../src/version';
 
 const input = (p: Partial<ReportInput> = {}): ReportInput => ({
-  machine: { status: 'ready', model: 'Silhouette Cameo 5', kind: 'usb', version: 'CAMEO 5 V1.10    ', tool: 'autoblade', plotter: 'cameo5' }, job: { phase: 'done', progress: 1, label: '', step: 1, steps: 1 }, running: 'cut',
+  machine: { status: 'ready', model: 'Silhouette Cameo 5', kind: 'usb', version: 'CAMEO 5 V1.10    ', tool: 'autoblade', tools: ['autoblade', 'empty'], plotter: 'cameo5' }, job: { phase: 'done', progress: 1, label: '', step: 1, steps: 1 }, running: 'cut',
   doc: { ...emptyDoc('Geheimes Geschenk für Anna') }, custom: [], plotter: 'cameo5', offset: { x: 0, y: 0.4 }, search: { x: 0, y: 0 }, printer: null, troubles: [], hasBluetooth: false, ...p,
 });
 describe('report for testers', () => {
