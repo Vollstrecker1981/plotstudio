@@ -256,7 +256,7 @@ describe('projects and tabs', () => {
     expect(names()).toEqual(['Unbenannt', 'Motiv']);
     e.newDoc();
     expect(names()).toEqual(['Untitled', 'Design']);
-    expect(() => e.speak('fr' as 'en')).toThrow();
+    expect(() => e.speak('xx' as 'en')).toThrow();
   });
   it('pastes into another project with layers and groups, in one step', () => {
     const e = offline();

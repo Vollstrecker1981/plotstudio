@@ -12,6 +12,7 @@ import type { Material } from '../core/materials';
 import { exportSvg } from '../core/svg-export';
 import type { Config, CutRequest, Engine, ImportOptions } from './engine';
 import { createMcpServer } from './mcp';
+import type { Lang } from '../core/i18n';
 import { DATA_DIR, ROOT } from './paths';
 import { listBluetooth } from './bluetooth';
 import { printSvg, testSheetSvg } from './render';
@@ -147,7 +148,7 @@ export async function startServer(engine: Engine, wanted = DEFAULT_PORT): Promis
       case 'export': return (p as { format: string }).format === 'gpgl' ? engine.gpgl() : exportSvg(engine.doc);
       case 'cut': { const { kind, at, layer, ids } = p as { kind: CutRequest['kind']; at?: [number, number]; layer?: string; ids?: string[] }; return engine.cut(kind, at, layer, ids); }
       case 'split': return engine.splitDesign(p as Parameters<Engine['splitDesign']>[0]);
-      case 'phone.open': return phone.open((p as { lang: 'de' | 'en' }).lang);
+      case 'phone.open': return phone.open((p as { lang: Lang }).lang);
       case 'phone.wait': return phone.wait();
       case 'phone.close': return phone.close();
       case 'report': return engine.report();
@@ -159,7 +160,7 @@ export async function startServer(engine: Engine, wanted = DEFAULT_PORT): Promis
       case 'dismiss': engine.testCells = []; return engine.machine.dismiss();
       case 'answer': { const { id, ok } = p as { id: string; ok: boolean }; return engine.answerRequest(id, ok); }
       case 'config': { const { simulator, aiCut, lang, theme, matUnit, updates, offset, search, printer, bluetooth, plotter } = p as Partial<Config>; return engine.setConfig(JSON.parse(JSON.stringify({ simulator, aiCut, lang, theme, matUnit, updates, offset, search, printer, bluetooth, plotter }))); }
-      case 'lang': return engine.speak((p as { lang: 'de' | 'en' }).lang);
+      case 'lang': return engine.speak((p as { lang: Lang }).lang);
       case 'material.remember': return engine.rememberSettings();
       case 'material.save': { const m = p as Material; return engine.setConfig({ custom: [...engine.config.custom.filter((x) => x.id !== m.id), m] }); }
       case 'material.delete': return engine.setConfig({ custom: engine.config.custom.filter((x) => x.id !== (p as { id: string }).id) });

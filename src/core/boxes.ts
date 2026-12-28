@@ -1,6 +1,7 @@
 import type { Contour, DesignObject, Doc, JobSetup, Matrix, Pt, TextParams } from './types';
 import { boxOfPts, contoursToPath, flatten, IDENTITY, insideRings, mul, polyArea, polyToContour, rotateAbout, transformContours, translate } from './geometry';
 import { booleanRings } from './boolean';
+import { pick, tr, type Lang } from './i18n';
 import { shapeContours } from './shapes';
 import { emptyDoc, newId } from './commands';
 import { fitName, type Slot } from './labels';
@@ -505,7 +506,7 @@ export type PaintSvg = (inner: string, box: Room) => string;
 export const FOLD_COLOR = '#0077c8';
 const open = (p: Pt[]): Contour => polyToContour(p, false);
 /** Finished projects, one per sheet. `job` carries material, mat and sheet. */
-export function buildBox(spec: BoxSpec, setup: JobSetup, title: string, lang: 'de' | 'en' = 'de', print?: BoxPrint & { layout: (t: TextParams) => Contour[]; paint: PaintSvg }): Doc[] {
+export function buildBox(spec: BoxSpec, setup: JobSetup, title: string, lang: Lang = 'de', print?: BoxPrint & { layout: (t: TextParams) => Contour[]; paint: PaintSvg }): Doc[] {
   const job = print ? { ...setup, regmarks: true, scrap: null } : setup, inset = print && job.regInset, pieces = boxPieces(spec), placed = layoutPieces(pieces, job.media, inset), e = 2 * (inset === undefined ? EDGE : inset + PRINT_EDGE);
   if (!Array.isArray(placed) && print) throw new Error(`Bedruckt passt das Teil „${placed.name.de}“ nicht auf dieses Blatt, weil die Passermarken Platz brauchen. Nimm ein größeres Blatt oder kleinere Maße. / printed, the piece “${placed.name.en}” does not fit this sheet, because the registration marks need room; use a larger sheet or smaller sizes`);
   if (!Array.isArray(placed)) throw new Error(`Das Teil „${placed.name.de}“ braucht ${Math.ceil(placed.w + e)} × ${Math.ceil(placed.h + e)} mm. Nimm ein größeres Blatt oder kleinere Maße. / the piece “${placed.name.en}” needs ${Math.ceil(placed.w + e)} × ${Math.ceil(placed.h + e)} mm, use a larger sheet or smaller sizes`);
@@ -517,8 +518,8 @@ export function buildBox(spec: BoxSpec, setup: JobSetup, title: string, lang: 'd
   const printed = (piece: Piece, x: number, y: number, groupId: string): DesignObject[] => {
     if (!print) return [];
     const flat = piece.base ?? piece, m = mul(translate(x, y), piece.m ?? IDENTITY), own = flat.panel === panel ? panel : undefined, box = { x: -BLEED, y: -BLEED, w: flat.w + 2 * BLEED, h: flat.h + 2 * BLEED };
-    const art = pieceArt(flat, print, 'c', own && ink), label = piece.name[lang], out: DesignObject[] = [];
-    if (art) out.push({ id: newId('o'), type: 'image', name: `${label} ${lang === 'en' ? 'pattern' : 'Muster'}`, layerId: 'art', groupId, matrix: mul(m, translate(-BLEED, -BLEED)), contours: [], image: { href: print.paint(art, box), w: box.w, h: box.h } });
+    const art = pieceArt(flat, print, 'c', own && ink), label = pick(lang, piece.name), out: DesignObject[] = [];
+    if (art) out.push({ id: newId('o'), type: 'image', name: `${label} ${tr(lang, 'Muster', 'pattern')}`, layerId: 'art', groupId, matrix: mul(m, translate(-BLEED, -BLEED)), contours: [], image: { href: print.paint(art, box), w: box.w, h: box.h } });
     if (own && name) out.push({ id: newId('o'), type: 'text', name: word!, layerId: 'name', groupId, matrix: mul(m, mul(translate(own.x, own.y), mul(rotateAbout(own.angle, 0, 0), name.matrix))), text: name.text, contours: name.contours });
     return out;
   };
@@ -526,11 +527,11 @@ export function buildBox(spec: BoxSpec, setup: JobSetup, title: string, lang: 'd
     ...base, name: placed.length > 1 ? `${title} ${i + 1}/${placed.length}` : title, job,
     layers: [...(name ? [layer('name', 'Name', print!.color, 'print')] : []), layer('fold', 'Falzen', FOLD_COLOR, 'perforate'), layer('cut', 'Kontur', '#d6006d', 'cut'), ...(print?.pattern ? [layer('art', 'Muster', print.color, 'print')] : [])],
     objects: sheet.flatMap(({ piece, x, y }): DesignObject[] => {
-      const groupId = newId('g'), matrix = translate(x, y), name = piece.name[lang];
+      const groupId = newId('g'), matrix = translate(x, y), name = pick(lang, piece.name);
       const cut: DesignObject = { id: newId('o'), type: 'path', name, layerId: 'cut', groupId, matrix, contours: piece.cut.map((r) => polyToContour(r, true)) };
       const art = printed(piece, x, y, groupId);
       if (!piece.folds.length) return [...art, { ...cut, groupId: art.length ? groupId : undefined }];
-      return [...art, cut, { id: newId('o'), type: 'path', name: `${name} ${lang === 'en' ? 'folds' : 'Falze'}`, layerId: 'fold', groupId, matrix, contours: piece.folds.map(open) }];
+      return [...art, cut, { id: newId('o'), type: 'path', name: `${name} ${tr(lang, 'Falze', 'folds')}`, layerId: 'fold', groupId, matrix, contours: piece.folds.map(open) }];
     }),
   }));
 }

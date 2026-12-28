@@ -7,6 +7,7 @@ import { matSize } from './machines';
 import { findMaterial, type Material } from './materials';
 import { motifFilms, motifOutline, type MotifData } from './motifs';
 import { nearestFilm } from './films';
+import { tr, type Lang } from './i18n';
 import { MARK, placeOnMaterial, shrinkOntoMaterial } from './region';
 import { DEFAULT_SHIRT, findShirt, SHIRTS, usualWidth } from './shirt';
 
@@ -54,7 +55,7 @@ export const TEES: Tee[] = [
 export const findTee = (id: string) => TEES.find((x) => x.id === id);
 /** Fonts that work on fabric: strong enough to weed, all of them bundled */
 export const TEE_FONTS = ['Alfa Slab One', 'Bebas Neue', 'Graduate', 'Bangers', 'Fredoka', 'Permanent Marker', 'Lobster', 'Pacifico'];
-export const teeSpec = (x: Tee, lang: 'de' | 'en'): Required<Omit<TeeSpec, 'width'>> & { width?: number } => ({ template: x.id, texts: [...x.texts[lang]], motif: x.motif ?? null, colourful: !!x.colourful, font: x.font, colors: x.colors, size: x.kids ? '110/116' : DEFAULT_SHIRT, place: x.place ?? 'chest', shirt: x.shirt });
+export const teeSpec = (x: Tee, lang: Lang): Required<Omit<TeeSpec, 'width'>> & { width?: number } => ({ template: x.id, texts: x.texts.de.map((d, i) => tr(lang, d, x.texts.en[i])), motif: x.motif ?? null, colourful: !!x.colourful, font: x.font, colors: x.colors, size: x.kids ? '110/116' : DEFAULT_SHIRT, place: x.place ?? 'chest', shirt: x.shirt });
 
 type Layout = (t: TextParams) => Contour[];
 interface Part { role: Role; name: string; contours: Contour[]; /** Kept as text; the position is all there is besides */ text?: TextParams; x: number; y: number }

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import type { Doc } from '../core/types';
 import type { ProjectInfo } from '../engine/library';
 import { countLabels, findTemplate, MAX_NAMES, nameTexts, parseNames, TEMPLATES, TOPICS, type Template } from '../core/labels';
-import { act, call, lang, pickLang, t, toast } from './api';
+import { act, call, lang, pickLang, say, t, toast } from './api';
 import { ui } from './ui';
 import { Dialog, Num } from './controls';
 
@@ -77,8 +77,8 @@ export function LabelsDialog() {
           {wrong && <p className="note warn" role="alert">{wrong}</p>}
         </div>
         <div>
-          <div className="chips" role="group" aria-label={t('Thema', 'Topic')}>{(Object.keys(TOPICS) as Topic[]).map((g) => <button type="button" key={g} className={g === topic ? 'on' : ''} aria-pressed={g === topic} onClick={() => setTopic(g)}>{TOPICS[g][lang()]}</button>)}</div>
-          <div className="motifs" key={topic}>{TEMPLATES.filter((m) => m.group === topic).map((m) => <button type="button" key={m.id} aria-pressed={motifs.includes(m.id)} title={m.name[lang()]} aria-label={m.name[lang()]} onClick={() => pick(m)}><Motif m={m} colour={colour} name={paths[`${m.id}|${first}`] ?? ''} /></button>)}</div>
+          <div className="chips" role="group" aria-label={t('Thema', 'Topic')}>{(Object.keys(TOPICS) as Topic[]).map((g) => <button type="button" key={g} className={g === topic ? 'on' : ''} aria-pressed={g === topic} onClick={() => setTopic(g)}>{say(TOPICS[g])}</button>)}</div>
+          <div className="motifs" key={topic}>{TEMPLATES.filter((m) => m.group === topic).map((m) => <button type="button" key={m.id} aria-pressed={motifs.includes(m.id)} title={say(m.name)} aria-label={say(m.name)} onClick={() => pick(m)}><Motif m={m} colour={colour} name={paths[`${m.id}|${first}`] ?? ''} /></button>)}</div>
         </div>
       </div>
       {items.length > 0 && <section className="labels-out">

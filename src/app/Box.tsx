@@ -88,7 +88,7 @@ export function BoxDialog() {
             {prints && <div className="inks" role="group" aria-label={t('Druckfarbe', 'Print colour')}>{INKS.map((c) => <button type="button" key={c.hex} aria-pressed={c.hex === print.color} title={say(c.name)} aria-label={say(c.name)} style={{ background: c.hex }} onClick={() => paint({ color: c.hex })} />)}</div>}
           </div>
           {pick(t('Blatt', 'Sheet'), list.filter((s) => !prints || paperSizes.includes(s[0])).map((s) => [s[0], s[0]]), sheet[0], (v) => remember(list.find((s) => s[0] === v)!, paper))}
-          <label className="field stack"><span>{t('Papier', 'Paper')}</span><select value={paper[0]} onChange={(e) => remember(sheet, PAPERS.find((p) => p[0] === e.target.value)!)}>{PAPERS.map(([id]) => <option key={id} value={id}>{findMaterial(id).name[lang()]}</option>)}</select></label>
+          <label className="field stack"><span>{t('Papier', 'Paper')}</span><select value={paper[0]} onChange={(e) => remember(sheet, PAPERS.find((p) => p[0] === e.target.value)!)}>{PAPERS.map(([id]) => <option key={id} value={id}>{say(findMaterial(id).name)}</option>)}</select></label>
         </div>
         <div className="box-stage">
           {problem ? <>{!wrong && <BoxDrawing spec={full} />}<div className="note warn" role="alert"><p>{problem}</p>{smaller && <button type="button" onClick={() => set({ w: smaller.w, d: smaller.d, h: smaller.h, ...(smaller.lid && { lid: smaller.lid }) })}>{t(`Verkleinern auf ${sizes(smaller)}`, `Shrink to ${sizes(smaller)}`)}</button>}</div></> : <>

@@ -1,0 +1,22 @@
+/** Homonymes anglais : `tr()` regarde d'abord ici (clé = allemand + \0 + anglais). */
+export const DISAMBIG: Record<string, string> = {
+  "Abgebrochen\u0000cancelled": "Annulé",
+  "Bluetooth: keine Antwort der Maschine\u0000device does not respond": "Bluetooth : aucune réponse de la machine",
+  "Dunkelblau\u0000Navy": "Bleu foncé",
+  "Gestalten\u0000Design": "Création",
+  "Hülle\u0000Sleeve": "Gaine",
+  "Korb\u0000Basket": "Panier",
+  "Körbchen\u0000Basket": "Petit panier",
+  "Links\u0000Left": "Gauche",
+  "Linksbündig\u0000Left": "Aligné à gauche",
+  "Marineblau\u0000Navy": "Bleu marine",
+  "Mit dem Stift zeichnen\u0000Draw it with the pen": "Dessiner avec le stylo",
+  "Motiv\u0000Design": "Motif",
+  "Rücken\u0000Back": "Dos",
+  "USB: keine Antwort der Maschine\u0000device does not respond": "USB : aucune réponse de la machine",
+  "Zurück\u0000Back": "Retour",
+  "abgebrochen\u0000cancelled": "annulé",
+  "etwa\u0000about": "environ",
+  "noch\u0000about": "encore",
+  "Ärmel\u0000Sleeve": "Manche",
+};

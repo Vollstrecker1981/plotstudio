@@ -2,6 +2,7 @@ import type { Contour, Pt } from './types';
 import { parsePath, polyArea, polyToContour, scaleAbout, transformContours } from './geometry';
 import { booleanRings, offsetRings, refit } from './boolean';
 import { colorGap, nearestFilm } from './films';
+import { pick, type Lang } from './i18n';
 
 /** One picture of the collection (Microsoft Fluent Emoji, MIT). `d` is the version in one colour, `s` the parts of the coloured one from bottom to top, both on a square of 1000. */
 export interface MotifData { id: string; g: MotifGroup; de: string; en: string; /** Words to find it by */ k: string; d: string; s?: [string, string][] }
@@ -17,7 +18,7 @@ export const motifOutline = (m: MotifData): Contour[] => transformContours(parse
 
 const plain = (s: string) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ß/g, 'ss');
 /** All words have to match. Hits in the name come before hits in the keywords. */
-export function searchMotifs(list: MotifData[], query: string, group?: MotifGroup | null, lang?: 'de' | 'en'): MotifData[] {
+export function searchMotifs(list: MotifData[], query: string, group?: MotifGroup | null, lang?: Lang): MotifData[] {
   const words = plain(query).split(/\s+/).filter(Boolean), inGroup = group ? list.filter((m) => m.g === group) : list;
   if (!words.length) return inGroup;
   const rank = (m: MotifData) => {
@@ -25,7 +26,7 @@ export function searchMotifs(list: MotifData[], query: string, group?: MotifGrou
     let r = 0;
     for (const w of words) { if (!all.includes(w)) return 0; r += [plain(m.de), plain(m.en)].includes(w) ? 9 : names.split(/[^a-z0-9]+/).includes(w) ? 4 : names.includes(w) ? 3 : all.split(/[^a-z0-9]+/).includes(w) ? 2 : 1; }
     // Hits in the other language are welcome, but later: "Hund" is not a hundred.
-    if (lang && words.every((w) => plain(m[lang]).includes(w))) r += 6;
+    if (lang && words.every((w) => plain(pick(lang, m)).includes(w))) r += 6;
     return r;
   };
   // Somebody who types a word wants to find it, whatever topic is open.

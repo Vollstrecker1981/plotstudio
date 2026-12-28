@@ -40,7 +40,7 @@ function Swatches({ list, value, label, onPick, free }: { list: { hex: string; d
   };
   return (
     <div className="swatches" role="radiogroup" aria-label={label} onKeyDown={keys}>
-      {list.map((c, i) => <button type="button" key={c.hex} role="radio" tabIndex={i === Math.max(0, at) ? 0 : -1} aria-checked={c.hex === value.toLowerCase()} title={c[lang()]} aria-label={c[lang()]} style={{ background: c.hex }} onClick={() => onPick(c.hex)} />)}
+      {list.map((c, i) => <button type="button" key={c.hex} role="radio" tabIndex={i === Math.max(0, at) ? 0 : -1} aria-checked={c.hex === value.toLowerCase()} title={say(c)} aria-label={say(c)} style={{ background: c.hex }} onClick={() => onPick(c.hex)} />)}
       {free && <label className={own ? 'free on' : 'free'} title={t('Andere Farbe', 'Another colour')} style={own ? { background: value } : undefined}><input type="color" value={value} aria-label={t('Andere Farbe', 'Another colour')} onChange={(e) => onPick(e.target.value)} /></label>}
     </div>
   );
@@ -55,10 +55,10 @@ const Sizes = ({ value, onPick, label = t('Shirtgröße', 'Shirt size') }: { val
   </select></label>
 );
 const Places = ({ value, onPick }: { value: ShirtPlace; onPick: (v: ShirtPlace) => void }) => (
-  <div className="chips" role="group" aria-label={t('Stelle auf dem Shirt', 'Place on the shirt')}>{(Object.keys(PLACES) as ShirtPlace[]).map((p) => <button type="button" key={p} className={p === value ? 'on' : ''} aria-pressed={p === value} onClick={() => onPick(p)}>{PLACES[p][lang()]}</button>)}</div>
+  <div className="chips" role="group" aria-label={t('Stelle auf dem Shirt', 'Place on the shirt')}>{(Object.keys(PLACES) as ShirtPlace[]).map((p) => <button type="button" key={p} className={p === value ? 'on' : ''} aria-pressed={p === value} onClick={() => onPick(p)}>{say(PLACES[p])}</button>)}</div>
 );
 const Part = ({ title, children }: { title: string; children: ReactNode }) => <div className="part"><h3>{title}</h3>{children}</div>;
-const colorSay = (hex: string) => nearestFilm(hex)[lang()];
+const colorSay = (hex: string) => say(nearestFilm(hex));
 
 /** What the templates look like is worked out once per language, card by card. */
 const shown = new Map<string, TeePicture>();
@@ -92,7 +92,7 @@ export function TeeDialog() {
   }, [key]);
   const done = () => ui.set({ dialog: null, home: false, mode: 'design' });
   const make = async () => {
-    const tee = findTee(spec!.template)!, title = spec!.texts.map((x) => x.trim()).filter(Boolean).join(' ') || tee.name[lang()];
+    const tee = findTee(spec!.template)!, title = spec!.texts.map((x) => x.trim()).filter(Boolean).join(' ') || say(tee.name);
     try { await call('tee', { ...spec!, width: Math.min(width, picture!.max ?? width), title }); done(); } catch (e) { setWrong(pickLang((e as Error).message)); }
   };
   const blank = async () => { await act('tee.blank', { title: t('T-Shirt', 'T-shirt'), shirt: { size: DEFAULT_SHIRT, place: 'chest', color: SHIRT_COLORS[0].hex } satisfies ShirtSetup }); done(); };
@@ -102,7 +102,7 @@ export function TeeDialog() {
       <MotifPicker colourful={spec.colourful} picked={spec.motif} onColourful={(colourful) => set({ colourful })} onPick={(m) => { set({ motif: m.id, colors: Object.fromEntries(Object.entries(spec.colors).filter(([r]) => !/^m\d$/.test(r))) }); setView('edit'); }} />
     </Dialog>);
   if (spec) return (
-    <Dialog key="edit" tone="wide" title={findTee(spec.template)!.name[lang()]} onClose={close} actions={<>
+    <Dialog key="edit" tone="wide" title={say(findTee(spec.template)!.name)} onClose={close} actions={<>
       <p className="note">{picture && (picture.films.length > 1 ? t(`${picture.films.length} Folien: ${picture.films.map((f) => colorSay(f.color)).join(', ')}`, `${picture.films.length} films: ${picture.films.map((f) => colorSay(f.color)).join(', ')}`) : t(`Eine Folie: ${colorSay(picture.films[0].color)}`, `One film: ${colorSay(picture.films[0].color)}`))}</p>
       <button type="button" onClick={() => setSpec(null)}>{t('Andere Vorlage', 'Other template')}</button>
       <button type="button" className="primary" disabled={!picture} onClick={() => void make()}>{t('Projekt anlegen', 'Create project')}</button></>}>
@@ -115,7 +115,7 @@ export function TeeDialog() {
       <button type="button" onClick={close}>{t('Abbrechen', 'Cancel')}</button>
       {tab === 'team' && <button type="button" className="primary" disabled={!team} onClick={() => team?.go()}>{team && team.n > 1 ? t(`${team.n} Shirts anlegen`, `Create ${team.n} shirts`) : t('Anlegen', 'Create')}</button>}</>}>
       <div className="chips top" role="tablist">{([['tees', t('Vorlagen', 'Templates')], ['team', t('Namen und Nummern', 'Names and numbers')]] as const).map(([id, label]) => <button type="button" key={id} role="tab" aria-selected={tab === id} className={tab === id ? 'on' : ''} onClick={() => { setTab(id); setWrong(''); }}>{label}</button>)}</div>
-      {tab === 'tees' ? <div className="tees">{TEES.map((x) => <button type="button" key={x.id} onClick={() => { setPicture(card(x.id) as never); setView('edit'); setSpec(teeSpec(x, lang())); }}><ShirtView close size={x.kids ? '110/116' : 'M'} place={x.place ?? 'chest'} color={x.shirt} art={card(x.id)} /><span>{x.name[lang()]}</span></button>)}</div>
+      {tab === 'tees' ? <div className="tees">{TEES.map((x) => <button type="button" key={x.id} onClick={() => { setPicture(card(x.id) as never); setView('edit'); setSpec(teeSpec(x, lang())); }}><ShirtView close size={x.kids ? '110/116' : 'M'} place={x.place ?? 'chest'} color={x.shirt} art={card(x.id)} /><span>{say(x.name)}</span></button>)}</div>
         : <Team onReady={setTeam} onWrong={setWrong} onDone={done} />}
     </Dialog>
   );
@@ -128,8 +128,8 @@ function TeeEditor({ spec, set, picture, width, wrong, onMotif }: { spec: Spec; 
       <div className="tee-view"><ShirtView size={spec.size} place={spec.place} color={spec.shirt} art={picture} label={t('So sieht das Shirt aus', 'How the shirt will look')} /></div>
       <div className="tee-form">
         <Part title={t('Motiv und Text', 'Motif and text')}>
-          {fields.texts.map((f, i) => <label className="field" key={i}><span>{f[lang()]}</span><input type="text" maxLength={60} value={spec.texts[i] ?? ''} onChange={(e) => { const texts = [...spec.texts]; while (texts.length < fields.texts.length) texts.push(''); texts[i] = e.target.value; set({ texts }); }} /></label>)}
-          {fields.motif && <div className="field"><span>{t('Motiv', 'Motif')}</span><button type="button" className="motif-btn" onClick={onMotif}>{m ? <><MotifPic m={m} colourful={spec.colourful && !!m.s} />{m[lang()]}</> : t('Motiv wählen', 'Choose a motif')}</button></div>}
+          {fields.texts.map((f, i) => <label className="field" key={i}><span>{say(f)}</span><input type="text" maxLength={60} value={spec.texts[i] ?? ''} onChange={(e) => { const texts = [...spec.texts]; while (texts.length < fields.texts.length) texts.push(''); texts[i] = e.target.value; set({ texts }); }} /></label>)}
+          {fields.motif && <div className="field"><span>{t('Motiv', 'Motif')}</span><button type="button" className="motif-btn" onClick={onMotif}>{m ? <><MotifPic m={m} colourful={spec.colourful && !!m.s} />{say(m)}</> : t('Motiv wählen', 'Choose a motif')}</button></div>}
           {fields.texts.length > 0 && <Fonts value={spec.font} onPick={(font) => set({ font })} />}
         </Part>
         <Part title={t('Farben', 'Colours')}>
@@ -210,7 +210,7 @@ export function ShirtSection() {
   return (
     <section>
       <header><h3>{t('T-Shirt', 'T-shirt')}</h3></header>
-      <button type="button" className="shirt-btn" onClick={() => ui.set({ dialog: 'shirt' })}><ShirtView close size={s.size} place={s.place} color={s.color} top={s.top} art={art} /><span><b>{t('Vorschau auf dem Shirt', 'Preview on the shirt')}</b><small>{team.length ? t(`${team.length} Shirts`, `${team.length} shirts`) : s.size}, {PLACES[s.place][lang()]}{!team.length && art && `, ${Math.round(art.w)} mm`}</small></span></button>
+      <button type="button" className="shirt-btn" onClick={() => ui.set({ dialog: 'shirt' })}><ShirtView close size={s.size} place={s.place} color={s.color} top={s.top} art={art} /><span><b>{t('Vorschau auf dem Shirt', 'Preview on the shirt')}</b><small>{team.length ? t(`${team.length} Shirts`, `${team.length} shirts`) : s.size}, {say(PLACES[s.place])}{!team.length && art && `, ${Math.round(art.w)} mm`}</small></span></button>
     </section>
   );
 }

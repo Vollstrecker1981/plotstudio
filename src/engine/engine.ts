@@ -9,6 +9,7 @@ import jpeg from 'jpeg-js';
 import { PNG } from 'pngjs';
 import type { JobSetup, Doc, MatKind, Matrix, Pt, ShirtSetup } from '../core/types';
 import { findMaterial } from '../core/materials';
+import { LANGS, pick, tr, type Lang } from '../core/i18n';
 import { applyCommand, emptyDoc, newId, CommandError, type Command, type NewObject } from '../core/commands';
 import { boxOfContours, contoursToPath, mul, transformContours, translate, unionBox } from '../core/geometry';
 import { buildPlan, buildTestPlan, regSize, shiftPlan, type Printer, type TestCell, type TestKind } from '../core/plan';
@@ -43,7 +44,7 @@ export interface Config {
   simulator: boolean;
   /** What an AI client may do with the real blade */
   aiCut: 'ask' | 'allow' | 'never';
-  lang: 'de' | 'en' | null;
+  lang: Lang | null;
   theme: 'light' | 'dark' | null;
   /** Unit printed at the top and left of the person's mat */
   matUnit: 'in' | 'cm';
@@ -142,7 +143,7 @@ export class Engine extends EventEmitter {
     const m = this.motif(q.id);
     if (!m) throw new CommandError('Motiv nicht gefunden / motif not found');
     const { media } = this.doc.job, films = q.colourful && m.s ? motifFilms(m) : null, all = films ? films.flatMap((f) => f.contours) : motifOutline(m), b = boxOfContours(all)!;
-    const k = Math.max(5, Math.min(q.width ?? Math.min(80, media.w * 0.4), 2000)) / b.w, matrix: Matrix = [k, 0, 0, k, media.w / 2 - (b.x + b.w / 2) * k, media.h / 2 - (b.y + b.h / 2) * k], name = m[this.lang];
+    const k = Math.max(5, Math.min(q.width ?? Math.min(80, media.w * 0.4), 2000)) / b.w, matrix: Matrix = [k, 0, 0, k, media.w / 2 - (b.x + b.w / 2) * k, media.h / 2 - (b.y + b.h / 2) * k], name = pick(this.lang, m);
     if (!films) return this.dispatch({ type: 'add', objects: [{ type: 'path', name, layerId: q.layerId, contours: all, matrix } as NewObject] }).created;
     const groupId = newId('g'), taken = new Set(this.doc.layers.map((l) => l.name)), cmds = films.map((f): Command => {
       const name = this.word(nearestFilm(f.color).de); let l = name;
@@ -322,19 +323,19 @@ export class Engine extends EventEmitter {
   get history() { return { undo: this.cur.past.length > 0, redo: this.cur.future.length > 0 }; }
 
   /** Generated layer names in the language of the person */
-  private word = (de: string) => (this.lang === 'en' ? WORDS[de] ?? de.split(' ').map((w) => WORDS[w] ?? w).join(' ') : de);
+  private word = (de: string) => (this.lang === 'de' ? de : tr(this.lang, de, WORDS[de] ?? de.split(' ').map((w) => WORDS[w] ?? w).join(' ')));
   /** What the window shows when the settings follow the system. Only the window knows that. */
-  private shown: 'de' | 'en' = 'de';
+  private shown: Lang = 'de';
   private get lang() { return this.config.lang ?? this.shown; }
   /** The window tells its language. A project that nobody has touched yet gets its names in it. */
-  speak(lang: 'de' | 'en') {
-    if (lang !== 'de' && lang !== 'en') throw new Error('Unbekannte Sprache / unknown language');
+  speak(lang: Lang) {
+    if (!LANGS.includes(lang)) throw new Error('Unbekannte Sprache / unknown language');
     this.shown = lang;
     let changed = false;
     for (const x of this.open) {
-      const [layer, ...more] = x.doc.layers, names = ['Motiv', WORDS.Motiv];
-      if (!this.blank(x) || x.past.length || more.length || !Object.values(UNTITLED).includes(x.doc.name) || !names.includes(layer.name)) continue;
-      const name = UNTITLED[this.lang], own = this.word('Motiv');
+      const [layer, ...more] = x.doc.layers, names = ['Motiv', WORDS.Motiv, pick('fr', { de: 'Motiv', en: WORDS.Motiv })], untitled = [UNTITLED.de, UNTITLED.en, pick('fr', UNTITLED)];
+      if (!this.blank(x) || x.past.length || more.length || !untitled.includes(x.doc.name) || !names.includes(layer.name)) continue;
+      const name = pick(this.lang, UNTITLED), own = this.word('Motiv');
       if (x.doc.name === name && layer.name === own) continue;
       x.doc = { ...x.doc, name, layers: [{ ...layer, name: own }] }; x.born = name; changed = true;
     }
@@ -342,7 +343,7 @@ export class Engine extends EventEmitter {
   }
   private fresh(name?: string): Doc { const d = emptyDoc(name), mat = this.plotter.mats[0]; return { ...d, layers: [{ ...d.layers[0], name: this.word(d.layers[0].name) }], job: { ...d.job, mat, media: matSize(mat) } }; }
   /** Same material and sheet as before, everything else fresh */
-  private blankDoc = (name = UNTITLED[this.lang]): Doc => ({ ...this.fresh(name), job: { ...this.doc.job, overrides: undefined, scrap: null, separate: false, colorMarks: false, regmarks: false, knockout: undefined, shirt: undefined } });
+  private blankDoc = (name = pick(this.lang, UNTITLED)): Doc => ({ ...this.fresh(name), job: { ...this.doc.job, overrides: undefined, scrap: null, separate: false, colorMarks: false, regmarks: false, knockout: undefined, shirt: undefined } });
   newDoc(name?: string) { this.activate(tabOf(this.blankDoc(name))); }
   /** Opens one project per sheet with a label for every name, either from the motifs or from a project of the person. */
   createLabels(q: { items?: LabelItem[]; size?: number; project?: string; textId?: string; names?: string[]; title: string; colour?: boolean }) {
