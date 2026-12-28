@@ -1,12 +1,12 @@
 # PlotStudio
 
-**Das Schneidestudio für Silhouette-Plotter unter Linux und auf dem Mac.** Entwerfen, prüfen, schneiden, und wenn du magst, hilft eine KI mit.
+**Das Schneidestudio für Silhouette-Plotter unter Linux und auf dem Mac, zum Ausprobieren auch unter Windows.** Entwerfen, prüfen, schneiden, und wenn du magst, hilft eine KI mit.
 
-[English](README.md) · [Französisch](README.fr.md)
+[English](README.md) · [Français](README.fr.md)
 
 ![Gestalten](docs/img/de/design.jpg)
 
-> **Stand: Version 0.10.** Bis 0.1.6 hieß das Programm „Klinge“. An einer echten Cameo 4 erprobt sind Schneiden per USB und Bluetooth, Testschnitt, mehrere Farben, Reststücke, gedruckte Aufkleber mit Passermarken und die Bedienung per KI. Die T-Shirt-Funktionen mit echter Folie und Presse, Anhalten, Sublimation, bedruckte Schachteln und der Wechsel zwischen Stift und Messer sind dort noch nicht bestätigt. Mach bei jedem neuen Material einen Testschnitt auf einem Reststück und bleib daneben stehen. Rückmeldungen sind sehr willkommen.
+> **Stand: Version 0.11.** Bis 0.1.6 hieß das Programm „Klinge“. An einer echten Cameo 4 erprobt sind Schneiden per USB und Bluetooth, Testschnitt, mehrere Farben, Reststücke, gedruckte Aufkleber mit Passermarken und die Bedienung per KI. Die T-Shirt-Funktionen mit echter Folie und Presse, Anhalten, Sublimation, bedruckte Schachteln und der Wechsel zwischen Stift und Messer sind dort noch nicht bestätigt. Mach bei jedem neuen Material einen Testschnitt auf einem Reststück und bleib daneben stehen. Rückmeldungen sind sehr willkommen.
 
 ## Was PlotStudio kann
 
@@ -43,7 +43,7 @@
 
 ## Installieren
 
-[**PlotStudio herunterladen**](../../releases): Unter „Assets“ liegen ein AppImage für alle Linux-Systeme und ein `.deb` für Debian, Ubuntu und Mint. Für den Mac gibt es eine `.dmg`, siehe [unten](#mac-neu).
+[**PlotStudio herunterladen**](../../releases): Unter „Assets“ liegen ein AppImage für alle Linux-Systeme und ein `.deb` für Debian, Ubuntu und Mint. Für den Mac gibt es eine `.dmg`, siehe [unten](#mac-neu), und für Windows eine [Testversion](#windows-testversion).
 
 **AppImage:** Datei ausführbar machen (Rechtsklick, Eigenschaften) und starten. Damit PlotStudio den Plotter per USB erreicht, einmalig diesen Befehl ausführen und danach das USB-Kabel neu einstecken:
 
@@ -88,6 +88,12 @@ npm start
 ```
 
 PlotStudio öffnet sich dann im Browser. `npm run app` startet stattdessen das Programmfenster. Ohne Maschine probierst du alles mit `npm start -- --simulator` aus.
+
+### Windows (Testversion)
+
+Nimm `PlotStudio-…-windows.exe` und öffne sie. Sie ist nicht signiert, deshalb warnt Windows: Klick auf **Weitere Informationen** und dann auf **Trotzdem ausführen**.
+
+Die App wird automatisch auf einem echten Windows installiert und gestartet, aber **noch niemand hat einen Schnitt unter Windows gemeldet**. Verbinde den Plotter per USB, Bluetooth geht dort bisher nicht. Du musst keinen Treiber tauschen, nur Silhouette Studio vorher schließen. Beginne mit einem Kästchen auf einem Reststück und [sag uns, wie es lief](https://github.com/Vollstrecker1981/plotstudio/issues).
 
 ## In fünf Schritten zum ersten Aufkleber
 

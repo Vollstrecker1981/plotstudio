@@ -1,12 +1,12 @@
 # PlotStudio
 
-**The cutting studio for Silhouette plotters on Linux and Mac.** Design, check, cut, and let an AI assistant help if you like. Free and open source, in English and German.
+**The cutting studio for Silhouette plotters on Linux and Mac, and for trying out on Windows.** Design, check, cut, and let an AI assistant help if you like. Free and open source, in English, German and French.
 
 [Deutsch](README.de.md) · [Français](README.fr.md)
 
 ![Designing](docs/img/en/design.jpg)
 
-> **Version 0.10.** Up to 0.1.6 the program was called “Klinge”. Tried on a real Cameo 4: cutting over USB and Bluetooth, test cuts, several colours, leftover pieces, printed stickers with registration marks and control by an AI assistant. Not confirmed there yet: the T-shirt functions with real film and press, pausing, sublimation, printed boxes, switching between pen and blade, and folding the boxes from real card. Make a test cut on scrap with every new material and stay with the machine. Feedback is very welcome.
+> **Version 0.11.** Up to 0.1.6 the program was called “Klinge”. Tried on a real Cameo 4: cutting over USB and Bluetooth, test cuts, several colours, leftover pieces, printed stickers with registration marks and control by an AI assistant. Not confirmed there yet: the T-shirt functions with real film and press, pausing, sublimation, printed boxes, switching between pen and blade, and folding the boxes from real card. Make a test cut on scrap with every new material and stay with the machine. Feedback is very welcome.
 
 ## What PlotStudio can do
 
@@ -43,7 +43,7 @@
 
 ## Install
 
-[**Download PlotStudio**](../../releases): under “Assets” you find an AppImage for all Linux systems and a `.deb` for Debian, Ubuntu and Mint. For the Mac there is a `.dmg`, see [below](#mac-new).
+[**Download PlotStudio**](../../releases): under “Assets” you find an AppImage for all Linux systems and a `.deb` for Debian, Ubuntu and Mint. For the Mac there is a `.dmg`, see [below](#mac-new), and for Windows a [test version](#windows-test-version).
 
 **AppImage:** make the file executable (right click, Properties) and start it. To let PlotStudio reach the cutter over USB, run this once and then replug the USB cable:
 
@@ -88,6 +88,12 @@ npm start
 ```
 
 PlotStudio then opens in your browser. `npm run app` starts the app window instead. Without a machine you can try everything with `npm start -- --simulator`.
+
+### Windows (test version)
+
+Take `PlotStudio-…-windows.exe` and open it. It is not signed, so Windows shows a warning: click **More info**, then **Run anyway**.
+
+The app is installed and started on a real Windows automatically, but **nobody has reported a cut from Windows yet**. Connect the cutter by USB, Bluetooth does not work there so far. You do not have to change any drivers, but close Silhouette Studio first. Begin with a single test square on scrap and [tell us how it went](https://github.com/Vollstrecker1981/plotstudio/issues).
 
 ## Your first sticker in five steps
 

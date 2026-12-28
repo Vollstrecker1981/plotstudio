@@ -1,12 +1,12 @@
 # PlotStudio
 
-**Le studio de découpe pour traceurs Silhouette sous Linux et sur Mac.** Concevez, vérifiez, découpez, et laissez un assistant IA vous aider si vous voulez. Libre et open source, en anglais, en allemand et en français.
+**Le studio de découpe pour traceurs Silhouette sous Linux et sur Mac, et à l’essai sous Windows.** Concevez, vérifiez, découpez, et laissez un assistant IA vous aider si vous voulez. Libre et open source, en anglais, en allemand et en français.
 
 [Deutsch](README.de.md) · [English](README.md)
 
 ![Création](docs/img/en/design.jpg)
 
-> **Version 0.10.** Jusqu’à 0.1.6, le programme s’appelait « Klinge ». Éprouvé sur une vraie Cameo 4 : découpe par USB et Bluetooth, tests de découpe, plusieurs couleurs, chutes, autocollants imprimés avec repères d’alignement et pilotage par un assistant IA. Pas encore confirmés sur cette machine : les fonctions t-shirt avec du vrai flex et une presse, la pause, la sublimation, les boîtes imprimées, le passage du stylo à la lame et le pliage des boîtes dans du vrai carton. Faites un test de découpe sur une chute à chaque nouveau matériau et restez à côté de la machine. Les retours sont très bienvenus.
+> **Version 0.11.** Jusqu’à 0.1.6, le programme s’appelait « Klinge ». Éprouvé sur une vraie Cameo 4 : découpe par USB et Bluetooth, tests de découpe, plusieurs couleurs, chutes, autocollants imprimés avec repères d’alignement et pilotage par un assistant IA. Pas encore confirmés sur cette machine : les fonctions t-shirt avec du vrai flex et une presse, la pause, la sublimation, les boîtes imprimées, le passage du stylo à la lame et le pliage des boîtes dans du vrai carton. Faites un test de découpe sur une chute à chaque nouveau matériau et restez à côté de la machine. Les retours sont très bienvenus.
 
 ## Ce que PlotStudio sait faire
 
@@ -43,7 +43,7 @@
 
 ## Installer
 
-[**Télécharger PlotStudio**](../../releases) : sous « Assets » vous trouvez un AppImage pour tous les systèmes Linux et un `.deb` pour Debian, Ubuntu et Mint. Pour le Mac, il y a un `.dmg`, voir [plus bas](#mac-nouveau).
+[**Télécharger PlotStudio**](../../releases) : sous « Assets » vous trouvez un AppImage pour tous les systèmes Linux et un `.deb` pour Debian, Ubuntu et Mint. Pour le Mac, il y a un `.dmg`, voir [plus bas](#mac-nouveau), et pour Windows une [version d’essai](#windows-version-dessai).
 
 **AppImage :** rendez le fichier exécutable (clic droit, Propriétés) et lancez-le. Pour que PlotStudio atteigne le traceur par USB, exécutez ceci une fois, puis rebranchez le câble USB :
 
@@ -65,7 +65,7 @@ Prenez le `.dmg` avec `apple-silicon` pour un Mac à puce M, ou `intel` pour un 
 
 Ne le faites qu’avec un fichier de [cette page](../../releases). Tout le code source est ouvert, vous pouvez donc aussi compiler l’application vous-même.
 
-L’application est compilée et lancée automatiquement sur de vrais Mac, mais **personne n’a encore signalé de découpe depuis un Mac**. Branchez le traceur en USB, le Bluetooth n’y fonctionne pas pour l’instant. Quittez Silhouette Studio d’abord et [dites-nous ce que cela a donné](https://github.com/Vollstrecker1981/plotstudio/issues).
+L’application est compilée et lancée automatiquement sur de vrais Mac, et **un premier travail a été dessiné et découpé depuis un Mac** : par Bluetooth, sur une vraie Cameo 5 Alpha. L’USB sur Mac et les autres modèles ne sont pas encore confirmés. Branchez le traceur en USB ou, nouveauté, par Bluetooth : ouvrez les réglages, **Rechercher le traceur**, et autorisez l’accès quand macOS le demande. Il n’y a rien à appairer dans les Réglages Système. Quittez Silhouette Studio d’abord et [dites-nous ce que cela a donné](https://github.com/Vollstrecker1981/plotstudio/issues).
 
 Un compte développeur Apple coûte 99 dollars américains par an. Si PlotStudio vous plaît, un [café](https://buymeacoffee.com/plotstudio) aide. ☕
 
@@ -89,6 +89,12 @@ npm start
 
 PlotStudio s’ouvre alors dans votre navigateur. `npm run app` lance la fenêtre de l’application à la place. Sans machine, vous pouvez tout essayer avec `npm start -- --simulator`.
 
+### Windows (version d’essai)
+
+Prenez `PlotStudio-…-windows.exe` et ouvrez-le. Il n’est pas signé, Windows affiche donc un avertissement : cliquez sur **Informations complémentaires**, puis sur **Exécuter quand même**.
+
+L’application est installée et lancée automatiquement sur un vrai Windows, mais **personne n’a encore signalé de découpe depuis Windows**. Branchez le traceur en USB, le Bluetooth n’y fonctionne pas pour l’instant. Aucun pilote à changer, mais fermez d’abord Silhouette Studio. Commencez par un seul carré de test sur une chute et [dites-nous ce que cela a donné](https://github.com/Vollstrecker1981/plotstudio/issues).
+
 ## Votre premier autocollant en cinq étapes
 
 1. Tapez un texte (touche `T`) ou glissez un fichier dans la fenêtre.
@@ -102,7 +108,7 @@ PlotStudio s’ouvre alors dans votre navigateur. `npm run app` lance la fenêtr
 | Modèle | État |
 |---|---|
 | **Cameo 4** | éprouvé sur la vraie machine, par USB et Bluetooth |
-| **Cameo 5 Alpha** | confirmé par un utilisateur avec la version 0.8 par USB : découpe de plusieurs matériaux et dessin au stylo |
+| **Cameo 5 Alpha** | confirmé par un utilisateur avec la version 0.8 par USB : découpe de plusieurs matériaux et dessin au stylo. Par Bluetooth depuis un Mac : dessin au stylo à bille et découpe de papier cartonné avec l’AutoBlade |
 | **Cameo 3** | confirmé par un utilisateur avec la version 0.8.1 par Bluetooth : découpe de vinyle avec la lame automatique, aussi sur le tapis A4 de Silhouette (réglé sur 30,5 × 30,5 cm) |
 | **Cameo 4 Plus** | test de découpe réussi par un utilisateur par USB (papier 80 g, force 5, vitesse 8) |
 | Cameo 4 Pro, Cameo 5, 5 Plus, 5 Alpha Plus, Cameo Pro MK-II, Portrait 3, Portrait 4 | configurés d’après des notes publiées, pas encore essayés sur une vraie machine |

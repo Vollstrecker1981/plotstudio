@@ -1,7 +1,7 @@
-# Builds the Windows app on a real Windows, installs it there and starts it. Pushing a tag such as windows-test-1
-# also attaches the installer to the (pre-)release with that tag.
+# Builds the Windows app on a real Windows, installs it there and starts it. For a release, or a tag such as
+# windows-test-1, it also attaches the installer.
 name: Windows
-on: { push: { branches: [main, 'windows-**'], tags: ['windows-*'] } }
+on: { push: { branches: [main, 'windows-**'], tags: ['v*', 'windows-*'] } }
 permissions: { contents: write }
 jobs:
   app:

@@ -36,6 +36,5 @@ en amont : il suffit de mettre à jour la clé dans la table.
 
 ## Ce qui reste à faire
 
-- `README.fr.md` (le README n'existe qu'en anglais et en allemand).
 - Traduire les docs internes (`docs/PLAN.md`, `RECHERCHE.md`, `MCP.md`) n'est pas prévu : elles sont
   pour les développeurs, en allemand, et changent à chaque version.
