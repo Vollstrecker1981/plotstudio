@@ -70,6 +70,12 @@ describe('preflight per cutter', () => {
     expect(canUse(e.job.mat, p('portrait3'))).toBe(true);
     expect(errors(e, 'portrait3')).toEqual([]);
   });
+  it('names the mat in the unit picked for the mat', () => {
+    const d = doc(10, 50), at = (unit: 'in' | 'cm') => preflight(d, [], null, undefined, null, p('portrait3'), unit).find((x) => x.id === 'mat-model')!;
+    expect(at('in').text).toEqual({ de: 'Die Matte 12 × 12″ passt nicht in die Portrait 3.', en: 'The 12 × 12″ mat does not fit the Portrait 3.' });
+    expect(at('cm').text).toEqual({ de: 'Die Matte 30,5 × 30,5 cm passt nicht in die Portrait 3.', en: 'The 30.5 × 30.5 cm mat does not fit the Portrait 3.' });
+    expect(at('cm').fix!.label).toEqual({ de: 'Matte 20,3 × 30,5 cm verwenden', en: 'Use the 20.3 × 30.5 cm mat' });
+  });
   it('takes A4 on a Portrait, but not up to its edge', () => {
     const a4 = { mat: '8x12' as const, media: { w: 210, h: 297 } };
     expect(errors(doc(10, 180, a4), 'portrait3')).toEqual([]);

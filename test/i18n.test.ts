@@ -56,6 +56,9 @@ describe('i18n français', () => {
       'Posez « Motiv », film support vers le haut. Appuyez 4 secondes à 155 °C. Laissez le film support tiédir, puis retirez-le. Un temps court suffit, le temps complet vient à la fin.',
     );
     expect(tr('fr', '', 'Force 5 was too little and 6 too much. The right value lies in between.')).toContain('La force 5');
+    // nom de tapis dans le message du pré-vol : centimètres et virgule française
+    expect(tr('fr', '', 'The 30.5 × 30.5 cm mat does not fit the Portrait 3.')).toBe('Le tapis 30,5 × 30,5 cm ne convient pas au traceur Portrait 3.');
+    expect(tr('fr', '', 'Use the 20.3 × 30.5 cm mat')).toBe('Utiliser le tapis 20,3 × 30,5 cm');
   });
 
   it('chaque texte du code a sa traduction (couverture complète)', () => {

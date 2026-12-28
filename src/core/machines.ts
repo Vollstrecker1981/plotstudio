@@ -66,6 +66,12 @@ export const MATS: Record<Exclude<MatKind, 'none'>, { w: number; h: number; code
 };
 export const MAT_KINDS = ['12x12', '12x24', '8x12', '8.5x12', '15x15', '24x24', 'none'] as const satisfies readonly MatKind[];
 export const matSize = (mat: MatKind, m: Plotter = DEFAULT_PLOTTER): { w: number; h: number } => (mat === 'none' ? { w: m.width, h: 3000 } : { w: MATS[mat].w, h: MATS[mat].h });
+/** A mat by its name: the inches that stand on it, or the same size in centimetres. `cm`: the sizes in centimetres, `dot`: 30.5 instead of 30,5 */
+export const matLabel = (mat: MatKind, cm = false, dot = true): string => {
+  if (mat === 'none') return '';
+  const m = MATS[mat], n = (v: number) => (v / 10).toFixed(1).replace(/\.0$/, '').replace('.', dot ? '.' : ',');
+  return cm ? `${n(m.w)} × ${n(m.h)} cm${m.name.replace(/^.*″/, '')}` : m.name;
+};
 /** What the blade can reach: a mat may be a little wider than that. */
 export const reach = (mat: MatKind, m: Plotter = DEFAULT_PLOTTER) => { const s = matSize(mat, m); return { w: Math.min(s.w, m.width), h: s.h }; };
 /** Sizes worth offering as a sheet: on a wide machine the small mat adds nothing to A4 */

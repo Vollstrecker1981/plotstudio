@@ -5,7 +5,7 @@ import { booleanRings, closedRings, ringsArea } from './boolean';
 import { objectContours, onlyLines } from './shapes';
 import { findMaterial, type Material } from './materials';
 import { buildPlan, isPen, layerSettings, REG, shiftPlan, type Printer } from './plan';
-import { canUse, DEFAULT_PLOTTER, MATS, reach, sheetLimit, SMALL_MAT, type Plotter } from './machines';
+import { canUse, DEFAULT_PLOTTER, MATS, matLabel, reach, sheetLimit, SMALL_MAT, type Plotter } from './machines';
 import type { Command } from './commands';
 import { onShape, placeOnMaterial, shrinkOntoMaterial, region, runLayers, within } from './region';
 
@@ -28,7 +28,7 @@ function inZones(lines: Pt[][], closed: boolean, zones: number[][], a: number): 
   })) || (closed && insideRings(x + a / 2, y + a / 2, lines)));
 }
 /** `offset`: position correction of the machine. `tool`: what the machine reports for holder 1, if a machine is connected */
-export function preflight(doc: Doc, custom: Material[] = [], tool: string | null = null, offset: { x: number; y: number } = { x: 0, y: 0 }, printer?: Printer | null, machine: Plotter = DEFAULT_PLOTTER): Issue[] {
+export function preflight(doc: Doc, custom: Material[] = [], tool: string | null = null, offset: { x: number; y: number } = { x: 0, y: 0 }, printer?: Printer | null, machine: Plotter = DEFAULT_PLOTTER, matUnit: 'in' | 'cm' = 'in'): Issue[] {
   const out: Issue[] = [], { job } = doc, mat = findMaterial(job.materialId, custom);
   const plan = buildPlan(doc, custom, printer);
   const active = new Map(doc.layers.filter((l) => l.visible && l.action !== 'print').map((l) => [l.id, l]));
@@ -66,8 +66,8 @@ export function preflight(doc: Doc, custom: Material[] = [], tool: string | null
   if (!canUse(job.mat, machine)) {
     const s = sheetLimit(usual, machine);
     out.push({
-      id: 'mat-model', level: 'error', text: { de: `Die Matte ${MATS[job.mat as typeof usual].name} passt nicht in die ${machine.name}.`, en: `The ${MATS[job.mat as typeof usual].name} mat does not fit the ${machine.name}.` },
-      fix: { label: { de: `Matte ${MATS[usual].name} verwenden`, en: `Use the ${MATS[usual].name} mat` }, commands: [{ type: 'job', patch: { mat: usual, media: { w: Math.min(job.media.w, s.w), h: Math.min(job.media.h, s.h) } } }] },
+      id: 'mat-model', level: 'error', text: { de: `Die Matte ${matLabel(job.mat, matUnit === 'cm', false)} passt nicht in die ${machine.name}.`, en: `The ${matLabel(job.mat, matUnit === 'cm')} mat does not fit the ${machine.name}.` },
+      fix: { label: { de: `Matte ${matLabel(usual, matUnit === 'cm', false)} verwenden`, en: `Use the ${matLabel(usual, matUnit === 'cm')} mat` }, commands: [{ type: 'job', patch: { mat: usual, media: { w: Math.min(job.media.w, s.w), h: Math.min(job.media.h, s.h) } } }] },
     });
   }
   const m = sheetLimit(job.mat, machine), far = reach(job.mat, machine), mm = (v: number) => Math.round(v * 10) / 10;

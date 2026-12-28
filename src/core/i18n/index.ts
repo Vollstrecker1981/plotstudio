@@ -48,11 +48,14 @@ const RULES: Rule[] = TPL_FR.map(({ en, fr }) => {
 
 /** Traduit un texte interpolé (`12 sheets`, `Version 1.2 is out`, …) ; null si aucun gabarit ne colle. */
 export function matchTemplate(en: string): string | null {
+  // Les règles composées nomment la phrase entière : plus précises qu'un gabarit à trous, elles passent d'abord.
+  const c = composed(en, (k) => FR[k]);
+  if (c !== null) return c;
   for (const r of RULES) {
     const m = r.re.exec(en);
     if (m) return r.put(m);
   }
-  return composed(en, (k) => FR[k]);
+  return null;
 }
 
 /** Le point d'entrée : même signature que l'ancien `t(de, en)`, en trois langues. */

@@ -7,6 +7,8 @@
  * `lookup` rend la traduction française d'un mot ou d'un nom déjà connu de la table.
  */
 type Lookup = (en: string) => string | undefined;
+/** Les nombres viennent de l'anglais avec un point : en français, la virgule. */
+const num = (s: string) => s.replace(/(\d)\.(\d)/g, '$1,$2');
 type Rule = [RegExp, (m: RegExpMatchArray, lookup: Lookup) => string];
 
 const RULES: Rule[] = [
@@ -21,8 +23,8 @@ const RULES: Rule[] = [
   [/^One object extends past the material\.$/, () => 'Un objet dépasse du matériau.'],
   [/^(\d+) objects extend past the material\.$/, (m) => `${m[1]} objets dépassent du matériau.`],
   // --- preflight : tapis et machine
-  [/^The (.+?) mat does not fit the (.+?)\.$/, (m) => `Le tapis ${m[1]} ne convient pas au traceur ${m[2]}.`],
-  [/^Use the (.+?) mat$/, (m) => `Utiliser le tapis ${m[1]}`],
+  [/^The (.+?) mat does not fit the (.+?)\.$/, (m) => `Le tapis ${num(m[1])} ne convient pas au traceur ${m[2]}.`],
+  [/^Use the (.+?) mat$/, (m) => `Utiliser le tapis ${num(m[1])}`],
   [/^The material is larger than the machine width \((.+?) × (.+?) mm\)\.$/, (m) => `Le matériau est plus grand que la largeur de la machine (${m[1]} × ${m[2]} mm).`],
   [/^The material is larger than the mat \((.+?) × (.+?) mm\)\.$/, (m) => `Le matériau est plus grand que le tapis (${m[1]} × ${m[2]} mm).`],
   [/^The cut is too close to the edge\. The (.+?) cuts up to (.+?) mm wide\.$/, (m) => `La découpe est trop proche du bord. Le traceur ${m[1]} coupe sur ${m[2]} mm de large au maximum.`],
