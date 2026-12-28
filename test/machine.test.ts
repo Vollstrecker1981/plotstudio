@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { applyCommand, emptyDoc, type NewObject } from '../src/core/commands';
 import { cutLength, encode, homeCommands, INIT, packets, pathCommands, planToGpgl, regmarkCommands, setupCommands, toolCommands } from '../src/core/gpgl';
+import { findPlotter } from '../src/core/machines';
 import { findMaterial, PEN_SETTINGS } from '../src/core/materials';
 import { buildPlan, measuredOn, printScale, type Plan } from '../src/core/plan';
 import { translate } from '../src/core/geometry';
@@ -202,6 +203,17 @@ describe('machine with simulator', () => {
     plugged = true;
     await until(() => m.state.status === 'ready');
     expect(m.state.kind).toBe('simulator');
+  });
+
+  it('tells what sits in each holder', async () => {
+    // A Cameo 5 Alpha pads its numbers.
+    for (const [reply, id, tools] of [[' 2, 0', 'cameo5alpha', ['autoblade', 'empty']], ['0,7', 'cameo5alpha', ['empty', 'pen']], ['2,9', 'cameo4', ['autoblade', 'unknown']], ['2,0', 'portrait4', ['autoblade']], ['2,0', 'cameo3', []]] as const) {
+      const sim = new Simulator(0.001, findPlotter(id));
+      sim.tools = reply;
+      const { m } = await setup(sim);
+      expect(m.state.tools).toEqual(tools);
+      expect(m.state.tool).toBe(tools[0] ?? null);
+    }
   });
 
   it('TF depth is only sent to an AutoBlade', async () => {

@@ -8,7 +8,7 @@ import { findDevice, PermissionError, Simulator, type Transport } from './transp
 
 export type MachineStatus = 'offline' | 'no-permission' | 'ready' | 'moving' | 'unloaded' | 'paused' | 'cancelled';
 export type JobPhase = 'idle' | 'registering' | 'running' | 'paused' | 'toolchange' | 'done' | 'cancelled' | 'error';
-export interface MachineState { status: MachineStatus; model: string; kind: Transport['kind'] | null; version: string; tool: string | null; /** Id of the model, see core/machines */ plotter: string | null; problem?: string }
+export interface MachineState { status: MachineStatus; model: string; kind: Transport['kind'] | null; version: string; /** In holder 1, where everything is cut and drawn from */ tool: string | null; /** In each holder, the left one first. Empty while the machine does not tell */ tools: string[]; /** Id of the model, see core/machines */ plotter: string | null; problem?: string }
 export interface JobState { phase: JobPhase; progress: number; label: string; step: number; steps: number; error?: string; startedAt?: number; needs?: 'pen' | 'blade' }
 
 const TOOL_NAMES: Record<string, string> = { 0: 'empty', 1: 'ratchet', 2: 'autoblade', 3: 'deepcut', 4: 'kraft', 5: 'rotary', 7: 'pen', 255: 'error' };
@@ -16,7 +16,7 @@ const STATES: Record<string, MachineStatus> = { 0: 'ready', 1: 'moving', 2: 'unl
 class Cancelled extends Error {}
 
 export class Machine extends EventEmitter {
-  state: MachineState = { status: 'offline', model: '', kind: null, version: '', tool: null, plotter: null };
+  state: MachineState = { status: 'offline', model: '', kind: null, version: '', tool: null, tools: [], plotter: null };
   job: JobState = { phase: 'idle', progress: 0, label: '', step: 0, steps: 0 };
   private link: Transport | null = null;
   private timer?: NodeJS.Timeout;
@@ -36,7 +36,7 @@ export class Machine extends EventEmitter {
     if (this.busy) throw new Error('Während des Schneidens nicht möglich / not possible while cutting');
     this.connect = connect;
     await this.drop();
-    this.setState({ status: 'offline', model: '', kind: null, version: '', tool: null, plotter: null });
+    this.setState({ status: 'offline', model: '', kind: null, version: '', tool: null, tools: [], plotter: null });
     await this.poll();
   }
 
@@ -62,7 +62,7 @@ export class Machine extends EventEmitter {
       this.setState({ status: await this.status() });
     } catch (e) {
       await this.drop();
-      this.setState(e instanceof PermissionError ? { status: 'no-permission', model: e.message, kind: null, tool: null } : { status: 'offline', kind: null, tool: null, problem: String((e as Error).message ?? e) });
+      this.setState(e instanceof PermissionError ? { status: 'no-permission', model: e.message, kind: null, tool: null, tools: [] } : { status: 'offline', kind: null, tool: null, tools: [], problem: String((e as Error).message ?? e) });
     } finally { this.polling = false; }
   }
   /** Replies may arrive glued together; only the last complete one counts. */
@@ -78,9 +78,9 @@ export class Machine extends EventEmitter {
   }
   private async readTool() {
     // The Cameo 3 does not know this question and would leave it unanswered.
-    if (this.link?.plotter?.dialect === 3) return this.setState({ tool: null });
-    const r = await this.ask(TOOLS, 1000), first = r?.split(',')[0].trim();
-    this.setState({ tool: first !== undefined ? TOOL_NAMES[first] ?? null : null });
+    if (this.link?.plotter?.dialect === 3) return this.setState({ tool: null, tools: [] });
+    const r = await this.ask(TOOLS, 1000), codes = r?.split(',').slice(0, this.link?.plotter?.holders ?? 2).map((x) => x.trim()) ?? [];
+    this.setState({ tool: TOOL_NAMES[codes[0]] ?? null, tools: codes.map((c) => TOOL_NAMES[c] ?? 'unknown') });
   }
 
   async run(plan: Plan, search = { x: 0, y: 0 }): Promise<void> {

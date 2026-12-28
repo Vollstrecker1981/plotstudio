@@ -47,7 +47,7 @@ export function createStore<T extends object>(init: T) {
 const IDLE: JobState = { phase: 'idle', progress: 0, label: '', step: 0, steps: 0 };
 export const app = createStore<AppState>({
   online: false, doc: null, revision: 0, tab: '', tabs: [], unsaved: false, history: { undo: false, redo: false },
-  machine: { status: 'offline', model: '', kind: null, version: '', tool: null, plotter: null }, job: IDLE, anyJob: IDLE, jobTab: null,
+  machine: { status: 'offline', model: '', kind: null, version: '', tool: null, tools: [], plotter: null }, job: IDLE, anyJob: IDLE, jobTab: null,
   pausing: false, request: null, testCells: [], running: 'cut', runLayer: null, runParts: null, cutLayers: [], config: null, mcpClients: 0, fonts: [],
 });
 
