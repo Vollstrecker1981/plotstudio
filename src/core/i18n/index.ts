@@ -80,6 +80,7 @@ export function pick(lang: Lang, v: { de: string; en: string }): string {
 
 /** Vrai si une traduction française existe pour cette paire (test de couverture, scripts). */
 export function hasFrench(de: string, en: string): boolean {
+  if (!en) return true; // il n'y a rien à traduire
   return (de + '\u0000' + en) in DISAMBIG || en in FR || matchTemplate(en) !== null;
 }
 

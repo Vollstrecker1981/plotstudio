@@ -1,6 +1,5 @@
 /** Noms des données (matériaux, couleurs, modèles, boîtes, conseils…) : clé = nom anglais, valeur = français. */
 export const NAMES_FR: Record<string, string> = {
-  "": "​",
   " It does not fit the shape of the piece, not even turned.": " Il ne tient pas sur la forme de la pièce, même pivoté.",
   " with baking paper on top, which protects the colours that already hold": " et du papier cuisson par-dessus, cela protège les couleurs déjà fixées",
   ", baking paper on top": ", du papier cuisson par-dessus",
