@@ -83,7 +83,7 @@ Ein kleiner Dienst auf dem eigenen Rechner besitzt das Dokument und die Maschine
 - [x] Text entlang einer Welle, eines Kreises oder einer eigenen Linie (0.10)
 
 **Später**
-- [ ] Puzzle-Generator (nächstes Release): Größe und Zahl der Teile, Form der Nasen, Rechteck oder Umriss (Herz, Kreis, Motiv), eigenes Foto über Drucken und Schneiden, auf Wunsch Rahmen und Rückseite. Gemeinsame Kanten nur einmal schneiden, erst die Innenlinien, dann der Rand; Teile nicht kleiner, als das Material es hergibt; große Puzzles auf mehrere Bögen. Dicker Karton mit dem Kraftmesser im rechten Halter: Messer dort wählbar machen, eigene Werte (Kraft, Versatz, Durchgänge) an der echten Maschine ermitteln
+- [ ] Puzzle-Generator (nächstes Release): Größe und Zahl der Teile, Form der Nasen, Rechteck oder Umriss (Herz, Kreis, Motiv), eigenes Foto über Drucken und Schneiden, auf Wunsch Rahmen und Rückseite. Gemeinsame Kanten nur einmal schneiden, erst die Innenlinien, dann der Rand; Teile nicht kleiner, als das Material es hergibt; große Puzzles auf mehrere Bögen. Dicker Karton mit dem Kraftmesser (3 mm nur im rechten Halter der Cameo 4, 2 mm links mit Adapter): Messer wählbar machen, mehrere Durchgänge mit steigender Kraft, langsam; Werte und Messerversatz an der echten Maschine ermitteln
 - [ ] Girlanden aus Buchstaben und Wimpeln: angeregt von [Snip & String](https://snip-and-string.com/), Antwort auf unsere Anfrage abwarten, eigene Vorlagen und eigener Code
 - [ ] Strass-Schablonen
 - [ ] Flatpak
