@@ -70,8 +70,8 @@ Ein kleiner Dienst auf dem eigenen Rechner besitzt das Dokument und die Maschine
 - [ ] Bluetooth ohne vorheriges Koppeln: gebaut (0.9), an der Cameo zu bestätigen; laut [BladePilot](https://github.com/TechnikWeber/BladePilot) geht es an der Portrait 4 (nächste Version)
 - [ ] Kleine Matte (A4) an der Cameo: wählbar (0.9), Lage des Schnitts zu bestätigen. Die echte A4-Matte läuft an der Cameo 3 mit der Einstellung 12 × 12 (zwei Schnitte, Community)
 - [ ] Windows: Testversion gebaut (USB über den Druckertreiber von Windows, ohne Treibertausch), an einem echten Plotter zu bestätigen. Danach in Anleitung und Release aufnehmen, dann Bluetooth
-- [ ] Mac: Schnitt am echten Plotter bestätigen
-- [ ] Mac: Bluetooth LE gebaut (`src/engine/ble.ts`, eigener Prozess `ble-helper.ts`), Verbindung mit einer echten Cameo 5 Alpha klappt, Schnitt zu bestätigen
+- [x] Mac: Schnitt am echten Plotter (Cameo 5 Alpha, per Bluetooth); per USB noch zu bestätigen
+- [x] Mac: Bluetooth LE (`src/engine/ble.ts`, eigener Prozess `ble-helper.ts`), an einer echten Cameo 5 Alpha gezeichnet und geschnitten
 - [ ] Schachteln an echtem Karton falten und kleben (Schleifenbox gebaut, Boden danach zum Kleben geändert)
 - [ ] Einzelne Innenlinien eines Motivs vom Schnitt ausnehmen
 
