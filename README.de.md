@@ -65,7 +65,7 @@ Nimm die `.dmg` mit `apple-silicon` für einen Mac mit M-Chip oder `intel` für 
 
 Mach das nur mit einer Datei von [dieser Seite](../../releases). Der ganze Quellcode ist offen, du kannst die App also auch selbst bauen.
 
-Die App wird automatisch auf echten Macs gebaut und gestartet, aber **von einem Schnitt am Mac hat noch niemand berichtet**. Schließ den Plotter per USB an, Bluetooth geht dort bisher nicht. Beende vorher Silhouette Studio und [schreib uns](https://github.com/Vollstrecker1981/plotstudio/issues), wie es lief.
+Die App wird automatisch auf echten Macs gebaut und gestartet, und **ein erster Auftrag wurde vom Mac aus gezeichnet und geschnitten**: per Bluetooth, an einer echten Cameo 5 Alpha. USB am Mac und andere Modelle sind noch nicht bestätigt. Schließ den Plotter per USB an oder, neu, per Bluetooth: Einstellungen, **Plotter suchen**, und den Zugriff erlauben, wenn macOS fragt. In den Systemeinstellungen koppeln musst du nichts. Beende vorher Silhouette Studio und [schreib uns](https://github.com/Vollstrecker1981/plotstudio/issues), wie es lief.
 
 Ein Entwicklerkonto bei Apple kostet 99 US-Dollar im Jahr. Wenn dir PlotStudio gefällt, hilft ein [Kaffee](https://buymeacoffee.com/plotstudio). ☕
 
@@ -112,7 +112,7 @@ Danach zum Beispiel: *„Mach mir 12 runde Aufkleber mit 4 cm Durchmesser und �
 | Modell | Stand |
 |---|---|
 | **Cameo 4** | an der echten Maschine erprobt, per USB und Bluetooth |
-| **Cameo 5 Alpha** | mit Version 0.8 per USB aus der Community bestätigt: Schneiden verschiedener Materialien und Zeichnen mit Stift |
+| **Cameo 5 Alpha** | mit Version 0.8 per USB aus der Community bestätigt: Schneiden verschiedener Materialien und Zeichnen mit Stift. Per Bluetooth vom Mac aus: Zeichnen mit Kugelschreiber und Schneiden von Karton mit dem AutoBlade |
 | **Cameo 3** | mit Version 0.8.1 per Bluetooth aus der Community bestätigt: Schneiden von Vinylfolie mit dem AutoBlade, auch auf der A4-Matte von Silhouette (Einstellung 12 × 12 Zoll) |
 | Cameo 4 Plus, Cameo 4 Pro, Cameo 5, 5 Plus, 5 Alpha Plus, Cameo Pro MK-II, Portrait 3, Portrait 4 | eingerichtet nach veröffentlichten Notizen, noch an keiner echten Maschine erprobt |
 | Cameo 1 und 2, Portrait 1 und 2 | noch nicht unterstützt |

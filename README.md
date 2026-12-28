@@ -65,7 +65,7 @@ Take the `.dmg` with `apple-silicon` for a Mac with an M chip, or `intel` for an
 
 Only do this with a file from [this page](../../releases). The whole source code is open, so you can also build the app yourself.
 
-The app is built and started on real Macs automatically, but **nobody has reported a cut from a Mac yet**. Connect the cutter by USB, Bluetooth does not work there so far. Quit Silhouette Studio first and [tell us how it went](https://github.com/Vollstrecker1981/plotstudio/issues).
+The app is built and started on real Macs automatically, and **a first job has been drawn and cut from a Mac**: over Bluetooth, on a real Cameo 5 Alpha. USB on the Mac and other models are not confirmed yet. Connect the cutter by USB or, new, by Bluetooth: open Settings, **Find the cutter**, and allow the access when macOS asks. There is nothing to pair in System Settings. Quit Silhouette Studio first and [tell us how it went](https://github.com/Vollstrecker1981/plotstudio/issues).
 
 An Apple developer account costs 99 US dollars a year. If you like PlotStudio, a [coffee](https://buymeacoffee.com/plotstudio) helps. ☕
 
@@ -102,7 +102,7 @@ PlotStudio then opens in your browser. `npm run app` starts the app window inste
 | Model | State |
 |---|---|
 | **Cameo 4** | tried on the real machine, over USB and Bluetooth |
-| **Cameo 5 Alpha** | confirmed by a user with version 0.8 over USB: cutting several materials and drawing with a pen |
+| **Cameo 5 Alpha** | confirmed by a user with version 0.8 over USB: cutting several materials and drawing with a pen. Over Bluetooth from a Mac: drawing with a ballpoint pen and cutting card with the AutoBlade |
 | **Cameo 3** | confirmed by a user with version 0.8.1 over Bluetooth: cutting vinyl with the AutoBlade, also on Silhouette's A4 mat (set to 12 × 12 inch) |
 | Cameo 4 Plus, Cameo 4 Pro, Cameo 5, 5 Plus, 5 Alpha Plus, Cameo Pro MK-II, Portrait 3, Portrait 4 | set up from published notes, not tried on a real machine yet |
 | Cameo 1 and 2, Portrait 1 and 2 | not supported yet |

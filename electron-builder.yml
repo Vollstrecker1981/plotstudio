@@ -7,7 +7,7 @@ asar: false
 npmRebuild: false
 extraResources: [{ from: packaging/70-plotstudio.rules, to: 70-plotstudio.rules }]
 linux:
-  files: ['!node_modules/koffi/**', '!node_modules/@koromix/**']
+  files: ['!node_modules/koffi/**', '!node_modules/@koromix/**', '!node_modules/@stoprocent/**', '!node_modules/@serialport/**', '!node_modules/serialport/**']
   target: [AppImage, deb]
   category: Graphics
   icon: packaging/icon.png
@@ -16,7 +16,8 @@ linux:
   artifactName: PlotStudio-${version}-${arch}.${ext}
   fileAssociations: [{ ext: plotstudio, name: PlotStudio project, mimeType: application/x-plotstudio }]
 mac:
-  files: ['!node_modules/koffi/**', '!node_modules/@koromix/**']
+  # Of the Bluetooth library only the part for the Mac is needed.
+  files: ['!node_modules/koffi/**', '!node_modules/@koromix/**', '!node_modules/@stoprocent/bluetooth-hci-socket/**', '!node_modules/@stoprocent/noble/prebuilds/{win32,linux,android}*/**', '!node_modules/@serialport/**', '!node_modules/serialport/**']
   target: [dmg]
   category: public.app-category.graphics-design
   icon: packaging/icon.png
@@ -25,8 +26,9 @@ mac:
   identity: '-'
   hardenedRuntime: false
   notarize: false
-  extendInfo: { CFBundleDisplayName: PlotStudio }
+  extendInfo: { CFBundleDisplayName: PlotStudio, NSBluetoothAlwaysUsageDescription: PlotStudio sends your designs to the cutter over Bluetooth. }
 win:
+  files: ['!node_modules/@stoprocent/**', '!node_modules/@serialport/**', '!node_modules/serialport/**']
   target: [{ target: nsis, arch: [x64] }]
   icon: packaging/icon.png
   artifactName: PlotStudio-${version}-windows.${ext}
