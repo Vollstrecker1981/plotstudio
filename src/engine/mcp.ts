@@ -9,7 +9,7 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import { z } from 'zod';
 import type { DesignObject, Layer, ShapeParams } from '../core/types';
-import { applyCommand, objectBox, selectionBox, type Command } from '../core/commands';
+import { applyCommand, movable, objectBox, selectionBox, type Command } from '../core/commands';
 import { contoursToPath, rotateAbout, scaleAbout, translate, mul, parsePath, boxOfContours, IDENTITY } from '../core/geometry';
 import { allMaterials, findMaterial } from '../core/materials';
 import { DEFAULT_FILL, FILL_KINDS } from '../core/hatch';
@@ -208,7 +208,9 @@ export function createMcpServer(engine: Engine): McpServer {
     }).nullable().optional().describe('Fill closed shapes with pen lines. Stays editable and only works on layers with action "pen"; null removes it'),
   }, (a) => {
     const l = expand(a.ids), b = selectionBox(engine.doc, l), cmds: Command[] = [];
-    if (a.layer || a.name !== undefined) cmds.push({ type: 'update', ids: l, patch: { layerId: a.layer, name: a.name } });
+    const go = a.layer ? movable(engine.doc, l, a.layer) : l, moved = new Set(go), stay = l.filter((id) => !moved.has(id));
+    if (a.layer) cmds.push({ type: 'update', ids: go, patch: { layerId: a.layer } });
+    if (a.name !== undefined) cmds.push({ type: 'update', ids: l, patch: { name: a.name } });
     if (a.penFill !== undefined) cmds.push({ type: 'fill', ids: l, fill: a.penFill && defined(a.penFill) });
     if (b) {
       let m = translate(0, 0);
@@ -223,7 +225,7 @@ export function createMcpServer(engine: Engine): McpServer {
       cmds.push({ type: 'transform', ids: l, matrix: translate((a.x ?? n.x) - n.x + (a.dx ?? 0), (a.y ?? n.y) - n.y + (a.dy ?? 0)) });
     }
     if (cmds.length) engine.dispatch(cmds);
-    return text({ ok: true, objects: show(l) });
+    return text({ ok: true, ...(stay.length ? { notMoved: stay, reason: 'Printed shapes stay on their layer when they are moved together with others, so that they are not cut. Give only them to move them anyway.' } : {}), objects: show(l) });
   });
 
   tool('edit_text', 'Change wording, font or layout of a text object.', { id: z.string(), text: z.string().optional(), font: z.string().optional(), size: z.number().positive().optional(), letterSpacing: z.number().optional(), lineHeight: z.number().positive().optional(), align: z.enum(['left', 'center', 'right']).optional(), bend: z.number().min(-350).max(350).optional(), path: textPath, weld: z.boolean().optional(), bridge: z.number().min(0).max(20).optional().describe('Width in mm of stencil bridges, so that the inside of a, e or o does not fall out when the letters are cut out of a sheet; 0 = none') },

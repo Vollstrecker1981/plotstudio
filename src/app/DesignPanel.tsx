@@ -11,7 +11,7 @@ import { cleanFill, DEFAULT_FILL } from '../core/hatch';
 import { isPen } from '../core/plan';
 import { onlyLines } from '../core/shapes';
 import { app, dispatch, matName, plotter, t } from './api';
-import { currentLayer, run, select, ui } from './ui';
+import { currentLayer, run, select, toLayer, ui } from './ui';
 import { ShirtSection } from './Shirt';
 import { IconBtn, Num, Rename, Slider, Toggle } from './controls';
 
@@ -31,7 +31,6 @@ export function DesignPanel() {
 function Layers() {
   const { layers, objects } = app.use().doc!, u = ui.use(), [naming, setNaming] = useState<string | null>(null);
   const current = currentLayer(layers, u.layer)!;
-  const pick = (l: Layer) => { ui.set({ layer: l.id }); if (u.sel.length) void dispatch({ type: 'update', ids: u.sel, patch: { layerId: l.id } }); };
   return (
     <section>
       <header><h3>{t('Ebenen', 'Layers')}</h3><IconBtn label={t('Neue Ebene', 'New layer')} onClick={async () => { const [id] = await dispatch({ type: 'layer.add', layer: { name: t(`Ebene ${layers.length + 1}`, `Layer ${layers.length + 1}`) } }); if (id) ui.set({ layer: id }); }}><Plus /></IconBtn></header>
@@ -41,7 +40,7 @@ function Layers() {
           return (
             <li key={l.id} className={`${l === current ? 'on' : ''}${l.visible ? '' : ' off'}`}>
               <input type="color" value={l.color} aria-label={t('Farbe', 'Colour')} onChange={(e) => void dispatch({ type: 'layer.update', id: l.id, patch: { color: e.target.value } })} />
-              {naming === l.id ? <Rename value={l.name} label={t('Name der Ebene', 'Layer name')} onDone={(name) => { setNaming(null); if (name) void dispatch({ type: 'layer.update', id: l.id, patch: { name } }); }} /> : <button type="button" className="layer-name" title={u.sel.length ? t('Auswahl auf diese Ebene legen', 'Move selection to this layer') : undefined} onClick={() => pick(l)} onDoubleClick={() => setNaming(l.id)}>{l.name}<small>{n}</small></button>}
+              {naming === l.id ? <Rename value={l.name} label={t('Name der Ebene', 'Layer name')} onDone={(name) => { setNaming(null); if (name) void dispatch({ type: 'layer.update', id: l.id, patch: { name } }); }} /> : <button type="button" className="layer-name" title={u.sel.length ? t('Auswahl auf diese Ebene legen', 'Move selection to this layer') : undefined} onClick={() => toLayer(l.id, u.sel)} onDoubleClick={() => setNaming(l.id)}>{l.name}<small>{n}</small></button>}
               <select aria-label={t('Aktion der Ebene', 'Layer action')} value={l.action} onChange={(e) => void dispatch({ type: 'layer.update', id: l.id, patch: { action: e.target.value as LayerAction } })}>{Object.entries(ACTIONS).map(([k, f]) => <option key={k} value={k}>{f()}</option>)}</select>
               <IconBtn label={l.locked ? t('Entsperren', 'Unlock') : t('Sperren', 'Lock')} onClick={() => void dispatch({ type: 'layer.update', id: l.id, patch: { locked: !l.locked } })}>{l.locked ? <Lock /> : <LockOpen className="faint" />}</IconBtn>
               <IconBtn label={l.visible ? t('Ausblenden', 'Hide') : t('Einblenden', 'Show')} onClick={() => void dispatch({ type: 'layer.update', id: l.id, patch: { visible: !l.visible } })}>{l.visible ? <Eye /> : <EyeOff />}</IconBtn>

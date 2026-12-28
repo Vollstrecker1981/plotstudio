@@ -458,6 +458,19 @@ describe('server and MCP', () => {
     expect(PNG.sync.read(Buffer.from(png.data!, 'base64')).width).toBe(400);
   });
 
+  it('keeps printed shapes off the cut when an assistant moves a group', async () => {
+    fresh();
+    const [print] = engine.dispatch({ type: 'layer.add', layer: { action: 'print' } }).created, cut = engine.doc.layers.find((l) => l.action === 'cut')!.id;
+    const [a, b] = [(await addRect(10, 10)).created[0].id, (await addRect(50, 10)).created[0].id], on = (id: string) => engine.doc.objects.find((o) => o.id === id)!.layerId;
+    engine.dispatch([{ type: 'update', ids: [b], patch: { layerId: print } }, { type: 'group', ids: [a, b] }]);
+    const r = await ok('edit_objects', { ids: [a, b], layer: cut, name: 'Karte' });
+    expect(r.notMoved).toEqual([b]);
+    expect([on(a), on(b)]).toEqual([cut, print]);
+    expect(engine.doc.objects.filter((o) => o.name === 'Karte')).toHaveLength(2);
+    expect((await ok('edit_objects', { ids: [a, b], layer: print })).notMoved).toBeUndefined();
+    expect([on(a), on(b)]).toEqual([print, print]);
+  });
+
   it('arranging one member of a group takes the whole group along', async () => {
     fresh();
     const a = (await addRect()).created[0].id, b = (await addRect(55, 55, 5)).created[0].id;

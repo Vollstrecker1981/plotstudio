@@ -604,6 +604,7 @@ export const UI_FR: Record<string, string> = {
   "Weld letters": "Souder les lettres",
   "What happened?": "Que s’est-il passé ?",
   "What is not cut is on layers of its own: filled shapes for printing, bare lines hidden.": "Ce qui n’est pas découpé se trouve sur des calques à part : les formes remplies pour l’impression, les simples lignes masquées.",
+  "What is only printed stays on its layer.": "Ce qui est seulement imprimé reste sur son calque.",
   "What would you like to cut?": "Que souhaitez-vous découper ?",
   "Which page would you like to add?": "Quelle page souhaitez-vous insérer ?",
   "Which square lifts off cleanly without cutting deep into the mat? Tap it.": "Quel carré se détache proprement, sans entailler profondément le tapis ? Touchez-le.",
