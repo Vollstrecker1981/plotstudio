@@ -501,7 +501,7 @@ export class Engine extends EventEmitter {
     if (layer && !runs.some((l) => l.id === layer)) throw new CommandError('Diese Ebene hat nichts zu schneiden oder ist ausgeblendet / this layer has nothing to cut or is hidden');
     if (!layer && this.doc.job.separate && runs.length > 1) throw new CommandError(`Farbe für Farbe: Wähle eine Ebene (${runs.map((l) => `${l.id} = ${l.name}`).join(', ')}) / colour by colour job: choose one of these layers`);
   }
-  check(layer?: string, ids?: string[]) { return preflight(forRun(this.doc, layer, ids), this.config.custom, this.machine.state.tool, this.config.offset, this.config.printer, this.plotter); }
+  check(layer?: string, ids?: string[]) { return preflight(forRun(this.doc, layer, ids), this.config.custom, this.machine.state.tool, this.config.offset, this.config.printer, this.plotter, this.machine.state.tools); }
   plan(layer?: string, ids?: string[]) { return buildPlan(forRun(this.doc, layer, ids), this.config.custom, this.config.printer); }
   /** The sensor sits on the same carriage as the blade, so the position correction holds for it as well. */
   private get search() { const { offset: o, search: s } = this.config; return { x: o.x + s.x, y: o.y + s.y }; }

@@ -1,6 +1,6 @@
 import type { CutSettings, JobSetup, Pt } from './types';
 import type { Plan, Step } from './plan';
-import { DEFAULT_PLOTTER, matCode, matSize, type Plotter } from './machines';
+import { DEFAULT_PLOTTER, holderOf, matCode, matSize, type Plotter } from './machines';
 
 /**
  * Graphtec GPGL as spoken by the Cameo 3, 4 and 5 and the Portrait 3 and 4. Command semantics follow the notes collected by the
@@ -33,7 +33,7 @@ export const REG_FOUND = `    0${ETX}`;
 
 const range = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, Math.round(v)));
 export function toolCommands(s: CutSettings, kind: Step['kind'], setDepth = true, m: Plotter = DEFAULT_PLOTTER): string[] {
-  const t = m.holders === 1 ? 1 : s.tool, force = `FX${range(s.force, 1, 33)},${t}`, speed = `!${range(s.speed, 1, m.maxSpeed)},${t}`, corner = kind === 'pen' ? 0 : 1, turn = `FC${kind === 'pen' ? 0 : su(s.bladeOffset)},1,${t}`;
+  const t = holderOf(s, m), force = `FX${range(s.force, 1, 33)},${t}`, speed = `!${range(s.speed, 1, m.maxSpeed)},${t}`, corner = kind === 'pen' ? 0 : 1, turn = `FC${kind === 'pen' ? 0 : su(s.bladeOffset)},1,${t}`;
   const lift = [`FE0,${t}`, `FF${corner},0,${t}`, `FF${corner},${corner},${t}`], out = m.holders === 1 ? [] : [`J${t}`];
   if (m.dialect === 3) out.push(speed, force, ...lift, `FC0,1,${t}`, ...(kind === 'pen' ? [] : [turn]));
   // Force, acceleration and offset are deliberately sent twice, exactly like the vendor software does.

@@ -6,6 +6,7 @@ import { boxOfContours, boxOfPts, flatten, insideRings, polyLength } from '../sr
 import { buildPlan, layerSettings } from '../src/core/plan';
 import { objectContours } from '../src/core/shapes';
 import { buildTiles, planTiles } from '../src/core/tiles';
+import { findPlotter } from '../src/core/machines';
 import { preflight } from '../src/core/preflight';
 import { exportSvg } from '../src/core/svg-export';
 import { printSvg, thumbPng } from '../src/engine/render';
@@ -200,5 +201,13 @@ describe('drawing that does not fit', () => {
   it('asks for the pen first when the job also cuts', () => {
     const a = run(penDoc(), rect(10, 10), { type: 'layer.add', layer: { action: 'cut', color: '#0077c8' } }), d = run(a.doc, rect(30, 30, 50, 50, { layerId: a.created[0] })).doc;
     expect(preflight(d).find((x) => x.id === 'pen')!.level).toBe('warning');
+    // With the pen in the right holder both can stay in.
+    const two: Doc = { ...d, layers: d.layers.map((l) => (l.action === 'pen' ? { ...l, settings: { tool: 2 } } : l)) }, ids = (m: string, tools: string[]) => preflight(two, [], tools[0], undefined, null, findPlotter(m), tools).map((x) => x.id);
+    expect(ids('cameo5alpha', ['autoblade', 'pen'])).toEqual([]);
+    expect(ids('cameo5alpha', ['empty', 'pen'])).toEqual(['holder-empty']);
+    expect(ids('cameo5alpha', ['autoblade', 'empty'])).toEqual(['pen']);
+    expect(preflight(two, [], 'autoblade', undefined, null, findPlotter('cameo5alpha'), ['autoblade', 'empty'])[0].text.en).toContain('right holder');
+    // A single holder: still one after the other.
+    expect(ids('portrait4', ['autoblade'])).toEqual(expect.arrayContaining(['pen', 'toolchange']));
   });
 });

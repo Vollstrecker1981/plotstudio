@@ -156,6 +156,23 @@ describe('machine with simulator', () => {
     expect(sim.log).toContain('FC18,1,1');
     expect(m.job.phase).toBe('done');
   });
+  it('pen and blade in holders of their own: no stop, unless the blade is missing', async () => {
+    const two = penJob();
+    two.steps[0].settings = { ...two.steps[0].settings, tool: 2 };
+    const seen = async (tools: string) => {
+      const sim = new Simulator(0.001), holds: unknown[] = [];
+      sim.tools = tools;
+      const { m } = await setup(sim);
+      m.on('change', () => { if (m.job.phase === 'toolchange') { holds.push([m.job.needs, m.job.holder, m.job.swap]); void m.resume(); } });
+      await m.run(two);
+      expect(m.job.phase).toBe('done');
+      expect(sim.log.indexOf('J2\x03')).toBeGreaterThan(-1);
+      expect(sim.log.indexOf('J1\x03')).toBeGreaterThan(sim.log.indexOf('J2\x03'));
+      return holds;
+    };
+    expect(await seen('2,7')).toEqual([]);
+    expect(await seen('0,7')).toEqual([['blade', 1, false]]);
+  });
   it('resume or cancel right when the tool change is announced is not lost', async () => {
     for (const act of ['resume', 'cancel'] as const) {
       const { m } = await setup();
