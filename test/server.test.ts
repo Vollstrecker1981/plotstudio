@@ -12,6 +12,7 @@ import { objectBox } from '../src/core/commands';
 import { allMaterials, findMaterial } from '../src/core/materials';
 import { printSvg } from '../src/engine/render';
 import type { Engine as EngineT } from '../src/engine/engine';
+import { file as studio, full, line, square } from './studio-file';
 
 const dir = () => mkdtempSync(join(tmpdir(), 'plotstudio-test-'));
 const home = dir(), stdioHome = dir(), files = dir();
@@ -149,6 +150,55 @@ describe('engine', () => {
     expect(marks(svg)).toBe(marks(plain));
     expect(e.plan().bounds!.x).toBeCloseTo(210 - at.x - at.w);
     expect(e.check().filter((i) => i.level === 'error')).toEqual([]);
+  });
+
+  it('never cuts what a Silhouette Studio file does not cut', async () => {
+    const cut = full({ cut: 'cut' }), green = full({ fill: [0, 1, 0] }), blue = full({ fill: [0, 0, 1] });
+    for (const layerMode of ['colors', 'single'] as const) {
+      const e = offline(), before = e.doc;
+      // The bare line reaches far beyond the sheet and must not shrink the rest.
+      const r = await e.importFile('a.studio3', studio(cut, square(10), green, square(30), blue, square(50), full(), line(5000)), { layerMode });
+      expect(r.warnings).toEqual(['uncut']);
+      const on = e.doc.objects.map((o) => e.doc.layers.find((l) => l.id === o.layerId)!);
+      // The window selects what was created, and hidden lines must not be moved along with it.
+      expect(r.created).toEqual(e.doc.objects.slice(0, 3).map((o) => o.id));
+      expect(e.doc.objects.map((o) => !!o.groupId)).toEqual([true, true, true, false]);
+      expect(on.map((l) => [l.action, l.visible])).toEqual([['cut', true], ['print', true], ['print', true], ['print', false]]);
+      expect(on.slice(1).map((l) => l.name)).toEqual(['Druck Grün', 'Druck Blau', 'Ohne Schnitt']);
+      const plan = e.plan();
+      expect(plan.stats.shapes).toBe(1);
+      expect(plan.bounds).toMatchObject({ x: 10, y: 0, w: 10, h: 10 });
+      e.undo();
+      expect(e.doc.layers).toEqual(before.layers); expect(e.doc.objects).toHaveLength(0);
+    }
+    const two = offline();
+    await two.importFile('b.studio3', studio(full({ cut: 'cut', fill: [1, 0, 0] }), square(0), full({ cut: 'cut', fill: [0, 0, 1] }), square(20), green, square(40)));
+    expect(two.doc.layers.slice(1).map((l) => [l.name, l.action])).toEqual([['Rot', 'cut'], ['Blau', 'cut'], ['Druck', 'print']]);
+    // Every colour to print survives, however many there are.
+    const many = offline();
+    await many.importFile('m.studio3', studio(...Array.from({ length: 14 }, (_, k) => [full({ fill: [k / 14, 0.5, 0] }), square(k * 12)]).flat()));
+    expect(new Set(many.doc.objects.map((o) => many.doc.layers.find((l) => l.id === o.layerId)!.color)).size).toBe(14);
+    // Thousands of layers would freeze the window.
+    const lots = offline(), got = await lots.importFile('l.studio3', studio(...Array.from({ length: 250 }, (_, k) => [full({ fill: [k / 255, 0.5, 0] }), square(0)]).flat()));
+    expect(got.warnings).toContain('inks'); expect(lots.doc.layers.filter((l) => l.action === 'print')).toHaveLength(200); expect(lots.doc.objects).toHaveLength(250); expect(lots.plan().steps).toEqual([]);
+    const none = offline();
+    expect((await none.importFile('c.studio3', studio(full(), square(0)))).created).toEqual([]);
+    expect(none.doc.objects).toHaveLength(1);
+    expect(none.plan().steps).toEqual([]);
+  });
+
+  it('cuts what a Silhouette Studio file cuts, even if the first layer is for the pen', async () => {
+    const e = offline();
+    e.dispatch({ type: 'layer.update', id: e.doc.layers[0].id, patch: { action: 'pen' } });
+    await e.importFile('a.studio3', studio(full({ cut: 'cut' }), square(10), full({ fill: [0, 1, 0] }), square(30)));
+    expect(e.plan().steps.map((s) => [s.kind, s.paths.length])).toEqual([['blade', 1]]);
+  });
+
+  it('cuts a dashed fold of a Silhouette Studio file as dashes', async () => {
+    const e = offline();
+    expect((await e.importFile('fold.studio3', studio(full({ cut: 'cut', dashes: [2.5, 2.5] }), line(20)))).warnings).toEqual([]);
+    expect(e.plan().stats).toMatchObject({ shapes: 4 });
+    expect(e.plan().stats.cutLength).toBeCloseTo(10, 3);
   });
 
   it('imports DXF', async () => {

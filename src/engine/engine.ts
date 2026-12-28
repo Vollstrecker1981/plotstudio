@@ -23,7 +23,7 @@ import { planToGpgl } from '../core/gpgl';
 import { findPlotter, matSize, PLOTTERS, reach, sheetLimit } from '../core/machines';
 import { preflight } from '../core/preflight';
 import type { Material } from '../core/materials';
-import { importSvg, type ImportResult } from '../core/svg-import';
+import { importSvg, type ImportedItem, type ImportResult } from '../core/svg-import';
 import { importDxf } from '../core/dxf-import';
 import { importStudio } from '../core/studio-import';
 import { readPdf, type PdfPage } from './pdf';
@@ -86,6 +86,8 @@ interface Tab { id: string; born: string; doc: Doc; past: Doc[]; future: Doc[]; 
 const tabOf = (doc: Doc, id = Library.id(), dirty = true): Tab => ({ id, born: doc.name, doc, past: [], future: [], cutLayers: [], dirty });
 interface Session { open: string[]; active: string }
 const isPrinter = (p: Printer) => [p.x, p.y].every((v) => v >= 0.8 && v <= 1.2) && p.sheet?.w > 0 && p.sheet?.h > 0;
+/** Layers for colours to print that one file may add */
+const MAX_INKS = 200;
 /** The one owner of the document. Windows and AI clients are equal guests that send commands. */
 export class Engine extends EventEmitter {
   readonly library: Library;
@@ -498,19 +500,33 @@ export class Engine extends EventEmitter {
     } else throw new CommandError(`Dateityp .${ext} wird nicht unterstützt (SVG, PDF, DXF, STUDIO3, PNG, JPG) / unsupported file type`);
     if (!res.items.length) throw new CommandError('Keine Konturen gefunden / no outlines found');
 
-    const box = unionBox(res.items.map((i) => boxOfContours(i.contours)))!;
+    // Hidden lines must not shrink the design.
+    const seen = res.items.filter((i) => i.action !== 'off'), plain = res.items.filter((i) => !i.action), prints = res.items.filter((i) => i.action === 'print');
+    const box = unionBox((seen.length ? seen : res.items).map((i) => boxOfContours(i.contours)))!;
     const mw = media.w - 2 * pad, mh = media.h - 2 * pad, warnings = [...res.warnings];
+    if (plain.length < res.items.length) warnings.push('uncut');
     let k = Math.min(1, mw / box.w, mh / box.h);
     if (!Number.isFinite(k)) k = 1;
     if (k < 1) warnings.push('scaled');
     const inPlace = k === 1 && box.x >= 0 && box.y >= 0 && box.x + box.w <= media.w && box.y + box.h <= media.h && ['svg', 'pdf', 'studio3', 'studio'].includes(ext);
     const m = inPlace ? translate(0, 0) : mul(translate(pad + (mw - box.w * k) / 2, pad + (mh - box.h * k) / 2), [k, 0, 0, k, -box.x * k, -box.y * k]);
-    const colors = [...new Set(res.items.map((i) => i.color))];
-    const split = !single && (o.layerMode ?? 'colors') === 'colors' && colors.length > 1 && colors.length <= 12;
-    const groupId = res.items.length > 1 && !split ? newId('g') : undefined;
-    objects = res.items.map((i) => ({ type: 'path', name: i.name || title, matrix: m, contours: i.contours, groupId, layerId: split ? String(colors.indexOf(i.color)) : undefined }));
-    if (!split) return { created: this.dispatch({ type: 'add', objects }).created, warnings };
-    return { created: this.addOnNewLayers(colors.map((c) => ({ type: 'layer.add', layer: { name: this.word(colorName(c)), color: c === '#ffffff' ? '#9aa3ad' : c } })), objects), warnings };
+    const several = (c: string[]) => !single && (o.layerMode ?? 'colors') === 'colors' && c.length > 1 && c.length <= 12;
+    const colors = [...new Set(plain.map((i) => i.color))], split = several(colors), all = [...new Set(prints.map((i) => i.color))], inks = all.slice(0, MAX_INKS), ink = new Map(all.map((c, i) => [c, Math.min(i, MAX_INKS - 1)]));
+    if (all.length > inks.length) warnings.push('inks');
+    // The usual place may be a pen layer. A file that tells what to cut and what not gets a layer that cuts.
+    const usual = this.doc.layers.find((l) => l.action !== 'print' && l.visible) ?? this.doc.layers[0], own = split || (plain.length > 0 && plain.length < res.items.length && usual.action !== 'cut');
+    const groupId = seen.length > 1 && !split ? newId('g') : undefined;
+    const cmds: Command[] = own ? (split ? colors : colors.slice(0, 1)).map((c) => ({ type: 'layer.add', layer: { name: this.word(colorName(c)), color: c === '#ffffff' ? '#9aa3ad' : c } })) : [], first = cmds.length;
+    // What is not cut never shares a layer with what is. The layer holds the colour to print, so each one needs its own.
+    for (const c of inks) cmds.push({ type: 'layer.add', layer: { name: inks.length > 1 ? `${this.word('Druck')} ${this.word(colorName(c))}` : this.word('Druck'), color: c, action: 'print' } });
+    const hidden = cmds.length;
+    if (plain.length + prints.length < res.items.length) cmds.push({ type: 'layer.add', layer: { name: this.word('Ohne Schnitt'), color: '#9aa3ad', action: 'print', visible: false } });
+    const layerOf = (i: ImportedItem) => (i.action === 'off' ? String(hidden) : i.action === 'print' ? String(first + ink.get(i.color)!) : own ? String(split ? colors.indexOf(i.color) : 0) : undefined);
+    objects = res.items.map((i) => ({ type: 'path', name: i.name || title, matrix: m, contours: i.contours, groupId: i.action === 'off' ? undefined : groupId, layerId: layerOf(i) }));
+    if (!cmds.length) return { created: this.dispatch({ type: 'add', objects }).created, warnings };
+    const created = this.addOnNewLayers(cmds, objects);
+    // The window selects what it gets; hidden lines would move along unseen, for example onto a layer that is cut.
+    return { created: created.filter((_, i) => res.items[i].action !== 'off'), warnings };
   }
   /** A picture to print with a cut line around it, on a sheet with registration marks. */
   private importSticker(name: string, img: Raster, href: string, width: number, o: ImportOptions) {
@@ -621,7 +637,7 @@ export function isDoc(d: unknown): d is Doc {
 }
 
 const UNTITLED = { de: 'Unbenannt', en: 'Untitled' };
-const WORDS: Record<string, string> = { ...Object.fromEntries(FILMS.map((f) => [f.de, f.en])), Motiv: 'Design', Druck: 'Print', Kontur: 'Outline', Schrift: 'Lettering', 'Weiße Schrift': 'White lettering', Rand: 'Border', Schwarz: 'Black', Weiß: 'White', Grau: 'Grey', Braun: 'Brown', Rot: 'Red', Gelb: 'Yellow', Grün: 'Green', Türkis: 'Turquoise', Blau: 'Blue', Violett: 'Purple', Falzen: 'Fold', 'Innenlinien': 'Inner lines', Puzzlerand: 'Puzzle edge', Bild: 'Picture', Muster: 'Pattern', Stift: 'Pen' };
+const WORDS: Record<string, string> = { ...Object.fromEntries(FILMS.map((f) => [f.de, f.en])), Motiv: 'Design', Druck: 'Print', Kontur: 'Outline', Schrift: 'Lettering', 'Weiße Schrift': 'White lettering', Rand: 'Border', Schwarz: 'Black', Weiß: 'White', Grau: 'Grey', Braun: 'Brown', Rot: 'Red', Gelb: 'Yellow', Grün: 'Green', Türkis: 'Turquoise', Blau: 'Blue', Violett: 'Purple', Falzen: 'Fold', 'Innenlinien': 'Inner lines', Puzzlerand: 'Puzzle edge', Bild: 'Picture', Muster: 'Pattern', Stift: 'Pen', 'Ohne Schnitt': 'Not cut' };
 /** Readable layer names for imported colours; people can rename them. */
 function colorName(hex: string): string {
   const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255), hi = Math.max(r, g, b), lo = Math.min(r, g, b), d = hi - lo;

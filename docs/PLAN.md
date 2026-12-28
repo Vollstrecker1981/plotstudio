@@ -67,6 +67,7 @@ Ein kleiner Dienst auf dem eigenen Rechner besitzt das Dokument und die Maschine
 - [x] Mac-Version für Apple-Chip und Intel, ohne Signatur von Apple, nur USB (0.8.1)
 - [x] Hinweis auf neue Versionen oben rechts neben den Einstellungen, in jeder Ansicht (0.9)
 - [x] Dateien aus Silhouette Studio öffnen (`.studio3`, `.studio`), außer kopiergeschützten (0.9); Farben und Text an eigenen Dateien prüfen
+- [x] Silhouette Studio: gestrichelte Falze, Lochreihen und Linien ohne Schnitt übernehmen. Der Abstand der Löcher ist angenähert (bis 0,1 mm je Loch), Skizzier-, Präge- und Gravurmuster fehlen noch: der Umriss wird geschnitten, eine Meldung weist darauf hin
 - [ ] Bluetooth ohne vorheriges Koppeln: gebaut (0.9), an der Cameo zu bestätigen; laut [BladePilot](https://github.com/TechnikWeber/BladePilot) geht es an der Portrait 4 (nächste Version)
 - [ ] Kleine Matte (A4) an der Cameo: wählbar (0.9), Lage des Schnitts zu bestätigen. Die echte A4-Matte läuft an der Cameo 3 mit der Einstellung 12 × 12 (zwei Schnitte, Community)
 - [x] Beiträge aus der Community: Bluetooth LE am Mac und zwei Halter (Melkaz), Französisch und Cameo 4 Plus (petitwilly). Neue Texte brauchen eine französische Fassung in `src/core/i18n/fr/`, sonst schlägt `test/i18n.test.ts` fehl

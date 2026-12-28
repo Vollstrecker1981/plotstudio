@@ -129,10 +129,12 @@ function repeat(p: Pt[], passes: number, overcut: number): Pt[] {
   return out;
 }
 
-export function dash(p: Pt[], on: number, off: number): Pt[][] {
-  if (on <= 0 || off <= 0) return [p];
+/** Pattern: length of a cut, length of a gap, and so on in turns */
+export function dash(p: Pt[], ...pattern: number[]): Pt[][] {
+  const total = (gap: number) => pattern.reduce((s, v, i) => (i % 2 === gap ? s + v : s), 0);
+  if (pattern.length % 2 || pattern.some((v) => !(v >= 0)) || !(total(0) > 0) || !(total(1) > 0)) return [p];
   const out: Pt[][] = [];
-  let cur: Pt[] = [p[0]], pen = true, left = on;
+  let cur: Pt[] = [p[0]], pen = true, k = 0, left = pattern[0];
   for (let i = 1; i < p.length; i++) {
     let [ax, ay] = p[i - 1];
     const [bx, by] = p[i];
@@ -141,7 +143,7 @@ export function dash(p: Pt[], on: number, off: number): Pt[][] {
       const t = left / l;
       ax += (bx - ax) * t; ay += (by - ay) * t; l -= left;
       if (pen) { cur.push([ax, ay]); out.push(cur); cur = []; } else cur = [[ax, ay]];
-      pen = !pen; left = pen ? on : off;
+      pen = !pen; k = (k + 1) % pattern.length; left = pattern[k];
     }
     left -= l;
     if (pen) cur.push([bx, by]);

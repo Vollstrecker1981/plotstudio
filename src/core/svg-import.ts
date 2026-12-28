@@ -3,7 +3,11 @@ import type { Contour, Matrix } from './types';
 import { IDENTITY, boxOfContours, closeContour, mul, parsePath, rotateAbout, transformContours, translate } from './geometry';
 import { shapeContours } from './shapes';
 
-export interface ImportedItem { contours: Contour[]; color: string; name: string }
+export interface ImportedItem {
+  contours: Contour[]; color: string; name: string;
+  /** Not to be cut: "print" is shown and printed, "off" is only kept on a hidden layer. Missing = cut */
+  action?: 'print' | 'off';
+}
 export interface ImportResult { items: ImportedItem[]; width: number; height: number; warnings: string[] }
 
 const PX = 25.4 / 96;
