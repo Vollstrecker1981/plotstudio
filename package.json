@@ -70,5 +70,8 @@
   "repository": {
     "type": "git",
     "url": "git+https://github.com/Vollstrecker1981/plotstudio.git"
+  },
+  "optionalDependencies": {
+    "@stoprocent/noble": "^2.8.0"
   }
 }

@@ -5,7 +5,7 @@ import { basename } from 'node:path';
 const read = (f) => readFileSync(f, 'utf8').replace(/\r/g, '').trim(), own = 'packaging/licenses';
 const BUNDLED = ['react', 'react-dom', 'scheduler', 'lucide-react', 'pdfjs-dist', '@fontsource-variable/hanken-grotesk'];
 /** Packages that name their license but do not carry the text */
-const TEXT = { 'clipper-lib': `${own}/clipper-lib.txt`, 'qrcode-generator': `${own}/qrcode-generator.txt` };
+const TEXT = { 'clipper-lib': `${own}/clipper-lib.txt`, 'qrcode-generator': `${own}/qrcode-generator.txt`, '@yarnpkg/lockfile': `${own}/yarn-lockfile.txt`, jsonify: `${own}/jsonify.txt` };
 const PARENT = [[/^@koromix\//, 'node_modules/koffi'], [/^@node-usb\//, 'node_modules/usb'], [/^@resvg\//, 'node_modules/@resvg/resvg-js']];
 const inside = (dir) => { const f = readdirSync(dir).find((x) => /^(licen[cs]e|copying)/i.test(x)); return f && `${dir}/${f}`; };
 

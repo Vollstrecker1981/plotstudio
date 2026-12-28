@@ -55,8 +55,8 @@ export const app = createStore<AppState>({
 export const plotter = () => findPlotter(app.get().config?.plotter);
 /** The engine runs on the same computer as the window */
 export const MAC = /^Mac/.test(globalThis.navigator?.platform ?? ''), WIN = /^Win/.test(globalThis.navigator?.platform ?? '');
-/** Bluetooth works on Linux so far. */
-export const USB_ONLY = MAC || WIN;
+/** Bluetooth works on Linux and on the Mac so far. */
+export const USB_ONLY = WIN;
 /** Shortcut in the words of the keyboard */
 export const ctrl = (keys: string, sep = ' ') => MAC ? keys.replace(/Umschalt\+?/, '⇧').replace(/^(⇧?)/, '$1⌘') : `${t('Strg', 'Ctrl')}${sep}${keys.replace('Umschalt', t('Umschalt', 'Shift'))}`;
 

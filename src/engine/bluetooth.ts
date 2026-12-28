@@ -1,9 +1,13 @@
-import { execFile, spawn } from 'node:child_process';
+import { execFile, spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { classicAddress, NEEDS_PAIRING, type BluetoothDevice } from '../core/bluetooth';
 import { plotterByName } from '../core/machines';
+import { NOT_ALLOWED } from './ble';
 import type { Transport } from './transport';
 
 export const isAddress = (s: unknown): s is string => typeof s === 'string' && /^([0-9A-F]{2}:){5}[0-9A-F]{2}$/i.test(s);
+/** What a Mac gives out in place of an address */
+export const isMacId = (s: unknown): s is string => typeof s === 'string' && /^[0-9a-f]{32}$/i.test(s);
 
 /**
  * Node cannot open Bluetooth sockets, Python's standard library can. The helper copies stdin to the cutter and
@@ -50,8 +54,10 @@ const ctl = (...args: string[]) => new Promise<string>((res, rej) => {
  * while it opens (found by the BladePilot project on a Portrait 4). Where only the LE side shows up, the classic
  * address follows from it.
  */
-export async function listBluetooth(run = ctl): Promise<BluetoothDevice[]> {
-  const look = async () => Promise.all(parseDevices(await run('devices')).map(async (d) => { const info = await run('info', d.address); return { d, le: isLowEnergy(info), paired: /^\s*Paired: yes/m.test(info) }; }));
+export async function listBluetooth(run?: typeof ctl): Promise<BluetoothDevice[]> {
+  if (!run && process.platform === 'darwin') return listMac();
+  run ??= ctl;
+  const look = async () => Promise.all(parseDevices(await run!('devices')).map(async (d) => { const info = await run!('info', d.address); return { d, le: isLowEnergy(info), paired: /^\s*Paired: yes/m.test(info) }; }));
   const paired = (await look()).filter((x) => x.paired && !x.le);
   if (paired.length) return paired.map((x) => x.d);
   const said = await run('--timeout', '10', 'scan', 'bredr');
@@ -61,10 +67,28 @@ export async function listBluetooth(run = ctl): Promise<BluetoothDevice[]> {
   return [...out.values()];
 }
 
-export async function openBluetooth({ address, name }: BluetoothDevice, helper = HELPER): Promise<Transport> {
-  if (!isAddress(address)) throw new Error('Ungültige Bluetooth-Adresse / invalid Bluetooth address');
-  const p = spawn('python3', ['-c', helper, address], { stdio: 'pipe' });
-  let inbox = '', log = '', sent = 0, acked = 0, over: Error | null = null;
+/** Starts ble-helper with the Node that is running already; inside the app that is Electron. */
+function macHelper(...args: string[]) {
+  const built = !import.meta.url.endsWith('.ts'), file = fileURLToPath(new URL(built ? './ble-helper.js' : './ble-helper.ts', import.meta.url));
+  return spawn(process.execPath, [...(built ? [] : ['--import', 'tsx']), file, ...args], { stdio: 'pipe', env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' } });
+}
+const listMac = () => new Promise<BluetoothDevice[]>((res, rej) => {
+  const p = macHelper();
+  let out = '', log = '';
+  p.stdout.on('data', (d) => { out += d; });
+  p.stderr.on('data', (d) => { log += d; });
+  p.on('error', rej);
+  p.on('close', (code, signal) => { if (code === 0) res(JSON.parse(out)); else rej(new Error(signal === 'SIGABRT' ? NOT_ALLOWED : /^!(.+)$/m.exec(log)?.[1] ?? (log.trim() || 'Bluetooth'))); });
+});
+
+export async function openBluetooth(device: BluetoothDevice, helper = HELPER): Promise<Transport> {
+  if (isMacId(device.address)) return attach(macHelper(device.address), device, 30000);
+  if (!isAddress(device.address)) throw new Error('Ungültige Bluetooth-Adresse / invalid Bluetooth address');
+  return attach(spawn('python3', ['-c', helper, device.address], { stdio: 'pipe' }), device);
+}
+/** The cutter behind a helper process */
+export async function attach(p: Pick<ChildProcessWithoutNullStreams, 'stdin' | 'stdout' | 'stderr' | 'on' | 'kill'>, { name }: BluetoothDevice, patience = 12000): Promise<Transport> {
+  let inbox = '', log = '', fatal = '', sent = 0, acked = 0, over: Error | null = null;
   const waiting = new Set<() => void>(), wake = () => { for (const f of [...waiting]) f(); };
   /** Resolves with false after the timeout and throws once the connection is gone. */
   const until = (ok: () => boolean, ms: number) => new Promise<boolean>((res, rej) => {
@@ -76,14 +100,14 @@ export async function openBluetooth({ address, name }: BluetoothDevice, helper =
   p.stderr.on('data', (d) => {
     const parts = (line + String(d)).split('\n');
     line = parts.pop()!;
-    for (const l of parts) { if (l === 'ok') connected = true; else if (l[0] === '+') acked += Number(l.slice(1)); else if (l.trim()) log = l.trim(); }
+    for (const l of parts) { if (l === 'ok') connected = true; else if (l[0] === '+') acked += Number(l.slice(1)); else if (l[0] === '!') fatal = l.slice(1); else if (l.trim()) log = l.trim(); }
     wake();
   });
   p.stdout.on('data', (d: Buffer) => { inbox += d.toString('latin1'); wake(); });
   p.stdin.on('error', () => {});
   p.on('error', (e) => { over = new Error((e as NodeJS.ErrnoException).code === 'ENOENT' ? 'Bluetooth braucht Python 3 / Bluetooth needs Python 3' : e.message); wake(); });
-  p.on('close', () => { over ??= !connected && /Errno 13\b/.test(log) ? new Error(`${NEEDS_PAIRING} / The cutter has to be paired for classic Bluetooth first. The settings show how.`) : new Error(`Bluetooth-Verbindung getrennt${log ? ` (${log})` : ''} / Bluetooth connection lost`); wake(); });
-  try { if (!(await until(() => connected, 12000))) throw new Error('Der Plotter antwortet nicht über Bluetooth / no answer over Bluetooth'); } catch (e) { p.kill(); throw e; }
+  p.on('close', (_code, signal) => { over ??= fatal || signal === 'SIGABRT' ? new Error(fatal || NOT_ALLOWED) : !connected && /Errno 13\b/.test(log) ? new Error(`${NEEDS_PAIRING} / The cutter has to be paired for classic Bluetooth first. The settings show how.`) : new Error(`Bluetooth-Verbindung getrennt${log ? ` (${log})` : ''} / Bluetooth connection lost`); wake(); });
+  try { if (!(await until(() => connected, patience))) throw new Error('Der Plotter antwortet nicht über Bluetooth / no answer over Bluetooth'); } catch (e) { p.kill(); throw e; }
   // An answer to the question of an earlier connection may still arrive and would shift all later ones.
   await new Promise((r) => setTimeout(r, 300));
   inbox = '';

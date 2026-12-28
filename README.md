@@ -65,7 +65,7 @@ Take the `.dmg` with `apple-silicon` for a Mac with an M chip, or `intel` for an
 
 Only do this with a file from [this page](../../releases). The whole source code is open, so you can also build the app yourself.
 
-The app is built and started on real Macs automatically, but **nobody has reported a cut from a Mac yet**. Connect the cutter by USB, Bluetooth does not work there so far. Quit Silhouette Studio first and [tell us how it went](https://github.com/Vollstrecker1981/plotstudio/issues).
+The app is built and started on real Macs automatically, but **nobody has reported a cut from a Mac yet**. Connect the cutter by USB or, new, by Bluetooth (connecting works with a real Cameo 5 Alpha, a cut is not confirmed yet): open Settings, **Find the cutter**, and allow the access when macOS asks. There is nothing to pair in System Settings. Quit Silhouette Studio first and [tell us how it went](https://github.com/Vollstrecker1981/plotstudio/issues).
 
 An Apple developer account costs 99 US dollars a year. If you like PlotStudio, a [coffee](https://buymeacoffee.com/plotstudio) helps. ☕
 

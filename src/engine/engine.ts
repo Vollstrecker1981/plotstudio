@@ -1,5 +1,5 @@
 import type { BluetoothDevice } from '../core/bluetooth';
-import { isAddress, openBluetooth } from './bluetooth';
+import { isAddress, isMacId, openBluetooth } from './bluetooth';
 import { offsetContours } from '../core/boolean';
 import { EventEmitter } from 'node:events';
 import { readFileSync } from 'node:fs';
@@ -409,7 +409,7 @@ export class Engine extends EventEmitter {
     const model = p.plotter !== undefined && p.plotter !== this.config.plotter;
     if (model && this.config.simulator && this.machine.busy) throw new Error('Während des Schneidens nicht möglich / not possible while cutting');
     const bt = p.bluetooth !== undefined && p.bluetooth?.address !== this.config.bluetooth?.address;
-    if (p.bluetooth && !(isAddress(p.bluetooth.address) && typeof p.bluetooth.name === 'string')) throw new CommandError('Ungültige Bluetooth-Adresse / invalid Bluetooth address');
+    if (p.bluetooth && !((isAddress(p.bluetooth.address) || isMacId(p.bluetooth.address)) && typeof p.bluetooth.name === 'string')) throw new CommandError('Ungültige Bluetooth-Adresse / invalid Bluetooth address');
     if (bt && this.machine.busy) throw new Error('Während des Schneidens nicht möglich / not possible while cutting');
     this.config = { ...this.config, ...p };
     writeJson(CONFIG_DIR, 'config.json', this.config);
