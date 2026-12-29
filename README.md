@@ -4,6 +4,15 @@
 
 [Deutsch](README.de.md) · [Français](README.fr.md)
 
+## Download
+
+| Linux | Mac | Windows |
+|---|---|---|
+| [**AppImage**](https://github.com/Vollstrecker1981/plotstudio/releases/download/v0.11.0/PlotStudio-0.11.0-x86_64.AppImage), all systems | [**Apple silicon (M chip)**](https://github.com/Vollstrecker1981/plotstudio/releases/download/v0.11.0/PlotStudio-0.11.0-mac-apple-silicon.dmg) | [**Test version**](https://github.com/Vollstrecker1981/plotstudio/releases/download/v0.11.0/PlotStudio-0.11.0-windows.exe) |
+| [**.deb**](https://github.com/Vollstrecker1981/plotstudio/releases/download/v0.11.0/PlotStudio-0.11.0-amd64.deb), Debian, Ubuntu, Mint | [**Intel**](https://github.com/Vollstrecker1981/plotstudio/releases/download/v0.11.0/PlotStudio-0.11.0-mac-intel.dmg) | |
+
+First start: [Linux](#install) · [Mac](#mac-new) · [Windows](#windows-test-version). Older versions are on the [releases page](../../releases).
+
 ![Designing](docs/img/en/design.jpg)
 
 > **Version 0.11.** Up to 0.1.6 the program was called “Klinge”. Tried on a real Cameo 4: cutting over USB and Bluetooth, test cuts, several colours, leftover pieces, printed stickers with registration marks and control by an AI assistant. Not confirmed there yet: the T-shirt functions with real film and press, pausing, sublimation, printed boxes, switching between pen and blade, and folding the boxes from real card. Make a test cut on scrap with every new material and stay with the machine. Feedback is very welcome.
@@ -43,7 +52,7 @@
 
 ## Install
 
-[**Download PlotStudio**](../../releases): under “Assets” you find an AppImage for all Linux systems and a `.deb` for Debian, Ubuntu and Mint. For the Mac there is a `.dmg`, see [below](#mac-new), and for Windows a [test version](#windows-test-version).
+The files are [at the top of this page](#download). For Mac and Windows see [below](#mac-new). On Linux, take the AppImage if you are not sure.
 
 **AppImage:** make the file executable (right click, Properties) and start it. To let PlotStudio reach the cutter over USB, run this once and then replug the USB cable:
 
@@ -69,6 +78,12 @@ The app is built and started on real Macs automatically, and **a first job has b
 
 An Apple developer account costs 99 US dollars a year. If you like PlotStudio, a [coffee](https://buymeacoffee.com/plotstudio) helps. ☕
 
+### Windows (test version)
+
+Take `PlotStudio-…-windows.exe` and open it. It is not signed, so Windows shows a warning: click **More info**, then **Run anyway**.
+
+The app is installed and started on a real Windows automatically, but **nobody has reported a cut from Windows yet**. Connect the cutter by USB, Bluetooth does not work there so far. You do not have to change any drivers, but close Silhouette Studio first. Begin with a single test square on scrap and [tell us how it went](https://github.com/Vollstrecker1981/plotstudio/issues).
+
 ### Updates
 
 PlotStudio asks GitHub once a day whether there is a newer version and shows a hint at the top right. It installs nothing by itself, and you can switch this off under Settings, Appearance.
@@ -88,12 +103,6 @@ npm start
 ```
 
 PlotStudio then opens in your browser. `npm run app` starts the app window instead. Without a machine you can try everything with `npm start -- --simulator`.
-
-### Windows (test version)
-
-Take `PlotStudio-…-windows.exe` and open it. It is not signed, so Windows shows a warning: click **More info**, then **Run anyway**.
-
-The app is installed and started on a real Windows automatically, but **nobody has reported a cut from Windows yet**. Connect the cutter by USB, Bluetooth does not work there so far. You do not have to change any drivers, but close Silhouette Studio first. Begin with a single test square on scrap and [tell us how it went](https://github.com/Vollstrecker1981/plotstudio/issues).
 
 ## Your first sticker in five steps
 

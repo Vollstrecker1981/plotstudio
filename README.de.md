@@ -4,6 +4,15 @@
 
 [English](README.md) · [Français](README.fr.md)
 
+## Herunterladen
+
+| Linux | Mac | Windows |
+|---|---|---|
+| [**AppImage**](https://github.com/Vollstrecker1981/plotstudio/releases/download/v0.11.0/PlotStudio-0.11.0-x86_64.AppImage), alle Systeme | [**Apple Silicon (M-Chip)**](https://github.com/Vollstrecker1981/plotstudio/releases/download/v0.11.0/PlotStudio-0.11.0-mac-apple-silicon.dmg) | [**Testversion**](https://github.com/Vollstrecker1981/plotstudio/releases/download/v0.11.0/PlotStudio-0.11.0-windows.exe) |
+| [**.deb**](https://github.com/Vollstrecker1981/plotstudio/releases/download/v0.11.0/PlotStudio-0.11.0-amd64.deb), Debian, Ubuntu, Mint | [**Intel**](https://github.com/Vollstrecker1981/plotstudio/releases/download/v0.11.0/PlotStudio-0.11.0-mac-intel.dmg) | |
+
+Erster Start: [Linux](#installieren) · [Mac](#mac-neu) · [Windows](#windows-testversion). Ältere Versionen liegen auf der [Release-Seite](../../releases).
+
 ![Gestalten](docs/img/de/design.jpg)
 
 > **Stand: Version 0.11.** Bis 0.1.6 hieß das Programm „Klinge“. An einer echten Cameo 4 erprobt sind Schneiden per USB und Bluetooth, Testschnitt, mehrere Farben, Reststücke, gedruckte Aufkleber mit Passermarken und die Bedienung per KI. Die T-Shirt-Funktionen mit echter Folie und Presse, Anhalten, Sublimation, bedruckte Schachteln und der Wechsel zwischen Stift und Messer sind dort noch nicht bestätigt. Mach bei jedem neuen Material einen Testschnitt auf einem Reststück und bleib daneben stehen. Rückmeldungen sind sehr willkommen.
@@ -43,7 +52,7 @@
 
 ## Installieren
 
-[**PlotStudio herunterladen**](../../releases): Unter „Assets“ liegen ein AppImage für alle Linux-Systeme und ein `.deb` für Debian, Ubuntu und Mint. Für den Mac gibt es eine `.dmg`, siehe [unten](#mac-neu), und für Windows eine [Testversion](#windows-testversion).
+Die Dateien stehen [oben auf dieser Seite](#herunterladen). Zu Mac und Windows geht es [weiter unten](#mac-neu). Unter Linux nimm im Zweifel das AppImage.
 
 **AppImage:** Datei ausführbar machen (Rechtsklick, Eigenschaften) und starten. Damit PlotStudio den Plotter per USB erreicht, einmalig diesen Befehl ausführen und danach das USB-Kabel neu einstecken:
 
@@ -69,6 +78,12 @@ Die App wird automatisch auf echten Macs gebaut und gestartet, und **ein erster 
 
 Ein Entwicklerkonto bei Apple kostet 99 US-Dollar im Jahr. Wenn dir PlotStudio gefällt, hilft ein [Kaffee](https://buymeacoffee.com/plotstudio). ☕
 
+### Windows (Testversion)
+
+Nimm `PlotStudio-…-windows.exe` und öffne sie. Sie ist nicht signiert, deshalb warnt Windows: Klick auf **Weitere Informationen** und dann auf **Trotzdem ausführen**.
+
+Die App wird automatisch auf einem echten Windows installiert und gestartet, aber **noch niemand hat einen Schnitt unter Windows gemeldet**. Verbinde den Plotter per USB, Bluetooth geht dort bisher nicht. Du musst keinen Treiber tauschen, nur Silhouette Studio vorher schließen. Beginne mit einem Kästchen auf einem Reststück und [sag uns, wie es lief](https://github.com/Vollstrecker1981/plotstudio/issues).
+
 ### Neue Versionen
 
 PlotStudio fragt einmal am Tag bei GitHub nach, ob es eine neue Version gibt, und zeigt dann einen Hinweis oben rechts. Installiert wird nichts von selbst. Abschalten kannst du das unter Einstellungen, Darstellung.
@@ -88,12 +103,6 @@ npm start
 ```
 
 PlotStudio öffnet sich dann im Browser. `npm run app` startet stattdessen das Programmfenster. Ohne Maschine probierst du alles mit `npm start -- --simulator` aus.
-
-### Windows (Testversion)
-
-Nimm `PlotStudio-…-windows.exe` und öffne sie. Sie ist nicht signiert, deshalb warnt Windows: Klick auf **Weitere Informationen** und dann auf **Trotzdem ausführen**.
-
-Die App wird automatisch auf einem echten Windows installiert und gestartet, aber **noch niemand hat einen Schnitt unter Windows gemeldet**. Verbinde den Plotter per USB, Bluetooth geht dort bisher nicht. Du musst keinen Treiber tauschen, nur Silhouette Studio vorher schließen. Beginne mit einem Kästchen auf einem Reststück und [sag uns, wie es lief](https://github.com/Vollstrecker1981/plotstudio/issues).
 
 ## In fünf Schritten zum ersten Aufkleber
 

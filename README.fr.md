@@ -4,6 +4,15 @@
 
 [Deutsch](README.de.md) · [English](README.md)
 
+## Télécharger
+
+| Linux | Mac | Windows |
+|---|---|---|
+| [**AppImage**](https://github.com/Vollstrecker1981/plotstudio/releases/download/v0.11.0/PlotStudio-0.11.0-x86_64.AppImage), tous les systèmes | [**Apple silicon (puce M)**](https://github.com/Vollstrecker1981/plotstudio/releases/download/v0.11.0/PlotStudio-0.11.0-mac-apple-silicon.dmg) | [**Version d’essai**](https://github.com/Vollstrecker1981/plotstudio/releases/download/v0.11.0/PlotStudio-0.11.0-windows.exe) |
+| [**.deb**](https://github.com/Vollstrecker1981/plotstudio/releases/download/v0.11.0/PlotStudio-0.11.0-amd64.deb), Debian, Ubuntu, Mint | [**Intel**](https://github.com/Vollstrecker1981/plotstudio/releases/download/v0.11.0/PlotStudio-0.11.0-mac-intel.dmg) | |
+
+Premier démarrage : [Linux](#installer) · [Mac](#mac-nouveau) · [Windows](#windows-version-dessai). Les anciennes versions sont sur la [page des versions](../../releases).
+
 ![Création](docs/img/en/design.jpg)
 
 > **Version 0.11.** Jusqu’à 0.1.6, le programme s’appelait « Klinge ». Éprouvé sur une vraie Cameo 4 : découpe par USB et Bluetooth, tests de découpe, plusieurs couleurs, chutes, autocollants imprimés avec repères d’alignement et pilotage par un assistant IA. Pas encore confirmés sur cette machine : les fonctions t-shirt avec du vrai flex et une presse, la pause, la sublimation, les boîtes imprimées, le passage du stylo à la lame et le pliage des boîtes dans du vrai carton. Faites un test de découpe sur une chute à chaque nouveau matériau et restez à côté de la machine. Les retours sont très bienvenus.
@@ -43,7 +52,7 @@
 
 ## Installer
 
-[**Télécharger PlotStudio**](../../releases) : sous « Assets » vous trouvez un AppImage pour tous les systèmes Linux et un `.deb` pour Debian, Ubuntu et Mint. Pour le Mac, il y a un `.dmg`, voir [plus bas](#mac-nouveau), et pour Windows une [version d’essai](#windows-version-dessai).
+Les fichiers se trouvent [en haut de cette page](#télécharger). Pour Mac et Windows, voir [plus bas](#mac-nouveau). Sous Linux, prenez l’AppImage en cas de doute.
 
 **AppImage :** rendez le fichier exécutable (clic droit, Propriétés) et lancez-le. Pour que PlotStudio atteigne le traceur par USB, exécutez ceci une fois, puis rebranchez le câble USB :
 
@@ -69,6 +78,12 @@ L’application est compilée et lancée automatiquement sur de vrais Mac, et **
 
 Un compte développeur Apple coûte 99 dollars américains par an. Si PlotStudio vous plaît, un [café](https://buymeacoffee.com/plotstudio) aide. ☕
 
+### Windows (version d’essai)
+
+Prenez `PlotStudio-…-windows.exe` et ouvrez-le. Il n’est pas signé, Windows affiche donc un avertissement : cliquez sur **Informations complémentaires**, puis sur **Exécuter quand même**.
+
+L’application est installée et lancée automatiquement sur un vrai Windows, mais **personne n’a encore signalé de découpe depuis Windows**. Branchez le traceur en USB, le Bluetooth n’y fonctionne pas pour l’instant. Aucun pilote à changer, mais fermez d’abord Silhouette Studio. Commencez par un seul carré de test sur une chute et [dites-nous ce que cela a donné](https://github.com/Vollstrecker1981/plotstudio/issues).
+
 ### Mises à jour
 
 PlotStudio demande une fois par jour à GitHub s’il existe une version plus récente et affiche une indication en haut à droite. Il n’installe rien tout seul, et vous pouvez désactiver cela dans Réglages, Apparence.
@@ -88,12 +103,6 @@ npm start
 ```
 
 PlotStudio s’ouvre alors dans votre navigateur. `npm run app` lance la fenêtre de l’application à la place. Sans machine, vous pouvez tout essayer avec `npm start -- --simulator`.
-
-### Windows (version d’essai)
-
-Prenez `PlotStudio-…-windows.exe` et ouvrez-le. Il n’est pas signé, Windows affiche donc un avertissement : cliquez sur **Informations complémentaires**, puis sur **Exécuter quand même**.
-
-L’application est installée et lancée automatiquement sur un vrai Windows, mais **personne n’a encore signalé de découpe depuis Windows**. Branchez le traceur en USB, le Bluetooth n’y fonctionne pas pour l’instant. Aucun pilote à changer, mais fermez d’abord Silhouette Studio. Commencez par un seul carré de test sur une chute et [dites-nous ce que cela a donné](https://github.com/Vollstrecker1981/plotstudio/issues).
 
 ## Votre premier autocollant en cinq étapes
 

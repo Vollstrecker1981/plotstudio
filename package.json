@@ -2,7 +2,7 @@
   "name": "plotstudio",
   "productName": "PlotStudio",
   "version": "0.11.0",
-  "description": "Cutting studio for Silhouette plotters on Linux and Mac, with a built-in MCP server",
+  "description": "Cutting studio for Silhouette plotters on Linux, Mac and Windows, with a built-in MCP server",
   "license": "GPL-3.0-or-later",
   "type": "module",
   "main": "dist/electron/main.cjs",
