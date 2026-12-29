@@ -858,6 +858,7 @@ export const UI_FR: Record<string, string> = {
   "The alignment crosses are off the mat.": "Les croix d’alignement dépassent du tapis.",
   "The sheet sticks out past the mat, and a registration mark would be off it. Move the marks inwards, then print the sheet again.": "La feuille dépasse du tapis et un repère d’alignement se trouverait en dehors. Rapprochez les repères du centre, puis réimprimez la feuille.",
   "Move the marks inwards": "Rapprocher les repères du centre",
+  "The drawing reaches past the mat, where the pen has nothing under it.": "Le dessin dépasse du tapis. Le stylo n’aurait aucun support à cet endroit.",
   "The cut reaches past the mat, where the blade has nothing under it.": "La découpe dépasse du tapis. La lame n’aurait aucun support à cet endroit.",
   "mm": "mm",
   "cm": "cm",

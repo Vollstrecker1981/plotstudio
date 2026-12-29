@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { pick } from '../src/core/i18n';
 import { applyCommand as run, emptyDoc, type Command, type NewObject } from '../src/core/commands';
 import { setupCommands, toolCommands } from '../src/core/gpgl';
 import { canUse, findPlotter, fullMats, MATS, mediaFor, oldModel, plotterByName, plotterByUsb, PLOTTERS } from '../src/core/machines';
@@ -93,9 +94,15 @@ describe('preflight per cutter', () => {
     expect(errors(applyCommand(at, i[0].fix!.commands[0]).doc, 'cameo5alpha')).toEqual([]);
     const inside = applyCommand(low, { type: 'align', ids: low.objects.map((o) => o.id), edge: 'bottom', to: 'media' }).doc;
     expect(errors(inside, 'cameo5alpha')).toEqual([]);
+    // A pen is not called a blade there.
+    const pen = { ...at, layers: at.layers.map((l) => ({ ...l, action: 'pen' as const })) }, said = errors(pen, 'cameo5alpha')[0];
+    expect([said.id, said.text.de]).toEqual(['reach', 'Die Zeichnung reicht über die Matte hinaus. Dort hat der Stift keine Unterlage.']);
     // Crosswise it comes close to the rollers, and mirrored the part beside the mat is on the left of the design.
     const wide = { mat: '12x12' as const, media: { w: 320, h: 240 } };
     expect(ids(doc(10, 50, wide))).toEqual(['overhang']);
+    const note = preflight(doc(10, 50, wide), [], null, undefined, null, p('cameo5alpha'))[0].text;
+    expect(pick('fr', note)).toContain('15,2 mm');
+    for (const i of [note, said.text]) expect(pick('fr', i)).not.toBe(i.en);
     const right = doc(10, 50, { ...wide, mirror: true, materialId: 'htv-smooth' }), left = applyCommand(right, { type: 'align', ids: right.objects.map((o) => o.id), edge: 'left', to: 'media' }).doc;
     expect(errors(left, 'cameo5alpha')).toEqual([]);
     expect(region(low.job)).toEqual({ x: 0, y: 0, w: 240, h: MATS['12x12'].h });

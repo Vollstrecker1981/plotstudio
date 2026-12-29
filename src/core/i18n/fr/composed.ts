@@ -27,6 +27,7 @@ const RULES: Rule[] = [
   [/^Use the (.+?) mat$/, (m) => `Utiliser le tapis ${num(m[1])}`],
   [/^The material is larger than the machine width \((.+?) × (.+?) mm\)\.$/, (m) => `Le matériau est plus grand que la largeur de la machine (${m[1]} × ${m[2]} mm).`],
   [/^The material is larger than the mat \((.+?) × (.+?) mm\)\.$/, (m) => `Le matériau est plus grand que le tapis (${m[1]} × ${m[2]} mm).`],
+  [/^The material sticks out (.+?) mm past the grid of the mat on the right\. This strip stays empty, the design has to lie on the mat\. Check that the material clears the pinch rollers, or lay it down upright\.$/, (m) => `Le matériau dépasse de ${m[1].replace('.', ',')} mm à droite de la grille du tapis. Cette bande reste vide, le motif doit se trouver sur le tapis. Vérifiez que le matériau passe à côté des galets d’entraînement, ou posez-le en hauteur.`],
   [/^The cut is too close to the edge\. The (.+?) cuts up to (.+?) mm wide\.$/, (m) => `La découpe est trop proche du bord. Le traceur ${m[1]} coupe sur ${m[2]} mm de large au maximum.`],
   [/^(\d+) object\(s\) are exact duplicates and would be cut twice\.$/, (m) => `${m[1]} objet(s) se superposent exactement et seraient découpés deux fois.`],
   [/^Layer “(.+?)”: force must be 1–33, speed 1–(\d+) and depth 0–10\.$/, (m) => `Calque « ${m[1]} » : la force doit être comprise entre 1 et 33, la vitesse entre 1 et ${m[2]}, la profondeur entre 0 et 10.`],
