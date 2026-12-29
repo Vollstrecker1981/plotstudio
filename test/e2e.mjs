@@ -180,10 +180,27 @@ try {
 
   const more = async () => { if (await page.locator('details.more').getAttribute('open') === null) await page.getByText('Weitere Einstellungen').click(); };
   // Cut mode: heat transfer film mirrors by itself, switching it off is caught by the check
+  // A single design path can become several machine paths. Compare the styles for the same ink.
+  const strokes = (ink) => page.locator(`.canvas path[stroke="${ink}"]`).evaluateAll((paths) =>
+    [...new Set(paths.map((p) => {
+      const s = getComputedStyle(p);
+      return [s.strokeWidth, s.strokeOpacity, s.strokeLinejoin].join(' ');
+    }))].sort());
+  const cutInk = await page.locator('.canvas path[data-id]:not([stroke="transparent"])').first().getAttribute('stroke');
+  const cutStyles = await strokes(cutInk);
+  assert.ok(cutStyles.length);
   const matRect = page.locator('.canvas .mat'), designBounds = await matRect.boundingBox();
   assert.ok(designBounds);
+  const modes = page.locator('.modes'), canvasTop = (await page.locator('.canvas').boundingBox()).y;
+  const checkTabTop = async () => {
+    assert.equal((await modes.locator('[aria-selected="true"]').boundingBox()).y, canvasTop);
+    assert.equal(await modes.evaluate((bar) => getComputedStyle(bar, '::after').top), '0px');
+  };
+  await checkTabTop();
   await page.getByRole('tab', { name: 'Fertigen' }).click();
   await page.locator('.rail').waitFor({ state: 'hidden' });
+  await checkTabTop();
+  assert.deepEqual(await strokes(cutInk), cutStyles, 'cut contours keep their Design strokes in Make');
   for (const keys of ['Control+a', 'Meta+a']) {
     await page.keyboard.press(keys);
     assert.equal(await page.evaluate(() => getSelection().toString()), '', 'Make never selects interface text');
@@ -808,9 +825,12 @@ try {
   await page.waitForFunction((d) => document.querySelector('.pen-fill').getAttribute('d').length < d, linesAt.length);
   await page.getByRole('button', { name: 'Ringe', exact: true }).click();
   await page.getByLabel('Winkel').waitFor({ state: 'detached' });
+  const penInk = await page.locator('.pen-fill').getAttribute('stroke'), penStyles = await strokes(penInk);
+  assert.equal(penStyles.length, 2, 'hatching and pen outlines are distinct');
   await shot('27-umschlag');
   await page.getByRole('tab', { name: 'Fertigen' }).click();
   await page.getByRole('heading', { name: 'Stift', exact: true }).waitFor();
+  assert.deepEqual(await strokes(penInk), penStyles, 'pen hatching and contours keep their Design strokes in Make');
   assert.equal(await page.getByRole('heading', { name: 'Messer', exact: true }).count(), 0);
   // A new project keeps the marks of the job before; an envelope has no room for them.
   const marks = page.getByRole('switch', { name: /^Passermarken/ });

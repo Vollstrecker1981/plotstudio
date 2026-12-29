@@ -36,6 +36,10 @@ const invert = (m: Matrix): Matrix => {
 };
 const grab = (e: PE) => (e.currentTarget as Element).closest('svg')!.setPointerCapture(e.pointerId);
 
+// Design and Make share screen-space strokes even though the machine follows flattened paths.
+const outlineWidth = (k: number) => k > 6 ? 2 : 1.4;
+const matEdge = { fill: 'none', stroke: '#fff', strokeWidth: 4.4, strokeOpacity: 0.9, strokeLinejoin: 'round', vectorEffect: 'non-scaling-stroke' } as const;
+
 const Obj = memo(function Obj({ o, layer, k, dim, pen = false, showCutFill, sheet }: { o: DesignObject; layer: Layer; k: number; dim: boolean; pen?: boolean; showCutFill?: boolean; sheet?: { w: number; h: number } }) {
   // Beside the sheet the lines lie on the green mat, where only a light edge makes them visible.
   const off = useMemo(() => { const b = sheet && objectBox(o); return !!b && !within(b, { x: 0, y: 0, ...sheet }); }, [o, sheet]);
@@ -49,10 +53,10 @@ const Obj = memo(function Obj({ o, layer, k, dim, pen = false, showCutFill, shee
     <g opacity={dim ? 0.3 : 1}>
       {open && <path data-id={o.id} d={d} transform={tr} fill="none" stroke="transparent" strokeWidth={12} vectorEffect="non-scaling-stroke" />}
       {!open && !print && !(fill && o.fill!.outline === false) && <path data-edge={o.id} d={d} transform={tr} fill="none" stroke="transparent" strokeWidth={8} vectorEffect="non-scaling-stroke" />}
-      {off && !(layer.action === 'print' && !open) && <path d={d} transform={tr} fill="none" stroke="#fff" strokeWidth={4.4} strokeOpacity={0.9} vectorEffect="non-scaling-stroke" />}
+      {off && !(layer.action === 'print' && !open) && <path d={d} transform={tr} {...matEdge} />}
       {fill && <path d={fill} transform={`translate(${x} ${y})`} className="pen-fill" stroke={ink} vectorEffect="non-scaling-stroke" />}
       <path data-id={o.id} d={d} transform={tr} fillRule="evenodd" fill={!open && (print || (showCutFill && !pen && layer.action === 'cut')) ? ink : 'none'} fillOpacity={print ? 1 : 0.14}
-        stroke={(print && !open) || (fill && o.fill!.outline === false) ? 'none' : ink} strokeWidth={print ? Math.max(1, k / 2) : k > 6 ? 2 : 1.4} strokeDasharray={layer.action === 'perforate' ? '6 4' : undefined} vectorEffect="non-scaling-stroke" strokeLinejoin="round" pointerEvents={open ? 'stroke' : 'all'} />
+        stroke={(print && !open) || (fill && o.fill!.outline === false) ? 'none' : ink} strokeWidth={print ? Math.max(1, k / 2) : outlineWidth(k)} strokeDasharray={layer.action === 'perforate' ? '6 4' : undefined} vectorEffect="non-scaling-stroke" strokeLinejoin="round" pointerEvents={open ? 'stroke' : 'all'} />
     </g>
   );
 });
@@ -139,11 +143,11 @@ function TestFigure({ x, y, label, area, cross }: { x: number; y: number; label:
 function Toolpath({ plan, sim, k, onMat }: { plan: Plan; sim: number | null; k: number; /** Lines may lie on the green mat, where only a light edge makes them visible */ onMat: boolean }) {
   const list = useMemo(() => {
     let at = 0, last: Pt = [0, 0];
-    const items = plan.steps.flatMap((s) => s.paths.map((p) => {
+    const items = plan.steps.flatMap((s) => s.paths.map((p, index) => {
       const travel = Math.hypot(p[0][0] - last[0], p[0][1] - last[1]);
       let len = 0;
       for (let i = 1; i < p.length; i++) len += Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]);
-      const it = { p, d: `M${p.map((q) => `${q[0].toFixed(2)} ${q[1].toFixed(2)}`).join('L')}`, color: lineColor(s.color), from: last, start: at, travel: travel / 4, len, pen: s.kind === 'pen' };
+      const it = { p, d: `M${p.map((q) => `${q[0].toFixed(2)} ${q[1].toFixed(2)}`).join('L')}`, color: lineColor(s.color), from: last, start: at, travel: travel / 4, len, fill: index < (s.fillCount ?? 0) };
       at += travel / 4 + len; last = p[p.length - 1];
       return it;
     }));
@@ -161,10 +165,10 @@ function Toolpath({ plan, sim, k, onMat }: { plan: Plan; sim: number | null; k: 
     return <g key={i}>
       {sim !== null && <path d={it.d} className="ghost" vectorEffect="non-scaling-stroke" />}
       {sim !== null && local > -it.travel && it.travel > 0.5 && <path d={`M${it.from.join(' ')}L${it.p[0].join(' ')}`} className="travel" vectorEffect="non-scaling-stroke" />}
-      {local > 0 && <path d={it.d} fill="none" stroke={it.color} strokeWidth={it.pen ? Math.max(0.5, Math.min(1.8, 0.45 * k)) : 1.8} vectorEffect="non-scaling-stroke" strokeDasharray={done ? undefined : `${local * k} ${1e6}`} />}
+      {local > 0 && <path d={it.d} fill="none" stroke={it.color} className={it.fill ? 'pen-fill' : undefined} strokeWidth={it.fill ? undefined : outlineWidth(k)} strokeLinejoin="round" vectorEffect="non-scaling-stroke" strokeDasharray={done ? undefined : `${local * k} ${1e6}`} />}
     </g>;
   });
-  return <g pointerEvents="none">{onMat && <path d={list.items.map((it) => it.d).join('')} fill="none" stroke="#fff" strokeWidth={4.6} strokeOpacity={0.9} vectorEffect="non-scaling-stroke" />}{cut}{head && <g transform={`translate(${(head as Pt)[0]} ${(head as Pt)[1]}) scale(${1 / k})`} className="blade"><circle r={9} /><path d="M0 0L-4 -14H4Z" /></g>}</g>;
+  return <g pointerEvents="none">{onMat && <path d={list.items.map((it) => it.d).join('')} {...matEdge} />}{cut}{head && <g transform={`translate(${(head as Pt)[0]} ${(head as Pt)[1]}) scale(${1 / k})`} className="blade"><circle r={9} /><path d="M0 0L-4 -14H4Z" /></g>}</g>;
 }
 
 /** The tool above the mat, the spot it is on its way to, and the corners confirmed so far */

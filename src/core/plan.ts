@@ -27,6 +27,8 @@ export interface Step {
   kind: 'blade' | 'pen';
   settings: CutSettings;
   paths: Pt[][];
+  /** Leading paths that shade the interior, before the outlines. */
+  fillCount?: number;
 }
 export interface Plan {
   steps: Step[];
@@ -72,11 +74,12 @@ export function buildPlan(doc: Doc, custom: Material[] = [], printer?: Printer |
     // Colours cut in one go share the material and need the crosses only once.
     if (layer.action === 'cut' && marks.length) { lines.push(...marks); cutRings.push(...marks); marks = []; }
     const kind = layer.action === 'pen' || settings.bladeOffset === 0 ? 'pen' : 'blade';
+    const fillLines = pen ? nearest(fills).map(mx) : [];
     lines = orderPaths(lines.map(mx));
     if (layer.action === 'perforate') lines = lines.flatMap((p) => dash(p, job.perforation.cut, job.perforation.gap));
     // Colouring in comes first, then the outline tidies up the ends of its lines.
-    else lines = [...nearest(fills).map(mx), ...lines].map((p) => repeat(p, settings.passes, kind === 'blade' ? settings.overcut : 0));
-    steps.push({ layerId: layer.id, name: layer.name, color: layer.color, kind, settings, paths: lines });
+    else lines = [...fillLines, ...lines].map((p) => repeat(p, settings.passes, kind === 'blade' ? settings.overcut : 0));
+    steps.push({ layerId: layer.id, name: layer.name, color: layer.color, kind, settings, paths: lines, fillCount: fillLines.length });
   }
   const weed = weedPaths(job, cutRings);
   const lastCut = [...steps].reverse().find((s) => s.kind === 'blade');
