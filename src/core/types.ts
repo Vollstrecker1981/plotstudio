@@ -33,6 +33,8 @@ export interface Layer {
   action: LayerAction;
   visible: boolean;
   locked: boolean;
+  /** Printed on the other side of the sheet. The design shows it as seen through the paper. */
+  side?: 'back';
   /** Overrides on top of the chosen material */
   settings?: Partial<CutSettings>;
 }

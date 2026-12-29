@@ -3,7 +3,7 @@ import { CircleAlert, Info, Pause, PenLine, Play, Printer, Scissors, Shirt, Squa
 import type { CutSettings, Layer, MatKind } from '../core/types';
 import { canUse, MATS, mediaFor } from '../core/machines';
 import { allMaterials, builtIn, findMaterial, MATERIALS, type Material } from '../core/materials';
-import { layerSettings, measuredOn, type Plan } from '../core/plan';
+import { hasBack, layerSettings, measuredOn, type Plan } from '../core/plan';
 import type { Issue } from '../core/preflight';
 import { newId } from '../core/commands';
 import { act, app, dispatch, matName, USB_ONLY, pickLang, plotter, say, t, toast } from './api';
@@ -30,6 +30,12 @@ function PrinterLine() {
     {!p ? t('Sitzt der Schnitt nicht genau?', 'Is the cut not quite on the print?') : other ? t(`Der Drucker ist für ${size(p.sheet)} kalibriert. Miss ihn für diese Blattgröße neu.`, `The printer is calibrated for ${size(p.sheet)}. Measure it again for this sheet size.`) : t(`Drucker kalibriert: ${percent(p)}.`, `Printer calibrated: ${percent(p)}.`)}{' '}
     <button type="button" className="link" onClick={() => ui.set({ dialog: 'calibrate' })}>{p && !other ? t('Ändern', 'Change') : t('Drucker kalibrieren', 'Calibrate the printer')}</button>
   </p>;
+}
+/** Only for sheets that are printed on both sides */
+function BackLine() {
+  const { doc } = app.use();
+  return hasBack(doc!) && <p className="note">{t('Beidseitig drucken, an der langen Kante gewendet. Kann dein Drucker das nicht: erst Seite 1, dann das Blatt wenden und Seite 2.', 'Print on both sides, flipped on the long edge. If your printer cannot do that: print page 1, turn the sheet over, then page 2.')}{' '}
+    <button type="button" className="link" onClick={() => ui.set({ dialog: 'backside' })}>{t('Rückseite ausrichten', 'Align the back')}</button></p>;
 }
 /** Where the cut lies, so that a scrap of foil can be put in the right spot. Rounded outwards. */
 const position = (b: NonNullable<Plan['bounds']>, draws: boolean) => {
@@ -208,6 +214,7 @@ function CutBar({ plan, lead, colour, keep }: { plan: Plan; lead: Issue | null; 
       {lead && <ul className="issues"><IssueItem i={lead} /></ul>}
       {why && <p className="note">{why}{(m.status === 'offline' || m.status === 'no-permission') && !config?.simulator && <> <button type="button" className="link" onClick={() => ui.set({ dialog: 'settings' })}>{t('Hilfe', 'Help')}</button></>}</p>}
       {virtual && !why && <p className="note warn">{t('Virtueller Plotter aktiv: Es wird nichts wirklich geschnitten.', 'Virtual cutter active: nothing will really be cut.')} <button type="button" className="link" onClick={() => ui.set({ dialog: 'settings' })}>{t('Ändern', 'Change')}</button></p>}
+      {printFirst && <BackLine />}
       {printFirst && <button type="button" className="step" onClick={() => open('/print')}><Printer />{t('1. Druckbogen drucken', '1. Print the sheet')}</button>}
       <button type="button" className="go" disabled={lead?.level === 'error' || !!why} onClick={() => { ui.set({ sim: null, playing: false, placing: null }); void act('cut', { kind: 'cut', layer: colour?.id, ids: parts ?? undefined }); }}>{draws ? <PenLine /> : <Scissors />}{printFirst && '2. '}{parts ? virtual ? t('Teile simulieren', 'Simulate the parts') : draws ? t('Teile zeichnen', 'Draw the parts') : t('Teile schneiden', 'Cut the parts') : colour ? virtual ? t(`„${colour.name}“ simulieren`, `Simulate “${colour.name}”`) : draws ? t(`„${colour.name}“ zeichnen`, `Draw “${colour.name}”`) : t(`„${colour.name}“ schneiden`, `Cut “${colour.name}”`) : virtual ? draws ? t('Zeichnen simulieren', 'Simulate the drawing') : t('Schnitt simulieren', 'Simulate the cut') : draws ? t('Jetzt zeichnen', 'Draw now') : t('Jetzt schneiden', 'Cut now')}</button>
     </div>

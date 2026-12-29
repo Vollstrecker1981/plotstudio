@@ -28,7 +28,7 @@ const finish = async (q: Record<string, unknown>): Promise<string> => {
   return '';
 };
 
-const Amount = ({ name, value, onChange }: { name: string; value: number; onChange: (v: number) => void }) => {
+export const Amount = ({ name, value, onChange }: { name: string; value: number; onChange: (v: number) => void }) => {
   const [draft, setDraft] = useState<string | null>(null);
   const set = (v: number) => { setDraft(null); if (Number.isFinite(v)) onChange(Math.max(1, Math.min(MAX_NAMES, Math.round(v)))); };
   return (

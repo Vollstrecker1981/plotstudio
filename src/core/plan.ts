@@ -17,6 +17,8 @@ export const measuredOn = (s: { w: number; h: number }, p: Printer) => Math.abs(
 export const regSize = (job: JobSetup) => ({ w: job.media.w - 2 * job.regInset, h: job.media.h - 2 * job.regInset });
 export const REG = { arm: 20, line: 0.5, square: 5 } as const;
 
+/** Whether something is printed on the other side of the sheet */
+export const hasBack = (doc: Doc) => doc.layers.some((l) => l.side === 'back' && l.visible && l.action === 'print' && doc.objects.some((o) => o.layerId === l.id));
 /** One uninterrupted run of the machine with constant settings. */
 export interface Step {
   layerId: string;

@@ -15,7 +15,8 @@ import { createMcpServer } from './mcp';
 import type { Lang } from '../core/i18n';
 import { DATA_DIR, ROOT } from './paths';
 import { listBluetooth } from './bluetooth';
-import { printSvg, testSheetSvg } from './render';
+import { hasBack } from '../core/plan';
+import { backShift, backSvg, duplexSheets, printSvg, testSheetSvg } from './render';
 
 export const DEFAULT_PORT = 4747;
 const RUNTIME = join(DATA_DIR, 'runtime.json');
@@ -51,10 +52,11 @@ export async function startServer(engine: Engine, wanted = DEFAULT_PORT): Promis
     if (path === '/mcp') return mcp(req, res);
     if (req.method !== 'GET') { res.writeHead(405).end(); return; }
     if (path === '/print') {
-      // ?test=210x297 prints a sheet for measuring instead of the design
-      const test = /^(\d{2,4}(?:\.\d+)?)x(\d{2,4}(?:\.\d+)?)$/.exec(new URL(req.url!, 'http://x').searchParams.get('test') ?? ''), { w, h } = test ? { w: Number(test[1]), h: Number(test[2]) } : engine.doc.job.media;
+      // ?test=210x297 prints a sheet for measuring instead of the design, with &back one for both sides
+      const query = new URL(req.url!, 'http://x').searchParams, test = /^(\d{2,4}(?:\.\d+)?)x(\d{2,4}(?:\.\d+)?)$/.exec(query.get('test') ?? ''), { w, h } = test ? { w: Number(test[1]), h: Number(test[2]) } : engine.doc.job.media;
       res.setHeader('content-type', MIME['.html']);
-      res.end(`<!doctype html><meta charset="utf-8"><title>PlotStudio</title><style>@page{size:${w}mm ${h}mm;margin:0}body{margin:0}svg{display:block}</style>${test ? testSheetSvg(w, h, engine.doc.job.regInset) : printSvg(engine.doc)}<script>onload=()=>print()</script>`);
+      const shift = backShift(engine.config.duplex), pages = !test ? [printSvg(engine.doc), ...(hasBack(engine.doc) ? [backSvg(engine.doc, shift)] : [])] : query.has('back') ? duplexSheets(w, h, shift) : [testSheetSvg(w, h, engine.doc.job.regInset)];
+      res.end(`<!doctype html><meta charset="utf-8"><title>PlotStudio</title><style>@page{size:${w}mm ${h}mm;margin:0}body{margin:0}svg{display:block}svg+svg{break-before:page}</style>${pages.join('')}<script>onload=()=>print()</script>`);
       return;
     }
     if (path.startsWith('/thumb/')) {
@@ -138,6 +140,7 @@ export async function startServer(engine: Engine, wanted = DEFAULT_PORT): Promis
       case 'banner': return engine.createBanner(p as Parameters<Engine['createBanner']>[0]);
       case 'banner.picture': return engine.bannerPicture(p as Parameters<Engine['bannerPicture']>[0]);
       case 'puzzle': return engine.createPuzzle(p as Parameters<Engine['createPuzzle']>[0]);
+      case 'cards': return engine.createCards(p as Parameters<Engine['createCards']>[0]);
       case 'motifs': return engine.motifs();
       case 'motif.add': return engine.addMotif(p as Parameters<Engine['addMotif']>[0]);
       case 'tee.picture': return engine.teePicture(p as Parameters<Engine['teePicture']>[0]);
@@ -162,7 +165,7 @@ export async function startServer(engine: Engine, wanted = DEFAULT_PORT): Promis
       case 'resume': return engine.machine.resume();
       case 'dismiss': engine.testCells = []; return engine.machine.dismiss();
       case 'answer': { const { id, ok } = p as { id: string; ok: boolean }; return engine.answerRequest(id, ok); }
-      case 'config': { const { simulator, aiCut, lang, theme, matUnit, updates, offset, search, printer, bluetooth, plotter } = p as Partial<Config>; return engine.setConfig(JSON.parse(JSON.stringify({ simulator, aiCut, lang, theme, matUnit, updates, offset, search, printer, bluetooth, plotter }))); }
+      case 'config': { const { simulator, aiCut, lang, theme, matUnit, updates, offset, search, printer, duplex, bluetooth, plotter } = p as Partial<Config>; return engine.setConfig(JSON.parse(JSON.stringify({ simulator, aiCut, lang, theme, matUnit, updates, offset, search, printer, duplex, bluetooth, plotter }))); }
       case 'lang': return engine.speak((p as { lang: Lang }).lang);
       case 'material.remember': return engine.rememberSettings();
       case 'material.save': { const m = p as Material; return engine.setConfig({ custom: [...engine.config.custom.filter((x) => x.id !== m.id), m] }); }

@@ -15,7 +15,7 @@ First start: [Linux](#install) · [Mac](#mac-new) · [Windows](#windows-test-ver
 
 ![Designing](docs/img/en/design.jpg)
 
-> **Version 0.12.** Up to 0.1.6 the program was called “Klinge”. Tried on a real Cameo 4: cutting over USB and Bluetooth, test cuts, several colours, leftover pieces, printed stickers with registration marks and control by an AI assistant. Not confirmed there yet: the T-shirt functions with real film and press, pausing, sublimation, printed boxes, banners, puzzles, switching between pen and blade, and folding the boxes from real card. Make a test cut on scrap with every new material and stay with the machine. Feedback is very welcome.
+> **Version 0.13.** Up to 0.1.6 the program was called “Klinge”. Tried on a real Cameo 4: cutting over USB and Bluetooth, test cuts, several colours, leftover pieces, printed stickers with registration marks and control by an AI assistant. Not confirmed there yet: the T-shirt functions with real film and press, pausing, sublimation, printed boxes, banners, puzzles, cards, switching between pen and blade, and folding the boxes from real card. Make a test cut on scrap with every new material and stay with the machine. Feedback is very welcome.
 
 ## What PlotStudio can do
 
@@ -29,6 +29,7 @@ First start: [Linux](#install) · [Mac](#mac-new) · [Windows](#windows-test-ver
 | **Banners** | Type a text and hang it up: single letters or pennants with letters to glue on, with holes or a flap for the string. Everything is placed so that it hangs straight, even the dots of an Ä stay on, and the parts are sorted onto sheets by colour. The idea comes from [Snip & String](https://snip-and-string.com/), a banner generator for the browser |
 | **Boxes** | Sixteen kinds to fold: tuck box, box with lid, gable box, handbag box without glue, pillow box, exploding box, polygon box, drawer box, round box, little house, pyramid, basket, card wallet, bow box, heart box and gift bag. Type the size, add a window, and the parts lie on your sheet with cut and fold lines. Print a pattern and a name on them if you like |
 | **Puzzles** | Rectangle, circle, heart or any of the motifs, with classic, playful or angular knobs. Use a photo of your own by print and cut, add a frame or a second layer. Every line is cut only once, and large puzzles are spread over several sheets |
+| **Cards** | Playing cards, matching pairs, business cards or sizes of your own from your pictures, with round corners and a finished print sheet with registration marks. With a back if you like, the same for all or one per card. A test sheet corrects a printer that puts both sides out of line |
 | **Stencils** | Bridges hold the inside of a, e and o in place, with one switch |
 | **Import** | SVG, DXF, PDF, PNG, JPG and Silhouette Studio projects (`.studio3`, except protected ones), with their dashed folds, punched holes and lines that are not cut. A PDF keeps its true size, and with several pages you choose one. Pictures are traced as a shape, as an outer edge or with one layer per vinyl colour |
 | **Several colours** | Cut colour by colour, with matching alignment crosses on every vinyl for layering them exactly |
@@ -51,6 +52,8 @@ First start: [Linux](#install) · [Mac](#mac-new) · [Windows](#windows-test-ver
 ![Banners](docs/img/en/banner.jpg)
 
 ![Puzzles](docs/img/en/puzzle.jpg)
+
+![Cards](docs/img/en/cards.jpg)
 
 ![Labels and signs](docs/img/en/labels.jpg)
 

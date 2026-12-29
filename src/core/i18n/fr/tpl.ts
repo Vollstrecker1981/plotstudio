@@ -132,4 +132,11 @@ export const TPL_FR: { de: string; en: string; fr: string }[] = [
   { de: "Die Teile wären nur ${…} mm groß und würden reißen. Nimm weniger Teile oder ein größeres Puzzle.", en: "the pieces would only be ${…} mm large and tear, use fewer pieces or a larger puzzle", fr: "Les pièces ne mesureraient que ${…} mm et se déchireraient. Prenez moins de pièces ou un puzzle plus grand." },
   { de: "Mit Rahmen ist das Puzzle ${…} × ${…} mm groß und passt nicht auf dieses Blatt. Nimm ein größeres Blatt, ein kleineres Puzzle oder keinen Rahmen.", en: "with its frame the puzzle is ${…} × ${…} mm and does not fit this sheet, use a larger sheet, a smaller puzzle or no frame", fr: "Avec son cadre, le puzzle mesure ${…} × ${…} mm et ne tient pas sur cette feuille. Prenez une feuille plus grande, un puzzle plus petit ou renoncez au cadre." },
   { de: "Das wären mehr als ${…} Bögen. Nimm ein größeres Blatt oder ein kleineres Puzzle.", en: "that would be more than ${…} sheets, use a larger sheet or a smaller puzzle", fr: "Cela ferait plus de ${…} feuilles. Prenez une feuille plus grande ou un puzzle plus petit." },
+  { de: "Bei ${…} Karten fehlt noch die Rückseite.", en: "${…} cards still need a back.", fr: "Il manque encore le verso de ${…} cartes." },
+  { de: "${…} Karten, ${…} passen auf einen Bogen, Bögen: ${…}", en: "${…} cards, ${…} fit on a sheet, sheets: ${…}", fr: "${…} cartes, ${…} par feuille, feuilles : ${…}" },
+  { de: "${…}: Bild tauschen", en: "${…}: swap the picture", fr: "${…} : remplacer l’image" },
+  { de: "${…}: Rückseite wählen", en: "${…}: choose the back", fr: "${…} : choisir le verso" },
+  { de: "${…}: entfernen", en: "${…}: remove", fr: "${…} : retirer" },
+  { de: "Eine Karte muss zwischen ${…} und ${…} mm groß sein.", en: "a card has to measure between ${…} and ${…} mm", fr: "Une carte doit mesurer entre ${…} et ${…} mm." },
+  { de: "Das wären ${…} Bögen, höchstens ${…} gehen auf einmal. Nimm weniger Karten oder ein größeres Blatt.", en: "that would be ${…} sheets, at most ${…} are possible at once", fr: "Cela ferait ${…} feuilles, au maximum ${…} sont possibles à la fois. Prenez moins de cartes ou une feuille plus grande." },
 ];

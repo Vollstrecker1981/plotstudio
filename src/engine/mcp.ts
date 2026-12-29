@@ -16,6 +16,7 @@ import { DEFAULT_FILL, FILL_KINDS } from '../core/hatch';
 import { layerSettings } from '../core/plan';
 import { BOXES, findBox, PAPERS, type BoxKind } from '../core/boxes';
 import { BANNER_FONTS, BANNER_HEIGHT, PENNANTS, type PennantShape } from '../core/banner';
+import { MAX_CARD, MAX_CARD_SHEETS, MIN_CARD } from '../core/cards';
 import { MAX_PIECES, MIN_PIECE } from '../core/puzzle';
 import { motifOutline } from '../core/motifs';
 import { MAT_KINDS, matSize } from '../core/machines';
@@ -370,6 +371,16 @@ export function createMcpServer(engine: Engine): McpServer {
     const m = motif ? engine.motif(motif) : undefined;
     if (puzzle.shape === 'motif' && !m) throw new Error('Pass the id of a motif, see motifs');
     return text({ ok: true, ...engine.createPuzzle({ puzzle: { ...puzzle, d: m && contoursToPath(motifOutline(m)) }, sheet, material, title, photo: photo ? engine.readPhoto(userPath(photo)) : undefined }), id: engine.tab, open: engine.tabs });
+  });
+
+  tool('create_cards', `Cards from pictures: playing cards, memory games, business cards, flash cards. Printed first (the sheets get registration marks: print at 100 %, on both sides turned at the long edge if there is a back), then cut out. At most ${MAX_CARD_SHEETS} sheets at once.`, {
+    cards: z.array(z.object({ front: z.string().describe('Path of an upright PNG or JPG on this computer'), back: z.string().optional().describe('Picture for the back of this card'), count: z.number().int().min(1).max(500).default(1) })).min(1).max(200),
+    w: z.number().min(MIN_CARD).max(MAX_CARD).default(63), h: z.number().min(MIN_CARD).max(MAX_CARD).default(88), radius: z.number().min(0).max(50).default(3).describe('Radius of the corners'),
+    back: z.string().optional().describe('Picture for the back of all cards that have none of their own'), backPattern: z.enum(PATTERNS.map((p) => p.id) as [PatternId, ...PatternId[]]).optional().describe('A pattern for the back instead of a picture'), backColor: z.string().regex(/^#[0-9a-fA-F]{6}$/).default('#2b6ca8'),
+    fit: z.enum(['fill', 'whole']).default('fill').describe('fill: the picture covers the card, what is too much gets cut off; whole: all of the picture with a white edge'), ...paper, title: z.string().max(150).default('Karten'),
+  }, ({ cards, w, h, radius, back, backPattern, backColor, fit, sheet, material, title }) => {
+    const seen = new Map<string, ReturnType<typeof engine.readPhoto>>(), read = (p: string) => { const f = userPath(p), r = seen.get(f) ?? engine.readPhoto(f); seen.set(f, r); return r; };
+    return text({ ok: true, ...engine.createCards({ card: { w, h, radius }, cards: cards.map((c) => ({ front: read(c.front), back: c.back ? read(c.back) : undefined, count: c.count })), back: back ? read(back) : backPattern && { pattern: backPattern, color: backColor }, fit, sheet, material, title }), id: engine.tab, open: engine.tabs });
   });
 
   tool('project_file', 'Save the design as a .plotstudio project, export it as .svg, or open a .plotstudio project. Existing files are only replaced with overwrite=true.', { action: z.enum(['save', 'export_svg', 'open']), path: z.string(), overwrite: z.boolean().optional() }, ({ action, path, overwrite }) => {

@@ -110,7 +110,7 @@ export function App() {
       </div>}
       {u.home && over && <div className="dropzone">{t('Loslassen zum Öffnen', 'Drop to open')}</div>}
       <div className="toasts" role="status">{list.map((x) => <p key={x.id} className={x.kind}>{x.text}</p>)}</div>
-      {(u.dialog === 'settings' || u.dialog === 'calibrate') && <SettingsDialog start={u.dialog === 'calibrate' ? 'calibrate' : 'machine'} />}
+      {(u.dialog === 'settings' || u.dialog === 'calibrate' || u.dialog === 'backside') && <SettingsDialog start={u.dialog === 'settings' ? 'machine' : 'calibrate'} />}
       {u.dialog === 'qr' && <QrDialog />}
       {u.dialog === 'labels' && <LabelsDialog />}
       {u.dialog === 'box' && <BoxDialog />}

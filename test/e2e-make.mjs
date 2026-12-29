@@ -87,6 +87,32 @@ try {
   await ready();
   await page.getByRole('button', { name: /Druckbogen drucken/ }).waitFor();
   await shot('34-puzzle-foto');
+
+  // Cards: every picture becomes one, the back is the same for all.
+  await page.locator('.tabs-bar button').first().click();
+  await page.getByRole('button', { name: /Puzzles und Karten/ }).click();
+  await btn('Karten').click();
+  assert.equal(await btn('Karten anlegen').isDisabled(), true);
+  const many = page.waitForEvent('filechooser'); await page.locator('.add-card').click(); await (await many).setFiles(['b 10', 'b 2', 'b 1'].map((n) => ({ name: `${n}.jpg`, mimeType: 'image/jpeg', buffer: Buffer.from(photo, 'base64') })));
+  await page.getByText('3 Karten, 6 passen auf einen Bogen').waitFor();
+  assert.deepEqual(await page.locator('.card-item[role=group]').evaluateAll((l) => l.map((e) => e.getAttribute('aria-label'))), ['b 1', 'b 2', 'b 10']);
+  await btn('Memo').click();
+  await page.getByText('6 Karten, 8 passen auf einen Bogen').waitFor();
+  await btn('Je Karte').click();
+  await page.getByText('Bei 3 Karten fehlt noch die Rückseite.').waitFor();
+  await btn('Für alle gleich').click();
+  await shot('35-karten');
+  await btn('Karten anlegen').click();
+  await page.locator('.layers').getByText('Rückseite').waitFor();
+  assert.equal(await page.locator('.canvas image[data-id]').count(), 12);
+  await ready();
+  // The back can be moved until it lies behind the front.
+  await page.getByRole('button', { name: 'Rückseite ausrichten' }).click();
+  const right = page.locator('.duplex-side input').first(); await right.fill('1,5'); await right.press('Enter');
+  await page.locator('.duplex-side button.primary').click();
+  await page.getByText(/^Korrektur aktiv/).waitFor();
+  assert.match(await page.evaluate(async () => (await fetch('/print')).text()), /translate\(1\.5 0\) matrix\(-1 0 0 1 210 0\)/);
+  await shot('36-karten-rueckseite');
   assert.deepEqual(errors, []);
   console.log('e2e make ok');
 } catch (e) {

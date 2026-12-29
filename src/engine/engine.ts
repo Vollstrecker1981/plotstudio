@@ -15,8 +15,9 @@ import { boxOfContours, boxOfPts, contoursToPath, mul, polyToContour, transformC
 import { buildPlan, buildTestPlan, regSize, shiftPlan, type Printer, type TestCell, type TestKind } from '../core/plan';
 import { forRun, region, runLayers, within } from '../core/region';
 import { buildBox, FOLD_DASH, type BoxPrint, type BoxSpec } from '../core/boxes';
-import { isInk } from '../core/pattern';
+import { isInk, patternSvg, type PatternId } from '../core/pattern';
 import { BANNER_FONTS, bannerDocs, bannerPicture, bannerSheets, planBanner, type BannerSpec } from '../core/banner';
+import { cardDocs, pictureTiles, planCards, printBox, type CardFit, type CardSize } from '../core/cards';
 import { fillBox, planPuzzle, puzzleDocs, type PuzzleSpec } from '../core/puzzle';
 import { buildTiles, hasPrint, MAX_TILES, planTiles } from '../core/tiles';
 import { planToGpgl } from '../core/gpgl';
@@ -58,18 +59,22 @@ export interface Config {
   search: { x: number; y: number };
   /** How the printer scales print and cut sheets, null = true size */
   printer: Printer | null;
+  /** How far right and down the back of a sheet was, seen from the front, when printing on both sides */
+  duplex: { x: number; y: number } | null;
   /** Paired cutter to use while none is connected by USB */
   bluetooth: BluetoothDevice | null;
   /** Id of the cutter that was connected last, or that the person chose while none is connected */
   plotter: string | null;
 }
 export const MAX_OFFSET = 20;
+/** A picture with its size in pixels */
+interface Picture { href: string; w: number; h: number }
 export interface CutRequest { id: string; kind: 'cut' | TestKind; by: string; at?: Pt; layer?: string; ids?: string[] }
 export interface ImportOptions { layerMode?: 'single' | 'colors'; trace?: Omit<TraceOptions, 'width'>; asImage?: boolean; width?: number; /** With asImage: cut line around the picture at this distance in mm */ border?: number; /** Page of a PDF, from 1 */ page?: number }
 /** A PDF can come back with a question instead: which page, or how to trace a page that is only a picture (PNG in base64, true width in mm). */
 export interface ImportAnswer { created: string[]; warnings: string[]; pages?: PdfPage[]; picture?: { data: string; width: number } }
 
-const DEFAULTS: Config = { custom: [], simulator: false, aiCut: 'ask', lang: null, theme: null, matUnit: 'in', updates: true, offset: { x: 0, y: 0 }, search: { x: 0, y: 0 }, printer: null, bluetooth: null, plotter: null };
+const DEFAULTS: Config = { custom: [], simulator: false, aiCut: 'ask', lang: null, theme: null, matUnit: 'in', updates: true, offset: { x: 0, y: 0 }, search: { x: 0, y: 0 }, printer: null, duplex: null, bluetooth: null, plotter: null };
 const writeJson = (dir: string, name: string, data: unknown) => writeText(dir, name, JSON.stringify(data));
 
 /** What comes from outside, brought into range */
@@ -164,6 +169,31 @@ export class Engine extends EventEmitter {
       const sheets = this.openSheets(puzzleDocs(plan, job, String(q.title).slice(0, 150), pictures, this.lang));
       return { sheets, mat: job.mat, pieces: plan.count, columns: plan.cols, rows: plan.rows, piece: { w: Math.round(plan.cell.w), h: Math.round(plan.cell.h) } };
     } catch (e) { throw new CommandError((e as Error).message); }
+  }
+  /**
+   * Cards with pictures on one or both sides, several to a sheet. `painted` faces come ready from the window, just over the edge of the card;
+   * photos are painted here. `back` is the same for all cards that have none of their own.
+   */
+  createCards(q: { card: CardSize; cards: { front: string | Picture; back?: string | Picture; count?: number; name?: string }[]; back?: string | Picture | { pattern: PatternId; color: string }; fit?: CardFit; sheet: { w: number; h: number }; material?: string; title: string }) {
+    const job = this.paperJob(q), card = { w: Number(q.card.w), h: Number(q.card.h), radius: Number(q.card.radius) || 0 }, box = printBox(card), done = new Map<unknown, string>();
+    if (!q.cards?.length) throw new CommandError('Wähle zuerst Bilder für die Karten. / choose pictures for the cards first');
+    const counts = q.cards.map((c) => Math.round(Number(c.count ?? 1)));
+    if (!counts.every((n) => n >= 1 && n <= 500)) throw new CommandError('Ungültige Anzahl / invalid amount');
+    let plan;
+    try { plan = planCards(card, counts.reduce((a, b) => a + b, 0), q.sheet, job.regInset); } catch (e) { throw new CommandError((e as Error).message); }
+    const paint = (p: string | Picture | { pattern: PatternId; color: string }): string => {
+      const known = done.get(p);
+      if (known) return known;
+      if (typeof p === 'string') { if (!/^data:image\/(png|jpeg);base64,/.test(p)) throw new CommandError('Das Bild lässt sich nicht lesen. / the image cannot be read'); return p; }
+      const art = 'pattern' in p ? patternSvg(p.pattern, isInk(p.color) ? p.color : '#222222', card.w / 2, card.h / 2, Math.hypot(box.w, box.h) / 2)
+        : `<rect x="${box.x}" y="${box.y}" width="${box.w}" height="${box.h}" fill="#fff"/>${pictureTiles(card, p, q.fit ?? 'fill').map((t) => `<image href="${p.href}" x="${t.box.x}" y="${t.box.y}" width="${t.box.w}" height="${t.box.h}" transform="matrix(${t.m.join(' ')})"/>`).join('')}`;
+      const url = paintSvg(art, box);
+      done.set(p, url);
+      return url;
+    };
+    const faces = q.cards.flatMap((c, i) => { const b = c.back ?? q.back, face = { front: paint(c.front), back: b && paint(b), name: c.name?.slice(0, 80) }; return Array.from({ length: counts[i] }, () => face); });
+    const sheets = this.openSheets(cardDocs(card, faces, plan, job, String(q.title).slice(0, 150), this.lang));
+    return { sheets, mat: job.mat, cards: faces.length, perSheet: plan.places.length };
   }
   /** Spreads a design that is larger than the sheet over several, each in a tab of its own. The original stays as it is. */
   splitDesign(q: { width?: number; overlap?: number; sheet?: Pick<JobSetup, 'mat' | 'media'> }) {
@@ -450,6 +480,7 @@ export class Engine extends EventEmitter {
   setConfig(p: Partial<Config>) {
     const sim = this.config.simulator;
     for (const o of [p.offset, p.search]) if (o && ![o.x, o.y].every((v) => Number.isFinite(v) && Math.abs(v) <= MAX_OFFSET)) throw new CommandError('Ungültige Korrektur / invalid correction');
+    if (p.duplex && ![p.duplex.x, p.duplex.y].every((v) => Number.isFinite(v) && Math.abs(v) <= MAX_OFFSET)) throw new CommandError('Ungültige Korrektur / invalid correction');
     if (p.printer && !isPrinter(p.printer)) throw new CommandError('Der gemessene Abstand weicht zu stark ab. Prüfe die Papiergröße im Druckdialog und drucke noch einmal. / the measured distance is too far off, check the paper size in the print dialog and print again');
     if (p.simulator !== undefined && p.simulator !== sim && this.machine.busy) throw new Error('Während des Schneidens nicht möglich / not possible while cutting');
     if (p.plotter && !PLOTTERS.some((m) => m.id === p.plotter)) throw new CommandError('Unbekannter Plotter / unknown cutter');
@@ -637,7 +668,7 @@ export function isDoc(d: unknown): d is Doc {
 }
 
 const UNTITLED = { de: 'Unbenannt', en: 'Untitled' };
-const WORDS: Record<string, string> = { ...Object.fromEntries(FILMS.map((f) => [f.de, f.en])), Motiv: 'Design', Druck: 'Print', Kontur: 'Outline', Schrift: 'Lettering', 'Weiße Schrift': 'White lettering', Rand: 'Border', Schwarz: 'Black', Weiß: 'White', Grau: 'Grey', Braun: 'Brown', Rot: 'Red', Gelb: 'Yellow', Grün: 'Green', Türkis: 'Turquoise', Blau: 'Blue', Violett: 'Purple', Falzen: 'Fold', 'Innenlinien': 'Inner lines', Puzzlerand: 'Puzzle edge', Bild: 'Picture', Muster: 'Pattern', Stift: 'Pen', 'Ohne Schnitt': 'Not cut' };
+const WORDS: Record<string, string> = { ...Object.fromEntries(FILMS.map((f) => [f.de, f.en])), Motiv: 'Design', Druck: 'Print', Kontur: 'Outline', Schrift: 'Lettering', 'Weiße Schrift': 'White lettering', Rand: 'Border', Schwarz: 'Black', Weiß: 'White', Grau: 'Grey', Braun: 'Brown', Rot: 'Red', Gelb: 'Yellow', Grün: 'Green', Türkis: 'Turquoise', Blau: 'Blue', Violett: 'Purple', Falzen: 'Fold', 'Innenlinien': 'Inner lines', Puzzlerand: 'Puzzle edge', Kartenrand: 'Card edge', Vorderseite: 'Front', 'Rückseite': 'Back', Bild: 'Picture', Muster: 'Pattern', Stift: 'Pen', 'Ohne Schnitt': 'Not cut' };
 /** Readable layer names for imported colours; people can rename them. */
 function colorName(hex: string): string {
   const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255), hi = Math.max(r, g, b), lo = Math.min(r, g, b), d = hi - lo;

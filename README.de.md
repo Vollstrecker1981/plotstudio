@@ -15,7 +15,7 @@ Erster Start: [Linux](#installieren) · [Mac](#mac-neu) · [Windows](#windows-te
 
 ![Gestalten](docs/img/de/design.jpg)
 
-> **Stand: Version 0.12.** Bis 0.1.6 hieß das Programm „Klinge“. An einer echten Cameo 4 erprobt sind Schneiden per USB und Bluetooth, Testschnitt, mehrere Farben, Reststücke, gedruckte Aufkleber mit Passermarken und die Bedienung per KI. Die T-Shirt-Funktionen mit echter Folie und Presse, Anhalten, Sublimation, bedruckte Schachteln, Girlanden, Puzzles und der Wechsel zwischen Stift und Messer sind dort noch nicht bestätigt. Mach bei jedem neuen Material einen Testschnitt auf einem Reststück und bleib daneben stehen. Rückmeldungen sind sehr willkommen.
+> **Stand: Version 0.13.** Bis 0.1.6 hieß das Programm „Klinge“. An einer echten Cameo 4 erprobt sind Schneiden per USB und Bluetooth, Testschnitt, mehrere Farben, Reststücke, gedruckte Aufkleber mit Passermarken und die Bedienung per KI. Die T-Shirt-Funktionen mit echter Folie und Presse, Anhalten, Sublimation, bedruckte Schachteln, Girlanden, Puzzles, Karten und der Wechsel zwischen Stift und Messer sind dort noch nicht bestätigt. Mach bei jedem neuen Material einen Testschnitt auf einem Reststück und bleib daneben stehen. Rückmeldungen sind sehr willkommen.
 
 ## Was PlotStudio kann
 
@@ -29,6 +29,7 @@ Erster Start: [Linux](#installieren) · [Mac](#mac-neu) · [Windows](#windows-te
 | **Girlanden** | Text eintippen und aufhängen: einzelne Buchstaben oder Wimpel mit Buchstaben zum Aufkleben, mit Löchern oder einer Lasche für die Schnur. Alles sitzt so, dass es gerade hängt, sogar die Punkte vom Ä halten, und die Teile liegen nach Farben sortiert auf den Bögen. Die Idee stammt von [Snip & String](https://snip-and-string.com/), einem Girlanden-Generator für den Browser |
 | **Schachteln** | Sechzehn Arten zum Falten: Faltschachtel, Schachtel mit Deckel, Tragebox, Henkelbox ohne Kleber, Kissenschachtel, Explosionsbox, Vieleckschachtel, Schubladenbox, runde Dose, Häuschen, Pyramide, Körbchen, Gutscheinbox, Schleifenbox, Herzbox und Geschenktüte mit Wellenrand. Innenmaße eintippen, Fenster dazu, und die Teile liegen mit Schnitt- und Falzlinien auf dem Blatt, wenn nötig schräg. Mit Muster und Namen bedrucken geht auch |
 | **Puzzles** | Rechteck, Kreis, Herz oder jedes der Motive, mit klassischen, verspielten oder eckigen Nasen. Auf Wunsch mit eigenem Foto über Drucken und Schneiden, mit Rahmen oder doppelter Stärke. Jede Linie wird nur einmal geschnitten, und große Puzzles verteilen sich auf mehrere Bögen |
+| **Karten** | Spielkarten, Memos, Visitenkarten oder eigene Größen aus deinen Bildern, mit runden Ecken und fertigem Druckbogen samt Passermarken. Auf Wunsch mit Rückseite, gemeinsam oder je Karte. Ein Messblatt gleicht aus, wenn dein Drucker beide Seiten versetzt druckt |
 | **Schablonen** | Stege halten das Innere von a, e und o fest, mit einem Schalter beim Text |
 | **Importieren** | SVG, DXF, PDF, PNG, JPG und Projekte aus Silhouette Studio (`.studio3`, außer kopiergeschützten), mit gestrichelten Falzen, Lochreihen und Linien ohne Schnitt. Eine PDF behält ihre echte Größe, bei mehreren Seiten wählst du eine. Bilder werden nachgezeichnet: als Form, als Außenkontur oder mit einer Ebene je Folienfarbe |
 | **Mehrere Farben** | Farbe für Farbe schneiden, mit gleichen Passkreuzen auf jeder Folie zum genauen Übereinanderkleben |
@@ -51,6 +52,8 @@ Erster Start: [Linux](#installieren) · [Mac](#mac-neu) · [Windows](#windows-te
 ![Girlanden](docs/img/de/banner.jpg)
 
 ![Puzzles](docs/img/de/puzzle.jpg)
+
+![Karten](docs/img/de/cards.jpg)
 
 ![Etiketten und Schilder](docs/img/de/labels.jpg)
 

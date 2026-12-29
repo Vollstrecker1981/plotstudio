@@ -373,6 +373,12 @@ describe('server and MCP', () => {
     const file = join(process.env.PLOTSTUDIO_HOME!, 'photo.png'), png = new PNG({ width: 60, height: 40 }); png.data.fill(200); writeFileSync(file, PNG.sync.write(png));
     await ok('create_puzzle', { w: 150, h: 100, count: 12, photo: file });
     expect(engine.doc.job.regmarks).toBe(true); expect(engine.doc.objects.some((o) => o.type === 'image' && o.image.href.startsWith('data:image/png;base64,'))).toBe(true); fresh();
+    const k = await ok('create_cards', { cards: [{ front: file, count: 7 }], backPattern: 'dots' });
+    expect(k).toMatchObject({ cards: 7, perSheet: 6, sheets: 2 }); expect(engine.doc.layers.find((l) => l.id === 'back')?.side).toBe('back');
+    const pages = async () => (await http('/print')).body.match(/<svg xmlns="http:\/\/www.w3.org\/2000\/svg" width="210mm"/g)?.length;
+    expect(await pages()).toBe(2); expect((await http('/print?test=210x297&back')).body).toContain('break-before:page'); fresh();
+    await ok('create_cards', { cards: [{ front: file }], w: 60, h: 60 }); expect(await pages()).toBe(1); fresh();
+    expect((await call('create_cards', { cards: [{ front: file, count: 500 }] })).isError).toBe(true);
     expect((await call('create_puzzle', { shape: 'motif' })).isError).toBe(true);
     expect((await call('create_puzzle', { count: 500 })).content[0].text).toContain('tear');
   });

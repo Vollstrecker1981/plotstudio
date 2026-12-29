@@ -3,12 +3,13 @@ import { pick, type Lang } from '../core/i18n';
 import { existsSync } from 'node:fs';
 import { Resvg } from '@resvg/resvg-js';
 import type { Template } from '../core/labels';
-import type { Doc } from '../core/types';
+import type { Doc, Pt } from '../core/types';
 import { contoursToPath, matrixScale, unionBox } from '../core/geometry';
 import { fillPaths } from '../core/hatch';
 import { onlyLines } from '../core/shapes';
 import { objectBox } from '../core/commands';
 import { buildPlan, REG, type Printer } from '../core/plan';
+import { DUPLEX } from '../core/cards';
 import { matSize } from '../core/machines';
 import { markPaths, regionInDesign, shapeInDesign } from '../core/region';
 import { findMaterial, type Material } from '../core/materials';
@@ -44,8 +45,8 @@ export function paintSvg(inner: string, box: { x: number; y: number; w: number; 
 }
 
 /** As on the screen, the first layer of the list lies on top. */
-function objects(doc: Doc, only: (action: string) => boolean): string {
-  return doc.layers.filter((l) => l.visible && only(l.action)).reverse().map((l) => doc.objects.filter((o) => o.layerId === l.id).map((o) => {
+function objects(doc: Doc, only: (action: string, side?: 'back') => boolean): string {
+  return doc.layers.filter((l) => l.visible && only(l.action, l.side)).reverse().map((l) => doc.objects.filter((o) => o.layerId === l.id).map((o) => {
     const t = `transform="matrix(${o.matrix.join(' ')})"`;
     if (o.type === 'image') return `<image href="${esc(o.image.href)}" width="${o.image.w}" height="${o.image.h}" preserveAspectRatio="none" ${t}/>`;
     const fill = l.action === 'pen' ? fillPaths(o) : [], d = contoursToPath(fill.length && o.fill!.outline === false ? o.contours.filter((c) => !c.closed) : o.contours);
@@ -73,10 +74,30 @@ export function testSheetSvg(w: number, h: number, i: number): string {
     + `<path ${line} d="M${i} ${y}H${w - i}M${i} ${y - 8}v16M${w - i} ${y - 8}v16M${i + 5} ${y - 2}l-5 2l5 2M${w - i - 5} ${y - 2}l5 2l-5 2"/><text x="${w * 0.6}" y="${y - 5}" ${text}>B</text></svg>`;
 }
 
+/** Two pages for measuring how far the back is off: a grid in front, a cross behind it. Held against the light both can be seen. */
+export function duplexSheets(w: number, h: number, shift: Pt): [string, string] {
+  const x = w / 2, y = h / 2, R = DUPLEX, text = 'font-family="sans-serif" font-weight="700" text-anchor="middle"', page = (s: string) => `<svg xmlns="http://www.w3.org/2000/svg" width="${w}mm" height="${h}mm" viewBox="0 0 ${w} ${h}">${s}</svg>`;
+  const up = (n: string) => `<path d="M${x} 24l-6 9h12Z"/><text x="${x}" y="42" font-size="7" ${text}>${n}</text>`;
+  let g = '';
+  // One square is one millimetre, so the place of the cross can simply be counted.
+  for (let i = -R; i <= R; i++) {
+    g += `<path d="M${x + i} ${y - R}V${y + R}M${x - R} ${y + i}H${x + R}" stroke="#000" stroke-width="${i ? (i % 5 ? 0.08 : 0.25) : 0.35}"/>`;
+    if (i && i % 5 === 0) g += `<text x="${x + i}" y="${y - R - 1.5}" font-size="3.4" ${text}>${Math.abs(i)}</text><text x="${x - R - 3}" y="${y + i + 1.2}" font-size="3.4" ${text}>${Math.abs(i)}</text>`;
+  }
+  return [page(up('1') + g), page(`<g transform="translate(${shift[0]} ${shift[1]})">${up('2')}<path d="M${x - 22} ${y}H${x + 22}M${x} ${y - 22}V${y + 22}" stroke="#000" stroke-width=".3"/></g>`)];
+}
+/** Moves the back so that it lies behind the front, on the page as it is printed. `off`: how far right and down it was, seen from the front. */
+export const backShift = (off?: { x: number; y: number } | null): Pt => [off?.x || 0, -(off?.y || 0)];
+/** The other side of the print sheet, for turning the paper at its long edge */
+export function backSvg(doc: Doc, shift: Pt = [0, 0]): string {
+  const { w, h } = doc.job.media;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}mm" height="${h}mm" viewBox="0 0 ${w} ${h}"><g transform="translate(${shift[0]} ${shift[1]})${doc.job.mirror ? '' : ` matrix(-1 0 0 1 ${w} 0)`}">${objects(doc, (a, side) => a === 'print' && side === 'back')}</g></svg>`;
+}
+
 /** Print sheet at true size: print layers plus registration marks. The picture is mirrored with the cut, the marks never are. */
 export function printSvg(doc: Doc): string {
   const { w, h } = doc.job.media;
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}mm" height="${h}mm" viewBox="0 0 ${w} ${h}"><g${doc.job.mirror ? ` transform="matrix(-1 0 0 1 ${w} 0)"` : ''}>${objects(doc, (a) => a === 'print')}</g>${doc.job.regmarks ? regmarkSvg(w, h, doc.job.regInset) : ''}</svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}mm" height="${h}mm" viewBox="0 0 ${w} ${h}"><g${doc.job.mirror ? ` transform="matrix(-1 0 0 1 ${w} 0)"` : ''}>${objects(doc, (a, side) => a === 'print' && side !== 'back')}</g>${doc.job.regmarks ? regmarkSvg(w, h, doc.job.regInset) : ''}</svg>`;
 }
 
 /** What an assistant sees: the mat with rulers, the design, and optionally object ids and the real tool path. */

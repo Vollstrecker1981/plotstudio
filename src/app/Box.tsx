@@ -12,7 +12,7 @@ export function BoxDrawing({ spec }: { spec: BoxSpec }) {
   return <svg className="box-view" viewBox={viewBox(f)} aria-hidden="true">{f.map((x, i) => <path key={i} d={x.d} className={x.tone} />)}</svg>;
 }
 const specOf = (kind: BoxKind): BoxSpec => ({ kind, ...findBox(kind)!.start, paper: 0.3 });
-function Swatch({ id, color }: { id?: PatternId; color: string }) {
+export function Swatch({ id, color }: { id?: PatternId; color: string }) {
   if (!id) return <svg viewBox="-9 -9 18 18" aria-hidden="true"><path d="M-9 9L9 -9" stroke="#c22f3d" strokeWidth="1" /></svg>;
   return <svg viewBox="-9 -9 18 18" aria-hidden="true" dangerouslySetInnerHTML={{ __html: patternSvg(id, color, 0, 0, 13) }} />;
 }

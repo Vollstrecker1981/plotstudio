@@ -248,4 +248,9 @@ export const NAMES_FR: Record<string, string> = {
   "back": "verso",
   "base plate": "fond",
   "Small letters hang lower than capitals. In capitals the banner looks calmer.": "Les minuscules pendent plus bas que les majuscules. En majuscules, la guirlande est plus régulière.",
+  "Playing card": "Carte à jouer",
+  "Matching pairs": "Jeu de paires",
+  "Business card": "Carte de visite",
+  "Card edge": "Bord de la carte",
+  "Front": "Recto",
 };

@@ -92,4 +92,7 @@ export const MSG_FR: Record<string, string> = {
   "this motif cannot become a puzzle": "Ce motif ne peut pas devenir un puzzle",
   "a puzzle may be 3 to 150 cm large": "Un puzzle peut mesurer de 3 à 150 cm",
   "only one piece would be left, use more pieces": "Il ne resterait qu’une seule pièce. Prenez plus de pièces.",
+  "the corners are too round for this card": "Les coins sont trop arrondis pour cette carte.",
+  "this card does not fit the sheet, because the registration marks need room": "Cette carte ne tient pas sur la feuille, car les repères d’alignement ont besoin de place.",
+  "choose pictures for the cards first": "Choisissez d’abord des images pour les cartes.",
 };

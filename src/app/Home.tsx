@@ -4,6 +4,7 @@ import { CopyPlus, Ellipsis, FilePlus2, FolderOpen, Pencil, Save, Search, Tags, 
 import type { Doc } from '../core/types';
 import type { ProjectInfo } from '../engine/library';
 import { boxPieces, piecePaths, type BoxSpec } from '../core/boxes';
+import { patternSvg } from '../core/pattern';
 import { findTemplate, type LabelItem } from '../core/labels';
 import { BannerSample } from './Banner';
 import { BoxDrawing } from './Box';
@@ -21,6 +22,8 @@ const day = (ms: number) => {
 };
 
 const shown = (): LabelItem[] => [{ template: 'etikett-kirsche', name: t('Kirsche', 'Cherry') }, { template: 'katze', name: 'Minka' }, { template: 'hund', name: 'Bello' }];
+/** Three cards in a fan, one shows its back */
+const CardSample = () => <svg viewBox="-46 -56 92 78" className="fan" aria-hidden="true">{[-20, 0, 20].map((a, i) => <g key={a} transform={`rotate(${a} 0 60)`}><rect x="-22" y="-52" width="44" height="62" rx="4" className="cut" />{i < 2 ? <svg x="-20" y="-50" width="40" height="58" viewBox="0 0 40 58"><g dangerouslySetInnerHTML={{ __html: patternSvg('dots', '#2b6ca8', 20, 29, 36) }} /></svg> : <path d="M0 -8C-14 -19 -13 -32 -6 -32Q-1 -32 0 -26Q1 -32 6 -32C13 -32 14 -19 0 -8Z" fill="#d4202f" />}</g>)}</svg>;
 const SHOWN_BOX: BoxSpec = { kind: 'gable', w: 85, d: 45, h: 60, paper: 0.3, window: 'heart' };
 /** The helpers that build a whole project, each shown lying on the cutting mat */
 function Makers() {
@@ -41,8 +44,8 @@ function Makers() {
         <b>{t('Schachteln', 'Boxes')}</b><small>{t('In jeder Größe, zum Falten und Kleben', 'In any size, to fold and glue')}</small>
       </button>
       <button type="button" onClick={() => ui.set({ dialog: 'puzzle' })}>
-        <span className="on-mat"><PuzzleSample /></span>
-        <b>{t('Puzzles', 'Puzzles')}</b><small>{t('Als Herz, Kreis oder Motiv, auch mit Foto', 'As a heart, circle or motif, also with a photo')}</small>
+        <span className="on-mat"><PuzzleSample /><CardSample /></span>
+        <b>{t('Puzzles und Karten', 'Puzzles and cards')}</b><small>{t('Mit eigenen Bildern, auch beidseitig', 'With your own pictures, also on both sides')}</small>
       </button>
     </div>
   );

@@ -15,7 +15,7 @@ Premier démarrage : [Linux](#installer) · [Mac](#mac-nouveau) · [Windows](#wi
 
 ![Création](docs/img/en/design.jpg)
 
-> **Version 0.12.** Jusqu’à 0.1.6, le programme s’appelait « Klinge ». Éprouvé sur une vraie Cameo 4 : découpe par USB et Bluetooth, tests de découpe, plusieurs couleurs, chutes, autocollants imprimés avec repères d’alignement et pilotage par un assistant IA. Pas encore confirmés sur cette machine : les fonctions t-shirt avec du vrai flex et une presse, la pause, la sublimation, les boîtes imprimées, les guirlandes, les puzzles, le passage du stylo à la lame et le pliage des boîtes dans du vrai carton. Faites un test de découpe sur une chute à chaque nouveau matériau et restez à côté de la machine. Les retours sont très bienvenus.
+> **Version 0.13.** Jusqu’à 0.1.6, le programme s’appelait « Klinge ». Éprouvé sur une vraie Cameo 4 : découpe par USB et Bluetooth, tests de découpe, plusieurs couleurs, chutes, autocollants imprimés avec repères d’alignement et pilotage par un assistant IA. Pas encore confirmés sur cette machine : les fonctions t-shirt avec du vrai flex et une presse, la pause, la sublimation, les boîtes imprimées, les guirlandes, les puzzles, les cartes, le passage du stylo à la lame et le pliage des boîtes dans du vrai carton. Faites un test de découpe sur une chute à chaque nouveau matériau et restez à côté de la machine. Les retours sont très bienvenus.
 
 ## Ce que PlotStudio sait faire
 
@@ -29,6 +29,7 @@ Premier démarrage : [Linux](#installer) · [Mac](#mac-nouveau) · [Windows](#wi
 | **Guirlandes** | Tapez un texte et accrochez-le : lettres seules ou fanions avec lettres à coller, avec des trous ou un rabat pour la ficelle. Tout est placé pour pendre droit, même les points d’un Ä tiennent, et les pièces sont triées par couleur sur les feuilles. L’idée vient de [Snip & String](https://snip-and-string.com/), un générateur de guirlandes pour le navigateur |
 | **Boîtes** | Seize types à plier : boîte à rabats, boîte avec couvercle, boîte à toit, boîte sac sans colle, boîte coussin, boîte explosive, boîte polygone, boîte tiroir, boîte ronde, petite maison, pyramide, petit panier, étui à cartes, boîte à nœud, boîte cœur et sac cadeau. Tapez la taille, ajoutez une fenêtre, et les pièces se posent sur votre feuille avec lignes de découpe et de pliage. Imprimez-y un motif et un nom si vous voulez |
 | **Puzzles** | Rectangle, cercle, cœur ou n’importe quel motif, avec des emboîtements classiques, fantaisie ou anguleux. Avec votre propre photo en impression et découpe, un cadre ou une double épaisseur. Chaque ligne n’est découpée qu’une fois, et les grands puzzles se répartissent sur plusieurs feuilles |
+| **Cartes** | Cartes à jouer, jeux de paires, cartes de visite ou formats libres à partir de vos images, avec coins arrondis et feuille à imprimer munie de repères d’alignement. Avec un verso si vous le souhaitez, commun ou propre à chaque carte. Une feuille de mesure corrige l’imprimante qui décale les deux faces |
 | **Pochoirs** | Des ponts maintiennent l’intérieur des a, e et o en place, d’un simple interrupteur |
 | **Import** | SVG, DXF, PDF, PNG, JPG et projets Silhouette Studio (`.studio3`, sauf les protégés), avec leurs plis en pointillés, leurs lignes de trous et leurs lignes sans découpe. Un PDF garde sa taille réelle et, s’il a plusieurs pages, vous en choisissez une. Les images sont vectorisées en forme, en bord extérieur ou avec un calque par couleur de vinyle |
 | **Plusieurs couleurs** | Découpez couleur par couleur, avec des croix de repérage assorties sur chaque vinyle pour les superposer exactement |
@@ -51,6 +52,8 @@ Premier démarrage : [Linux](#installer) · [Mac](#mac-nouveau) · [Windows](#wi
 ![Guirlandes](docs/img/en/banner.jpg)
 
 ![Puzzles](docs/img/en/puzzle.jpg)
+
+![Cartes](docs/img/en/cards.jpg)
 
 ![Étiquettes et panneaux](docs/img/en/labels.jpg)
 
