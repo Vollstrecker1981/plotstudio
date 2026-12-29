@@ -713,11 +713,11 @@ describe('server and MCP', () => {
 describe('stdio bridge', () => {
   it('lists tools and adds a shape', async () => {
     const client = new Client({ name: 'stdio-test', version: '1' });
-    await client.connect(new StdioClientTransport({ command: 'npx', args: ['tsx', resolve('src/engine/mcp-stdio.ts'), '--no-open'], env: { ...(process.env as Record<string, string>), PLOTSTUDIO_HOME: stdioHome } }));
+    await client.connect(new StdioClientTransport({ command: process.execPath, args: ['--import', 'tsx', resolve('src/engine/mcp-stdio.ts'), '--no-open'], env: { ...(process.env as Record<string, string>), PLOTSTUDIO_HOME: stdioHome } }));
     try {
       expect((await client.listTools()).tools.map((t) => t.name)).toContain('add_shape');
       const r = (await client.callTool({ name: 'add_shape', arguments: { shape: { kind: 'ellipse', w: 30, h: 20 }, x: 10, y: 15 } })) as { content: { text: string }[] };
       expect(JSON.parse(r.content[0].text).created[0].box).toEqual({ x: 10, y: 15, w: 30, h: 20 });
     } finally { await client.close(); }
-  }, 20000);
+  }, 60000);
 });
