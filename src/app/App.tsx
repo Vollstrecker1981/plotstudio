@@ -94,7 +94,7 @@ export function App() {
     <div className="app" onDragOver={(e) => { e.preventDefault(); if (e.dataTransfer.types.includes('Files')) setOver(true); }} onDragLeave={(e) => { if (!e.relatedTarget) setOver(false); }} onDrop={drop}>
       <header className="tabs-bar"><Tabs tools={<ProjectTools />} /><Status /></header>
       {u.home ? <Home onOpen={() => pickFiles(IMPORT)} /> : <div className="work" key={s.tab}>
-        {u.mode === 'design' && <ToolRail />}
+        <ToolRail />
         <main className="stage">
           <Canvas plan={plan} />
           {u.mode === 'design' && !s.doc.objects.length && <div className="empty">
@@ -184,10 +184,10 @@ function Modes() {
 }
 
 function ToolRail() {
-  const { tool } = ui.use(), b = (id: Tool, label: string, keys: string, icon: React.ReactNode) => <IconBtn label={label} keys={keys} active={tool === id} onClick={() => ui.set({ tool: id })}>{icon}</IconBtn>;
+  const { tool, mode } = ui.use(), b = (id: Tool, label: string, keys: string, icon: React.ReactNode) => <IconBtn label={label} keys={keys} active={tool === id} onClick={() => ui.set({ tool: id })}>{icon}</IconBtn>;
   const more: [Tool, string, React.ReactNode][] = [['polygon', t('Vieleck', 'Polygon'), <Hexagon key="p" />], ['star', t('Stern', 'Star'), <Star key="s" />], ['heart', t('Herz', 'Heart'), <Heart key="h" />], ['line', t('Linie', 'Line'), <Minus key="l" />]];
   return (
-    <nav className="rail" aria-label={t('Werkzeuge', 'Tools')}>
+    <nav className="rail" inert={mode !== 'design'} aria-label={t('Werkzeuge', 'Tools')}>
       {b('select', t('Auswählen', 'Select'), 'V', <MousePointer2 />)}
       {b('nodes', t('Punkte bearbeiten', 'Edit nodes'), 'A', <Spline />)}
       <hr />

@@ -113,10 +113,12 @@ function Rulers({ w, h, view: v0, unit }: { w: number; h: number; view: { x: num
   const major = (v: number) => Math.abs(v / step - Math.round(v / step)) < 1e-6;
   return (
     <g className="rulers" pointerEvents="none">
-      <rect width={w} height={RULER} /><rect width={RULER} height={h} />
+      <rect width={w} height={RULER} />
       {ticks(view.x, w).map((v) => { const x = (v - view.x) * view.k; return x < RULER ? null : <g key={v}><path d={`M${x + 0.5} ${RULER}V${major(v) ? 8 : 16}`} />{major(v) && <text x={x + 3} y={13}>{v}</text>}</g>; })}
-      {ticks(view.y, h).map((v) => { const y = (v - view.y) * view.k; return y < RULER ? null : <g key={v}><path d={`M${RULER} ${y + 0.5}H${major(v) ? 8 : 16}`} />{major(v) && <text transform={`translate(13 ${y - 3}) rotate(-90)`}>{v}</text>}</g>; })}
-      <rect width={RULER} height={RULER} />
+      <g className="ruler-y">
+        <rect width={RULER} height={h} />
+        {ticks(view.y, h).map((v) => { const y = (v - view.y) * view.k; return y < RULER ? null : <g key={v}><path d={`M${RULER} ${y + 0.5}H${major(v) ? 8 : 16}`} />{major(v) && <text transform={`translate(13 ${y - 3}) rotate(-90)`}>{v}</text>}</g>; })}
+      </g>
     </g>
   );
 }
@@ -195,9 +197,11 @@ export function Canvas({ plan }: { plan: Plan | null }) {
   const fit = useCallback(() => {
     const r = ref.current!.getBoundingClientRect(), { media, mat } = app.get().doc!.job;
     const w = mat === 'none' ? media.w : Math.max(matSize(mat).w, media.w - 12), h = mat === 'none' ? Math.min(media.h, 600) : Math.max(matSize(mat).h, media.h - 12);
-    if (r.width < 50) return;
-    const k = Math.min((r.width - RULER - 40) / (w + 28), (r.height - RULER - 40) / (h + 28));
-    fitted.current = { k, x: w / 2 - (r.width + RULER) / 2 / k, y: h / 2 - (r.height + RULER) / 2 / k };
+    // Fit to the Design area in both modes. Hiding the tools only reveals more of the desk.
+    const left = RULER + parseFloat(getComputedStyle(ref.current!).getPropertyValue('--rail-width'));
+    if (r.width <= left + 40 || r.height <= RULER + 40) return;
+    const k = Math.min((r.width - left - 40) / (w + 28), (r.height - RULER - 40) / (h + 28));
+    fitted.current = { k, x: w / 2 - (r.width + left) / 2 / k, y: h / 2 - (r.height + RULER) / 2 / k };
     ui.set({ view: fitted.current });
   }, []);
   useLayoutEffect(() => {

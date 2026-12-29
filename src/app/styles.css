@@ -80,8 +80,11 @@ input[type='range'] { width: 100%; accent-color: var(--accent); margin: 0; heigh
 .menu-pop hr, .rail hr { border: 0; border-top: 1px solid var(--line); margin: 6px 4px; width: auto; }
 kbd { margin-left: auto; font: inherit; font-size: 12px; color: var(--muted); padding-left: 20px; }
 
-.work { flex: 1; display: flex; min-height: 0; }
-.rail { background: var(--panel); border-right: 1px solid var(--line); padding: 8px 7px; display: flex; flex-direction: column; gap: 4px; z-index: 4; }
+.work { --rail-width: 53px; --slide: .2s cubic-bezier(.25, .8, .25, 1); position: relative; flex: 1; display: flex; min-height: 0; }
+.rail { position: absolute; inset: 0 auto 0 0; width: var(--rail-width); transition: translate var(--slide), opacity .16s; background: var(--panel); border-right: 1px solid var(--line); padding: 8px 7px; display: flex; flex-direction: column; gap: 4px; z-index: 4; }
+.rail[inert] { translate: -100% 0; opacity: 0; visibility: hidden; transition: translate var(--slide), opacity .16s, visibility 0s .2s; }
+.ruler-y { translate: var(--rail-width) 0; transition: translate var(--slide); }
+.rail[inert] + .stage .ruler-y { translate: 0 0; }
 .rail .icon-btn, .rail .menu-btn { width: 38px; height: 38px; padding: 0; } .rail .menu-btn { background: none; } .rail hr { width: 24px; margin: 4px auto; }
 .stage { flex: 1; position: relative; min-width: 0; overflow: hidden; }
 .canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; user-select: none; background: var(--desk); outline-offset: -3px; }
@@ -125,7 +128,7 @@ p:has(+ .licenses) a { color: inherit; text-underline-offset: 3px; }
 .zoom { position: absolute; right: 12px; bottom: 12px; } .zoom .icon-btn { background: var(--panel); box-shadow: 0 1px 4px rgb(0 0 0 / .2); }
 .badge { position: absolute; top: 34px; left: 50%; translate: -50%; background: #16211f; color: #fff; border-radius: 20px; padding: 5px 14px; font-size: 13px; white-space: nowrap; }
 /* A panel of its own: the words would run across sheet, mat and desk. */
-.empty { position: absolute; inset: 22px 0 0 22px; margin: auto; width: fit-content; max-width: calc(100% - 32px); height: fit-content; padding: 28px 32px 30px; display: grid; justify-items: center; gap: 10px; text-align: center; pointer-events: none; background: var(--panel); border-radius: 16px; box-shadow: var(--shadow); }
+.empty { position: absolute; inset: 22px 0 0 calc(22px + var(--rail-width)); margin: auto; width: fit-content; max-width: calc(100% - var(--rail-width) - 32px); height: fit-content; padding: 28px 32px 30px; display: grid; justify-items: center; gap: 10px; text-align: center; pointer-events: none; background: var(--panel); border-radius: 16px; box-shadow: var(--shadow); }
 .empty h1 { font-size: 27px; font-weight: 720; letter-spacing: -.02em; text-wrap: balance; } .empty p { max-width: 38ch; color: var(--muted); } .empty div { display: flex; flex-wrap: wrap; justify-content: center; max-width: 460px; gap: 10px; margin-top: 10px; pointer-events: auto; }
 .dropzone { position: absolute; inset: 34px 12px 12px 34px; border: 2px dashed var(--sel); border-radius: 14px; background: color-mix(in srgb, var(--sel) 12%, transparent); display: grid; place-content: center; font-size: 20px; font-weight: 650; pointer-events: none; }
 
@@ -189,7 +192,7 @@ dialog.settings { width: min(800px, calc(100vw - 32px)); } dialog.settings .dial
 button { transition: background-color .12s, color .12s, box-shadow .12s, scale .1s; } button:active:not(:disabled) { scale: .97; }
 @keyframes appear { from { opacity: 0; } } @keyframes drop { from { opacity: 0; translate: 0 -4px; } } @keyframes rise { from { opacity: 0; translate: 0 8px; } } @keyframes pulse { 50% { opacity: .35; } }
 .menu-pop { animation: drop .12s ease-out; } dialog[open] { animation: rise .16s ease-out; } dialog[open]::backdrop { animation: appear .16s; }
-.panel, .rail { animation: appear .16s; } .toasts p { animation: rise .18s ease-out; }
+.panel { animation: appear .16s; } .toasts p { animation: rise .18s ease-out; }
 .machine.moving i { animation: pulse 1.4s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after, *::backdrop { transition: none !important; animation: none !important; } }
 
@@ -197,14 +200,17 @@ button { transition: background-color .12s, color .12s, box-shadow .12s, scale .
 
 /* Open projects */
 /* One bar for the window. Grey belongs to the program, white to the open project. On the Mac it is the title bar too and keeps clear of the window buttons. */
-.tabs-bar { display: flex; align-items: center; gap: 2px; height: 44px; padding: 0 8px 0 calc(env(titlebar-area-x, 0px) + 8px); background: var(--desk); flex: none; -webkit-app-region: drag; } .tabs-bar button, .tab, .tabs-bar a, .menu-pop { -webkit-app-region: no-drag; } .tabs-bar > .icon-btn { min-height: 32px; flex: none; } .tabs-bar > .icon-btn.on { background: var(--panel); color: var(--ink); }
+.tabs-bar { display: flex; align-items: center; gap: 2px; height: 44px; padding: 0 8px 0 calc(env(titlebar-area-x, 0px) + 8px); background: var(--desk); flex: none; -webkit-app-region: drag; } .tabs-bar button, .tab, .tabs-bar a, .menu-pop { -webkit-app-region: no-drag; } .tabs-bar > .icon-btn { min-height: 32px; flex: none; }
 /* A part of the window that drags it swallows clicks, even those meant for something lying above it. */
 body:has(dialog[open], .menu-pop) .tabs-bar { -webkit-app-region: no-drag; }
 .status { display: flex; align-items: center; gap: 6px; margin-left: auto; padding-left: 12px; flex: none; }
 .tabs-bar nav { display: flex; gap: 2px; min-width: 0; overflow-x: auto; scrollbar-width: none; align-self: flex-end; }
-.tab { display: flex; align-items: center; height: 37px; padding-bottom: 5px; border-radius: 9px 9px 0 0; padding-right: 4px; flex: 0 1 auto; min-width: 110px; max-width: 230px; color: var(--muted); } .tab:hover { background: var(--hover); } .tab.on { background: var(--panel); color: var(--ink); }
+.tab { display: flex; align-items: center; height: 37px; padding-bottom: 5px; border-radius: 9px 9px 0 0; padding-right: 4px; flex: 0 1 auto; min-width: 110px; max-width: 230px; color: var(--muted); transition: background-color .12s, color .12s; } .tab:hover { background: var(--hover); } .tab.on { background: var(--panel); color: var(--ink); }
+.home-tab { align-self: flex-end; justify-content: center; flex: none; min-width: 44px; padding: 0 0 5px; background: none; }
+.home-tab:focus-visible { outline-offset: -3px; }
+.home-tab:active:not(:disabled) { scale: none; }
 /* It carries undo and the project's menu, so it stays in sight however many tabs there are. */
-.tab.on { flex: 0 0 auto; max-width: 340px; position: sticky; left: 0; right: 0; z-index: 1; }
+.tabs-bar nav .tab.on { flex: 0 0 auto; max-width: 340px; position: sticky; left: 0; right: 0; z-index: 1; }
 .tab button, .tab button:not(.on):hover:not(:disabled) { background: none; } .tab > button:first-child { flex: 1; min-width: 0; justify-content: flex-start; padding: 4px 4px 4px 13px; font-weight: 600; } .tab > button > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tab i { width: 8px; height: 8px; border-radius: 50%; background: var(--cut); flex: none; } .tab .tab-x { padding: 0; width: 24px; min-height: 24px; border-radius: 6px; flex: none; } .tab .tab-x svg { width: 14px; height: 14px; } .tab .tab-x:hover:not(:disabled) { background: var(--field); }
 .tab .icon-btn, .tab .menu-btn { width: 26px; min-height: 26px; padding: 0; border-radius: 6px; flex: none; } .tab .icon-btn svg, .tab .menu-btn svg { width: 16px; height: 16px; } .tab .icon-btn:hover:not(:disabled), .tab .menu-btn:hover:not(:disabled) { background: var(--field); } .tab .menu-btn { margin-right: 4px; } .tab .icon-btn + .tab-x { margin-left: 4px; }
@@ -212,9 +218,9 @@ body:has(dialog[open], .menu-pop) .tabs-bar { -webkit-app-region: no-drag; }
 .unsaved { background: var(--bad-bg); border-radius: 20px; padding: 3px 11px; font-size: 13px; font-weight: 600; }
 
 /* Start page */
-.home { flex: 1; overflow-y: auto; min-height: 0; } .home-in { max-width: 1120px; margin: 0 auto; padding: 52px 32px 40px; }
-.home h1 { font-size: 30px; font-weight: 720; letter-spacing: -.02em; text-wrap: balance; } .home-start { display: flex; gap: 10px; margin: 20px 0 44px; } .home-start button { min-height: 42px; padding: 8px 18px; } .home-start button:not(.primary) { background: var(--panel); }
-.home header { display: flex; align-items: center; justify-content: space-between; min-height: 36px; margin-bottom: 12px; } .home h2 { font-size: 17px; font-weight: 680; } .find { display: flex; align-items: center; gap: 8px; background: var(--panel); border-radius: 8px; padding-left: 10px; color: var(--muted); } .find input { background: none; }
+.home { flex: 1; overflow-y: auto; min-height: 0; background: var(--panel); } .home-in { max-width: 1120px; margin: 0 auto; padding: 52px 32px 40px; }
+.home h1 { font-size: 30px; font-weight: 720; letter-spacing: -.02em; text-wrap: balance; } .home-start { display: flex; gap: 10px; margin: 20px 0 44px; } .home-start button { min-height: 42px; padding: 8px 18px; }
+.home header { display: flex; align-items: center; justify-content: space-between; min-height: 36px; margin-bottom: 12px; } .home h2 { font-size: 17px; font-weight: 680; } .find { display: flex; align-items: center; gap: 8px; background: var(--field); border-radius: 8px; padding-left: 10px; color: var(--muted); } .find input { min-height: 34px; padding: 6px 10px 6px 0; border: 0; border-radius: 8px; background: none; }
 .projects { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 22px 18px; margin-bottom: 28px; } .projects li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; row-gap: 8px; }
 .project { grid-column: 1 / -1; padding: 0; background: var(--sheet); aspect-ratio: 4 / 3; border-radius: 12px; overflow: hidden; box-shadow: 0 0 0 1px var(--line); } .project:not(.on):hover:not(:disabled) { background: var(--sheet); box-shadow: 0 0 0 2px var(--mat); } .project img { width: 100%; height: 100%; object-fit: contain; }
 .projects b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 620; } .projects small { color: var(--muted); font-size: 13px; } .projects .icon-btn { background: none; } .projects .rename { margin: 0; }

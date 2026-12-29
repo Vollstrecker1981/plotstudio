@@ -153,6 +153,14 @@ try {
 
   const more = async () => { if (await page.locator('details.more').getAttribute('open') === null) await page.getByText('Weitere Einstellungen').click(); };
   // Cut mode: heat transfer film mirrors by itself, switching it off is caught by the check
+  const matRect = page.locator('.canvas .mat'), designBounds = await matRect.boundingBox();
+  assert.ok(designBounds);
+  await page.getByRole('tab', { name: 'Fertigen' }).click();
+  await page.locator('.rail').waitFor({ state: 'hidden' });
+  assert.deepEqual(await matRect.boundingBox(), designBounds);
+  await page.getByRole('tab', { name: 'Gestalten' }).click();
+  await page.getByRole('navigation', { name: 'Werkzeuge' }).waitFor();
+  assert.deepEqual(await matRect.boundingBox(), designBounds);
   await page.getByRole('tab', { name: 'Fertigen' }).click();
   await page.getByLabel('Material', { exact: true }).selectOption('htv-smooth');
   await page.getByText('Gespiegelte Ansicht').waitFor();
@@ -484,7 +492,12 @@ try {
   await shot('19-kontextmenue-text');
   await item('Text bearbeiten').click();
   assert.equal(await page.evaluate(() => document.activeElement?.tagName), 'TEXTAREA');
-  await btn('Startseite').click();
+  const homeTab = btn('Startseite');
+  await homeTab.click();
+  assert.equal(await homeTab.getAttribute('aria-current'), 'page');
+  assert.equal(await tabs.locator('nav [aria-current]').count(), 0);
+  const homeBox = await homeTab.boundingBox();
+  assert.equal(homeBox.y + homeBox.height, (await page.locator('.home').boundingBox()).y);
   assert.match(await page.locator('.update a').getAttribute('href'), /\/plotstudio\/releases\/tag\/v99\.0\.0$/);
   await shot('update');
   await btn('Hinweis schließen').click();
@@ -504,6 +517,8 @@ try {
   await btn('Katzen Kopie öffnen').waitFor({ state: 'detached' });
   await btn('Zwei Farben öffnen').click();
   await until(all);
+  assert.equal(await homeTab.getAttribute('aria-current'), null);
+  assert.equal(await tabs.locator('nav [aria-current]').count(), 1);
   await btn('Katzen schließen').click();
   // Both in the same instant, before the window hears that the first one is gone.
   await page.evaluate(() => { for (const n of ['Unbenannt', 'Zwei Farben']) document.querySelector(`[aria-label="${n} schließen"]`).click(); });
@@ -722,7 +737,9 @@ try {
     await call(2, [{ type: 'add', objects: [{ type: 'shape', layerId: edge, shape: { kind: 'rect', w: 40, h: 20, radius: 0 }, matrix: [1, 0, 0, 1, 60, 40] }] }]);
     ws.close();
   });
-  await btn('Zeichnen und Schneiden simulieren').waitFor();
+  const drawAndCut = btn('Zeichnen und Schneiden simulieren');
+  await drawAndCut.waitFor();
+  assert.equal(await drawAndCut.locator('svg').count(), 0);
   await page.getByText('Erst zeichnen, dann schneiden, auf demselben Material').waitFor();
   await shot('29-zeichnen-und-schneiden');
   await page.locator('.job-layers label', { hasText: 'Rand' }).click();
