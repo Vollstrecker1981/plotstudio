@@ -5,6 +5,7 @@ import type { Doc } from '../core/types';
 import type { ProjectInfo } from '../engine/library';
 import { boxPieces, piecePaths, type BoxSpec } from '../core/boxes';
 import { findTemplate, type LabelItem } from '../core/labels';
+import { BannerSample } from './Banner';
 import { BoxDrawing } from './Box';
 import { PuzzleSample } from './Puzzle';
 import { Motif } from './Labels';
@@ -32,8 +33,8 @@ function Makers() {
         <b>{t('T-Shirts', 'T-shirts')}</b><small>{t('Vorlagen, Motive, Namen und Nummern', 'Templates, motifs, names and numbers')}</small>
       </button>
       <button type="button" onClick={() => ui.set({ dialog: 'labels' })}>
-        <span className="on-mat">{shown().map((i, n) => <Motif key={i.template} m={findTemplate(i.template)!} name={names[n] ?? ''} colour />)}</span>
-        <b>{t('Etiketten und Schilder', 'Labels and signs')}</b><small>{t('Für Geschenke und als Girlande', 'For gifts and as a banner')}</small>
+        <span className="on-mat stacked"><BannerSample /><span>{shown().map((i, n) => <Motif key={i.template} m={findTemplate(i.template)!} name={names[n] ?? ''} colour />)}</span></span>
+        <b>{t('Etiketten, Schilder und Girlanden', 'Labels, signs and banners')}</b><small>{t('Für Gläser, Geschenke und Feste', 'For jars, gifts and parties')}</small>
       </button>
       <button type="button" onClick={() => ui.set({ dialog: 'box' })}>
         <span className="on-mat"><svg viewBox={`-2 -2 ${net.w + 4} ${net.h + 4}`} className="net" aria-hidden="true"><path d={net.cut} className="cut" /><path d={net.folds} className="fold" /></svg><BoxDrawing spec={SHOWN_BOX} /></span>

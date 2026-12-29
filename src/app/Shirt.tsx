@@ -114,7 +114,7 @@ export function TeeDialog() {
       {tab === 'tees' && <button type="button" onClick={() => void blank()}>{t('Leeres Shirt', 'Empty shirt')}</button>}
       <button type="button" onClick={close}>{t('Abbrechen', 'Cancel')}</button>
       {tab === 'team' && <button type="button" className="primary" disabled={!team} onClick={() => team?.go()}>{team && team.n > 1 ? t(`${team.n} Shirts anlegen`, `Create ${team.n} shirts`) : t('Anlegen', 'Create')}</button>}</>}>
-      <div className="chips top" role="tablist">{([['tees', t('Vorlagen', 'Templates')], ['team', t('Namen und Nummern', 'Names and numbers')]] as const).map(([id, label]) => <button type="button" key={id} role="tab" aria-selected={tab === id} className={tab === id ? 'on' : ''} onClick={() => { setTab(id); setWrong(''); }}>{label}</button>)}</div>
+      <div className="chips sections" role="tablist">{([['tees', t('Vorlagen', 'Templates')], ['team', t('Namen und Nummern', 'Names and numbers')]] as const).map(([id, label]) => <button type="button" key={id} role="tab" aria-selected={tab === id} className={tab === id ? 'on' : ''} onClick={() => { setTab(id); setWrong(''); }}>{label}</button>)}</div>
       {tab === 'tees' ? <div className="tees">{TEES.map((x) => <button type="button" key={x.id} onClick={() => { setPicture(card(x.id) as never); setView('edit'); setSpec(teeSpec(x, lang())); }}><ShirtView close size={x.kids ? '110/116' : 'M'} place={x.place ?? 'chest'} color={x.shirt} art={card(x.id)} /><span>{say(x.name)}</span></button>)}</div>
         : <Team onReady={setTeam} onWrong={setWrong} onDone={done} />}
     </Dialog>

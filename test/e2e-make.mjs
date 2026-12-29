@@ -27,7 +27,7 @@ try {
   await page.getByText('Was möchtest du schneiden?').waitFor();
 
   // A banner from a template, with a text of one's own. The source of the idea is named right there.
-  await start(/^Etiketten und Schilder/);
+  await start(/^Etiketten, Schilder und Girlanden/);
   await btn('Girlanden').click();
   assert.equal(await page.getByRole('link', { name: 'Snip & String' }).getAttribute('href'), 'https://snip-and-string.com/');
   await page.locator('.box-stage .banner-view').waitFor();

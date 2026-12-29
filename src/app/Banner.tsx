@@ -38,6 +38,12 @@ export function BannerView({ items, height, hang, small }: { items: Item[]; heig
     </svg>
   );
 }
+/** A short bunting for the start page */
+export function BannerSample() {
+  const [p, setP] = useState<BannerPicture | null>(null), text = t('HURRA', 'HOORAY');
+  useEffect(() => { let live = true; void call<BannerPicture>('banner.picture', { banner: { ...START, kind: 'pennants', text, colors: ['#d4202f', '#ffc72c', '#1f62c4'] }, sheet: { w: 297, h: 420 } }).then((r) => { if (live) setP(r); }, () => {}); return () => { live = false; }; }, [text]);
+  return <BannerView items={p?.items ?? []} height={START.height} hang="holes" small />;
+}
 const HANGS: Record<Hang, string> = { holes: 'M4 8H36V30H4ZM9 12a2 2 0 1 0 .01 0ZM31 12a2 2 0 1 0 .01 0Z', tab: 'M9 2H31V8H36V30H4V8H9Z' };
 const HangPic = ({ id }: { id: Hang }) => <><svg viewBox="0 0 40 32" aria-hidden="true"><path d={HANGS[id]} fillRule="evenodd" />{id === 'tab' && <path d="M9 8H31" className="fold" />}</svg>{id === 'holes' ? t('Löcher', 'Holes') : t('Lasche', 'Flap')}</>;
 const SHAPES: Record<PennantShape, string> = { triangle: 'M4 4H36L20 30Z', swallow: 'M8 3H32V30L20 23L8 30Z', square: 'M8 3H32V30H8Z', round: 'M8 3H32V18A12 12 0 0 1 8 18Z' };
@@ -63,7 +69,7 @@ export function BannerDialog({ top }: { top: ReactNode }) {
   };
   const n = pic?.p.sheets.length ?? 0, long = pic ? (pic.p.length / 1000).toFixed(2).replace('.', t(',', '.')) : '', used = [...new Set(pic?.p.sheets.map((s) => s.color))];
   return (
-    <Dialog tone="wide" title={t('Etiketten und Schilder', 'Labels and signs')} onClose={close} actions={<>
+    <Dialog tone="wide" title={t('Etiketten, Schilder und Girlanden', 'Labels, signs and banners')} onClose={close} actions={<>
       <p className="note">{!wrong && pic && (n === 1 ? t(`Ein Bogen, aufgehängt ${long} m lang`, `One sheet, ${long} m long when hung`) : t(`${n} Bögen, aufgehängt ${long} m lang`, `${n} sheets, ${long} m long when hung`))}</p>
       <button type="button" onClick={close}>{t('Abbrechen', 'Cancel')}</button>
       <button type="button" className="primary" disabled={!!wrong || !pic || busy} onClick={() => void create()}>{t('Girlande anlegen', 'Create banner')}</button></>}>

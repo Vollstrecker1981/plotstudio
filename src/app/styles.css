@@ -231,7 +231,7 @@ dialog.wide { width: min(1040px, calc(100vw - 40px)); max-width: none; } dialog.
 
 /* T-shirts */
 .shirt { display: block; width: 100%; height: 100%; } .makers .on-mat .shirt { filter: drop-shadow(0 3px 8px rgb(0 0 0 / .25)); }
-.chips.top { margin-bottom: 4px; } .chips.top button { min-height: 34px; padding: 4px 14px; font-size: 14px; }
+.chips.sections { margin-bottom: 4px; } .chips.sections button { min-height: 34px; padding: 4px 14px; font-size: 14px; }
 .tees { display: grid; grid-template-columns: repeat(auto-fill, minmax(146px, 1fr)); gap: 14px 12px; max-height: 60vh; overflow-y: auto; padding: 3px; }
 .tees button { display: grid; grid-template-columns: minmax(0, 1fr); gap: 7px; padding: 0; background: none; font-weight: 550; font-size: 13.5px; text-align: center; align-content: start; } .tees button:hover:not(:disabled) { background: none; }
 .tees .shirt { height: 138px; padding: 8px 4px 0; border-radius: 12px; background: var(--wall); } .tees button:hover .shirt { box-shadow: 0 0 0 3px var(--accent); }
@@ -266,8 +266,10 @@ dialog.wide { width: min(1040px, calc(100vw - 40px)); max-width: none; } dialog.
 .box-stage.banner > .banner-view { max-height: 330px; } .box-stage.banner .box-sheets svg, .box-stage.puzzle .box-sheets svg { height: 116px; } .box-stage > .note:not(.warn, .tip) { color: #fff; text-align: center; margin: 0; }
 .box-stage .box-sheets { align-items: center; } .box-sheets > span { color: #fff; } .box-sheets figure { margin: 0; display: grid; gap: 4px; justify-items: center; } .box-sheets figcaption { color: #fff; font-size: 12px; }
 .note.tip { display: flex; align-items: center; gap: 12px; padding: 9px 12px; border-radius: 10px; background: var(--panel); color: var(--ink); max-width: none; }
+/* On the start page a banner hangs above the labels. */
+.on-mat.stacked { flex-direction: column; gap: 8px; padding: 14px 18px; } .on-mat.stacked > .banner-view { flex: 0 0 62px; height: 62px; } .on-mat.stacked > span { flex: 1; min-height: 0; width: 100%; display: flex; justify-content: center; gap: 14px; }
 /* A banner hangs on a wall and does not lie on the mat. */
-.box-stage.banner { background: #edf0ec; } .box-stage.banner > .note:not(.warn, .tip), .box-stage.banner .box-sheets > span { color: #16211f; } .banner-view .string { stroke: #8a6a4a; } .box-stage .banner-view .card { filter: drop-shadow(0 1px 1.5px rgb(0 0 0 / .28)); } .box-stage.banner .box-sheets rect { stroke: #cdd5d1; }
+.box-stage.banner { background: #edf0ec; } .box-stage.banner > .note:not(.warn, .tip), .box-stage.banner .box-sheets > span { color: #16211f; } .banner-view .string { stroke: #8a6a4a; } .on-mat .banner-view .string { stroke: #e9e2d2; } .box-stage .banner-view .card { filter: drop-shadow(0 1px 1.5px rgb(0 0 0 / .28)); } .box-stage.banner .box-sheets rect { stroke: #cdd5d1; }
 .pics.three svg { width: 60px; height: 34px; } .makers > button { align-content: start; }
 .puzzle-view { width: 100%; height: 330px; } .puzzle.alone .puzzle-view { height: 420px; } .puzzle-view .card { fill: #f3f6f5; } .puzzle-view .line, .puzzle-view .edge { fill: none; stroke: #16211f; stroke-width: 1.4; vector-effect: non-scaling-stroke; } .puzzle-view .on-photo { stroke: #fff; filter: drop-shadow(0 0 1px #000); }
 .net .cut.inner { fill: none; } .box-sheets .fold.solid { stroke-dasharray: none; } .photo-pick { display: flex; align-items: center; gap: 8px; } .photo-pick img { width: 64px; height: 48px; object-fit: cover; border-radius: 6px; } .photo-pick button:not(.icon-btn) { flex: 1; }
