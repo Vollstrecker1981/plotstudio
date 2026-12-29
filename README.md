@@ -8,14 +8,14 @@
 
 | Linux | Mac | Windows |
 |---|---|---|
-| [**AppImage**](https://github.com/Vollstrecker1981/plotstudio/releases/download/v0.14.0/PlotStudio-0.14.0-x86_64.AppImage), all systems | [**Apple silicon (M chip)**](https://github.com/Vollstrecker1981/plotstudio/releases/download/v0.14.0/PlotStudio-0.14.0-mac-apple-silicon.dmg) | [**Test version**](https://github.com/Vollstrecker1981/plotstudio/releases/download/v0.14.0/PlotStudio-0.14.0-windows.exe) |
-| [**.deb**](https://github.com/Vollstrecker1981/plotstudio/releases/download/v0.14.0/PlotStudio-0.14.0-amd64.deb), Debian, Ubuntu, Mint | [**Intel**](https://github.com/Vollstrecker1981/plotstudio/releases/download/v0.14.0/PlotStudio-0.14.0-mac-intel.dmg) | |
+| [**AppImage**](https://github.com/Vollstrecker1981/plotstudio/releases/download/v0.15.0/PlotStudio-0.15.0-x86_64.AppImage), all systems | [**Apple silicon (M chip)**](https://github.com/Vollstrecker1981/plotstudio/releases/download/v0.15.0/PlotStudio-0.15.0-mac-apple-silicon.dmg) | [**Test version**](https://github.com/Vollstrecker1981/plotstudio/releases/download/v0.15.0/PlotStudio-0.15.0-windows.exe) |
+| [**.deb**](https://github.com/Vollstrecker1981/plotstudio/releases/download/v0.15.0/PlotStudio-0.15.0-amd64.deb), Debian, Ubuntu, Mint | [**Intel**](https://github.com/Vollstrecker1981/plotstudio/releases/download/v0.15.0/PlotStudio-0.15.0-mac-intel.dmg) | |
 
 First start: [Linux](#install) · [Mac](#mac-new) · [Windows](#windows-test-version). Older versions are on the [releases page](../../releases).
 
 ![Designing](docs/img/en/design.jpg)
 
-> **Version 0.14.** Up to 0.1.6 the program was called “Klinge”. Tried on a real Cameo 4: cutting over USB and Bluetooth, test cuts, drawing with a pen, several colours, leftover pieces, printed stickers with registration marks and control by an AI assistant. Not confirmed there yet: the T-shirt functions with real film and press, pausing, sublimation, printed boxes, banners, puzzles, cards, switching between pen and blade, and folding the boxes from real card. Make a test cut on scrap with every new material and stay with the machine. Feedback is very welcome.
+> **Version 0.15.** Up to 0.1.6 the program was called “Klinge”. Tried on a real Cameo 4: cutting over USB and Bluetooth, test cuts, drawing with a pen, several colours, leftover pieces, printed stickers with registration marks and control by an AI assistant. Not confirmed there yet: the T-shirt functions with real film and press, pausing, sublimation, printed boxes, banners, puzzles, cards, switching between pen and blade, and folding the boxes from real card. Make a test cut on scrap with every new material and stay with the machine. Feedback is very welcome.
 
 ## What PlotStudio can do
 

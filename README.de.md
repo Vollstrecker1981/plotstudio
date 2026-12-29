@@ -8,14 +8,14 @@
 
 | Linux | Mac | Windows |
 |---|---|---|
-| [**AppImage**](https://github.com/Vollstrecker1981/plotstudio/releases/download/v0.14.0/PlotStudio-0.14.0-x86_64.AppImage), alle Systeme | [**Apple Silicon (M-Chip)**](https://github.com/Vollstrecker1981/plotstudio/releases/download/v0.14.0/PlotStudio-0.14.0-mac-apple-silicon.dmg) | [**Testversion**](https://github.com/Vollstrecker1981/plotstudio/releases/download/v0.14.0/PlotStudio-0.14.0-windows.exe) |
-| [**.deb**](https://github.com/Vollstrecker1981/plotstudio/releases/download/v0.14.0/PlotStudio-0.14.0-amd64.deb), Debian, Ubuntu, Mint | [**Intel**](https://github.com/Vollstrecker1981/plotstudio/releases/download/v0.14.0/PlotStudio-0.14.0-mac-intel.dmg) | |
+| [**AppImage**](https://github.com/Vollstrecker1981/plotstudio/releases/download/v0.15.0/PlotStudio-0.15.0-x86_64.AppImage), alle Systeme | [**Apple Silicon (M-Chip)**](https://github.com/Vollstrecker1981/plotstudio/releases/download/v0.15.0/PlotStudio-0.15.0-mac-apple-silicon.dmg) | [**Testversion**](https://github.com/Vollstrecker1981/plotstudio/releases/download/v0.15.0/PlotStudio-0.15.0-windows.exe) |
+| [**.deb**](https://github.com/Vollstrecker1981/plotstudio/releases/download/v0.15.0/PlotStudio-0.15.0-amd64.deb), Debian, Ubuntu, Mint | [**Intel**](https://github.com/Vollstrecker1981/plotstudio/releases/download/v0.15.0/PlotStudio-0.15.0-mac-intel.dmg) | |
 
 Erster Start: [Linux](#installieren) · [Mac](#mac-neu) · [Windows](#windows-testversion). Ältere Versionen liegen auf der [Release-Seite](../../releases).
 
 ![Gestalten](docs/img/de/design.jpg)
 
-> **Stand: Version 0.14.** Bis 0.1.6 hieß das Programm „Klinge“. An einer echten Cameo 4 erprobt sind Schneiden per USB und Bluetooth, Testschnitt, Zeichnen mit Stift, mehrere Farben, Reststücke, gedruckte Aufkleber mit Passermarken und die Bedienung per KI. Die T-Shirt-Funktionen mit echter Folie und Presse, Anhalten, Sublimation, bedruckte Schachteln, Girlanden, Puzzles, Karten und der Wechsel zwischen Stift und Messer sind dort noch nicht bestätigt. Mach bei jedem neuen Material einen Testschnitt auf einem Reststück und bleib daneben stehen. Rückmeldungen sind sehr willkommen.
+> **Stand: Version 0.15.** Bis 0.1.6 hieß das Programm „Klinge“. An einer echten Cameo 4 erprobt sind Schneiden per USB und Bluetooth, Testschnitt, Zeichnen mit Stift, mehrere Farben, Reststücke, gedruckte Aufkleber mit Passermarken und die Bedienung per KI. Die T-Shirt-Funktionen mit echter Folie und Presse, Anhalten, Sublimation, bedruckte Schachteln, Girlanden, Puzzles, Karten und der Wechsel zwischen Stift und Messer sind dort noch nicht bestätigt. Mach bei jedem neuen Material einen Testschnitt auf einem Reststück und bleib daneben stehen. Rückmeldungen sind sehr willkommen.
 
 ## Was PlotStudio kann
 

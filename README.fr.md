@@ -8,14 +8,14 @@
 
 | Linux | Mac | Windows |
 |---|---|---|
-| [**AppImage**](https://github.com/Vollstrecker1981/plotstudio/releases/download/v0.14.0/PlotStudio-0.14.0-x86_64.AppImage), tous les systèmes | [**Apple silicon (puce M)**](https://github.com/Vollstrecker1981/plotstudio/releases/download/v0.14.0/PlotStudio-0.14.0-mac-apple-silicon.dmg) | [**Version d’essai**](https://github.com/Vollstrecker1981/plotstudio/releases/download/v0.14.0/PlotStudio-0.14.0-windows.exe) |
-| [**.deb**](https://github.com/Vollstrecker1981/plotstudio/releases/download/v0.14.0/PlotStudio-0.14.0-amd64.deb), Debian, Ubuntu, Mint | [**Intel**](https://github.com/Vollstrecker1981/plotstudio/releases/download/v0.14.0/PlotStudio-0.14.0-mac-intel.dmg) | |
+| [**AppImage**](https://github.com/Vollstrecker1981/plotstudio/releases/download/v0.15.0/PlotStudio-0.15.0-x86_64.AppImage), tous les systèmes | [**Apple silicon (puce M)**](https://github.com/Vollstrecker1981/plotstudio/releases/download/v0.15.0/PlotStudio-0.15.0-mac-apple-silicon.dmg) | [**Version d’essai**](https://github.com/Vollstrecker1981/plotstudio/releases/download/v0.15.0/PlotStudio-0.15.0-windows.exe) |
+| [**.deb**](https://github.com/Vollstrecker1981/plotstudio/releases/download/v0.15.0/PlotStudio-0.15.0-amd64.deb), Debian, Ubuntu, Mint | [**Intel**](https://github.com/Vollstrecker1981/plotstudio/releases/download/v0.15.0/PlotStudio-0.15.0-mac-intel.dmg) | |
 
 Premier démarrage : [Linux](#installer) · [Mac](#mac-nouveau) · [Windows](#windows-version-dessai). Les anciennes versions sont sur la [page des versions](../../releases).
 
 ![Création](docs/img/en/design.jpg)
 
-> **Version 0.14.** Jusqu’à 0.1.6, le programme s’appelait « Klinge ». Éprouvé sur une vraie Cameo 4 : découpe par USB et Bluetooth, tests de découpe, dessin au stylo, plusieurs couleurs, chutes, autocollants imprimés avec repères d’alignement et pilotage par un assistant IA. Pas encore confirmés sur cette machine : les fonctions t-shirt avec du vrai flex et une presse, la pause, la sublimation, les boîtes imprimées, les guirlandes, les puzzles, les cartes, le passage du stylo à la lame et le pliage des boîtes dans du vrai carton. Faites un test de découpe sur une chute à chaque nouveau matériau et restez à côté de la machine. Les retours sont très bienvenus.
+> **Version 0.15.** Jusqu’à 0.1.6, le programme s’appelait « Klinge ». Éprouvé sur une vraie Cameo 4 : découpe par USB et Bluetooth, tests de découpe, dessin au stylo, plusieurs couleurs, chutes, autocollants imprimés avec repères d’alignement et pilotage par un assistant IA. Pas encore confirmés sur cette machine : les fonctions t-shirt avec du vrai flex et une presse, la pause, la sublimation, les boîtes imprimées, les guirlandes, les puzzles, les cartes, le passage du stylo à la lame et le pliage des boîtes dans du vrai carton. Faites un test de découpe sur une chute à chaque nouveau matériau et restez à côté de la machine. Les retours sont très bienvenus.
 
 ## Ce que PlotStudio sait faire
 
