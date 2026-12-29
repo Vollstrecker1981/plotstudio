@@ -93,6 +93,7 @@ Ein kleiner Dienst auf dem eigenen Rechner besitzt das Dokument und die Maschine
 - [ ] Vor 0.15 an der Cameo 4 prüfen: Ecken anfahren (Lage, Messer oben) und ein Blatt, das übersteht. Bilder im README erneuern
 - [ ] Übersetzungen mit festen Kennungen (Issue 7, Vorschlag von ciroiriarte), nach 0.15 und in kleinen Schritten
 - [ ] Danach die gängigsten Sprachen vorbereiten: Spanisch, Italienisch, Niederländisch, Portugiesisch (Brasilien), Polnisch. Bei Spanisch zählt zuerst, was ciroiriarte schon übersetzt hat, der Entwurf füllt nur die Lücken. Jede Sprache gilt als Entwurf, bis jemand mit dieser Muttersprache sie gegengelesen hat, und ist in der Sprachauswahl so gekennzeichnet
+- [ ] Zweite Runde: Chinesisch (Mandarin, vereinfachte Schrift). Vorher prüfen, ob die Schriften im Programm, auf der Matte und in der Vorschau die Zeichen darstellen. Hindi, sobald jemand gegenlesen möchte
 - [ ] Stickerbogen (0.15): mehrere Bilder hineinziehen, jedes bekommt seine Schnittlinie, der Bogen wird gefüllt
 - [ ] Druckbogen als PDF speichern (0.15), in Originalgröße und beidseitig, für den Copyshop
 - [ ] Mehrere Drucker mit eigener Kalibrierung und eigenem Versatz der Rückseite (0.15)
