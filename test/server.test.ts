@@ -78,6 +78,19 @@ describe('engine', () => {
     expect(e.revision).toBe(rev);
   });
 
+  it('remembers the cut fill preference without changing the document or toolpaths', () => {
+    const e = offline();
+    e.dispatch(rect());
+    const revision = e.revision, plan = e.plan();
+    expect(e.config.showCutFill).toBe(false);
+    e.setConfig({ showCutFill: true });
+    expect(offline().config.showCutFill).toBe(true);
+    expect(e.revision).toBe(revision);
+    expect(e.plan()).toEqual(plan);
+    e.setConfig({ showCutFill: false });
+    expect(offline().config.showCutFill).toBe(false);
+  });
+
   it('autosave is restored', () => {
     const e = offline();
     e.dispatch([rect(), { type: 'rename', name: 'gemerkt' }]);

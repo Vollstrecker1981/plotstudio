@@ -106,6 +106,7 @@ function Look({ config }: { config: Config }) {
     <Card title={t('Farben', 'Colours')}>
       <div className="field"><span id="set-theme">{t('Farbschema', 'Theme')}</span><div className="seg" role="radiogroup" aria-labelledby="set-theme">{themes.map(([v, name]) => <label key={name} className={config.theme === v ? 'on' : ''}><input type="radio" name="theme" checked={config.theme === v} onChange={() => set({ theme: v })} />{name}</label>)}</div></div>
       <Tint saved={config.accent} />
+      <Toggle label={t('Schnittflächen einfärben', 'Show cut fill')} hint={t('Zeigt geschlossene Schnittlinien beim Gestalten mit einer leichten Füllung in der Ebenenfarbe.', 'Lightly shade closed cut paths in the layer colour in Design.')} checked={config.showCutFill} onChange={(showCutFill) => set({ showCutFill })} />
     </Card>
     <Card title={t('Schneidematte', 'Cutting mat')}>
       <label className="field"><span>{t('Zahlen auf deiner Matte', 'Numbers on your mat')}</span><select value={config.matUnit} onChange={(e) => set({ matUnit: e.target.value as Config['matUnit'] })}><option value="in">{t('Zoll', 'Inches')}</option><option value="cm">{t('Zentimeter', 'Centimetres')}</option></select></label>

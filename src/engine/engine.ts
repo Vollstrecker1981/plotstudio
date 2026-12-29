@@ -54,6 +54,8 @@ export interface Config {
   accent: string | null;
   /** Points catch on paths nearby while drawing and editing */
   snap: boolean;
+  /** Tint closed cut paths in Design without changing the toolpaths. */
+  showCutFill: boolean;
   /** Unit printed at the top and left of the person's mat */
   /** Unit of every length that is shown or typed */
   unit: Unit;
@@ -82,7 +84,7 @@ export interface ImportOptions { layerMode?: 'single' | 'colors'; trace?: Omit<T
 /** A PDF can come back with a question instead: which page, or how to trace a page that is only a picture (PNG in base64, true width in mm). */
 export interface ImportAnswer { created: string[]; warnings: string[]; pages?: PdfPage[]; picture?: { data: string; width: number } }
 
-const DEFAULTS: Config = { custom: [], simulator: false, aiCut: 'ask', lang: null, theme: null, accent: null, snap: true, unit: 'mm', matUnit: 'in', updates: true, offset: { x: 0, y: 0 }, search: { x: 0, y: 0 }, printer: null, duplex: null, bluetooth: null, plotter: null };
+const DEFAULTS: Config = { custom: [], simulator: false, aiCut: 'ask', lang: null, theme: null, accent: null, snap: true, showCutFill: false, unit: 'mm', matUnit: 'in', updates: true, offset: { x: 0, y: 0 }, search: { x: 0, y: 0 }, printer: null, duplex: null, bluetooth: null, plotter: null };
 const writeJson = (dir: string, name: string, data: unknown) => writeText(dir, name, JSON.stringify(data));
 
 /** What comes from outside, brought into range */

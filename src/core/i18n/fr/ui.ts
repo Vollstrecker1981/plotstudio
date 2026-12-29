@@ -465,6 +465,8 @@ export const UI_FR: Record<string, string> = {
   "Shirt size": "Taille du t-shirt",
   "Shirt to look at": "Voir le t-shirt",
   "Show": "Afficher",
+  "Show cut fill": "Afficher le remplissage des découpes",
+  "Lightly shade closed cut paths in the layer colour in Design.": "En mode Création, teinte légèrement les contours fermés avec la couleur du calque.",
   "Show PlotStudio where the piece lies on the mat": "Montrez à PlotStudio où se trouve la chute sur le tapis",
   "Side length": "Longueur du côté",
   "Side of the circle": "Position sur le cercle",
