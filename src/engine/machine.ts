@@ -3,6 +3,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import type { Plan } from '../core/plan';
 import type { Pt } from '../core/types';
 import { holderOf, type Plotter } from '../core/machines';
+import { Tracker } from '../core/progress';
 import { cutLength, encode, homeCommands, INIT, packets, pathCommands, REG_FOUND, regmarkCommands, setupCommands, STATUS, toolCommands, TOOLS, VERSION } from '../core/gpgl';
 import { findDevice, PermissionError, Simulator, type Transport } from './transport';
 
@@ -12,7 +13,7 @@ export type JobPhase = 'idle' | 'registering' | 'running' | 'paused' | 'toolchan
 export interface Choice { as: 'pen' | 'blade'; reported: string }
 export type Choices = [Choice | null, Choice | null];
 export interface MachineState { status: MachineStatus; /** Where the raised tool is, in mm from the zero of the machine, which cannot be asked. Known only while PlotStudio moves it corner by corner. */ head?: Pt; model: string; kind: Transport['kind'] | null; version: string; /** In holder 1 */ tool: string | null; /** In each holder, the left one first. Empty while the machine does not tell */ tools: string[]; /** What the machine itself reports, `tools` also knows what the person has chosen */ reported: string[]; /** Id of the model, see core/machines */ plotter: string | null; problem?: string }
-export interface JobState { phase: JobPhase; progress: number; label: string; step: number; steps: number; error?: string; startedAt?: number; needs?: 'pen' | 'blade'; /** During a tool change: the holder it goes into, and whether the tool used before has to come out of it */ holder?: 1 | 2; swap?: boolean }
+export interface JobState { phase: JobPhase; /** 0..1 of the estimated time */ progress: number; /** Lines that are done, with the part of the current one behind the point */ strokes?: number; label: string; step: number; steps: number; error?: string; startedAt?: number; needs?: 'pen' | 'blade'; /** During a tool change: the holder it goes into, and whether the tool used before has to come out of it */ holder?: 1 | 2; swap?: boolean }
 
 const TOOL_NAMES: Record<string, string> = { 0: 'empty', 1: 'ratchet', 2: 'autoblade', 3: 'deepcut', 4: 'kraft', 5: 'rotary', 7: 'pen', 255: 'error' };
 const BLADES = ['ratchet', 'autoblade', 'deepcut', 'kraft', 'rotary', 'blade'];
@@ -26,6 +27,8 @@ export class Machine extends EventEmitter {
   private timer?: NodeJS.Timeout;
   private polling = false;
   private wantCancel = false;
+  /** Moves the progress on while the machine works */
+  private live: (() => void) | null = null;
   private wantPause = false;
   private resumeStep: (() => void) | null = null;
 
@@ -167,7 +170,7 @@ export class Machine extends EventEmitter {
     if (!this.link) throw new Error('Keine Maschine verbunden / no machine connected');
     if (!plan.steps.length) throw new Error('Nichts zu schneiden / nothing to cut');
     this.wantCancel = this.wantPause = false;
-    this.setJob({ phase: plan.regmarks ? 'registering' : 'running', progress: 0, label: '', step: 0, steps: plan.steps.length, error: undefined, needs: undefined, holder: undefined, swap: undefined, startedAt: Date.now() });
+    this.setJob({ phase: plan.regmarks ? 'registering' : 'running', progress: 0, strokes: 0, label: '', step: 0, steps: plan.steps.length, error: undefined, needs: undefined, holder: undefined, swap: undefined, startedAt: Date.now() });
     this.target = null;
     while (this.polling) await sleep(10);
     this.setState({ head: undefined });
@@ -191,8 +194,10 @@ export class Machine extends EventEmitter {
         origin = [plan.regmarks.inset, plan.regmarks.inset];
         this.setJob({ phase: 'running' });
       }
-      const total = plan.steps.reduce((s, x) => s + x.paths.length, 0) || 1;
-      let sent = 0;
+      const track = new Tracker(), most = link.plotter?.maxSpeed ?? 30;
+      for (const s of plan.steps) track.add({ settings: { ...s.settings, speed: Math.min(most, s.settings.speed) } }, s.paths, (p) => pathCommands(p, origin));
+      // `sent` counts moves and strokes, `slow` is how much longer than estimated the machine has needed lately.
+      let sent = 0, slow = 1;
       for (const [i, step] of plan.steps.entries()) {
         if (i && plan.steps[i - 1].kind !== step.kind) {
           await this.ready();
@@ -210,12 +215,19 @@ export class Machine extends EventEmitter {
         const auto = this.state.tool === null || this.state.tool === 'autoblade' || this.state.tool === 'empty';
         const cmds = [...toolCommands(step.settings, step.kind, auto, link.plotter), ...pathCommands(step.paths, origin)];
         const send = async (p: string) => {
+          const from = sent, to = from + (p.match(/(^|\x03)[MD]-?\d/g) ?? []).length, need = track.seconds(from, to) * 1000 * (link.pace ?? 1), begin = Date.now();
+          let shown = begin;
+          const show = (part: number) => { const { strokes, share } = track.where(from, to, part); this.setJob({ progress: share, strokes }); };
+          // A packet can take several seconds. Until the machine says it is done, the picture goes on with the usual pace.
+          this.live = () => { const now = Date.now(); if (now - shown < 200 || !(need > 0)) return; shown = now; show(Math.min(0.97, (now - begin) / (need * slow))); };
           await link.write(p);
-          sent += (p.match(/M/g) ?? []).length;
+          sent = to;
           // Asking all the time makes the panel flicker, so ask only once the packet can be done.
           await this.rest((cutLength(p) / (Math.min(link.plotter?.maxSpeed ?? 30, Math.max(1, step.settings.speed)) * 10)) * 800 * (link.pace ?? 1));
           await this.ready();
-          this.setJob({ progress: Math.min(1, sent / total) });
+          this.live = null;
+          if (need > 300) slow = Math.max(0.3, Math.min(4, slow * 0.6 + ((Date.now() - begin) / need) * 0.4));
+          show(1);
         };
         let last = '';
         // About a second and a half of cutting at a time
@@ -236,6 +248,7 @@ export class Machine extends EventEmitter {
       await this.ready();
       this.setJob({ phase: 'done', progress: 1 });
     } catch (e) {
+      this.live = null;
       const cancelled = e instanceof Cancelled;
       // Flush the plotter's buffer and lift the tool before anything else.
       await link?.write(INIT + encode(homeCommands())).catch(() => {});
@@ -252,7 +265,7 @@ export class Machine extends EventEmitter {
     this.check();
   }
   /** Sleeps in small steps so that a cancel gets through at once. */
-  private async rest(ms: number) { for (const end = Date.now() + ms; Date.now() < end;) { this.check(); await sleep(Math.min(50, end - Date.now())); } }
+  private async rest(ms: number) { for (const end = Date.now() + ms; Date.now() < end;) { this.check(); this.live?.(); await sleep(Math.min(50, end - Date.now())); } }
   private check() { if (this.wantCancel) throw new Cancelled(); }
   /** `fresh`: a cancel state left over from the previous job must not abort the new one. */
   private async ready(fresh = false) {
@@ -262,6 +275,7 @@ export class Machine extends EventEmitter {
       this.setState({ status: s });
       if (s === 'ready' || (fresh && s === 'cancelled')) return;
       if (s === 'cancelled') throw new Cancelled();
+      if (s === 'moving') this.live?.();
       await sleep(60);
     }
   }

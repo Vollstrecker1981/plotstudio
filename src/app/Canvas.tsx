@@ -140,7 +140,16 @@ function TestFigure({ x, y, label, area, cross }: { x: number; y: number; label:
 }
 
 /** Tool path as the machine will drive it, revealed up to `sim`. */
-function Toolpath({ plan, sim, k, onMat }: { plan: Plan; sim: number | null; k: number; /** Lines may lie on the green mat, where only a light edge makes them visible */ onMat: boolean }) {
+interface PathItem { p: Pt[]; d: string; color: string; from: Pt; start: number; travel: number; len: number; fill: boolean }
+/** `local`: how far the tool is on this line, in mm; below 0 on the way to it */
+const Line = memo(function Line({ it, ghost, local, k }: { it: PathItem; ghost: boolean; local: number; k: number }) {
+  return <g>
+    {ghost && <path d={it.d} className="ghost" vectorEffect="non-scaling-stroke" />}
+    {ghost && local > -it.travel && it.travel > 0.5 && <path d={`M${it.from.join(' ')}L${it.p[0].join(' ')}`} className="travel" vectorEffect="non-scaling-stroke" />}
+    {local > 0 && <path d={it.d} fill="none" stroke={it.color} className={it.fill ? 'pen-fill' : undefined} strokeWidth={it.fill ? undefined : outlineWidth(k)} strokeLinejoin="round" vectorEffect="non-scaling-stroke" strokeDasharray={local === Infinity ? undefined : `${local * k} ${1e6}`} />}
+  </g>;
+});
+function Toolpath({ plan, sim, strokes, k, onMat }: { plan: Plan; sim: number | null; /** During a job: how many lines are done, instead of `sim` */ strokes: number | null; k: number; /** Lines may lie on the green mat, where only a light edge makes them visible */ onMat: boolean }) {
   const list = useMemo(() => {
     let at = 0, last: Pt = [0, 0];
     const items = plan.steps.flatMap((s) => s.paths.map((p, index) => {
@@ -153,7 +162,8 @@ function Toolpath({ plan, sim, k, onMat }: { plan: Plan; sim: number | null; k: 
     }));
     return { items, total: at || 1 };
   }, [plan]);
-  const pos = sim === null ? Infinity : sim * list.total;
+  const now = strokes === null ? null : list.items[Math.floor(strokes)], part = (strokes ?? 0) % 1;
+  const live = strokes !== null, all = sim === null && !live, pos = all ? Infinity : live ? now ? now.start + (part ? now.travel + part * now.len : 0) : list.total : sim! * list.total;
   let head: Pt | null = null;
   const cut = list.items.map((it, i) => {
     const local = pos - it.start - it.travel;
@@ -162,11 +172,8 @@ function Toolpath({ plan, sim, k, onMat }: { plan: Plan; sim: number | null; k: 
       else { let l = local; for (let j = 1; j < it.p.length; j++) { const [ax, ay] = it.p[j - 1], [bx, by] = it.p[j], s = Math.hypot(bx - ax, by - ay); if (l <= s) { head = [ax + ((bx - ax) * l) / (s || 1), ay + ((by - ay) * l) / (s || 1)]; break; } l -= s; } }
     }
     const done = local >= it.len;
-    return <g key={i}>
-      {sim !== null && <path d={it.d} className="ghost" vectorEffect="non-scaling-stroke" />}
-      {sim !== null && local > -it.travel && it.travel > 0.5 && <path d={`M${it.from.join(' ')}L${it.p[0].join(' ')}`} className="travel" vectorEffect="non-scaling-stroke" />}
-      {local > 0 && <path d={it.d} fill="none" stroke={it.color} className={it.fill ? 'pen-fill' : undefined} strokeWidth={it.fill ? undefined : outlineWidth(k)} strokeLinejoin="round" vectorEffect="non-scaling-stroke" strokeDasharray={done ? undefined : `${local * k} ${1e6}`} />}
-    </g>;
+    // Lines that are done or still to come look the same all the time, so only the current one is drawn anew.
+    return <Line key={i} it={it} ghost={!all} local={done ? Infinity : local <= -it.travel ? -Infinity : local} k={k} />;
   });
   return <g pointerEvents="none">{onMat && <path d={list.items.map((it) => it.d).join('')} {...matEdge} />}{cut}{head && <g transform={`translate(${(head as Pt)[0]} ${(head as Pt)[1]}) scale(${1 / k})`} className="blade"><circle r={9} /><path d="M0 0L-4 -14H4Z" /></g>}</g>;
 }
@@ -187,7 +194,7 @@ export function Canvas({ plan }: { plan: Plan | null }) {
   const { doc: d0, job, running, testCells, config } = app.use(), custom = config?.custom, catching = config?.snap !== false, u = ui.use(), { view, sel, tool, mode } = u;
   const testing = running !== 'cut' && job.phase !== 'idle' && testCells.length > 0;
   const parts = job.phase !== 'idle' && running === 'cut' ? app.get().runParts : u.parts;
-  const cutting = running === 'cut' && ['running', 'paused', 'toolchange'].includes(job.phase) ? job.progress : null;
+  const cutting = running === 'cut' && ['running', 'paused', 'toolchange'].includes(job.phase) ? job.strokes ?? 0 : null;
   const ref = useRef<SVGSVGElement>(null), [size, setSize] = useState({ w: 800, h: 600 });
   // Keep released gestures visible for rendering and hit testing until the engine replies.
   // Absolute matrices avoid applying a transform twice when its document arrives first.
@@ -527,7 +534,7 @@ export function Canvas({ plan }: { plan: Plan | null }) {
           {doc.job.scrap.shape ? <path d={ringsPath(doc.job.scrap.shape)} className="on" vectorEffect="non-scaling-stroke" /> : <rect {...rectOf(doc.job.scrap)} className="on" vectorEffect="non-scaling-stroke" />}
         </g>}
         {design ? sorted.map(({ l, objs, pen }) => objs.map((o) => <g key={o.id} transform={live && selSet.has(o.id) ? `matrix(${live.join(' ')})` : undefined}><Obj o={o} layer={l} pen={pen} showCutFill={config?.showCutFill} sheet={doc.job.media} k={view.k} dim={!!nodeObj && nodeObj.id !== o.id} /></g>))
-          : <><g opacity={0.32} transform={`${asPrinted(doc.job) ?? ''}${doc.job.mirror ? ` matrix(-1 0 0 1 ${doc.job.media.w} 0)` : ''}`}>{sorted.filter(({ l }) => l.action === 'print').map(({ l, objs }) => objs.map((o) => <Obj key={o.id} o={o} layer={l} k={view.k} dim={false} />))}</g>{parts && doc.objects.filter((o) => !parts.includes(o.id) && cuttableIds(doc).includes(o.id)).map((o) => <path key={o.id} className="left-out" transform={doc.job.mirror ? `matrix(-1 0 0 1 ${doc.job.media.w} 0)` : undefined} d={contoursToPath(objectContours(o))} vectorEffect="non-scaling-stroke" />)}{plan && <Toolpath plan={plan} sim={cutting ?? u.sim} k={view.k} onMat={!!doc.job.scrap || !!plan.bounds && !within(plan.bounds, { x: 0, y: 0, ...doc.job.media })} />}{testing ? testCells.map((c) => <TestFigure key={`${c.row}-${c.col}`} x={c.x} y={c.y} cross={running === 'position'} label={testCells.length > 1 ? String(c.force) : ''} />) : u.placing === 'test' && <TestFigure x={u.testAt[0]} y={u.testAt[1]} area label="Test" />}</>}
+          : <><g opacity={0.32} transform={`${asPrinted(doc.job) ?? ''}${doc.job.mirror ? ` matrix(-1 0 0 1 ${doc.job.media.w} 0)` : ''}`}>{sorted.filter(({ l }) => l.action === 'print').map(({ l, objs }) => objs.map((o) => <Obj key={o.id} o={o} layer={l} k={view.k} dim={false} />))}</g>{parts && doc.objects.filter((o) => !parts.includes(o.id) && cuttableIds(doc).includes(o.id)).map((o) => <path key={o.id} className="left-out" transform={doc.job.mirror ? `matrix(-1 0 0 1 ${doc.job.media.w} 0)` : undefined} d={contoursToPath(objectContours(o))} vectorEffect="non-scaling-stroke" />)}{plan && <Toolpath plan={plan} sim={u.sim} strokes={cutting} k={view.k} onMat={!!doc.job.scrap || !!plan.bounds && !within(plan.bounds, { x: 0, y: 0, ...doc.job.media })} />}{testing ? testCells.map((c) => <TestFigure key={`${c.row}-${c.col}`} x={c.x} y={c.y} cross={running === 'position'} label={testCells.length > 1 ? String(c.force) : ''} />) : u.placing === 'test' && <TestFigure x={u.testAt[0]} y={u.testAt[1]} area label="Test" />}</>}
         {drag?.kind === 'shape' && drag.shape && <path d={contoursToPath(shapeContours(drag.shape))} transform={`matrix(${drag.m.join(' ')})`} className="preview" vectorEffect="non-scaling-stroke" />}
         {drag?.kind === 'scrap' && drag.box && <g className="scrap-box"><rect {...rectOf(drag.box)} vectorEffect="non-scaling-stroke" /><text x={drag.box.x + drag.box.w / 2} y={drag.box.y + drag.box.h / 2} textAnchor="middle" fontSize={14 * px}>{len(drag.box.w, drag.box.h)}</text></g>}
         {!design && u.placing === 'locate' && <Pointer px={px} />}

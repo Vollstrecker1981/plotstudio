@@ -1,4 +1,5 @@
 import type { Box, CutSettings, Doc, JobSetup, Layer, Pt } from './types';
+import { secondsBetween, secondsPerMm } from './progress';
 import { boxOfPts, flatten, insideRings, polyArea, polyLength, polyToContour } from './geometry';
 import { booleanRings, clipLinesOutside, closedRings, offsetRings } from './boolean';
 import { objectContours } from './shapes';
@@ -218,12 +219,10 @@ export function orderPaths(paths: Pt[][]): Pt[][] {
 export function planStats(steps: Step[]): Plan['stats'] {
   let cut = 0, travel = 0, seconds = 0, shapes = 0, x = 0, y = 0;
   for (const s of steps) {
-    // Speed level 1 is about 10 mm/s; short segments never reach full speed.
-    const v = Math.max(1, s.settings.speed) * 10;
     for (const p of s.paths) {
       const t = Math.hypot(p[0][0] - x, p[0][1] - y), l = polyLength(p);
       travel += t; cut += l; shapes++;
-      seconds += t / 300 + l / (v * (l < 30 ? 0.35 : 0.6)) + 0.12;
+      seconds += secondsBetween(t) + l * secondsPerMm(s.settings.speed, l);
       [x, y] = p[p.length - 1];
     }
   }

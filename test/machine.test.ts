@@ -151,6 +151,27 @@ describe('machine with simulator', () => {
     expect(INIT + sent(sim.log)).toBe(planToGpgl(plan));
   });
 
+  it('knows where the tool is, also for a few long lines before many short ones', async () => {
+    const sim = new Simulator(0.02), { m } = await setup(sim), base = many(), line = (x: number, y: number, w: number) => [[x, y], [x + w, y]] as [number, number][];
+    const plan: Plan = { ...base, steps: [{ ...base.steps[0], paths: [line(10, 10, 280), line(10, 20, 280), ...Array.from({ length: 200 }, (_, i) => line(10 + (i % 40) * 6, 40 + Math.floor(i / 40) * 5, 3))] }] };
+    const seen: { strokes: number; progress: number; true: number }[] = [];
+    m.on('change', () => { if (m.job.phase === 'running') seen.push({ strokes: m.job.strokes!, progress: m.job.progress, true: (sent(sim.log).match(/(^|\x03)M/g) ?? []).length }); });
+    await m.run(plan);
+    // It never runs ahead of what the machine has got, and never backwards.
+    for (const [i, s] of seen.entries()) { expect(s.strokes).toBeLessThanOrEqual(s.true); if (i) expect(s.strokes).toBeGreaterThanOrEqual(seen[i - 1].strokes); }
+    expect(seen[seen.length - 1]).toMatchObject({ strokes: 202, progress: 1 });
+    // Two of 202 lines, but a good part of the time
+    const two = seen.find((s) => s.strokes >= 2)!;
+    expect(two.progress).toBeGreaterThan(0.05);
+  });
+
+  it('counts lines above and left of the registration marks too', async () => {
+    const { m } = await setup(), base = many(), seen: number[] = [];
+    m.on('change', () => { if (m.job.phase === 'running') seen.push(m.job.strokes!); });
+    await m.run({ ...base, regmarks: { inset: 60, w: 100, h: 100 } as Plan['regmarks'] });
+    expect([m.job.phase, seen[seen.length - 1]]).toEqual(['done', 8]);
+  });
+
   it('cancel mid run flushes with ESC EOT and homes', async () => {
     const { m, sim } = await setup();
     m.on('change', () => { if (m.job.progress > 0 && m.job.phase === 'running') void m.cancel(); });

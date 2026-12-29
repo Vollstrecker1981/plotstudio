@@ -1,5 +1,6 @@
 import { findPlotter, matLabel } from '../core/machines';
 import { tr, trMsg, type Lang } from '../core/i18n';
+import { keepSame } from '../core/same';
 import { inUnit, lengths, type Unit } from '../core/units';
 import { useSyncExternalStore } from 'react';
 import type { Doc, MatKind } from '../core/types';
@@ -88,6 +89,8 @@ export function connect() {
     const { event, id, result, error, ...rest } = JSON.parse(e.data as string);
     if (event) {
       app.set((s) => {
+        // During a job these come several times a second and only the progress is new.
+        if (event === 'machine') for (const k of Object.keys(rest)) rest[k] = keepSame(s[k as keyof AppState], rest[k]);
         const n = { ...s, ...rest } as AppState, anyJob: JobState = rest.job ?? s.anyJob;
         return { ...rest, anyJob, job: n.jobTab && n.jobTab !== n.tab ? IDLE : anyJob };
       });
