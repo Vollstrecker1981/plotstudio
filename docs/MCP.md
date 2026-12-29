@@ -36,7 +36,7 @@ Aus dem Quellcode: `"command": "node", "args": ["/pfad/zu/plotstudio/dist/engine
 | `create_box` | Schachtel zum Falten und Kleben nach Innenmaßen, auf Wunsch mit Muster und Namen bedruckt (`print`), ein neues Projekt je Bogen |
 | `create_banner` | Girlande aus Buchstaben oder Wimpeln zum Aufhängen, ein neues Projekt je Bogen, nach Farben sortiert |
 | `create_puzzle` | Puzzle als Rechteck, Kreis, Herz oder Motiv, auf Wunsch mit Foto (`photo`), Rahmen oder zweiter Lage, ein neues Projekt je Bogen |
-| `create_cards` | Karten aus eigenen Bildern mit Druckbogen und Passermarken, auf Wunsch mit Rückseite (`back` je Karte oder für alle, oder `backPattern`), ein neues Projekt je Bogen |
+| `create_cards` | Karten aus eigenen Bildern (im Seitenverhältnis der Karte, ohne Beschnitt, der entsteht von selbst) mit Druckbogen und Passermarken, auf Wunsch mit Rückseite (`back` je Karte oder für alle, oder `backPattern`), ein neues Projekt je Bogen |
 | `split_design` | Großes Motiv auf mehrere Bögen teilen, je Bogen ein neues Projekt |
 | `edit_objects`, `edit_text`, `delete_objects` | Ändern und löschen. `penFill` malt eine Fläche mit dem Stift aus |
 | `combine`, `offset_outline`, `arrange` | Verschmelzen, Konturen, Ausrichten, Raster, Platz sparen |
@@ -45,7 +45,7 @@ Aus dem Quellcode: `"command": "node", "args": ["/pfad/zu/plotstudio/dist/engine
 | `test_cut`, `start_cut` | Schneiden, **nach Bestätigung im Fenster**. Der Testschnitt geht einzeln, grob oder fein vergleichend und an jeder Stelle. Farbe für Farbe braucht `start_cut` die Ebene (`layer`), mit `objects` schneidet es nur einzelne Objekte |
 | `test_advice` | Nächste Werte aus dem Ergebnis eines Testschnitts vorschlagen |
 | `machine_status`, `control_job` | Zustand, Anhalten, Abbrechen |
-| `projects` | Projekte auflisten, öffnen, neu beginnen. Alle Werkzeuge arbeiten im vordersten Tab. Wechselst du ihn, ändert der Assistent erst wieder etwas, wenn er den neuen Entwurf gelesen hat |
+| `projects` | Projekte auflisten, öffnen, neu beginnen. Mit `discard` räumt der Assistent Projekte weg, die er gerade selbst angelegt hat und die niemand geändert hat; alle anderen löschst nur du. Alle Werkzeuge arbeiten im vordersten Tab. Wechselst du ihn, ändert der Assistent erst wieder etwas, wenn er den neuen Entwurf gelesen hat |
 | `project_file`, `undo` | Speichern, Exportieren, Öffnen, Rückgängig |
 | `report` | Angaben zu Plotter und System für eine Fehlermeldung |
 

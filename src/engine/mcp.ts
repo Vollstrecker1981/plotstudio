@@ -1,5 +1,5 @@
 import { qrContours, wifiText } from '../core/qr';
-import { PATTERNS, type PatternId } from '../core/pattern';
+import { BLEED, PATTERNS, type PatternId } from '../core/pattern';
 import { advise } from '../core/advice';
 import { VERSION } from '../version';
 import { readFileSync, statSync, writeFileSync } from 'node:fs';
@@ -302,11 +302,12 @@ export function createMcpServer(engine: Engine): McpServer {
   tool('report', 'Plain text with facts for a bug report or a compatibility note: version, system, cutter, firmware, connection, settings, last problems. Contains no names. Show it to the person before posting it anywhere.', {}, () => text(engine.report()));
   tool('control_job', 'Pause or cancel the running job. Resuming is left to the person at the machine.', { action: z.enum(['pause', 'cancel']) }, async ({ action }) => { if (action === 'pause') engine.machine.pause(); else await engine.machine.cancel(); return text({ ok: true, job: engine.machine.job }); }, { destructiveHint: true });
 
-  tool('projects', 'Projects are kept automatically. list shows all of them, open brings one to the front, new starts an empty one in a new tab with the same material.', { action: z.enum(['list', 'open', 'new']), id: z.string().optional(), name: z.string().max(200).optional() }, ({ action, id, name }) => {
+  tool('projects', 'Projects are kept automatically. list shows all of them, open brings one to the front, new starts an empty one in a new tab with the same material. discard removes a project that a create_ tool has just made (see created in its answer), for example to make it again with other values; it cannot be undone and only works while nobody has changed the project. Other projects are deleted by the person on the start page.', { action: z.enum(['list', 'open', 'new', 'discard']), id: z.string().optional(), name: z.string().max(200).optional() }, ({ action, id, name }) => {
     if (action === 'open') { if (!id) throw new Error('id is missing, see list'); engine.openProject(id); }
+    if (action === 'discard') { if (!id) throw new Error('id is missing'); engine.discard(id); }
     if (action === 'new') engine.newDoc(name);
     return text(action === 'list' ? { active: engine.tab, open: engine.tabs.map((x) => x.id), projects: engine.projects().slice(0, 100).map((p) => ({ ...p, updated: new Date(p.updated).toISOString() })) } : { ok: true, id: engine.tab, name: engine.doc.name });
-  });
+  }, { destructiveHint: true });
 
   tool('create_labels', `Labels, tags and signs with the person's own texts (names, jam, herbs). Opens one new project per sheet. Printed motifs get registration marks, vinyl lettering is cut directly without them. Printed motifs are pure black and white, or in colour with colour=true (ask which printer the person has if unknown). Either name a motif per label, or pass project to use any project of the person as the template: one of its texts is replaced by each name. Motifs: ${(Object.keys(TOPICS) as Template['group'][]).map((g) => `${TOPICS[g].en}: ${TEMPLATES.filter((x) => x.group === g).map((x) => `${x.id} (${x.name.en})`).join(', ')}`).join('; ')}. Names stay editable with edit_text.`, {
     names: z.array(z.string().min(1).max(60)).min(1).max(300), motifs: z.array(z.string()).min(1).optional().describe('Given to the names in turn; with as many motifs as names each name gets its own'),
@@ -315,7 +316,7 @@ export function createMcpServer(engine: Engine): McpServer {
     await engine.fonts.ready;
     if (!motifs === !project) throw new Error('Pass either motifs or project');
     const r = engine.createLabels(project ? { project, textId, names: names.flatMap((n, i) => Array<string>(counts?.[i] ?? 1).fill(n)), title } : { items: names.map((name, i) => ({ name, template: motifs![i % motifs!.length], line2, count: counts?.[i] })), size, title, colour });
-    return text({ ok: true, ...r, id: engine.tab, open: engine.tabs, texts: project ? nameTexts(engine.doc).slice(0, 20) : undefined });
+    return text({ ok: true, ...r, created: engine.claimSheets(), id: engine.tab, open: engine.tabs, texts: project ? nameTexts(engine.doc).slice(0, 20) : undefined });
   });
 
   tool('motifs', 'Collection of about 1400 ready motifs (animals, sports, food, travel, symbols and more, free to use, also for things that are sold). Pass query to find some, or id to put one into the design at the centre of the sheet. In one colour by default; colourful gives up to three films, each on a layer of its own.', {
@@ -335,11 +336,11 @@ export function createMcpServer(engine: Engine): McpServer {
   }, async ({ template, players, texts, motif, colors, height, color, border, title, size, roll, ...rest }) => {
     await engine.fonts.ready;
     if (!template === !players) throw new Error('Pass either template or players');
-    if (players) { const r = engine.createTeam({ players, font: rest.font ?? 'Bebas Neue', color: color ?? '#ffffff', border, height, size, roll, shirt: rest.shirt, title: title ?? 'Jersey' }); return text({ ok: true, ...r, id: engine.tab, open: engine.tabs }); }
+    if (players) { const r = engine.createTeam({ players, font: rest.font ?? 'Bebas Neue', color: color ?? '#ffffff', border, height, size, roll, shirt: rest.shirt, title: title ?? 'Jersey' }); return text({ ok: true, ...r, created: engine.claimSheets(), id: engine.tab, open: engine.tabs }); }
     const x = findTee(template!)!, base = teeSpec(x, 'en');
     if (motif && !engine.motif(motif)) throw new Error('Unknown motif, see motifs');
     const r = engine.createTee({ ...base, ...defined(rest), ...(size ? { size } : {}), texts: texts ?? base.texts, motif: motif === undefined ? base.motif : motif, colors: { ...base.colors, ...defined(colors ?? {}) }, title: title ?? ((texts ?? base.texts).filter(Boolean).join(' ') || x.name.en) });
-    return text({ ok: true, ...r, id: engine.tab, open: engine.tabs, layers: engine.doc.layers.map((l) => ({ id: l.id, name: l.name, color: l.color })), objects: show(engine.doc.objects.map((o) => o.id)) });
+    return text({ ok: true, ...r, created: engine.claimSheets(), id: engine.tab, open: engine.tabs, layers: engine.doc.layers.map((l) => ({ id: l.id, name: l.name, color: l.color })), objects: show(engine.doc.objects.map((o) => o.id)) });
   });
 
   tool('create_box', `A folded paper box to glue and fill, with cut lines and perforated folds. Opens one new project per sheet. Sizes are inside sizes in mm. Kinds: ${BOXES.map((b) => `${b.id} (${b.name.en}: ${b.hint.en}; uses ${b.fields.join(', ')}${b.window ? ', window' : ''}; e.g. ${b.start.w} × ${b.start.d} × ${b.start.h})`).join('; ')}. The gable box may not be deeper than wide, the pillow box at most half as thick (d) as wide.`, {
@@ -349,7 +350,7 @@ export function createMcpServer(engine: Engine): McpServer {
     print: z.object({ pattern: z.enum(PATTERNS.map((p) => p.id) as [PatternId, ...PatternId[]]).optional(), name: z.string().max(60).optional().describe('Name on the front, stays editable text'), color: z.string().regex(/^#[0-9a-f]{6}$/i).default('#c22f3d') }).optional().describe('Pattern and/or name printed on the outside. The sheet gets registration marks: print it at 100 %, then cut. Needs more room, so use A4 or A3 and smaller boxes'),
   }, ({ sheet, material, title, print, ...b }) => {
     const r = engine.createBox({ box: { ...b, d: b.d ?? b.w, h: b.h ?? b.w, paper: PAPERS.find((p) => p[0] === material)![1] }, sheet, material, title, print });
-    return text({ ok: true, ...r, id: engine.tab, open: engine.tabs, assembly: findBox(b.kind)!.how.en });
+    return text({ ok: true, ...r, created: engine.claimSheets(), id: engine.tab, open: engine.tabs, assembly: findBox(b.kind)!.how.en });
   });
 
   const paper = { sheet: z.object({ w: z.number().positive(), h: z.number().positive() }).default({ w: 210, h: 297 }).describe('Size of the card in mm, default A4'), material: z.enum(PAPERS.map((p) => p[0]) as ['paper-medium', ...typeof PAPERS[number][0][]]).default('cardstock') };
@@ -360,7 +361,7 @@ export function createMcpServer(engine: Engine): McpServer {
     font: z.string().default(BANNER_FONTS[0]), hole: z.number().min(1.5).max(15).optional().describe('Diameter in mm, default follows the height'), edge: z.number().min(1.5).max(20).optional().describe('Card left around a hole'), ...paper, title: z.string().max(150).default('Banner'),
   }, async ({ sheet, material, title, ...banner }) => {
     await engine.fonts.ready;
-    return text({ ok: true, ...engine.createBanner({ banner, sheet, material, title }), id: engine.tab, open: engine.tabs });
+    return text({ ok: true, ...engine.createBanner({ banner, sheet, material, title }), created: engine.claimSheets(), id: engine.tab, open: engine.tabs });
   });
 
   tool('create_puzzle', `A jigsaw puzzle from card, plain or with a photo that is printed first (the sheet gets registration marks: print at 100 %, then cut). Every line between two pieces is cut once, first inside, then the edge. What does not fit one sheet is spread over several. Pieces have to be at least ${MIN_PIECE} mm large.`, {
@@ -370,17 +371,17 @@ export function createMcpServer(engine: Engine): McpServer {
   }, ({ sheet, material, title, motif, photo, ...puzzle }) => {
     const m = motif ? engine.motif(motif) : undefined;
     if (puzzle.shape === 'motif' && !m) throw new Error('Pass the id of a motif, see motifs');
-    return text({ ok: true, ...engine.createPuzzle({ puzzle: { ...puzzle, d: m && contoursToPath(motifOutline(m)) }, sheet, material, title, photo: photo ? engine.readPhoto(userPath(photo)) : undefined }), id: engine.tab, open: engine.tabs });
+    return text({ ok: true, ...engine.createPuzzle({ puzzle: { ...puzzle, d: m && contoursToPath(motifOutline(m)) }, sheet, material, title, photo: photo ? engine.readPhoto(userPath(photo)) : undefined }), created: engine.claimSheets(), id: engine.tab, open: engine.tabs });
   });
 
-  tool('create_cards', `Cards from pictures: playing cards, memory games, business cards, flash cards. Printed first (the sheets get registration marks: print at 100 %, on both sides turned at the long edge if there is a back), then cut out. At most ${MAX_CARD_SHEETS} sheets at once.`, {
+  tool('create_cards', `Cards from pictures: playing cards, memory games, business cards, flash cards. Printed first (the sheets get registration marks: print at 100 %, on both sides turned at the long edge if there is a back), then cut out. Opens one new project per sheet (an empty project in front is used up). At most ${MAX_CARD_SHEETS} sheets at once. Pictures: give them the proportions of the card, w:h, at 300 dpi or more (63 × 88 mm: 744 × 1039 pixels). Such a picture is shown completely, from cut edge to cut edge. Do not add a bleed: PlotStudio puts ${BLEED} mm of mirrored picture around it by itself. Other proportions are cropped evenly on two sides. Keep text and frames at least 3 mm inside the edge, because print and cut can be off by a little.`, {
     cards: z.array(z.object({ front: z.string().describe('Path of an upright PNG or JPG on this computer'), back: z.string().optional().describe('Picture for the back of this card'), count: z.number().int().min(1).max(500).default(1) })).min(1).max(200),
     w: z.number().min(MIN_CARD).max(MAX_CARD).default(63), h: z.number().min(MIN_CARD).max(MAX_CARD).default(88), radius: z.number().min(0).max(50).default(3).describe('Radius of the corners'),
     back: z.string().optional().describe('Picture for the back of all cards that have none of their own'), backPattern: z.enum(PATTERNS.map((p) => p.id) as [PatternId, ...PatternId[]]).optional().describe('A pattern for the back instead of a picture'), backColor: z.string().regex(/^#[0-9a-fA-F]{6}$/).default('#2b6ca8'),
     fit: z.enum(['fill', 'whole']).default('fill').describe('fill: the picture covers the card, what is too much gets cut off; whole: all of the picture with a white edge'), ...paper, title: z.string().max(150).default('Karten'),
   }, ({ cards, w, h, radius, back, backPattern, backColor, fit, sheet, material, title }) => {
     const seen = new Map<string, ReturnType<typeof engine.readPhoto>>(), read = (p: string) => { const f = userPath(p), r = seen.get(f) ?? engine.readPhoto(f); seen.set(f, r); return r; };
-    return text({ ok: true, ...engine.createCards({ card: { w, h, radius }, cards: cards.map((c) => ({ front: read(c.front), back: c.back ? read(c.back) : undefined, count: c.count })), back: back ? read(back) : backPattern && { pattern: backPattern, color: backColor }, fit, sheet, material, title }), id: engine.tab, open: engine.tabs });
+    return text({ ok: true, ...engine.createCards({ card: { w, h, radius }, cards: cards.map((c) => ({ front: read(c.front), back: c.back ? read(c.back) : undefined, count: c.count })), back: back ? read(back) : backPattern && { pattern: backPattern, color: backColor }, fit, sheet, material, title }), created: engine.claimSheets(), id: engine.tab, open: engine.tabs });
   });
 
   tool('project_file', 'Save the design as a .plotstudio project, export it as .svg, or open a .plotstudio project. Existing files are only replaced with overwrite=true.', { action: z.enum(['save', 'export_svg', 'open']), path: z.string(), overwrite: z.boolean().optional() }, ({ action, path, overwrite }) => {

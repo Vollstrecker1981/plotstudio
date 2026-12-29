@@ -379,6 +379,13 @@ describe('server and MCP', () => {
     expect(await pages()).toBe(2); expect((await http('/print?test=210x297&back')).body).toContain('break-before:page'); fresh();
     await ok('create_cards', { cards: [{ front: file }], w: 60, h: 60 }); expect(await pages()).toBe(1); fresh();
     expect((await call('create_cards', { cards: [{ front: file, count: 500 }] })).isError).toBe(true);
+    // An assistant may clear away its own fresh sheets, but nothing that belongs to the person or was changed since.
+    fresh(); await addRect(); const mine = engine.tab, two = await ok('create_cards', { cards: [{ front: file, count: 7 }] });
+    expect(two.created).toHaveLength(2);
+    await ok('projects', { action: 'discard', id: two.created[1] }); expect(engine.projects().map((p) => p.id)).not.toContain(two.created[1]);
+    expect((await call('projects', { action: 'discard', id: mine })).isError).toBe(true);
+    engine.openProject(two.created[0]); engine.renameProject(two.created[0], 'Kept');
+    expect((await call('projects', { action: 'discard', id: two.created[0] })).content[0].text).toContain('unchanged'); expect(engine.projects().map((p) => p.id)).toEqual(expect.arrayContaining([mine, two.created[0]])); fresh();
     expect((await call('create_puzzle', { shape: 'motif' })).isError).toBe(true);
     expect((await call('create_puzzle', { count: 500 })).content[0].text).toContain('tear');
   });

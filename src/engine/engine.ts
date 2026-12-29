@@ -257,8 +257,20 @@ export class Engine extends EventEmitter {
     return { sheets: this.openSheets(docs), players: q.players.length, ...(roll ? { film: docs.reduce((s, d) => s + d.job.media.h, 0) } : {}) };
   }
   /** Opens one tab per sheet and shows the first one */
+  private lastSheets: Tab[] = [];
+  /** Projects an assistant has created, with their first state */
+  private byAssistant = new Map<string, Doc>();
+  /** The sheets opened last belong to an assistant, which may throw them away while nobody has changed them. */
+  claimSheets(): string[] { for (const x of this.lastSheets) this.byAssistant.set(x.id, x.doc); return this.lastSheets.map((x) => x.id); }
+  discard(id: string) {
+    const x = this.open.find((y) => y.id === id);
+    if (!x || this.byAssistant.get(id) !== x.doc) throw new CommandError('Nur unveränderte, noch offene Projekte, die ein Assistent selbst angelegt hat. Alles andere löscht der Mensch auf der Startseite. / only unchanged projects that an assistant created itself and that are still open; everything else is deleted by the person on the start page');
+    this.deleteProject(id);
+    this.byAssistant.delete(id);
+  }
   private openSheets(docs: Doc[]) {
     const tabs = docs.map((d) => tabOf({ ...d, layers: d.layers.map((l) => ({ ...l, name: this.word(l.name) })) }));
+    this.lastSheets = tabs;
     for (const x of tabs) this.activate(x);
     if (tabs.length > 1) this.activate(tabs[0]);
     return tabs.length;
