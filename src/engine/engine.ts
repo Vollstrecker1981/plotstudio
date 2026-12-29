@@ -2,7 +2,7 @@ import type { BluetoothDevice } from '../core/bluetooth';
 import { isAddress, isMacId, openBluetooth } from './bluetooth';
 import { offsetContours } from '../core/boolean';
 import { EventEmitter } from 'node:events';
-import { readFileSync } from 'node:fs';
+import { readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { gunzipSync } from 'node:zlib';
 import jpeg from 'jpeg-js';
@@ -11,11 +11,13 @@ import type { JobSetup, Doc, MatKind, Matrix, Pt, ShirtSetup } from '../core/typ
 import { findMaterial } from '../core/materials';
 import { LANGS, pick, tr, type Lang } from '../core/i18n';
 import { applyCommand, emptyDoc, newId, CommandError, type Command, type NewObject } from '../core/commands';
-import { boxOfContours, contoursToPath, mul, transformContours, translate, unionBox } from '../core/geometry';
+import { boxOfContours, boxOfPts, contoursToPath, mul, polyToContour, transformContours, translate, unionBox } from '../core/geometry';
 import { buildPlan, buildTestPlan, regSize, shiftPlan, type Printer, type TestCell, type TestKind } from '../core/plan';
 import { forRun, region, runLayers, within } from '../core/region';
 import { buildBox, FOLD_DASH, type BoxPrint, type BoxSpec } from '../core/boxes';
 import { isInk } from '../core/pattern';
+import { BANNER_FONTS, bannerDocs, bannerPicture, bannerSheets, planBanner, type BannerSpec } from '../core/banner';
+import { fillBox, planPuzzle, puzzleDocs, type PuzzleSpec } from '../core/puzzle';
 import { buildTiles, hasPrint, MAX_TILES, planTiles } from '../core/tiles';
 import { planToGpgl } from '../core/gpgl';
 import { findPlotter, matSize, PLOTTERS, reach, sheetLimit } from '../core/machines';
@@ -70,6 +72,11 @@ export interface ImportAnswer { created: string[]; warnings: string[]; pages?: P
 const DEFAULTS: Config = { custom: [], simulator: false, aiCut: 'ask', lang: null, theme: null, matUnit: 'in', updates: true, offset: { x: 0, y: 0 }, search: { x: 0, y: 0 }, printer: null, bluetooth: null, plotter: null };
 const writeJson = (dir: string, name: string, data: unknown) => writeText(dir, name, JSON.stringify(data));
 
+/** What comes from outside, brought into range */
+const cleanBanner = (q: BannerSpec): BannerSpec => {
+  const colors = (Array.isArray(q.colors) ? q.colors : []).filter(isInk).slice(0, 12), num = (v: number | undefined, a: number, b: number) => (v === undefined || !Number.isFinite(v) ? undefined : Math.max(a, Math.min(b, v)));
+  return { ...q, text: String(q.text ?? '').slice(0, 200), font: q.font || BANNER_FONTS[0], colors: colors.length ? colors : ['#d4202f'], ink: isInk(q.ink) ? q.ink : '#ffffff', hole: num(q.hole, 1.5, 15), edge: num(q.edge, 1.5, 20) };
+};
 const MAX_SHEETS = 12, MAX_TEAM_SHEETS = 30, MOTIF_FILE = join(ROOT, 'assets/motifs.json.gz');
 const isColor = (c: unknown): c is string => typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c);
 /** What comes from outside is cut down to what the templates know. */
@@ -107,17 +114,54 @@ export class Engine extends EventEmitter {
   readonly machine: Machine;
   private saveTimer?: NodeJS.Timeout;
   get plotter() { return findPlotter(this.config.plotter); }
-  /** The parts of a folded box, one project per sheet. The mat follows from the sheet. */
-  createBox(q: { box: BoxSpec; sheet: { w: number; h: number }; material?: string; title: string; print?: BoxPrint }) {
-    const print = q.print && (q.print.pattern || q.print.name?.trim()) ? q.print : undefined;
-    if (print && !isInk(print.color)) throw new CommandError('Ungültige Farbe / invalid colour');
+  /** Settings for a sheet of paper or card. The mat follows from the sheet. */
+  private paperJob(q: { sheet: { w: number; h: number }; material?: string }): JobSetup {
     const { mat: now } = this.doc.job, all = this.plotter.mats, holds = (m: MatKind) => { const s = sheetLimit(m, this.plotter); return q.sheet.w <= s.w + 0.01 && q.sheet.h <= s.h + 0.01; };
     const mat = [now, ...all].find((m) => m !== 'none' && all.includes(m) && holds(m));
     if (!mat) throw new CommandError(`Dieses Blatt passt auf keine Matte der ${this.plotter.name} / this sheet does not fit any mat of the ${this.plotter.name}`);
-    const job = { ...emptyDoc().job, materialId: findMaterial(q.material ?? 'cardstock', this.config.custom).id, mat, media: { w: q.sheet.w, h: q.sheet.h }, perforation: FOLD_DASH };
+    return { ...emptyDoc().job, materialId: findMaterial(q.material ?? 'cardstock', this.config.custom).id, mat, media: { w: q.sheet.w, h: q.sheet.h }, perforation: FOLD_DASH };
+  }
+  /** The parts of a folded box, one project per sheet */
+  createBox(q: { box: BoxSpec; sheet: { w: number; h: number }; material?: string; title: string; print?: BoxPrint }) {
+    const print = q.print && (q.print.pattern || q.print.name?.trim()) ? q.print : undefined;
+    if (print && !isInk(print.color)) throw new CommandError('Ungültige Farbe / invalid colour');
+    const job = this.paperJob(q);
     let docs: Doc[];
     try { docs = buildBox(q.box, job, String(q.title).slice(0, 180), this.lang, print && { ...print, layout: this.fonts.layout, paint: paintSvg }); } catch (e) { throw new CommandError((e as Error).message); }
-    return { sheets: this.openSheets(docs), mat };
+    return { sheets: this.openSheets(docs), mat: job.mat };
+  }
+  /** Letters or pennants for a string, one project per sheet of card */
+  createBanner(q: { banner: BannerSpec; sheet: { w: number; h: number }; material?: string; title: string }) {
+    const job = this.paperJob(q), banner = cleanBanner(q.banner);
+    let docs: Doc[], plan;
+    try { plan = planBanner(banner, this.fonts.layout); docs = bannerDocs(bannerSheets(plan, q.sheet), job, String(q.title).slice(0, 150), this.lang); } catch (e) { throw new CommandError((e as Error).message); }
+    if (docs.length > MAX_TEAM_SHEETS) throw new CommandError(`Das wären ${docs.length} Bögen. Nimm ein größeres Blatt, weniger Höhe oder weniger Text. / that would be ${docs.length} sheets, use a larger sheet, less height or less text`);
+    return { sheets: this.openSheets(docs), mat: job.mat, length: Math.round(plan.length), hole: plan.hole, notes: plan.notes.map((n) => pick(this.lang, n)) };
+  }
+  bannerPicture(q: { banner: BannerSpec; sheet: { w: number; h: number } }) {
+    try { const plan = planBanner(cleanBanner(q.banner), this.fonts.layout); return bannerPicture(plan, bannerSheets(plan, q.sheet)); } catch (e) { throw new CommandError((e as Error).message); }
+  }
+  /** A picture from this computer with its size in pixels */
+  readPhoto(path: string) {
+    const ext = /\.(png|jpe?g)$/i.exec(path)?.[1].toLowerCase();
+    if (!ext) throw new CommandError('Nur PNG und JPG / only PNG and JPG');
+    if (statSync(path).size > 40e6) throw new CommandError('Das Bild ist größer als 40 MB / the image is larger than 40 MB');
+    const data = readFileSync(path), img = ext === 'png' ? PNG.sync.read(data) : jpeg.decode(data, { useTArray: true, maxMemoryUsageInMB: 1024 });
+    return { href: `data:image/${ext === 'png' ? 'png' : 'jpeg'};base64,${data.toString('base64')}`, w: img.width, h: img.height };
+  }
+  /** A jigsaw puzzle, one project per sheet. `pictures` are ready cut to size, `photo` is a whole picture as a data URL. */
+  createPuzzle(q: { puzzle: PuzzleSpec; sheet: { w: number; h: number }; material?: string; title: string; pictures?: string[]; photo?: { href: string; w: number; h: number } }) {
+    const job = this.paperJob(q), { photo } = q, given = q.pictures?.length ? q.pictures : undefined, printed = !!photo || !!given;
+    if (given?.some((p) => !/^data:image\/(png|jpeg);base64,/.test(p))) throw new CommandError('Das Bild lässt sich nicht lesen. / the image cannot be read');
+    try {
+      const plan = planPuzzle(q.puzzle, q.sheet, printed, job.regInset), at = photo && fillBox(plan.size, photo);
+      const pictures = given ?? (photo && at ? plan.sheets.filter((s) => s.kind === 'puzzle').map((s) => {
+        const clip = contoursToPath(s.cover!.map((r) => polyToContour(r, true)));
+        return paintSvg(`<clipPath id="c"><path d="${clip}"/></clipPath><image clip-path="url(#c)" href="${photo.href}" x="${at.x}" y="${at.y}" width="${at.w}" height="${at.h}"/>`, boxOfPts(s.cover!)!);
+      }) : []);
+      const sheets = this.openSheets(puzzleDocs(plan, job, String(q.title).slice(0, 150), pictures, this.lang));
+      return { sheets, mat: job.mat, pieces: plan.count, columns: plan.cols, rows: plan.rows, piece: { w: Math.round(plan.cell.w), h: Math.round(plan.cell.h) } };
+    } catch (e) { throw new CommandError((e as Error).message); }
   }
   /** Spreads a design that is larger than the sheet over several, each in a tab of its own. The original stays as it is. */
   splitDesign(q: { width?: number; overlap?: number; sheet?: Pick<JobSetup, 'mat' | 'media'> }) {
@@ -577,7 +621,7 @@ export function isDoc(d: unknown): d is Doc {
 }
 
 const UNTITLED = { de: 'Unbenannt', en: 'Untitled' };
-const WORDS: Record<string, string> = { ...Object.fromEntries(FILMS.map((f) => [f.de, f.en])), Motiv: 'Design', Druck: 'Print', Kontur: 'Outline', Schrift: 'Lettering', 'Weiße Schrift': 'White lettering', Rand: 'Border', Schwarz: 'Black', Weiß: 'White', Grau: 'Grey', Braun: 'Brown', Rot: 'Red', Gelb: 'Yellow', Grün: 'Green', Türkis: 'Turquoise', Blau: 'Blue', Violett: 'Purple', Falzen: 'Fold', Muster: 'Pattern', Stift: 'Pen' };
+const WORDS: Record<string, string> = { ...Object.fromEntries(FILMS.map((f) => [f.de, f.en])), Motiv: 'Design', Druck: 'Print', Kontur: 'Outline', Schrift: 'Lettering', 'Weiße Schrift': 'White lettering', Rand: 'Border', Schwarz: 'Black', Weiß: 'White', Grau: 'Grey', Braun: 'Brown', Rot: 'Red', Gelb: 'Yellow', Grün: 'Green', Türkis: 'Turquoise', Blau: 'Blue', Violett: 'Purple', Falzen: 'Fold', 'Innenlinien': 'Inner lines', Puzzlerand: 'Puzzle edge', Bild: 'Picture', Muster: 'Pattern', Stift: 'Pen' };
 /** Readable layer names for imported colours; people can rename them. */
 function colorName(hex: string): string {
   const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255), hi = Math.max(r, g, b), lo = Math.min(r, g, b), d = hi - lo;

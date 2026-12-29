@@ -455,10 +455,22 @@ function dodge(p: Piece, W: number, H: number, corners: Room[]): Pt | null {
   for (let y = 0; y <= H - p.h + 1e-6; y += 2) for (let x = 0; x <= W - p.w + 1e-6; x += 2) if (free(x, y)) return [x, y];
   return null;
 }
+const cornersOf = (W: number, H: number): Room[] => { const k = KEEP - PRINT_EDGE + BLEED; return [{ x: 0, y: 0, w: k, h: k }, { x: W - k, y: 0, w: k, h: k }, { x: 0, y: H - k, w: k, h: k }]; };
+/** One piece on a sheet, upright or turned by a quarter. Printed ones keep clear of the marks, others lie in the middle. */
+export function placeOne(p: Piece, sheet: { w: number; h: number }, inset?: number): Placed | null {
+  const edge = inset === undefined ? EDGE : inset + PRINT_EDGE, W = sheet.w - 2 * edge, H = sheet.h - 2 * edge;
+  for (const q of [p, turned(p)]) {
+    if (q.w > W + 1e-6 || q.h > H + 1e-6) continue;
+    if (inset === undefined) return { piece: q, x: (sheet.w - q.w) / 2, y: (sheet.h - q.h) / 2 };
+    const at = dodge(q, W, H, cornersOf(W, H));
+    if (at) return { piece: q, x: edge + at[0], y: edge + at[1] };
+  }
+  return null;
+}
 /** Puts the pieces on as few sheets as possible, long pieces first. Returns the first piece that is too large instead. `inset`: where the registration marks of a printed sheet stand. */
 export function layoutPieces(pieces: Piece[], sheet: { w: number; h: number }, inset?: number): Placed[][] | Piece {
-  const edge = inset === undefined ? EDGE : inset + PRINT_EDGE, W = sheet.w - 2 * edge, H = sheet.h - 2 * edge, k = KEEP - PRINT_EDGE + BLEED, fits = (p: Piece) => p.w <= W + 1e-6 && p.h <= H + 1e-6;
-  const corners: Room[] = inset === undefined ? [] : [{ x: 0, y: 0, w: k, h: k }, { x: W - k, y: 0, w: k, h: k }, { x: 0, y: H - k, w: k, h: k }], blank = corners.reduce(take, [{ x: 0, y: 0, w: W, h: H }]);
+  const edge = inset === undefined ? EDGE : inset + PRINT_EDGE, W = sheet.w - 2 * edge, H = sheet.h - 2 * edge, fits = (p: Piece) => p.w <= W + 1e-6 && p.h <= H + 1e-6;
+  const corners: Room[] = inset === undefined ? [] : cornersOf(W, H), blank = corners.reduce(take, [{ x: 0, y: 0, w: W, h: H }]);
   const out: { free: Room[]; list: Placed[] }[] = [];
   for (const p of [...pieces].sort((a, b) => Math.max(b.w, b.h) - Math.max(a.w, a.h))) {
     const upright = [p, turned(p)].filter(fits), room = (q: Piece) => Math.min(W - q.w, H - q.h);

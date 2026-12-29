@@ -7,6 +7,8 @@
 @font-face { font-family: 'Alfa Slab One'; src: url('/fonts/alfa-slab-one-latin-400-normal.woff'); }
 @font-face { font-family: 'Bangers'; src: url('/fonts/bangers-latin-400-normal.woff'); }
 @font-face { font-family: 'Permanent Marker'; src: url('/fonts/permanent-marker-latin-400-normal.woff'); }
+@font-face { font-family: 'Titan One'; src: url('/fonts/titan-one-latin-400-normal.woff'); }
+@font-face { font-family: 'Lilita One'; src: url('/fonts/lilita-one-latin-400-normal.woff'); }
 
 /* Green comes from the cutting mat, magenta from the print trade, where cut lines are drawn in it. */
 :root {
@@ -248,3 +250,26 @@ dialog.wide { width: min(1040px, calc(100vw - 40px)); max-width: none; } dialog.
 .press-line svg { width: 15px; height: 15px; vertical-align: -3px; margin-right: 5px; } .press { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 16px; } .press .field { grid-column: 1 / -1; }
 .steps { margin: 4px 0; padding-left: 22px; display: grid; gap: 9px; } .steps li::marker { font-weight: 650; color: var(--muted); } .steps li { padding-left: 4px; } .steps i { display: inline-block; vertical-align: -4px; margin-right: 7px; }
 @media (max-width: 860px) { .tee, .tee.team { grid-template-columns: minmax(0, 1fr); } .tee-view { position: static; height: 340px; } }
+
+/* Banners and puzzles */
+.banner-top { display: flex; align-items: center; justify-content: space-between; gap: 16px; } .banner-top .note { margin: 0; } .banner-top a { color: var(--accent); font-weight: 600; }
+.box-kinds.six { grid-template-columns: repeat(6, minmax(0, 1fr)); } .box-kinds .banner-view { height: 46px; }
+.banner-view { display: block; width: 100%; overflow: visible; } .banner-view .string { fill: none; stroke: #e9e2d2; stroke-width: 1.6; vector-effect: non-scaling-stroke; } .banner-view .card { filter: none; } .box-kinds .banner-view .string { stroke: var(--muted); stroke-width: 1; }
+.box-kinds .banner-view .card { stroke: rgb(0 0 0 / .22); stroke-width: .7; vector-effect: non-scaling-stroke; }
+.banner-text > div { display: flex; gap: 6px; } .banner-text input { flex: 1; min-width: 0; } .banner-text button { padding: 0 9px; font-size: 16px; }
+.pics { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; } .pics.three { grid-template-columns: repeat(3, 1fr); } .pics.four { grid-template-columns: repeat(4, 1fr); }
+.pics button { flex-direction: column; gap: 3px; padding: 7px 4px; font-size: 13px; } .pics button span { display: grid; justify-items: center; gap: 3px; } .pics button[aria-pressed='true'] { outline: 3px solid var(--sel); outline-offset: -3px; background: var(--field); color: inherit; }
+.pics svg { width: 40px; height: 32px; fill: var(--mat); } .pics .fold { stroke: var(--fold); stroke-width: 1.5; stroke-dasharray: 3 2; } .pics .line { fill: none; stroke: currentColor; stroke-width: 2.4; vector-effect: non-scaling-stroke; }
+.box-form details { font-size: 14px; } .box-form summary { cursor: pointer; margin-bottom: 8px; } .box-form .toggles { display: grid; gap: 8px; }
+.box .swatches [aria-pressed='true'] { outline: 3px solid var(--sel); outline-offset: 2px; }
+.box-stage.banner, .box-stage.puzzle { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto; align-content: center; gap: 18px; position: sticky; top: 0; align-self: start; min-height: 460px; }
+.box-stage.banner > .banner-view { max-height: 330px; } .box-stage.banner .box-sheets svg, .box-stage.puzzle .box-sheets svg { height: 116px; } .box-stage > .note:not(.warn, .tip) { color: #fff; text-align: center; margin: 0; }
+.box-stage .box-sheets { align-items: center; } .box-sheets > span { color: #fff; } .box-sheets figure { margin: 0; display: grid; gap: 4px; justify-items: center; } .box-sheets figcaption { color: #fff; font-size: 12px; }
+.note.tip { display: flex; align-items: center; gap: 12px; padding: 9px 12px; border-radius: 10px; background: var(--panel); color: var(--ink); max-width: none; }
+/* A banner hangs on a wall and does not lie on the mat. */
+.box-stage.banner { background: #edf0ec; } .box-stage.banner > .note:not(.warn, .tip), .box-stage.banner .box-sheets > span { color: #16211f; } .banner-view .string { stroke: #8a6a4a; } .box-stage .banner-view .card { filter: drop-shadow(0 1px 1.5px rgb(0 0 0 / .28)); } .box-stage.banner .box-sheets rect { stroke: #cdd5d1; }
+.pics.three svg { width: 60px; height: 34px; } .makers > button { align-content: start; }
+.puzzle-view { width: 100%; height: 330px; } .puzzle.alone .puzzle-view { height: 420px; } .puzzle-view .card { fill: #f3f6f5; } .puzzle-view .line, .puzzle-view .edge { fill: none; stroke: #16211f; stroke-width: 1.4; vector-effect: non-scaling-stroke; } .puzzle-view .on-photo { stroke: #fff; filter: drop-shadow(0 0 1px #000); }
+.net .cut.inner { fill: none; } .box-sheets .fold.solid { stroke-dasharray: none; } .photo-pick { display: flex; align-items: center; gap: 8px; } .photo-pick img { width: 64px; height: 48px; object-fit: cover; border-radius: 6px; } .photo-pick button:not(.icon-btn) { flex: 1; }
+@media (max-width: 1130px) { .makers { grid-template-columns: 1fr 1fr; } }
+@media (max-height: 760px) { .box-stage.banner, .box-stage.puzzle { min-height: 380px; } .puzzle-view, .puzzle.alone .puzzle-view { height: 270px; } .box-stage.banner > .banner-view { max-height: 240px; } }

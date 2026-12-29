@@ -6,6 +6,7 @@ import type { ProjectInfo } from '../engine/library';
 import { boxPieces, piecePaths, type BoxSpec } from '../core/boxes';
 import { findTemplate, type LabelItem } from '../core/labels';
 import { BoxDrawing } from './Box';
+import { PuzzleSample } from './Puzzle';
 import { Motif } from './Labels';
 import { act, app, lang, t } from './api';
 import { newProject, saveProject, ui } from './ui';
@@ -32,11 +33,15 @@ function Makers() {
       </button>
       <button type="button" onClick={() => ui.set({ dialog: 'labels' })}>
         <span className="on-mat">{shown().map((i, n) => <Motif key={i.template} m={findTemplate(i.template)!} name={names[n] ?? ''} colour />)}</span>
-        <b>{t('Etiketten und Schilder', 'Labels and signs')}</b><small>{t('Für Geschenke, Gläser, Pflanzen und mehr', 'For gifts, jars, plants and more')}</small>
+        <b>{t('Etiketten und Schilder', 'Labels and signs')}</b><small>{t('Für Geschenke und als Girlande', 'For gifts and as a banner')}</small>
       </button>
       <button type="button" onClick={() => ui.set({ dialog: 'box' })}>
         <span className="on-mat"><svg viewBox={`-2 -2 ${net.w + 4} ${net.h + 4}`} className="net" aria-hidden="true"><path d={net.cut} className="cut" /><path d={net.folds} className="fold" /></svg><BoxDrawing spec={SHOWN_BOX} /></span>
         <b>{t('Schachteln', 'Boxes')}</b><small>{t('In jeder Größe, zum Falten und Kleben', 'In any size, to fold and glue')}</small>
+      </button>
+      <button type="button" onClick={() => ui.set({ dialog: 'puzzle' })}>
+        <span className="on-mat"><PuzzleSample /></span>
+        <b>{t('Puzzles', 'Puzzles')}</b><small>{t('Als Herz, Kreis oder Motiv, auch mit Foto', 'As a heart, circle or motif, also with a photo')}</small>
       </button>
     </div>
   );

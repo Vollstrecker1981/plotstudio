@@ -34,6 +34,8 @@ Aus dem Quellcode: `"command": "node", "args": ["/pfad/zu/plotstudio/dist/engine
 | `text_on_line` | Text an eine Linie oder Form setzen |
 | `create_labels` | Etiketten und Schilder aus fertigen Motiven oder aus einem eigenen Projekt, als neuer Druckbogen |
 | `create_box` | Schachtel zum Falten und Kleben nach Innenmaßen, auf Wunsch mit Muster und Namen bedruckt (`print`), ein neues Projekt je Bogen |
+| `create_banner` | Girlande aus Buchstaben oder Wimpeln zum Aufhängen, ein neues Projekt je Bogen, nach Farben sortiert |
+| `create_puzzle` | Puzzle als Rechteck, Kreis, Herz oder Motiv, auf Wunsch mit Foto (`photo`), Rahmen oder zweiter Lage, ein neues Projekt je Bogen |
 | `split_design` | Großes Motiv auf mehrere Bögen teilen, je Bogen ein neues Projekt |
 | `edit_objects`, `edit_text`, `delete_objects` | Ändern und löschen. `penFill` malt eine Fläche mit dem Stift aus |
 | `combine`, `offset_outline`, `arrange` | Verschmelzen, Konturen, Ausrichten, Raster, Platz sparen |

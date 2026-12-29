@@ -83,8 +83,10 @@ Ein kleiner Dienst auf dem eigenen Rechner besitzt das Dokument und die Maschine
 - [x] Text entlang einer Welle, eines Kreises oder einer eigenen Linie (0.10)
 
 **Später**
-- [ ] Puzzle-Generator (nächstes Release): Größe und Zahl der Teile, Form der Nasen, Rechteck oder Umriss (Herz, Kreis, Motiv), eigenes Foto über Drucken und Schneiden, auf Wunsch Rahmen und Rückseite. Gemeinsame Kanten nur einmal schneiden, erst die Innenlinien, dann der Rand; Teile nicht kleiner, als das Material es hergibt; große Puzzles auf mehrere Bögen. Dicker Karton mit dem Kraftmesser (3 mm nur im rechten Halter der Cameo 4, 2 mm links mit Adapter): Messer wählbar machen, mehrere Durchgänge mit steigender Kraft, langsam; Werte und Messerversatz an der echten Maschine ermitteln
-- [ ] Girlanden aus Buchstaben und Wimpeln: angeregt von [Snip & String](https://snip-and-string.com/), von dort am 29.12.2026 auf Reddit erlaubt. Bedingung: die Seite in der Oberfläche direkt bei den Girlanden als Quelle verlinken. Eigene Vorlagen und eigener Code
+- [x] Puzzles (0.12): `src/core/puzzle.ts`. Raster mit fast quadratischen Teilen, jede Trennlinie nur einmal, erst Innenlinien, dann Rand; Splitter am Rand gehen im Nachbarteil auf; große Puzzles werden entlang der Trennlinien geteilt; Foto über Drucken und Schneiden, Rahmen mit Bodenplatte, zweite Lage gespiegelt
+- [x] Girlanden (0.12): `src/core/banner.ts`. Angeregt von [Snip & String](https://snip-and-string.com/), von dort am 29.12.2026 auf Reddit erlaubt. Bedingung: Der Link bleibt in der Oberfläche direkt bei den Girlanden. Eigene Vorlagen und eigener Code
+- [ ] Dicker Karton mit dem Kraftmesser (3 mm nur im rechten Halter der Cameo 4, 2 mm links mit Adapter): Messer wählbar machen, mehrere Durchgänge mit steigender Kraft, langsam; Werte und Messerversatz an der echten Maschine ermitteln
+- [ ] Weitere Marken: Plotter mit offener Sprache (HPGL, GPGL: Graphtec, Roland, Vevor und ähnliche) und Dateien für den Brother ScanNCut, jeweils nur mit jemandem, der das Gerät hat. Cricut nicht direkt: verschlüsselte Verbindung, nur das eigene Programm ist zugelassen. Dafür bleibt der Weg über SVG und Design Space
 - Nach jedem Release: die Download-Links oben in den drei README auf die neue Version setzen, erst wenn alle fünf Dateien da sind
 - [ ] Strass-Schablonen
 - [ ] Flatpak

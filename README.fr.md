@@ -15,7 +15,7 @@ Premier démarrage : [Linux](#installer) · [Mac](#mac-nouveau) · [Windows](#wi
 
 ![Création](docs/img/en/design.jpg)
 
-> **Version 0.11.** Jusqu’à 0.1.6, le programme s’appelait « Klinge ». Éprouvé sur une vraie Cameo 4 : découpe par USB et Bluetooth, tests de découpe, plusieurs couleurs, chutes, autocollants imprimés avec repères d’alignement et pilotage par un assistant IA. Pas encore confirmés sur cette machine : les fonctions t-shirt avec du vrai flex et une presse, la pause, la sublimation, les boîtes imprimées, le passage du stylo à la lame et le pliage des boîtes dans du vrai carton. Faites un test de découpe sur une chute à chaque nouveau matériau et restez à côté de la machine. Les retours sont très bienvenus.
+> **Version 0.12.** Jusqu’à 0.1.6, le programme s’appelait « Klinge ». Éprouvé sur une vraie Cameo 4 : découpe par USB et Bluetooth, tests de découpe, plusieurs couleurs, chutes, autocollants imprimés avec repères d’alignement et pilotage par un assistant IA. Pas encore confirmés sur cette machine : les fonctions t-shirt avec du vrai flex et une presse, la pause, la sublimation, les boîtes imprimées, les guirlandes, les puzzles, le passage du stylo à la lame et le pliage des boîtes dans du vrai carton. Faites un test de découpe sur une chute à chaque nouveau matériau et restez à côté de la machine. Les retours sont très bienvenus.
 
 ## Ce que PlotStudio sait faire
 
@@ -26,7 +26,9 @@ Premier démarrage : [Linux](#installer) · [Mac](#mac-nouveau) · [Windows](#wi
 | **T-shirts** | Dix-huit modèles, de l’enterrement de vie de jeune fille au club de foot : changez le texte, le motif et les couleurs et voyez le dessin à taille réelle sur le t-shirt. Noms et numéros de toute une équipe depuis une liste, aussi en flex sans tapis depuis le rouleau. Les flex qui se chevauchent peuvent être découpés pour que le t-shirt reste souple, et un guide vous accompagne au pressage |
 | **Motifs** | Environ 1450 motifs à rechercher en anglais et en allemand, en une ou plusieurs couleurs. Vous pouvez aussi les utiliser sur ce que vous vendez |
 | **Étiquettes et panneaux** | Tapez une liste, choisissez vos motifs et obtenez une feuille à imprimer et à découper, en couleur ou pour imprimantes noir et blanc. 94 motifs, de la simple étiquette avec trou aux étiquettes pour bocaux, bouteilles, pots d’herbes et bacs du jardin, chacun en quantité libre. Ou remplissez un projet à vous depuis une liste |
+| **Guirlandes** | Tapez un texte et accrochez-le : lettres seules ou fanions avec lettres à coller, avec des trous ou un rabat pour la ficelle. Tout est placé pour pendre droit, même les points d’un Ä tiennent, et les pièces sont triées par couleur sur les feuilles. L’idée vient de [Snip & String](https://snip-and-string.com/), un générateur de guirlandes pour le navigateur |
 | **Boîtes** | Seize types à plier : boîte à rabats, boîte avec couvercle, boîte à toit, boîte sac sans colle, boîte coussin, boîte explosive, boîte polygone, boîte tiroir, boîte ronde, petite maison, pyramide, petit panier, étui à cartes, boîte à nœud, boîte cœur et sac cadeau. Tapez la taille, ajoutez une fenêtre, et les pièces se posent sur votre feuille avec lignes de découpe et de pliage. Imprimez-y un motif et un nom si vous voulez |
+| **Puzzles** | Rectangle, cercle, cœur ou n’importe quel motif, avec des emboîtements classiques, fantaisie ou anguleux. Avec votre propre photo en impression et découpe, un cadre ou une double épaisseur. Chaque ligne n’est découpée qu’une fois, et les grands puzzles se répartissent sur plusieurs feuilles |
 | **Pochoirs** | Des ponts maintiennent l’intérieur des a, e et o en place, d’un simple interrupteur |
 | **Import** | SVG, DXF, PDF, PNG, JPG et projets Silhouette Studio (`.studio3`, sauf les protégés). Un PDF garde sa taille réelle et, s’il a plusieurs pages, vous en choisissez une. Les images sont vectorisées en forme, en bord extérieur ou avec un calque par couleur de vinyle |
 | **Plusieurs couleurs** | Découpez couleur par couleur, avec des croix de repérage assorties sur chaque vinyle pour les superposer exactement |
@@ -45,6 +47,10 @@ Premier démarrage : [Linux](#installer) · [Mac](#mac-nouveau) · [Windows](#wi
 ![T-shirts](docs/img/en/shirts.jpg)
 
 ![Boîtes](docs/img/en/boxes.jpg)
+
+![Guirlandes](docs/img/en/banner.jpg)
+
+![Puzzles](docs/img/en/puzzle.jpg)
 
 ![Étiquettes et panneaux](docs/img/en/labels.jpg)
 

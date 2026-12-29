@@ -135,6 +135,9 @@ export async function startServer(engine: Engine, wanted = DEFAULT_PORT): Promis
       case 'project.delete': return engine.deleteProject((p as { id: string }).id);
       case 'labels': return engine.createLabels(p as Parameters<Engine['createLabels']>[0]);
       case 'box': return engine.createBox(p as Parameters<Engine['createBox']>[0]);
+      case 'banner': return engine.createBanner(p as Parameters<Engine['createBanner']>[0]);
+      case 'banner.picture': return engine.bannerPicture(p as Parameters<Engine['bannerPicture']>[0]);
+      case 'puzzle': return engine.createPuzzle(p as Parameters<Engine['createPuzzle']>[0]);
       case 'motifs': return engine.motifs();
       case 'motif.add': return engine.addMotif(p as Parameters<Engine['addMotif']>[0]);
       case 'tee.picture': return engine.teePicture(p as Parameters<Engine['teePicture']>[0]);

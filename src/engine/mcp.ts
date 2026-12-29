@@ -10,11 +10,14 @@ import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import { z } from 'zod';
 import type { DesignObject, Layer, ShapeParams } from '../core/types';
 import { applyCommand, objectBox, selectionBox, type Command } from '../core/commands';
-import { rotateAbout, scaleAbout, translate, mul, parsePath, boxOfContours, IDENTITY } from '../core/geometry';
+import { contoursToPath, rotateAbout, scaleAbout, translate, mul, parsePath, boxOfContours, IDENTITY } from '../core/geometry';
 import { allMaterials, findMaterial } from '../core/materials';
 import { DEFAULT_FILL, FILL_KINDS } from '../core/hatch';
 import { layerSettings } from '../core/plan';
 import { BOXES, findBox, PAPERS, type BoxKind } from '../core/boxes';
+import { BANNER_FONTS, BANNER_HEIGHT, PENNANTS, type PennantShape } from '../core/banner';
+import { MAX_PIECES, MIN_PIECE } from '../core/puzzle';
+import { motifOutline } from '../core/motifs';
 import { MAT_KINDS, matSize } from '../core/machines';
 import { nameTexts, TEMPLATES, TOPICS, type Template } from '../core/labels';
 import type { ShirtPlace } from '../core/types';
@@ -344,6 +347,27 @@ export function createMcpServer(engine: Engine): McpServer {
   }, ({ sheet, material, title, print, ...b }) => {
     const r = engine.createBox({ box: { ...b, d: b.d ?? b.w, h: b.h ?? b.w, paper: PAPERS.find((p) => p[0] === material)![1] }, sheet, material, title, print });
     return text({ ok: true, ...r, id: engine.tab, open: engine.tabs, assembly: findBox(b.kind)!.how.en });
+  });
+
+  const paper = { sheet: z.object({ w: z.number().positive(), h: z.number().positive() }).default({ w: 210, h: 297 }).describe('Size of the card in mm, default A4'), material: z.enum(PAPERS.map((p) => p[0]) as ['paper-medium', ...typeof PAPERS[number][0][]]).default('cardstock') };
+  tool('create_banner', `A banner (garland) of card to hang on a string: single letters, or pennants with letters to glue on. Opens one new project per sheet, sorted by colour. Holes or a fold-over flap for the string are placed so that everything hangs straight. ♥ and ★ work in the text; a space is a gap between letters and an empty pennant between pennants. Dots of an Ä or i stay attached. Fonts that hold in card: ${BANNER_FONTS.join(', ')}. Capitals look best.`, {
+    text: z.string().max(200).default('').describe('Empty only for plain pennants, see count'), kind: z.enum(['letters', 'pennants']).default('letters'), shape: z.enum(PENNANTS.map((p) => p.id) as [PennantShape, ...PennantShape[]]).default('triangle').describe('Only for pennants'),
+    height: z.number().min(BANNER_HEIGHT.min).max(BANNER_HEIGHT.max).default(100).describe('Height of a capital letter or of a pennant in mm'), hang: z.enum(['holes', 'tab']).default('holes').describe('tab: a flap folded over the string and glued'),
+    colors: z.array(hex).min(1).max(12).default(['#d4202f']).describe('Colours of the card, taken in turn'), ink: hex.default('#ffffff').describe('Card for the letters on pennants'), count: z.number().int().min(1).max(60).default(10).describe('Number of plain pennants'),
+    font: z.string().default(BANNER_FONTS[0]), hole: z.number().min(1.5).max(15).optional().describe('Diameter in mm, default follows the height'), edge: z.number().min(1.5).max(20).optional().describe('Card left around a hole'), ...paper, title: z.string().max(150).default('Banner'),
+  }, async ({ sheet, material, title, ...banner }) => {
+    await engine.fonts.ready;
+    return text({ ok: true, ...engine.createBanner({ banner, sheet, material, title }), id: engine.tab, open: engine.tabs });
+  });
+
+  tool('create_puzzle', `A jigsaw puzzle from card, plain or with a photo that is printed first (the sheet gets registration marks: print at 100 %, then cut). Every line between two pieces is cut once, first inside, then the edge. What does not fit one sheet is spread over several. Pieces have to be at least ${MIN_PIECE} mm large.`, {
+    w: z.number().min(30).max(1500).default(180), h: z.number().min(30).max(1500).default(130), count: z.number().int().min(2).max(MAX_PIECES).default(24).describe('Wanted number of pieces, the real one is in the answer'), shape: z.enum(['rect', 'circle', 'heart', 'motif']).default('rect'), motif: z.string().optional().describe('Id from motifs, for shape motif'),
+    nose: z.enum(['classic', 'playful', 'angular']).default('classic'), seed: z.number().int().min(0).max(1e9).default(1).describe('Another number gives another pattern'), photo: z.string().optional().describe('Path of an upright PNG or JPG on this computer. It fills the whole puzzle, what is too much gets cut off'),
+    frame: z.boolean().default(false).describe('A frame around it and a base plate; only for puzzles on one sheet'), back: z.boolean().default(false).describe('All pieces once more, mirrored, to glue on for thicker pieces'), ...paper, title: z.string().max(150).default('Puzzle'),
+  }, ({ sheet, material, title, motif, photo, ...puzzle }) => {
+    const m = motif ? engine.motif(motif) : undefined;
+    if (puzzle.shape === 'motif' && !m) throw new Error('Pass the id of a motif, see motifs');
+    return text({ ok: true, ...engine.createPuzzle({ puzzle: { ...puzzle, d: m && contoursToPath(motifOutline(m)) }, sheet, material, title, photo: photo ? engine.readPhoto(userPath(photo)) : undefined }), id: engine.tab, open: engine.tabs });
   });
 
   tool('project_file', 'Save the design as a .plotstudio project, export it as .svg, or open a .plotstudio project. Existing files are only replaced with overwrite=true.', { action: z.enum(['save', 'export_svg', 'open']), path: z.string(), overwrite: z.boolean().optional() }, ({ action, path, overwrite }) => {

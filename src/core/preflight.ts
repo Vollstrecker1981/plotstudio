@@ -135,7 +135,8 @@ export function preflight(doc: Doc, custom: Material[] = [], tool: string | null
 
   const written = objs.filter((o) => o.type === 'text' && onlyLines(o) && !drawn.has(o.layerId));
   if (written.length) out.push({ id: 'pen-text', level: 'warning', objects: written.map((o) => o.id), text: { de: 'Diese Schrift ist zum Schreiben mit dem Stift gedacht. Das Messer würde nur feine Schlitze ins Material ritzen.', en: 'This writing is meant for a pen. The blade would only slit fine lines into the material.' }, fix: { label: { de: 'Mit dem Stift zeichnen', en: 'Draw it with the pen' }, commands: [{ type: 'draw', ids: written.map((o) => o.id) }] } });
-  const open = cut.filter((o) => !written.includes(o) && o.contours.some((c) => !c.closed && polyLength(flatten(c)) > 2));
+  // The lines of a puzzle run from edge to edge, so this hint would only confuse.
+  const open = cut.filter((o) => !(o.layerId === 'inner' && doc.layers.some((l) => l.id === 'rim')) && !written.includes(o) && o.contours.some((c) => !c.closed && polyLength(flatten(c)) > 2));
   if (open.length) out.push({ id: 'open', level: 'info', objects: open.map((o) => o.id), text: { de: 'Offene Linien werden geschnitten, lösen aber kein Teil heraus.', en: 'Open lines will be cut but do not release a piece.' } });
 
   for (const l of active.values()) {

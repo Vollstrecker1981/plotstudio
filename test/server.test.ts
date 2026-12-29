@@ -314,6 +314,19 @@ describe('server and MCP', () => {
     fresh();
   });
 
+  it('an assistant creates a banner and puzzles', async () => {
+    const b = await ok('create_banner', { text: 'JA ♥', colors: ['#d4202f', '#ffffff'], title: 'Wedding' });
+    expect(b.sheets).toBe(2); expect(b.length).toBeGreaterThan(200); expect(engine.doc.job.regmarks).toBe(false);
+    expect((await call('create_banner', { text: '' })).content[0].text).toContain('text'); fresh();
+    const p = await ok('create_puzzle', { w: 150, h: 100, count: 12, shape: 'heart' });
+    expect(p.pieces).toBeGreaterThan(8); expect(engine.doc.layers.map((l) => l.id)).toEqual(['inner', 'rim']); fresh();
+    const file = join(process.env.PLOTSTUDIO_HOME!, 'photo.png'), png = new PNG({ width: 60, height: 40 }); png.data.fill(200); writeFileSync(file, PNG.sync.write(png));
+    await ok('create_puzzle', { w: 150, h: 100, count: 12, photo: file });
+    expect(engine.doc.job.regmarks).toBe(true); expect(engine.doc.objects.some((o) => o.type === 'image' && o.image.href.startsWith('data:image/png;base64,'))).toBe(true); fresh();
+    expect((await call('create_puzzle', { shape: 'motif' })).isError).toBe(true);
+    expect((await call('create_puzzle', { count: 500 })).content[0].text).toContain('tear');
+  });
+
   it('rejects foreign hosts and origins, and path traversal', async () => {
     for (const h of [{ host: 'evil.example' }, { host: '127.0.0.1.evil.example' }, { origin: 'https://evil.example' }, { origin: 'null' }] as Record<string, string>[]) {
       expect((await http('/', h)).status).toBe(403);

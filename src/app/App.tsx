@@ -3,6 +3,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type DragEvent }
 import { ChevronDown, Circle, FilePlus2, FolderOpen, Heart, Hexagon, ImageDown, Grid2x2, Maximize, Minus, MousePointer2, PenTool, Printer, QrCode, Redo2, Save, Settings, Shapes, Spline, Sticker, Square, Star, Package, Tags, Type, Undo2, FileCode2, X } from 'lucide-react';
 import { buildPlan } from '../core/plan';
 import { BoxDialog } from './Box';
+import { PuzzleDialog } from './Puzzle';
 import { PhoneDialog } from './Phone';
 import { SplitDialog } from './Tiles';
 import { MachineCard } from './MachineCard';
@@ -113,6 +114,7 @@ export function App() {
       {u.dialog === 'qr' && <QrDialog />}
       {u.dialog === 'labels' && <LabelsDialog />}
       {u.dialog === 'box' && <BoxDialog />}
+      {u.dialog === 'puzzle' && <PuzzleDialog />}
       {u.dialog === 'tee' && <TeeDialog />}
       {u.dialog === 'motif' && <MotifDialog />}
       {u.dialog === 'shirt' && <ShirtDialog />}

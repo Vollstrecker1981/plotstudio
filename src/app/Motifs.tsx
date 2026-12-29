@@ -15,7 +15,7 @@ export const MotifPic = ({ m, colourful }: { m: MotifData; colourful: boolean })
   <svg viewBox="0 0 1000 1000" aria-hidden="true">{colourful && m.s ? m.s.map(([c, d], i) => <path key={i} d={d} fill={c} fillRule="evenodd" />) : <path d={m.d} fill="currentColor" fillRule="evenodd" />}</svg>
 );
 const PAGE = 120;
-export function MotifPicker({ colourful, onColourful, onPick, picked }: { colourful: boolean; onColourful: (v: boolean) => void; onPick: (m: MotifData) => void; picked?: string | null }) {
+export function MotifPicker({ colourful, onColourful, onPick, picked, plain }: { colourful: boolean; onColourful: (v: boolean) => void; onPick: (m: MotifData) => void; picked?: string | null; /** Only the outline matters, so there is no choice of colours */ plain?: boolean }) {
   const list = useMotifs(), [query, setQuery] = useState(''), [group, setGroup] = useState<MotifGroup>('nature'), [n, setN] = useState(PAGE), end = useRef<HTMLSpanElement>(null), box = useRef<HTMLDivElement>(null);
   const searching = !!query.trim(), found = useMemo(() => (list ? searchMotifs(list, query, group, lang()).filter((m) => !colourful || m.s) : []), [list, query, group, colourful]);
   useEffect(() => { setN(PAGE); box.current?.scrollTo({ top: 0 }); }, [query, group]);
@@ -29,7 +29,7 @@ export function MotifPicker({ colourful, onColourful, onPick, picked }: { colour
     <div className="picker">
       <div className="picker-top">
         <input type="search" autoFocus value={query} placeholder={t('Motiv suchen, z. B. Hund, Fußball, Stern', 'Search motifs, e.g. dog, football, star')} aria-label={t('Motiv suchen', 'Search motifs')} onChange={(e) => setQuery(e.target.value)} />
-        <div className="chips" role="group" aria-label={t('Farben', 'Colours')}>{([[false, t('Einfarbig', 'One colour')], [true, t('Mehrfarbig', 'Several colours')]] as const).map(([on, label]) => <button type="button" key={label} className={on === colourful ? 'on' : ''} aria-pressed={on === colourful} onClick={() => onColourful(on)}>{label}</button>)}</div>
+        {!plain && <div className="chips" role="group" aria-label={t('Farben', 'Colours')}>{([[false, t('Einfarbig', 'One colour')], [true, t('Mehrfarbig', 'Several colours')]] as const).map(([on, label]) => <button type="button" key={label} className={on === colourful ? 'on' : ''} aria-pressed={on === colourful} onClick={() => onColourful(on)}>{label}</button>)}</div>}
       </div>
       <div className="chips" role="group" aria-label={t('Thema', 'Topic')}>{(Object.keys(MOTIF_GROUPS) as MotifGroup[]).map((g) => <button type="button" key={g} className={!searching && g === group ? 'on' : ''} aria-pressed={!searching && g === group} onClick={() => { setQuery(''); setGroup(g); }}>{say(MOTIF_GROUPS[g])}</button>)}</div>
       <div className="motifs" ref={box}>

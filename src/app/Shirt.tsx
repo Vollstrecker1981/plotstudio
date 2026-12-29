@@ -30,7 +30,7 @@ export function ShirtView({ size, place, color, art, top, close, label, children
   );
 }
 
-function Swatches({ list, value, label, onPick, free }: { list: { hex: string; de: string; en: string }[]; value: string; label: string; onPick: (hex: string) => void; free?: boolean }) {
+export function Swatches({ list, value, label, onPick, free }: { list: { hex: string; de: string; en: string }[]; value: string; label: string; onPick: (hex: string) => void; free?: boolean }) {
   const at = list.findIndex((c) => c.hex === value.toLowerCase()), own = at < 0;
   // One stop for the Tab key, arrows go on from there. A focus ring on another colour would look like a second choice.
   const keys = (e: KeyboardEvent<HTMLDivElement>) => {
@@ -58,7 +58,7 @@ const Places = ({ value, onPick }: { value: ShirtPlace; onPick: (v: ShirtPlace) 
   <div className="chips" role="group" aria-label={t('Stelle auf dem Shirt', 'Place on the shirt')}>{(Object.keys(PLACES) as ShirtPlace[]).map((p) => <button type="button" key={p} className={p === value ? 'on' : ''} aria-pressed={p === value} onClick={() => onPick(p)}>{say(PLACES[p])}</button>)}</div>
 );
 const Part = ({ title, children }: { title: string; children: ReactNode }) => <div className="part"><h3>{title}</h3>{children}</div>;
-const colorSay = (hex: string) => say(nearestFilm(hex));
+export const colorSay = (hex: string) => say(nearestFilm(hex));
 
 /** What the templates look like is worked out once per language, card by card. */
 const shown = new Map<string, TeePicture>();

@@ -16,6 +16,7 @@ export const DISAMBIG: Record<string, string> = {
   "USB: keine Antwort der Maschine\u0000device does not respond": "USB : aucune réponse de la machine",
   "Zurück\u0000Back": "Retour",
   "abgebrochen\u0000cancelled": "annulé",
+  "Rückseite\u0000Back": "Verso",
   "etwa\u0000about": "environ",
   "noch\u0000about": "encore",
   "Ärmel\u0000Sleeve": "Manche",

@@ -14,7 +14,7 @@ import { readPenFont, type PenFont } from './penfonts';
 
 interface Letter { adv: number; /** Moves it closer to the letter before */ kern: number; contours: () => Contour[] }
 export interface FontInfo { name: string; file: string; bundled?: string; /** Letters are single strokes for a pen; the picture shows the name in its own writing */ pen?: { d: string; w: number } }
-const BUNDLED: Record<string, string> = { Pacifico: 'pacifico', Lobster: 'lobster', Fredoka: 'fredoka', 'Allerta Stencil': 'allerta-stencil', 'Bebas Neue': 'bebas-neue', Graduate: 'graduate', 'Alfa Slab One': 'alfa-slab-one', Bangers: 'bangers', 'Permanent Marker': 'permanent-marker' };
+const BUNDLED: Record<string, string> = { Pacifico: 'pacifico', Lobster: 'lobster', Fredoka: 'fredoka', 'Allerta Stencil': 'allerta-stencil', 'Bebas Neue': 'bebas-neue', Graduate: 'graduate', 'Alfa Slab One': 'alfa-slab-one', Bangers: 'bangers', 'Permanent Marker': 'permanent-marker', 'Titan One': 'titan-one', 'Lilita One': 'lilita-one' };
 
 const PEN = ['EMS Neato', 'EMS Casual Hand', 'EMS Capitol', 'EMS Allure', 'EMS Little Princess', 'EMS Delight', 'EMS Tech'];
 /** Height of the picture of a pen font, with the baseline at 0 */
