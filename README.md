@@ -148,6 +148,8 @@ Then try: *“Make 12 round stickers, 4 cm across, with ‘Grandma's jam’ on a
 
 ## More
 
+Would you like to help? The [design guide](DESIGN.md) says how PlotStudio looks, sounds and behaves.
+
 PlotStudio is free. If it helps you, you can [buy me a coffee](https://buymeacoffee.com/plotstudio). ☕
 
 License: [GPL-3.0-or-later](LICENSE). The motifs are [Fluent Emoji](https://github.com/microsoft/fluentui-emoji) by Microsoft under the MIT license. The license texts of all bundled parts come with every download, see Settings, Licences. The Silhouette Studio file format was described by [studio3svg](https://github.com/zaydmulani09/studio3svg) and [craft-libs](https://github.com/storytold/craft-libs). The machine protocol is known thanks to the notes of the [inkscape-silhouette](https://github.com/fablabnbg/inkscape-silhouette) project. PlotStudio is independent and not affiliated with Silhouette America.

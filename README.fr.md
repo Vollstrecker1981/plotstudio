@@ -150,6 +150,7 @@ Essayez ensuite : *« Fais 12 autocollants ronds, 4 cm de diamètre, avec “Con
 
 - [Recherche : ce qui fait un bon logiciel de découpe](docs/RECHERCHE.md)
 - [Plan, structure et feuille de route](docs/PLAN.md)
+- [Guide de style, pour celles et ceux qui participent](DESIGN.md) (en anglais)
 
 PlotStudio est gratuit. S’il vous aide, vous pouvez [m’offrir un café](https://buymeacoffee.com/plotstudio). ☕
 

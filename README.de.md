@@ -148,6 +148,7 @@ Für Bluetooth genügt in den Einstellungen **Plotter suchen**, vorher koppeln m
 
 - [Recherche: Was eine gute Plottersoftware ausmacht](docs/RECHERCHE.md)
 - [Plan, Aufbau und Fahrplan](docs/PLAN.md)
+- [Gestaltung: so sieht PlotStudio aus, für alle, die mitbauen](DESIGN.md) (englisch)
 
 PlotStudio ist kostenlos. Wenn es dir hilft, freue ich mich über einen [Kaffee](https://buymeacoffee.com/plotstudio). ☕
 
