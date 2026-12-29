@@ -46,7 +46,7 @@ const Obj = memo(function Obj({ o, layer, k, dim, pen = false, sheet }: { o: Des
       {off && !(layer.action === 'print' && !open) && <path d={d} transform={tr} fill="none" stroke="#fff" strokeWidth={4.4} strokeOpacity={0.9} vectorEffect="non-scaling-stroke" />}
       {fill && <path d={fill} transform={`translate(${x} ${y})`} className="pen-fill" stroke={ink} vectorEffect="non-scaling-stroke" />}
       <path data-id={o.id} d={d} transform={tr} fillRule="evenodd" fill={open || pen || layer.action === 'perforate' ? 'transparent' : ink} fillOpacity={print ? 1 : 0.14}
-        stroke={(print && !open) || (fill && o.fill!.outline === false) ? 'none' : ink} strokeWidth={print ? Math.max(1, k / 2) : k > 6 ? 2 : 1.4} strokeDasharray={layer.action === 'perforate' ? '6 4' : undefined} vectorEffect="non-scaling-stroke" strokeLinejoin="round" pointerEvents={open ? 'stroke' : 'all'} />
+        stroke={(print && !open) || (fill && o.fill!.outline === false) ? 'none' : ink} strokeWidth={print ? Math.max(1, k / 2) : k > 6 ? 2 : 1.4} strokeDasharray={layer.action === 'perforate' ? '6 4' : undefined} vectorEffect="non-scaling-stroke" strokeLinejoin="round" strokeLinecap={open ? 'round' : undefined} pointerEvents={open ? 'stroke' : 'all'} />
     </g>
   );
 });

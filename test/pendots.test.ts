@@ -1,12 +1,13 @@
 import { expect, it } from 'vitest';
-import { applyCommand, emptyDoc } from '../src/core/commands';
-import { IDENTITY, polyLength } from '../src/core/geometry';
+import { applyCommand, DEFAULT_TEXT, emptyDoc } from '../src/core/commands';
+import { boxOfContours, IDENTITY, polyLength } from '../src/core/geometry';
 import { cutLength, encode, pathCommands } from '../src/core/gpgl';
 import { buildPlan } from '../src/core/plan';
+import { FontLibrary } from '../src/engine/fonts';
 
 const line = (pen: boolean, x: number, y: number) => {
   let doc = emptyDoc();
-  if (pen) doc = applyCommand(doc, { type: 'layer.update', id: 'cut', patch: { action: 'pen' } }).doc;
+  if (pen) doc = applyCommand(doc, { type: 'layer.update', id: 'cut', patch: { action: 'pen' } }, { layoutText: () => [] }).doc;
   doc = { ...doc, objects: [{ id: 'dot', name: '', type: 'path', layerId: 'cut', matrix: IDENTITY, contours: [{ closed: false, nodes: [{ x: 10, y: 10 }, { x: 10 + x, y: 10 + y }] }] } as never] };
   return buildPlan(doc).steps[0]?.paths ?? [];
 };
@@ -22,4 +23,11 @@ it('a pen draws even the shortest dot, visibly and for long enough', () => {
   expect(polyLength(line(true, 3, 0)[0])).toBeCloseTo(3);
   expect(polyLength(line(false, 0.3, 0)[0])).toBeCloseTo(0.3);
   expect(line(false, 0.03, 0)).toEqual([]);
+});
+
+it('every pen font has dots that can be seen', () => {
+  const fonts = new FontLibrary();
+  for (const f of fonts.list().filter((x) => x.pen)) for (const c of '.:ü') {
+    for (const s of fonts.layout({ ...DEFAULT_TEXT, font: f.name, size: 100, text: c })) { const b = boxOfContours([s])!; expect(Math.hypot(b.w, b.h), `${f.name} ${c}`).toBeGreaterThan(4.9); }
+  }
 });

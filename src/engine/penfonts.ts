@@ -22,6 +22,14 @@ const smooth = (c: Contour): Contour => {
   const p = c.nodes.map((n): Pt => [n.x * 40, n.y * 40]);
   return transformContours([fitContour(c.closed ? [...p, p[0]] : p, false, SMOOTH, 62)], [1 / 40, 0, 0, 1 / 40, 0, 0])[0];
 };
+/** Some fonts set their dots as a speck that shows neither on the screen nor on paper. */
+const visible = (c: Contour): Contour => {
+  const b = boxOfContours([c]), long = b ? Math.hypot(b.w, b.h) : 0;
+  if (!b || long >= DOT) return c;
+  const x = b.x + b.w / 2, y = b.y + b.h / 2, k = long ? DOT / long : 0;
+  return k ? transformContours([c], [k, 0, 0, k, x - k * x, y - k * y])[0] : { closed: false, nodes: [{ x: x - DOT / 2, y }, { x: x + DOT / 2, y }] };
+};
+const DOT = 0.05;
 const SMOOTH = 0.12;
 const EMPTY: PenGlyph = { adv: 0.3, contours: [] };
 
@@ -40,7 +48,7 @@ export function readPenFont(file: string): PenFont {
   };
   const make = (c: string): PenGlyph => {
     const own = raw.get(c), k = 1 / em;
-    if (own) return { adv: own.adv * k, contours: own.d ? transformContours(parsePath(own.d), [k, 0, 0, -k, 0, 0]).map(smooth) : [] };
+    if (own) return { adv: own.adv * k, contours: own.d ? transformContours(parsePath(own.d), [k, 0, 0, -k, 0, 0]).map(smooth).map(visible) : [] };
     if (SAME[c]) return glyph(SAME[c]);
     const comma = () => { const g = glyph(','), b = box(g); return { g, b, up: box(glyph('H')).y - b.y }; };
     switch (c) {
