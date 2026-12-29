@@ -3,7 +3,7 @@ import { BLEED, PATTERNS, type PatternId } from '../core/pattern';
 import { advise } from '../core/advice';
 import { VERSION } from '../version';
 import { readFileSync, statSync, writeFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { basename, resolve } from 'node:path';
 import { homedir } from 'node:os';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
@@ -13,7 +13,7 @@ import { applyCommand, movable, objectBox, selectionBox, type Command } from '..
 import { contoursToPath, rotateAbout, scaleAbout, translate, mul, parsePath, boxOfContours, IDENTITY } from '../core/geometry';
 import { allMaterials, findMaterial } from '../core/materials';
 import { DEFAULT_FILL, FILL_KINDS } from '../core/hatch';
-import { layerSettings } from '../core/plan';
+import { hasBack, layerSettings } from '../core/plan';
 import { BOXES, findBox, PAPERS, type BoxKind } from '../core/boxes';
 import { BANNER_FONTS, BANNER_HEIGHT, PENNANTS, type PennantShape } from '../core/banner';
 import { MAX_CARD, MAX_CARD_SHEETS, MIN_CARD } from '../core/cards';
@@ -27,7 +27,7 @@ import { PLACES, SHIRTS } from '../core/shirt';
 import { findTee, TEE_FIELDS, TEE_FONTS, TEES, teeSpec } from '../core/tees';
 import { exportSvg } from '../core/svg-export';
 import type { Engine } from './engine';
-import { previewPng } from './render';
+import { backPng, previewPng } from './render';
 
 const INSTRUCTIONS = `PlotStudio is a cutting studio for Silhouette plotters. You share one live document with the person at the screen: they see each of your changes immediately and can undo it.
 Units are millimetres. The origin is the top left corner of the material, y points down. x/y arguments always mean the top left corner of an object's bounding box.
@@ -77,15 +77,17 @@ export function createMcpServer(engine: Engine): McpServer {
   };
   /** Project this assistant last looked at. Without it, a change of tab would send its work into the wrong project. */
   let seen: string | null = null;
-  const FREE = new Set(['machine_status', 'control_job', 'list_materials', 'list_fonts', 'projects', 'create_labels', 'create_tshirt']), OPENS = new Set(['projects', 'project_file', 'create_labels', 'create_tshirt']);
+  const FREE = new Set(['machine_status', 'control_job', 'list_materials', 'list_fonts', 'projects']), OPENS = new Set(['projects', 'project_file']);
+  // Whatever creates projects of its own depends on no open one, and the assistant is in the new project afterwards.
+  const creates = (name: string) => name.startsWith('create_');
   type Schema = z.ZodRawShape;
   const tool = <S extends Schema>(name: string, description: string, input: S, fn: (a: z.infer<z.ZodObject<S>>) => CallToolResult | Promise<CallToolResult>, hints: { readOnlyHint?: boolean; destructiveHint?: boolean } = {}) => {
     const cb = async (a: unknown): Promise<CallToolResult> => {
       try {
         if (name === 'get_document') seen = engine.tab;
-        else if (!FREE.has(name) && seen && seen !== engine.tab) throw new Error(`The person switched to another project, "${engine.doc.name}". Nothing was changed. Call get_document to continue there, or projects to go back.`);
+        else if (!FREE.has(name) && !creates(name) && seen && seen !== engine.tab) throw new Error(`The person switched to another project, "${engine.doc.name}". Nothing was changed. Call get_document to continue there, or projects to go back.`);
         const r = await fn(a as z.infer<z.ZodObject<S>>);
-        seen = OPENS.has(name) || (!seen && !FREE.has(name)) ? engine.tab : seen;
+        seen = OPENS.has(name) || creates(name) || (!seen && !FREE.has(name)) ? engine.tab : seen;
         return r;
       } catch (e) { return { isError: true, content: [{ type: 'text', text: (e as Error).message }] }; }
     };
@@ -113,8 +115,8 @@ export function createMcpServer(engine: Engine): McpServer {
     });
   }, RO);
 
-  tool('render_preview', 'Look at the design as a picture: mat, rulers in mm, colours, object ids. Use it after changes to verify placement. toolpath=true shows the real blade path with start points.', { labels: z.boolean().optional(), toolpath: z.boolean().optional(), width: z.number().int().min(300).max(2400).optional() },
-    (a) => ({ content: [{ type: 'image', mimeType: 'image/png', data: previewPng(engine.doc, engine.config.custom, engine.config.printer, a).toString('base64') }] }), RO);
+  tool('render_preview', 'Look at the design as a picture: mat, rulers in mm, colours, object ids. Use it after changes to verify placement. toolpath=true shows the real blade path with start points, back=true the other side of a sheet printed on both sides, upright as it comes out of the printer. Members of a group share one label with the id of the group.', { back: z.boolean().optional(), labels: z.boolean().optional(), toolpath: z.boolean().optional(), width: z.number().int().min(300).max(2400).optional() },
+    (a) => { if (a.back && !hasBack(engine.doc)) throw new Error('This design has no back'); return { content: [{ type: 'image', mimeType: 'image/png', data: (a.back ? backPng(engine.doc, a.width) : previewPng(engine.doc, engine.config.custom, engine.config.printer, a)).toString('base64') }] }; }, RO);
 
   tool('list_materials', 'All materials with their cut settings and hints.', {}, () => text(allMaterials(engine.config.custom).map((m) => ({ id: m.id, name: m.name.en, group: m.group, mirrored: m.mirrored, needsMat: m.needsMat, ...m.settings }))), RO);
 
@@ -381,7 +383,7 @@ export function createMcpServer(engine: Engine): McpServer {
     fit: z.enum(['fill', 'whole']).default('fill').describe('fill: the picture covers the card, what is too much gets cut off; whole: all of the picture with a white edge'), ...paper, title: z.string().max(150).default('Karten'),
   }, ({ cards, w, h, radius, back, backPattern, backColor, fit, sheet, material, title }) => {
     const seen = new Map<string, ReturnType<typeof engine.readPhoto>>(), read = (p: string) => { const f = userPath(p), r = seen.get(f) ?? engine.readPhoto(f); seen.set(f, r); return r; };
-    return text({ ok: true, ...engine.createCards({ card: { w, h, radius }, cards: cards.map((c) => ({ front: read(c.front), back: c.back ? read(c.back) : undefined, count: c.count })), back: back ? read(back) : backPattern && { pattern: backPattern, color: backColor }, fit, sheet, material, title }), created: engine.claimSheets(), id: engine.tab, open: engine.tabs });
+    return text({ ok: true, ...engine.createCards({ card: { w, h, radius }, cards: cards.map((c) => ({ front: read(c.front), back: c.back ? read(c.back) : undefined, count: c.count, name: basename(c.front).replace(/\.[^.]+$/, '') })), back: back ? read(back) : backPattern && { pattern: backPattern, color: backColor }, fit, sheet, material, title }), created: engine.claimSheets(), id: engine.tab, open: engine.tabs });
   });
 
   tool('project_file', 'Save the design as a .plotstudio project, export it as .svg, or open a .plotstudio project. Existing files are only replaced with overwrite=true.', { action: z.enum(['save', 'export_svg', 'open']), path: z.string(), overwrite: z.boolean().optional() }, ({ action, path, overwrite }) => {

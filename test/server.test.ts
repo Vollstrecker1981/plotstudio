@@ -379,6 +379,12 @@ describe('server and MCP', () => {
     expect(await pages()).toBe(2); expect((await http('/print?test=210x297&back')).body).toContain('break-before:page'); fresh();
     await ok('create_cards', { cards: [{ front: file }], w: 60, h: 60 }); expect(await pages()).toBe(1); fresh();
     expect((await call('create_cards', { cards: [{ front: file, count: 500 }] })).isError).toBe(true);
+    // Right after creating, the next tool works without a detour, and both sides can be looked at.
+    const raw = async (name: string, args: Record<string, unknown> = {}) => (await client.callTool({ name, arguments: args })) as Res;
+    for (const [name, args] of [['create_cards', { cards: [{ front: file }], backPattern: 'dots' }], ['create_puzzle', { w: 100, h: 80, count: 6 }], ['create_banner', { text: 'A' }], ['create_box', { kind: 'pillow', w: 60, h: 80, d: 20 }]] as const) {
+      expect((await raw(name, args)).isError, name).toBeFalsy(); expect((await raw('render_preview')).isError, name).toBeFalsy(); expect((await raw('check_job')).isError, name).toBeFalsy();
+      expect(!!(await raw('render_preview', { back: true })).isError).toBe(name !== 'create_cards'); fresh();
+    }
     // An assistant may clear away its own fresh sheets, but nothing that belongs to the person or was changed since.
     fresh(); await addRect(); const mine = engine.tab, two = await ok('create_cards', { cards: [{ front: file, count: 7 }] });
     expect(two.created).toHaveLength(2);

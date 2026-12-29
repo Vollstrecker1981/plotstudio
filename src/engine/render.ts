@@ -3,7 +3,7 @@ import { pick, type Lang } from '../core/i18n';
 import { existsSync } from 'node:fs';
 import { Resvg } from '@resvg/resvg-js';
 import type { Template } from '../core/labels';
-import type { Doc, Pt } from '../core/types';
+import type { Doc, Matrix, Pt } from '../core/types';
 import { contoursToPath, matrixScale, unionBox } from '../core/geometry';
 import { fillPaths } from '../core/hatch';
 import { onlyLines } from '../core/shapes';
@@ -45,7 +45,8 @@ export function paintSvg(inner: string, box: { x: number; y: number; w: number; 
 }
 
 /** As on the screen, the first layer of the list lies on top. */
-function objects(doc: Doc, only: (action: string, side?: 'back') => boolean): string {
+function objects(doc: Doc, only: (action: string, side?: 'back') => boolean, /** Width of cut lines in mm, for pictures that keep to the scale. Nothing tints the print then. */ line?: number): string {
+  const width = (m: Matrix) => (line ? line / matrixScale(m) : 1.6), tint = !line || !doc.layers.some((l) => l.visible && l.action === 'print' && doc.objects.some((o) => o.layerId === l.id));
   return doc.layers.filter((l) => l.visible && only(l.action, l.side)).reverse().map((l) => doc.objects.filter((o) => o.layerId === l.id).map((o) => {
     const t = `transform="matrix(${o.matrix.join(' ')})"`;
     if (o.type === 'image') return `<image href="${esc(o.image.href)}" width="${o.image.w}" height="${o.image.h}" preserveAspectRatio="none" ${t}/>`;
@@ -53,7 +54,7 @@ function objects(doc: Doc, only: (action: string, side?: 'back') => boolean): st
     if (l.action === 'print' && onlyLines(o)) return `<path d="${d}" fill="none" stroke="${esc(l.color)}" stroke-width="${0.5 / matrixScale(o.matrix)}" stroke-linecap="round" stroke-linejoin="round" ${t}/>`;
     if (fill.length) return `<path d="${fill.map((p) => `M${p.map((q) => q.map((v) => v.toFixed(2)).join(' ')).join('L')}`).join('')}" fill="none" stroke="${esc(l.color)}" stroke-opacity=".7" stroke-width=".4"/><path d="${d}" fill="none" stroke="${esc(l.color)}" stroke-width="1.6" vector-effect="non-scaling-stroke" ${t}/>`;
     return l.action === 'print' ? `<path d="${d}" fill="${esc(l.color)}" fill-rule="evenodd" ${t}/>`
-      : `<path d="${d}" fill="${l.action === 'cut' ? esc(lineColor(l.color)) : 'none'}" fill-opacity=".12" fill-rule="evenodd" stroke="${esc(lineColor(l.color))}" stroke-width="1.6" vector-effect="non-scaling-stroke" ${l.action === 'perforate' ? 'stroke-dasharray="6 3"' : ''} ${t}/>`;
+      : `<path d="${d}" fill="${l.action === 'cut' && tint ? esc(lineColor(l.color)) : 'none'}" fill-opacity=".12" fill-rule="evenodd" stroke="${esc(lineColor(l.color))}" stroke-width="${width(o.matrix)}" vector-effect="non-scaling-stroke" ${l.action === 'perforate' ? 'stroke-dasharray="6 3"' : ''} ${t}/>`;
   }).join('')).join('');
 }
 
@@ -94,6 +95,9 @@ export function backSvg(doc: Doc, shift: Pt = [0, 0]): string {
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}mm" height="${h}mm" viewBox="0 0 ${w} ${h}"><g transform="translate(${shift[0]} ${shift[1]})${doc.job.mirror ? '' : ` matrix(-1 0 0 1 ${w} 0)`}">${objects(doc, (a, side) => a === 'print' && side === 'back')}</g></svg>`;
 }
 
+/** The other side as a picture */
+export const backPng = (doc: Doc, width = 1200): Buffer => Buffer.from(new Resvg(backSvg(doc), { background: '#fff', fitTo: { mode: 'width', value: width } }).render().asPng());
+
 /** Print sheet at true size: print layers plus registration marks. The picture is mirrored with the cut, the marks never are. */
 export function printSvg(doc: Doc): string {
   const { w, h } = doc.job.media;
@@ -107,12 +111,14 @@ export function previewPng(doc: Doc, custom: Material[], printer: Printer | null
   for (let x = 0; x <= W; x += 10) g += `<path d="M${x} 0V${H}" stroke="#fff" stroke-opacity="${x % 50 ? 0.12 : 0.35}" stroke-width=".25"/>${x % 50 ? '' : `<text x="${x}" y="-3" font-size="5" text-anchor="middle" fill="#334">${x}</text>`}`;
   for (let y = 0; y <= H; y += 10) g += `<path d="M0 ${y}H${W}" stroke="#fff" stroke-opacity="${y % 50 ? 0.12 : 0.35}" stroke-width=".25"/>${y % 50 ? '' : `<text x="-2" y="${y + 2}" font-size="5" text-anchor="end" fill="#334">${y}</text>`}`;
   const seen = o.toolpath ? { ...doc.job, mirror: false } : doc.job, r = regionInDesign(seen), shape = shapeInDesign(seen), crosses = markPaths(doc).map((q) => `<path d="M${q.map((v) => v.join(' ')).join('L')}Z" fill="none" stroke="#111" stroke-width=".4"/>`).join('');
-  let body = objects(doc, () => true) + crosses;
+  let body = objects(doc, () => true, 0.6) + crosses;
   if (o.toolpath) {
     const plan = buildPlan(doc, custom, printer);
     body = plan.steps.map((s) => s.paths.map((q, i) => `<path d="M${q.map((v) => v.map((n) => n.toFixed(2)).join(' ')).join('L')}" fill="none" stroke="${lineColor(s.color)}" stroke-width=".5"/>${i < 300 ? `<circle cx="${q[0][0]}" cy="${q[0][1]}" r=".9" fill="#111"/>` : ''}`).join('')).join('');
   }
-  const labels = o.labels === false ? '' : doc.objects.slice(0, 200).map((x) => { const b = objectBox(x); return b ? `<text x="${b.x}" y="${b.y - 1}" font-size="3.6" fill="#111">${esc(x.id)}${x.name ? ` ${esc(x.name.slice(0, 24))}` : ''}</text>` : ''; }).join('');
+  // One label for a group, otherwise those of a card and its picture lie on top of each other.
+  const named = new Set<string>(), labelled = doc.objects.filter((x) => !x.groupId || (!named.has(x.groupId) && named.add(x.groupId) && true)).map((x) => (x.groupId ? doc.objects.find((y) => y.groupId === x.groupId && !doc.layers.find((l) => l.id === y.layerId)?.side) ?? x : x));
+  const labels = o.labels === false ? '' : labelled.slice(0, 200).map((x) => { const b = objectBox(x); return b ? `<text x="${b.x}" y="${b.y - 1}" font-size="3.6" fill="#111">${esc(x.groupId ?? x.id)}${x.name ? ` ${esc(x.name.slice(0, 24))}` : ''}</text>` : ''; }).join('');
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${-p} ${-p} ${W + p + 4} ${H + p + 4}"><rect x="${-p}" y="${-p}" width="${W + p + 4}" height="${H + p + 4}" fill="#e8ebee"/><rect width="${W}" height="${H}" fill="#2f6b5e"/>${shape ? `<path d="${shape.map((q) => `M${q.map((v) => v.join(' ')).join('L')}Z`).join('')}" fill="#fff" fill-rule="evenodd"/>` : `<rect x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}" fill="#fff"/>`}${g.replaceAll('#fff', '#8aa')}${doc.job.regmarks ? regmarkSvg(media.w, media.h, doc.job.regInset) : ''}${body}${labels}</svg>`;
   return Buffer.from(new Resvg(svg, { fitTo: { mode: 'width', value: Math.min(2400, o.width ?? 1200) }, font: LABELS }).render().asPng());
 }
