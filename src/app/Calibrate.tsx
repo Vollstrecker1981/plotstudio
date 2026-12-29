@@ -4,7 +4,7 @@ import { DUPLEX } from '../core/cards';
 import { measuredOn, regSize, type Printer } from '../core/plan';
 import { act, app, t, toast } from './api';
 import { ui } from './ui';
-import { Num } from './controls';
+import { Card, Num } from './controls';
 import { words } from './Position';
 
 const n = (v: number) => (Math.round(v * 10) / 10).toString().replace('.', t(',', '.'));
@@ -14,7 +14,7 @@ const A4 = { w: 210, h: 297 };
 
 /** Everything that is set up once and then holds for every project. */
 export function Calibrate({ close }: { close: () => void }) {
-  return <><PrinterScale /><Marks /><BackSide /><Cross close={close} /></>;
+  return <><Card title={t('Position auf der Matte', 'Position on the mat')}><Cross close={close} /></Card><Card title={t('Drucken und schneiden', 'Print and cut')}><PrinterScale /><Marks /><BackSide /></Card></>;
 }
 
 /** Many printers shrink a page without saying so. Measured once, the cut follows every print. */
@@ -28,7 +28,6 @@ function PrinterScale() {
   const next = { x: m.w / want.w, y: m.h / want.h, sheet }, exact = Math.abs(next.x - 1) < 0.0005 && Math.abs(next.y - 1) < 0.0005;
   const save = async (v: Printer | null) => { await act('config', { printer: v }); setGot(null); toast(v ? t(`Gespeichert: ${percent(v)}`, `Saved: ${percent(v)}`) : t('Gespeichert: Originalgröße', 'Saved: true size')); };
   return <>
-    <h3>{t('Drucker', 'Printer')}</h3>
     <p className="note">{t('Viele Drucker verkleinern das Blatt ein wenig. Einmal gemessen, passt PlotStudio jeden Schnitt mit Passermarken daran an.', 'Many printers shrink the page a little. Measure it once and PlotStudio matches every cut with registration marks.')}</p>
     <div className="acts one"><button type="button" onClick={() => open(`/print?test=${sheet.w}x${sheet.h}`)}><PrinterIcon />{t(`Messblatt drucken (${size(sheet)})`, `Print the test sheet (${size(sheet)})`)}</button></div>
     <p className="note">{t(`Miss die Pfeile A und B auf dem Papier. In Originalgröße wären es ${n(want.h)} und ${n(want.w)} mm.`, `Measure the arrows A and B on the paper. At true size they are ${n(want.h)} and ${n(want.w)} mm.`)}</p>
@@ -75,7 +74,6 @@ function BackSide() {
 function Cross({ close }: { close: () => void }) {
   const { config, job } = app.use(), { testAt } = ui.use(), old = config!.offset, busy = !['idle', 'done', 'cancelled', 'error'].includes(job.phase);
   return <>
-    <h3>{t('Position auf der Matte', 'Position on the mat')}</h3>
     <p className="note">{old.x || old.y ? t(`Korrektur aktiv: ${words(old.x, old.y)}.`, `Correction active: ${words(old.x, old.y)}.`) : t('Schneide ein Kreuz und miss nach, ob es da liegt, wo PlotStudio es anzeigt.', 'Cut a cross and measure whether it is where PlotStudio shows it.')} {(old.x !== 0 || old.y !== 0) && <button type="button" className="link" onClick={() => void act('config', { offset: { x: 0, y: 0 } })}>{t('Korrektur entfernen', 'Remove correction')}</button>}</p>
     <div className="acts one"><button type="button" disabled={busy} onClick={() => { close(); ui.set({ mode: 'cut', placing: null }); void act('cut', { kind: 'position', at: testAt }); }}><Plus />{t('Messkreuz schneiden', 'Cut measuring cross')}</button></div>
   </>;

@@ -89,6 +89,9 @@ Ein kleiner Dienst auf dem eigenen Rechner besitzt das Dokument und die Maschine
 - [x] Werkzeughalter von Hand angeben (0.14), für Halter, die der Plotter nicht erkennt. Gilt, bis er etwas anderes meldet.
 - [x] Neuerungen vor dem Download (0.14): Der Hinweis auf eine neue Version zeigt zuerst die Texte aller übersprungenen Versionen, dazu ein dezenter Hinweis auf den Kaffee. Die Versionstexte auf GitHub brauchen dafür immer diese Form: Englisch, eine Zeile `---`, Deutsch, eine Zeile `---`, Französisch
 - [x] Zeichnen mit gedrucktem Stifthalter („Cameo 4 universal pen holder“, MakerWorld) an der Cameo 4 bestätigt. Punkte und Kommas in kleiner Schrift fehlten: kurze Striche werden jetzt hin und her gezeichnet (0.14, an der Maschine zu prüfen)
+- [x] Beitrag von Melkaz (PR 6) auf `v0.15` eingebaut: eine Leiste, „Fertigen“ statt „Schneiden“, Einstellungen nach Themen, Auswahl nach Richtung, Einrasten, Einheiten, Mattenfarbe, Reststück mit dem Plotter zeigen, Blatt über den Mattenrand
+- [ ] Vor 0.15 an der Cameo 4 prüfen: Ecken anfahren (Lage, Messer oben) und ein Blatt, das übersteht. Bilder im README erneuern
+- [ ] Übersetzungen mit festen Kennungen (Issue 7, Vorschlag von ciroiriarte), nach 0.15 und in kleinen Schritten
 - [ ] Stickerbogen (0.15): mehrere Bilder hineinziehen, jedes bekommt seine Schnittlinie, der Bogen wird gefüllt
 - [ ] Druckbogen als PDF speichern (0.15), in Originalgröße und beidseitig, für den Copyshop
 - [ ] Mehrere Drucker mit eigener Kalibrierung und eigenem Versatz der Rückseite (0.15)

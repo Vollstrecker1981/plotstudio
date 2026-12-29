@@ -22,7 +22,7 @@ First start: [Linux](#install) · [Mac](#mac-new) · [Windows](#windows-test-ver
 | | |
 |---|---|
 | **Projects** | Start page with previews and several projects in tabs, each with its own undo history. Everything is saved for you |
-| **Design** | Text in every installed font (script letters are welded automatically, text on an arc, a wave, a circle or any line), shapes, pen tool, node editing, weld, subtract, offset outlines, alignment and snapping guides |
+| **Design** | Text in every installed font (script letters are welded automatically, text on an arc, a wave, a circle or any line), shapes, pen tool, node editing, points that snap to nearby paths, weld, subtract, offset outlines, alignment and snapping guides |
 | **T-shirts** | Eighteen templates from hen party to football club: change text, motif and colours and see the design in true size on the shirt. Names and numbers for a whole team come from a list, also on film from the roll without a mat. Overlapping films can be cut out so the shirt stays soft, and a guide leads you through pressing |
 | **Motifs** | About 1450 motifs to search in English and German, in one colour or several. You may use them on things you sell, too |
 | **Labels and signs** | Type a list, pick your motifs and get a sheet to print and cut, in colour or for black and white printers. 94 motifs, from a plain tag with a hole to labels for jars, bottles, herb pots and garden beds, each in any number. Or fill a project of your own from a list |
@@ -95,7 +95,7 @@ The app is installed and started on a real Windows automatically, but **nobody h
 
 ### Updates
 
-PlotStudio asks GitHub once a day whether there is a newer version and shows a hint at the top right. It installs nothing by itself, and you can switch this off under Settings, Appearance.
+PlotStudio asks GitHub once a day whether there is a newer version and shows a hint at the top right. It installs nothing by itself, and you can switch this off under Settings, General.
 
 ### From source
 

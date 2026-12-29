@@ -48,7 +48,7 @@ function spread(m: Uint8Array, W: number, H: number, r: number, want: 0 | 1): Ui
   return line(line(m, W, H, 1, W), H, W, W, 1);
 }
 /** Largest upright rectangle inside a mask, by the histogram method. */
-function largestRect(has: (i: number) => boolean, W: number, b: { x0: number; y0: number; x1: number; y1: number }) {
+export function largestRect(has: (i: number) => boolean, W: number, b: { x0: number; y0: number; x1: number; y1: number }) {
   const n = b.x1 - b.x0 + 1, h = new Int32Array(n + 1);
   let best = { x: 0, y: 0, w: 0, h: 0 };
   for (let y = b.y0; y <= b.y1; y++) {

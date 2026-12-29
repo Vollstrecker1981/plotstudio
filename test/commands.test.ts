@@ -118,6 +118,22 @@ describe('applyCommand', () => {
     expect(() => apply(a.doc, { type: 'grid', ids: a.ids, cols: 0, rows: 1, gap: 0 })).toThrow(/invalid count/);
   });
 
+  it('outlines a group of open strokes as one shape', () => {
+    const a = make(path('M0 0H10V10', { groupId: 'g' }), path('M0 0H-10V-10', { groupId: 'g', matrix: translate(10, 10) }));
+    const r = apply(a.doc, { type: 'offset', ids: a.ids, distance: 2, outerOnly: true });
+    expect(r.doc.objects[0].contours).toHaveLength(1);
+    expect(area(r.doc, r.created[0])).toBeCloseTo(100 + 40 * 2 + Math.PI * 4, 0);
+  });
+
+  it('includes open strokes alongside closed shapes only for outward offsets', () => {
+    const a = make(rect(0, 0), path('M0 0H10V10H0Z M10 5H20', { matrix: translate(5, 0) }));
+    const outer = apply(a.doc, { type: 'offset', ids: a.ids, distance: 2 });
+    expect(outer.doc.objects[0].contours).toHaveLength(1);
+    expect(box(outer.doc, outer.created[0]).w).toBeCloseTo(29, 1);
+    const inner = apply(a.doc, { type: 'offset', ids: a.ids, distance: -2 });
+    expect(box(inner.doc, inner.created[0])).toEqual({ x: 2, y: 2, w: 11, h: 6 });
+  });
+
   it('boolean and offset', () => {
     const a = make(rect(0, 0), rect(5, 0));
     for (const [op, expected] of [['union', 150], ['subtract', 50], ['intersect', 50], ['xor', 100]] as const) {
@@ -131,7 +147,19 @@ describe('applyCommand', () => {
     expect(box(o.doc, o.created[0]).x).toBeCloseTo(-2, 2);
     expect(box(o.doc, o.created[0]).w).toBeCloseTo(14, 2);
     expect(() => apply(a.doc, { type: 'offset', ids: a.ids, distance: -20 })).toThrow(/empty/);
-    expect(() => apply(a.doc, { type: 'offset', ids: a.ids, distance: 0 })).toThrow();
+    expect(() => apply(a.doc, { type: 'offset', ids: a.ids, distance: NaN })).toThrow(/missing/);
+  });
+
+  it('an outline without distance lies exactly on the edge', () => {
+    const a = make(rect(0, 0), rect(5, 0), path('M0 0H30V30H0Z M10 10H20V20H10Z'), path('M0 0L10 10'));
+    const both = apply(a.doc, { type: 'offset', ids: a.ids.slice(0, 2), distance: 0, outerOnly: true });
+    expect(area(both.doc, both.created[0])).toBeCloseTo(150, 1);
+    expect(box(both.doc, both.created[0])).toMatchObject({ x: expect.closeTo(0, 2), w: expect.closeTo(15, 2) });
+    for (const [outerOnly, contours] of [[true, 1], [false, 2]] as const) {
+      const r = apply(a.doc, { type: 'offset', ids: [a.ids[2]], distance: 0, outerOnly });
+      expect(r.doc.objects.find((o) => o.id === r.created[0])!.contours).toHaveLength(contours);
+    }
+    expect(() => apply(a.doc, { type: 'offset', ids: [a.ids[3]], distance: 0 })).toThrow(/no edge/);
   });
 
   it('split keeps holes with their island', () => {
@@ -141,6 +169,11 @@ describe('applyCommand', () => {
     expect(r.doc.objects.map((o) => o.contours.length)).toEqual([2, 1]);
     expect(area(r.doc, r.created[0])).toBeCloseTo(800, 1);
     expect(() => apply(r.doc, { type: 'split', ids: [r.created[1]] })).toThrow(/single part/);
+  });
+
+  it('rejects a partial nest before a small piece can land on an unplaced one', () => {
+    const a = make(rect(0, 0, 400), rect(175, 120, 25));
+    expect(() => apply(a.doc, { type: 'nest', ids: a.ids, gap: 2, rotate: true })).toThrow(/Could not place 1 part.*Nothing moved/);
   });
 
   it('nest places everything on the material without overlap', () => {

@@ -22,9 +22,9 @@ try {
   const shot = async (n) => { if (shots) { await page.waitForTimeout(400); await page.screenshot({ path: join(shots, `${n}.png`) }); } };
   const btn = (name) => page.getByRole('button', { name, exact: true }), tabs = () => page.locator('.tabs-bar button', { hasText: /\S/ });
   const start = (name) => btn('Startseite').click().then(() => page.getByRole('button', { name }).click());
-  const ready = async () => { await page.getByRole('tab', { name: 'Schneiden' }).click(); await page.locator('.cutbar').waitFor(); assert.equal(await page.locator('.cutbar li.error').count(), 0); };
+  const ready = async () => { await page.getByRole('tab', { name: 'Fertigen' }).click(); await page.locator('.cutbar').waitFor(); assert.equal(await page.locator('.cutbar li.error').count(), 0); };
   await page.goto(url);
-  await page.getByText('Was möchtest du schneiden?').waitFor();
+  await page.locator('.canvas').waitFor();
 
   // A banner from a template, with a text of one's own. The source of the idea is named right there.
   await start(/^Etiketten, Schilder und Girlanden/);
@@ -125,16 +125,19 @@ try {
 
   // Drawing: the pointer goes on after letting go, or the tool changes on the way. Neither may empty the window.
   const objects = () => page.locator('.canvas [data-id]').evaluateAll((l) => new Set(l.map((e) => e.getAttribute('data-id'))).size), arrive = async (n) => { for (let i = 0; i < 40 && (await objects()) !== n; i++) await page.waitForTimeout(50); assert.equal(await objects(), n); };
-  await btn('Neuer Tab').click(); await page.locator('.empty').waitFor(); await arrive(0);
+  await btn('Neuer Tab').click(); await arrive(0);
   let n = 0;
   const pickShape = { Rechteck: () => page.keyboard.press('r'), Kreis: () => page.keyboard.press('o'), Linie: () => page.keyboard.press('l') };
   for (const name of ['Stern', 'Herz', 'Vieleck']) pickShape[name] = async () => { await btn('Weitere Formen').click(); await page.getByRole('menuitem', { name }).click(); };
   for (const pick of Object.values(pickShape)) {
-    await pick(); await page.mouse.move(330, 260); await page.mouse.down(); await page.mouse.move(400, 330, { steps: 3 }); await page.keyboard.press('v'); await page.mouse.move(420, 350, { steps: 3 });
+    await pick(); await page.mouse.move(330, 260); await page.mouse.down(); await page.mouse.move(400, 330, { steps: 3 }); await page.mouse.move(420, 350, { steps: 3 });
     await page.mouse.up(); for (let i = 0; i < 12; i++) await page.mouse.move(430 + 9 * i, 360 + 5 * i);
     await arrive(++n);
   }
-  // Escape gives up the shape, a mere click still makes one of the usual size.
+  // Another tool on the way gives up the shape.
+  await page.keyboard.press('o'); await page.mouse.move(600, 500); await page.mouse.down(); await page.mouse.move(660, 560, { steps: 3 }); await page.keyboard.press('v'); await page.mouse.move(680, 580, { steps: 3 }); await page.mouse.up();
+  await page.waitForTimeout(200); await arrive(n);
+  // So does Escape, a mere click still makes one of the usual size.
   await page.keyboard.press('o'); await page.mouse.move(600, 500); await page.mouse.down(); await page.mouse.move(660, 560, { steps: 3 }); await page.keyboard.press('Escape'); await page.mouse.move(680, 580); await page.mouse.up();
   await page.waitForTimeout(200); await arrive(n);
   await page.keyboard.press('o'); await page.mouse.click(620, 620); await arrive(++n);

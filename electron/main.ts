@@ -3,6 +3,8 @@ import { pathToFileURL } from 'node:url';
 import { app, BrowserWindow, Menu, session, shell } from 'electron';
 import { VERSION } from '../src/version';
 
+/** On the Mac the row of tabs is the title bar as well. The page learns through titlebar-area-x where the window buttons end. */
+const MAC_BAR = process.platform === 'darwin' ? { titleBarStyle: 'hidden' as const, titleBarOverlay: { height: 44 }, trafficLightPosition: { x: 14, y: 15 } } : {};
 /** The window is only a frame around the local server, so the app and `plotstudio` in a browser behave the same. */
 let win: BrowserWindow | null = null;
 // PlotStudio works offline: no dictionary or component downloads.
@@ -23,7 +25,7 @@ async function start() {
   Menu.setApplicationMenu(process.platform === 'darwin' ? Menu.buildFromTemplate([{ role: 'appMenu' }, { role: 'editMenu' }, { label: 'Fenster / Window', submenu: [{ role: 'minimize' }, { role: 'zoom' }, { role: 'togglefullscreen' }] }]) : null);
   session.defaultSession.setSpellCheckerEnabled(false);
   session.defaultSession.setSpellCheckerLanguages([]);
-  win = new BrowserWindow({ width: 1440, height: 900, minWidth: 900, minHeight: 600, backgroundColor: '#dbe2e0', icon: join(__dirname, '../../packaging/icon.png'), webPreferences: { contextIsolation: true, sandbox: true, spellcheck: false } });
+  win = new BrowserWindow({ width: 1440, height: 900, minWidth: 900, minHeight: 600, ...MAC_BAR, backgroundColor: '#dbe2e0', icon: join(__dirname, '../../packaging/icon.png'), webPreferences: { contextIsolation: true, sandbox: true, spellcheck: false } });
   win.webContents.setWindowOpenHandler(({ url: u }) => {
     if (u.startsWith(`${url}/print`)) return { action: 'allow' };
     if (u.startsWith('https://')) void shell.openExternal(u);

@@ -27,6 +27,7 @@ const FR: Record<string, string> = { ...NAMES_FR, ...MSG_FR, ...UI_FR };
 
 /** Marqueur de trou dans les gabarits de TPL_FR (`Version ${…} is out`) */
 const HOLE = '${…}';
+const plain = (s: string) => s.replace(/\u00a0/g, ' ');
 
 interface Rule {
   re: RegExp;
@@ -47,7 +48,9 @@ const RULES: Rule[] = TPL_FR.map(({ en, fr }) => {
 }).sort((a, b) => b.fixed - a.fixed);
 
 /** Traduit un texte interpolé (`12 sheets`, `Version 1.2 is out`, …) ; null si aucun gabarit ne colle. */
-export function matchTemplate(en: string): string | null {
+export function matchTemplate(text: string): string | null {
+  // The code may write `150 °C` with a non-breaking space, the patterns use a plain one.
+  const en = plain(text);
   // Les règles composées nomment la phrase entière : plus précises qu'un gabarit à trous, elles passent d'abord.
   const c = composed(en, (k) => FR[k]);
   if (c !== null) return c;
@@ -62,7 +65,7 @@ export function matchTemplate(en: string): string | null {
 export function tr(lang: Lang, de: string, en: string): string {
   if (lang === 'de') return de;
   if (lang === 'en') return en;
-  return DISAMBIG[de + '\u0000' + en] ?? FR[en] ?? matchTemplate(en) ?? en;
+  return DISAMBIG[de + '\u0000' + en] ?? FR[en] ?? FR[plain(en)] ?? matchTemplate(en) ?? en;
 }
 
 /** Un message du moteur, écrit « deutsch / english » (voir `pickLang` de l'interface). */
@@ -84,7 +87,7 @@ export function pick(lang: Lang, v: { de: string; en: string }): string {
 /** Vrai si une traduction française existe pour cette paire (test de couverture, scripts). */
 export function hasFrench(de: string, en: string): boolean {
   if (!en) return true; // il n'y a rien à traduire
-  return (de + '\u0000' + en) in DISAMBIG || en in FR || matchTemplate(en) !== null;
+  return (de + '\u0000' + en) in DISAMBIG || en in FR || plain(en) in FR || matchTemplate(en) !== null;
 }
 
 /** Pour les tests : nombre d'entrées par table. */

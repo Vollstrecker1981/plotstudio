@@ -70,7 +70,7 @@ function PuzzleMaker({ top }: { top: ReactNode }) {
     try {
       const r = await call<{ sheets: number }>('puzzle', { puzzle: q, sheet: paper.size, material: paper.paper[0], title: motif && q.shape === 'motif' ? `Puzzle ${say(motif)}` : 'Puzzle', pictures: photo ? crop(photo, plan) : undefined });
       ui.set({ dialog: null, home: false, mode: 'design' });
-      if (photo) toast(t('Unter „Schneiden“ druckst du zuerst den Bogen und schneidest ihn dann.', 'Under “Cut” you first print the sheet and then cut it.'));
+      if (photo) toast(t('Unter „Fertigen“ druckst du zuerst den Bogen und schneidest ihn dann.', 'Under “Make” you first print the sheet and then cut it.'));
       else if (r.sheets > 1) toast(t(`${r.sheets} Bögen, jeder in einem eigenen Tab`, `${r.sheets} sheets, each in a tab of its own`));
     } catch (e) { setWrong(pickLang((e as Error).message)); }
     setBusy(false);

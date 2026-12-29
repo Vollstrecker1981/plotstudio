@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { BOXES, checkBox, findBox, layoutPieces, boxPieces, lidOf, NAME_FONT, nameSlot, pieceArt, piecePaths, shrinkToFit, type BoxPrint, type BoxKind, type BoxSpec, type Placed, type Window } from '../core/boxes';
 import { INKS, patternSvg, PATTERNS, type PatternId } from '../core/pattern';
 import { boxView, viewBox } from '../core/boxview';
-import { act, say, t, toast } from './api';
+import { act, len, say, t, toast } from './api';
 import { ui } from './ui';
 import { Dialog, Num } from './controls';
 import { Choice, PaperFields, paperSizes, usePaper } from './Paper';
@@ -44,7 +44,7 @@ export function BoxDialog() {
   }, [room]);
   const smaller = useMemo(() => (typeof placed === 'string' && placed ? shrinkToFit(full, on, inset) : null), [placed]);
   const paint = (x: Partial<BoxPrint>) => { const next = { ...print, ...x }; setPrint(next); if ((next.pattern || next.name?.trim()) && !paperSizes.includes(sheet[0])) p.printable(); };
-  const sizes = (s: BoxSpec) => (['w', 'd', 'h'] as const).filter((k) => kind.fields.includes(k)).map((k) => s[k]).join(' × ') + ' mm';
+  const sizes = (s: BoxSpec) => len(...(['w', 'd', 'h'] as const).filter((k) => kind.fields.includes(k)).map((k) => s[k]));
   const problem = wrong ? say(wrong) : typeof placed === 'string' ? placed : '', set = (p: Partial<BoxSpec>) => setSpec({ ...spec, ...p }), close = () => ui.set({ dialog: null });
   const names = { w: spec.kind === 'round' ? t('Durchmesser', 'Diameter') : spec.kind === 'explosion' ? t('Seitenlänge', 'Side length') : t('Breite', 'Width'), d: spec.kind === 'pillow' || spec.kind === 'card' || spec.kind === 'heart' ? t('Dicke', 'Thickness') : t('Tiefe', 'Depth'), h: spec.kind === 'pillow' ? t('Länge', 'Length') : t('Höhe', 'Height'), lid: t('Höhe des Deckels', 'Lid height') };
   const create = async () => {
@@ -54,7 +54,7 @@ export function BoxDialog() {
     if (!r) return;
     ui.set({ dialog: null, home: false, mode: 'design' });
     if (r.sheets > 1) toast(t(`${r.sheets} Bögen, jeder in einem eigenen Tab`, `${r.sheets} sheets, each in a tab of its own`));
-    else if (prints) toast(t('Unter „Schneiden“ druckst du zuerst den Bogen und schneidest ihn dann.', 'Under “Cut” you first print the sheet and then cut it.'));
+    else if (prints) toast(t('Unter „Fertigen“ druckst du zuerst den Bogen und schneidest ihn dann.', 'Under “Make” you first print the sheet and then cut it.'));
   };
   return (
     <Dialog tone="wide" title={t('Schachteln', 'Boxes')} onClose={close} actions={<>

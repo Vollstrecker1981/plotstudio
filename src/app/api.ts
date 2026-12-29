@@ -1,5 +1,6 @@
 import { findPlotter, matLabel } from '../core/machines';
 import { tr, trMsg, type Lang } from '../core/i18n';
+import { inUnit, lengths, type Unit } from '../core/units';
 import { useSyncExternalStore } from 'react';
 import type { Doc, MatKind } from '../core/types';
 import type { Command } from '../core/commands';
@@ -107,7 +108,7 @@ export function call<T = unknown>(method: string, params?: unknown): Promise<T> 
   });
 }
 /** Messages from the engine carry both languages, "de / en". */
-export const pickLang = (m: string) => trMsg(lang(), m);
+export const pickLang = (m: string) => inUnit(trMsg(lang(), m), unit(), lang());
 /** Runs a request and reports failure where the person can see it. */
 export const act = <T = unknown>(method: string, params?: unknown) => call<T>(method, params).catch((e: Error) => { toast(pickLang(e.message), 'error'); return undefined; });
 
@@ -146,8 +147,12 @@ export const lang = (): Lang => {
   const n = navigator.language;
   return n.startsWith('de') ? 'de' : n.startsWith('fr') ? 'fr' : 'en';
 };
-export const t = (de: string, en: string) => tr(lang(), de, en);
-export const say = (x: { de: string; en: string }) => tr(lang(), x.de, x.en);
+export const unit = (): Unit => app.get().config?.unit ?? 'mm';
+/** Texts are written in millimetres or centimetres and come out in the person's unit. */
+export const t = (de: string, en: string) => inUnit(tr(lang(), de, en), unit(), lang());
+export const say = (x: { de: string; en: string }) => t(x.de, x.en);
+/** One length or several, given in millimetres: "12 × 5.5 mm" */
+export const len = (...mm: number[]) => lengths(mm, unit(), lang());
 
 export function download(name: string, data: string, type: string) {
   const a = document.createElement('a');

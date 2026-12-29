@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react';
-import { CircleAlert, Info, Pause, PenLine, Play, Printer, Scissors, Shirt, Square, Trash2, TriangleAlert, X } from 'lucide-react';
+import { CircleAlert, Info, Pause, Play, Printer, Shirt, Square, Trash2, TriangleAlert, X } from 'lucide-react';
 import type { CutSettings, Layer, MatKind } from '../core/types';
 import { canUse, MATS, mediaFor } from '../core/machines';
 import { allMaterials, builtIn, findMaterial, MATERIALS, type Material } from '../core/materials';
-import { hasBack, layerSettings, measuredOn, type Plan } from '../core/plan';
+import { hasBack, layerSettings, measuredOn, workOf, type Plan, type Work } from '../core/plan';
 import type { Issue } from '../core/preflight';
 import { newId } from '../core/commands';
-import { act, app, dispatch, matName, USB_ONLY, pickLang, plotter, say, t, toast } from './api';
+import { UNITS } from '../core/units';
+import { act, app, dispatch, lang, matName, USB_ONLY, pickLang, plotter, say, t, toast, unit } from './api';
 import { select, ui, showTab } from './ui';
 import { PressLine } from './Shirt';
 import { pressOf } from '../core/press';
@@ -38,9 +39,9 @@ function BackLine() {
     <button type="button" className="link" onClick={() => ui.set({ dialog: 'backside' })}>{t('Rückseite ausrichten', 'Align the back')}</button></p>;
 }
 /** Where the cut lies, so that a scrap of foil can be put in the right spot. Rounded outwards. */
-const position = (b: NonNullable<Plan['bounds']>, draws: boolean) => {
-  const inch = app.get().config?.matUnit !== 'cm', u = inch ? t('Zoll', 'inches') : 'cm', cm = (v: number) => (v / (inch ? 25.4 : 10)).toFixed(1).replace('.', t(',', '.')), lo = (v: number) => cm(inch ? Math.floor(v / 2.54) * 2.54 : Math.floor(v)), hi = (v: number) => cm(inch ? Math.ceil(v / 2.54) * 2.54 : Math.ceil(v));
-  return t(`${draws ? 'Die Zeichnung' : 'Der Schnitt'} liegt ${lo(b.x)} bis ${hi(b.x + b.w)} ${u} von links und ${lo(b.y)} bis ${hi(b.y + b.h)} ${u} von oben. Dort muss Material liegen.`, `The ${draws ? 'drawing' : 'cut'} spans ${lo(b.x)} to ${hi(b.x + b.w)} ${u} from the left and ${lo(b.y)} to ${hi(b.y + b.h)} ${u} from the top. Cover that area with material.`);
+const position = (b: NonNullable<Plan['bounds']>, work: Work) => {
+  const u = UNITS[unit()], grid = unit() === 'in' ? 2.54 : 1, n = (v: number) => ((v * grid) / u.mm).toFixed(unit() === 'mm' ? 0 : 1).replace('.', t(',', '.')), lo = (v: number) => n(Math.floor(v / grid)), hi = (v: number) => n(Math.ceil(v / grid));
+  return t(`${{ cut: 'Der Schnitt', pen: 'Die Zeichnung', both: 'Das Motiv' }[work]} liegt ${lo(b.x)} bis ${hi(b.x + b.w)} ${u[lang()]} von links und ${lo(b.y)} bis ${hi(b.y + b.h)} ${u[lang()]} von oben. Dort muss Material liegen.`, `The ${{ cut: 'cut', pen: 'drawing', both: 'design' }[work]} spans ${lo(b.x)} to ${hi(b.x + b.w)} ${u[lang()]} from the left and ${lo(b.y)} to ${hi(b.y + b.h)} ${u[lang()]} from the top. Cover that area with material.`);
 };
 
 export function CutPanel({ plan, issues, colour }: { plan: Plan; issues: Issue[]; colour: Layer | null }) {
@@ -54,7 +55,7 @@ export function CutPanel({ plan, issues, colour }: { plan: Plan; issues: Issue[]
   const lead = issues.find((i) => i.level === 'error') ?? issues.find((i) => i.level === 'warning') ?? null, rest = issues.filter((i) => i !== lead), { parts, scrapping } = ui.use();
   const [more, setMore] = useState<boolean | null>(null), [removing, setRemoving] = useState(false);
   // Pen layers have values of their own, those of the material belong to the blade.
-  const penLayers = runLayers(s.doc!).filter((l) => l.action === 'pen' && plan.steps.some((x) => x.layerId === l.id)), draws = plan.steps.length > 0 && plan.steps.every((x) => x.kind === 'pen'), onlyPens = penLayers.length > 0 && penLayers.length === plan.steps.length;
+  const penLayers = runLayers(s.doc!).filter((l) => l.action === 'pen' && plan.steps.some((x) => x.layerId === l.id)), work = workOf(plan.steps.map((x) => x.kind === 'pen')), draws = work === 'pen', onlyPens = penLayers.length > 0 && penLayers.length === plan.steps.length;
   const ink = penLayers.length ? layerSettings(s.doc!, penLayers[0], custom) : null, setInk = (p: Partial<CutSettings> | undefined) => void dispatch(...penLayers.map((l) => ({ type: 'layer.update' as const, id: l.id, patch: { settings: p && { ...l.settings, ...p } } })));
   const [naming, setNaming] = useState<string | null>(null);
   // An inline field: the desktop window has no prompt().
@@ -71,7 +72,7 @@ export function CutPanel({ plan, issues, colour }: { plan: Plan; issues: Issue[]
     {!canUse(job.mat, machine) && <option value={job.mat}>{t(`${matName(job.mat)}, passt nicht`, `${matName(job.mat)}, does not fit`)}</option>}
     {machine.mats.map((m) => <option key={m} value={m}>{matName(m)}</option>)}<option value="none">{t('Ohne Matte', 'No mat')}</option></select></label>;
   return (
-    <aside className="panel cut" aria-label={t('Schneiden', 'Cut')}>
+    <aside className="panel cut" aria-label={t('Fertigen', 'Make')}>
       <fieldset disabled={busy}>
         <section>
           <header><h3>{t('Material', 'Material')}</h3>{mat.group === 'custom' && !onlyPens && <button type="button" className="link" onClick={() => setRemoving(true)}>{t('Material löschen', 'Delete material')}</button>}</header>
@@ -83,7 +84,7 @@ export function CutPanel({ plan, issues, colour }: { plan: Plan; issues: Issue[]
           {!onlyPens && <PressLine />}
           {!job.scrap || job.regmarks ? <SheetSize>{matPick}</SheetSize> : matPick}
           {!job.regmarks && <Scrap />}
-          {plan.bounds && !job.scrap && !scrapping && <p className="note where">{position(plan.bounds, draws)}</p>}
+          {plan.bounds && !job.scrap && !scrapping && <p className="note where">{position(plan.bounds, work)}</p>}
         </section>
         <Colours runs={runLayers(s.doc!)} current={colour} busy={busy} />
         {rest.length > 0 && <section>
@@ -146,7 +147,7 @@ function Elsewhere() {
   const { anyJob: j, jobTab, tabs } = app.use(), name = tabs.find((x) => x.id === jobTab)?.name ?? '', over = ['done', 'cancelled', 'error'].includes(j.phase), waits = j.phase === 'paused' || j.phase === 'toolchange';
   return (
     <div className={`cutbar ${j.phase}`} role="status">
-      <div className="job-head"><b>{over ? j.phase === 'done' ? t(`„${name}“ ist fertig`, `“${name}” is done`) : t(`„${name}“ wurde nicht fertig`, `“${name}” was not finished`) : waits ? t(`„${name}“ wartet`, `“${name}” is waiting`) : t(`Schneidet „${name}“`, `Cutting “${name}”`)}</b>{!over && <span>{Math.round(j.progress * 100)} %</span>}</div>
+      <div className="job-head"><b>{over ? j.phase === 'done' ? t(`„${name}“ ist fertig`, `“${name}” is done`) : t(`„${name}“ wurde nicht fertig`, `“${name}” was not finished`) : waits ? t(`„${name}“ wartet`, `“${name}” is waiting`) : t(`„${name}“ läuft`, `“${name}” is running`)}</b>{!over && <span>{Math.round(j.progress * 100)} %</span>}</div>
       {!over && <progress max={1} value={j.progress} />}
       <div className="acts">
         <button type="button" className="primary" onClick={() => void showTab(jobTab!)}>{t('Zum Projekt', 'Go to project')}</button>
@@ -172,21 +173,21 @@ function CutBar({ plan, lead, colour, keep }: { plan: Plan; lead: Issue | null; 
 
   // After a finished colour, offer the next one that is still missing.
   const runs = doc!.job.separate && runLayer && !runParts && running === 'cut' ? runLayers(doc!) : [], next = job.phase === 'done' && runs.length > 1 ? runs.find((l) => l.id !== runLayer && !cutLayers.includes(l.id)) : undefined;
-  const draws = plan.steps.length > 0 && plan.steps.every((x) => x.kind === 'pen');
+  const work = workOf(plan.steps.map((x) => x.kind === 'pen')), draws = work === 'pen';
   if (jobTab && jobTab !== tab && anyJob.phase !== 'idle') return <Elsewhere />;
   if (job.phase !== 'idle') {
     const pct = Math.round(job.progress * 100), finished = ['done', 'cancelled', 'error'].includes(job.phase);
     // Only asked after a real cut with settings of the person's own.
     const ask = job.phase === 'done' && running === 'cut' && !virtual && !!keep;
     const el = job.startedAt ? (now - job.startedAt) / 1000 : 0, left = job.progress > 0.08 ? (el / job.progress) * (1 - job.progress) : null;
-    const title = { registering: t('Suche Passermarken', 'Looking for registration marks'), running: pausing ? t('Hält nach dieser Form an', 'Pausing after this shape') : virtual ? t('Simuliert', 'Simulating') : draws ? t('Zeichnet', 'Drawing') : t('Schneidet', 'Cutting'), paused: t('Angehalten', 'Paused'), toolchange: job.needs === 'blade' ? t('Bitte Messer einsetzen', 'Please insert the blade') : t('Bitte Stift einsetzen', 'Please insert the pen'), done: virtual ? t('Simulation fertig', 'Simulation finished') : draws ? t('Fertig gezeichnet', 'Finished drawing') : t('Fertig geschnitten', 'Finished cutting'), cancelled: t('Abgebrochen', 'Cancelled'), error: t('Es gab ein Problem', 'Something went wrong') }[job.phase];
+    const title = { registering: t('Suche Passermarken', 'Looking for registration marks'), running: pausing ? t('Hält nach dieser Form an', 'Pausing after this shape') : virtual ? t('Simuliert', 'Simulating') : (work === 'both' ? plan.steps[job.step - 1]?.kind === 'pen' : draws) ? t('Zeichnet', 'Drawing') : t('Schneidet', 'Cutting'), paused: t('Angehalten', 'Paused'), toolchange: job.needs === 'blade' ? t('Bitte Messer einsetzen', 'Please insert the blade') : t('Bitte Stift einsetzen', 'Please insert the pen'), done: virtual ? t('Simulation fertig', 'Simulation finished') : draws ? t('Fertig gezeichnet', 'Finished drawing') : work === 'both' ? t('Fertig gezeichnet und geschnitten', 'Finished drawing and cutting') : t('Fertig geschnitten', 'Finished cutting'), cancelled: t('Abgebrochen', 'Cancelled'), error: t('Es gab ein Problem', 'Something went wrong') }[job.phase];
     const side = job.holder === 2 ? t('rechten', 'right') : t('linken', 'left');
     return (
       <div className={`cutbar ${job.phase}`} role="status">
         <div className="job-head"><b>{title}</b>{!finished && job.phase !== 'registering' && <span>{pct} %{left !== null && job.phase === 'running' ? ` · ${t('noch', 'about')} ${duration(left)}` : ''}</span>}</div>
         {!finished && <progress max={1} value={job.phase === 'registering' ? undefined : job.progress} />}
         {job.error && <p className="note">{pickLang(job.error)}{job.error.startsWith('Passermarken nicht gefunden') && <> <button type="button" className="link" onClick={() => ui.set({ dialog: 'calibrate' })}>{t('Zur Kalibrierung', 'Open calibration')}</button></>}</p>}
-        {job.phase === 'done' && <p className="note">{virtual ? t('Es wurde nichts geschnitten: Der virtuelle Plotter ist aktiv.', 'Nothing was cut: the virtual cutter is active.') : running === 'position' ? t('Du kannst die Matte zum Messen herausnehmen. Trag die Werte oben ein.', 'You can take the mat out to measure. Enter the values above.') : running !== 'cut' ? t('Lass das Material eingelegt und beurteile oben den Test.', 'Leave the material loaded and judge the test above.') : draws ? t('Lass die Tinte kurz trocknen, bevor du das Material herausnimmst.', 'Let the ink dry for a moment before you take the material out.') : t('Prüfe den Schnitt, bevor du das Material auswirfst.', 'Check the cut before you unload the material.')}</p>}
+        {job.phase === 'done' && <p className="note">{virtual ? draws ? t('Es wurde nichts gezeichnet: Der virtuelle Plotter ist aktiv.', 'Nothing was drawn: the virtual cutter is active.') : work === 'both' ? t('Es wurde nichts gezeichnet oder geschnitten: Der virtuelle Plotter ist aktiv.', 'Nothing was drawn or cut: the virtual cutter is active.') : t('Es wurde nichts geschnitten: Der virtuelle Plotter ist aktiv.', 'Nothing was cut: the virtual cutter is active.') : running === 'position' ? t('Du kannst die Matte zum Messen herausnehmen. Trag die Werte oben ein.', 'You can take the mat out to measure. Enter the values above.') : running !== 'cut' ? t('Lass das Material eingelegt und beurteile oben den Test.', 'Leave the material loaded and judge the test above.') : draws ? t('Lass die Tinte kurz trocknen, bevor du das Material herausnimmst.', 'Let the ink dry for a moment before you take the material out.') : t('Prüfe den Schnitt, bevor du das Material auswirfst.', 'Check the cut before you unload the material.')}</p>}
         {job.phase === 'toolchange' && <p className="note">{job.swap === false ? (job.needs === 'blade'
           ? t(`Das Gezeichnete ist fertig. Setz das Messer in den ${side} Halter und verriegle es. Der Stift kann bleiben, wo er ist. Lass das Material eingelegt.`, `The drawing is done. Put the blade into the ${side} holder and lock it. The pen can stay where it is. Leave the material loaded.`)
           : t(`Setz den Stift in den ${side} Halter und verriegle ihn. Das Messer kann bleiben, wo es ist. Lass das Material eingelegt.`, `Put the pen into the ${side} holder and lock it. The blade can stay where it is. Leave the material loaded.`))
@@ -207,16 +208,16 @@ function CutBar({ plan, lead, colour, keep }: { plan: Plan; lead: Issue | null; 
   return (
     <div className="cutbar">
       <div className="simrow">
-        <button type="button" className="icon-btn" aria-label={playing ? t('Vorschau anhalten', 'Pause preview') : t('Schnitt vorab ansehen', 'Preview the cut')} title={t('Schnitt vorab ansehen', 'Preview the cut')} disabled={!plan.steps.length} onClick={() => ui.set({ playing: !playing, sim: sim ?? 0 })}>{playing ? <Pause /> : <Play />}</button>
+        <button type="button" className="icon-btn" aria-label={playing ? t('Vorschau anhalten', 'Pause preview') : t('Ablauf vorab ansehen', 'Preview the run')} title={t('Ablauf vorab ansehen', 'Preview the run')} disabled={!plan.steps.length} onClick={() => ui.set({ playing: !playing, sim: sim ?? 0 })}>{playing ? <Pause /> : <Play />}</button>
         <input type="range" aria-label={t('Vorschau', 'Preview')} min={0} max={1000} value={(sim ?? 1) * 1000} onChange={(e) => { const v = Number(e.target.value) / 1000; ui.set({ sim: v >= 1 ? null : v, playing: false }); }} />
       </div>
-      <p className="estimate">{t('etwa', 'about')} <b>{duration(plan.stats.seconds)}</b> · {(plan.stats.cutLength / 1000).toFixed(1).replace('.', t(',', '.'))} m · {plan.stats.shapes} {plan.stats.shapes === 1 ? t('Linie', 'line') : t('Linien', 'lines')}</p>
+      <p className="estimate">{t('etwa', 'about')} <b>{duration(plan.stats.seconds)}</b> · {(plan.stats.cutLength / (unit() === 'in' ? 304.8 : 1000)).toFixed(1).replace('.', t(',', '.'))} {unit() === 'in' ? t('Fuß', 'ft') : 'm'} · {plan.stats.shapes} {plan.stats.shapes === 1 ? t('Linie', 'line') : t('Linien', 'lines')}</p>
       {lead && <ul className="issues"><IssueItem i={lead} /></ul>}
-      {why && <p className="note">{why}{(m.status === 'offline' || m.status === 'no-permission') && !config?.simulator && <> <button type="button" className="link" onClick={() => ui.set({ dialog: 'settings' })}>{t('Hilfe', 'Help')}</button></>}</p>}
-      {virtual && !why && <p className="note warn">{t('Virtueller Plotter aktiv: Es wird nichts wirklich geschnitten.', 'Virtual cutter active: nothing will really be cut.')} <button type="button" className="link" onClick={() => ui.set({ dialog: 'settings' })}>{t('Ändern', 'Change')}</button></p>}
+      {why && <p className="note">{why}{(m.status === 'offline' || m.status === 'no-permission') && !config?.simulator && <> <button type="button" className="link" onClick={() => ui.set({ dialog: 'cutter' })}>{t('Hilfe', 'Help')}</button></>}</p>}
+      {virtual && !why && <p className="note warn">{draws ? t('Virtueller Plotter aktiv: Es wird nichts wirklich gezeichnet.', 'Virtual cutter active: nothing will really be drawn.') : work === 'both' ? t('Virtueller Plotter aktiv: Es wird nichts wirklich gezeichnet oder geschnitten.', 'Virtual cutter active: nothing will really be drawn or cut.') : t('Virtueller Plotter aktiv: Es wird nichts wirklich geschnitten.', 'Virtual cutter active: nothing will really be cut.')} <button type="button" className="link" onClick={() => ui.set({ dialog: 'cutter' })}>{t('Ändern', 'Change')}</button></p>}
       {printFirst && <BackLine />}
       {printFirst && <button type="button" className="step" onClick={() => open('/print')}><Printer />{t('1. Druckbogen drucken', '1. Print the sheet')}</button>}
-      <button type="button" className="go" disabled={lead?.level === 'error' || !!why} onClick={() => { ui.set({ sim: null, playing: false, placing: null }); void act('cut', { kind: 'cut', layer: colour?.id, ids: parts ?? undefined }); }}>{draws ? <PenLine /> : <Scissors />}{printFirst && '2. '}{parts ? virtual ? t('Teile simulieren', 'Simulate the parts') : draws ? t('Teile zeichnen', 'Draw the parts') : t('Teile schneiden', 'Cut the parts') : colour ? virtual ? t(`„${colour.name}“ simulieren`, `Simulate “${colour.name}”`) : draws ? t(`„${colour.name}“ zeichnen`, `Draw “${colour.name}”`) : t(`„${colour.name}“ schneiden`, `Cut “${colour.name}”`) : virtual ? draws ? t('Zeichnen simulieren', 'Simulate the drawing') : t('Schnitt simulieren', 'Simulate the cut') : draws ? t('Jetzt zeichnen', 'Draw now') : t('Jetzt schneiden', 'Cut now')}</button>
+      <button type="button" className="go" disabled={lead?.level === 'error' || !!why} onClick={() => { ui.set({ sim: null, playing: false, placing: null }); void act('cut', { kind: 'cut', layer: colour?.id, ids: parts ?? undefined }); }}>{printFirst && '2. '}{parts ? virtual ? t('Teile simulieren', 'Simulate the parts') : draws ? t('Teile zeichnen', 'Draw the parts') : work === 'both' ? t('Teile zeichnen und schneiden', 'Draw and cut the parts') : t('Teile schneiden', 'Cut the parts') : colour ? virtual ? t(`„${colour.name}“ simulieren`, `Simulate “${colour.name}”`) : draws ? t(`„${colour.name}“ zeichnen`, `Draw “${colour.name}”`) : t(`„${colour.name}“ schneiden`, `Cut “${colour.name}”`) : virtual ? draws ? t('Zeichnen simulieren', 'Simulate the drawing') : work === 'both' ? t('Zeichnen und Schneiden simulieren', 'Simulate drawing and cutting') : t('Schnitt simulieren', 'Simulate the cut') : draws ? t('Jetzt zeichnen', 'Draw now') : work === 'both' ? t('Jetzt zeichnen und schneiden', 'Draw and cut now') : t('Jetzt schneiden', 'Cut now')}</button>
     </div>
   );
 }

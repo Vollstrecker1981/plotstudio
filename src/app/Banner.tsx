@@ -5,7 +5,8 @@ import { call, pickLang, say, t, toast } from './api';
 import { ui } from './ui';
 import { Dialog, Num } from './controls';
 import { Choice, PaperFields, usePaper } from './Paper';
-import { colorSay, Swatches } from './Shirt';
+import { colorSay } from './Shirt';
+import { Swatches } from './controls';
 
 type Item = BannerPicture['items'][number];
 const START: BannerSpec = { kind: 'letters', text: '', font: BANNER_FONTS[0], height: 100, hang: 'holes', colors: ['#d4202f'], shape: 'triangle', ink: '#ffffff', count: 10 };

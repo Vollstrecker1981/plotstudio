@@ -27,6 +27,8 @@ export interface Step {
   kind: 'blade' | 'pen';
   settings: CutSettings;
   paths: Pt[][];
+  /** Leading paths that shade the interior, before the outlines. */
+  fillCount?: number;
 }
 export interface Plan {
   steps: Step[];
@@ -43,6 +45,10 @@ export function layerSettings(doc: Doc, layer: Layer, custom: Material[] = []): 
 
 /** Drawn, not cut: a pen layer, or any cut layer while the whole job is set to the pen */
 export const isPen = (doc: Doc, layer: Layer, custom: Material[] = []) => layer.action === 'pen' || (layer.action === 'cut' && layerSettings(doc, layer, custom).bladeOffset === 0);
+
+export type Work = 'cut' | 'pen' | 'both';
+/** What a run does, from whether each of its layers draws */
+export const workOf = (pens: boolean[]): Work => (!pens.some(Boolean) ? 'cut' : pens.every(Boolean) ? 'pen' : 'both');
 
 const ORDER = { pen: 0, perforate: 1, cut: 2, print: 9 } as const;
 
@@ -68,12 +74,13 @@ export function buildPlan(doc: Doc, custom: Material[] = [], printer?: Printer |
     // Colours cut in one go share the material and need the crosses only once.
     if (layer.action === 'cut' && marks.length) { lines.push(...marks); cutRings.push(...marks); marks = []; }
     const kind = layer.action === 'pen' || settings.bladeOffset === 0 ? 'pen' : 'blade';
+    const fillLines = pen ? nearest(fills).map(mx) : [];
     lines = orderPaths(lines.map(mx));
     if (pen) lines = lines.map(penDot);
     if (layer.action === 'perforate') lines = lines.flatMap((p) => dash(p, job.perforation.cut, job.perforation.gap));
     // Colouring in comes first, then the outline tidies up the ends of its lines.
-    else lines = [...nearest(fills).map(mx), ...lines].map((p) => repeat(p, settings.passes, kind === 'blade' ? settings.overcut : 0));
-    steps.push({ layerId: layer.id, name: layer.name, color: layer.color, kind, settings, paths: lines });
+    else lines = [...fillLines, ...lines].map((p) => repeat(p, settings.passes, kind === 'blade' ? settings.overcut : 0));
+    steps.push({ layerId: layer.id, name: layer.name, color: layer.color, kind, settings, paths: lines, fillCount: fillLines.length });
   }
   const weed = weedPaths(job, cutRings);
   const lastCut = [...steps].reverse().find((s) => s.kind === 'blade');

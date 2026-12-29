@@ -6,7 +6,7 @@ import type { TestKind } from '../core/plan';
 import { region } from '../core/region';
 import { objectBox } from '../core/commands';
 import { advise, testKey, type Advice, type Outcome } from '../core/advice';
-import { act, app, say, t, place } from './api';
+import { act, app, say, t, len } from './api';
 import { ui } from './ui';
 
 /** Vinyl is cut down to its backing, paper all the way down to the mat. */
@@ -69,7 +69,7 @@ export function TestCut({ busy, cur, over, material, changed, onSave }: { busy: 
           <button type="button" className="link" onClick={() => setAdvice(null)}>{t('Anders beurteilen', 'Judge again')}</button>
         </div>
       </> : <>
-        <p className="note">{t(`Schneidet bei ${place(testAt[0])} von links und ${place(testAt[1])} von oben. Lohnt sich bei jeder neuen Rolle.`, `Cuts ${place(testAt[0])} from the left and ${place(testAt[1])} from the top. Worth it for every new roll.`)}</p>
+        <p className="note">{t('Schneidet ein kleines Kästchen, um Kraft und Tempo zu prüfen, bevor es ernst wird. Mach das bei jedem neuen Material. Ein Vergleich schneidet mehrere Kästchen mit verschiedenen Werten.', 'Cuts a small square to check force and speed before the real job. Do this with every new material. A comparison cuts several squares with different settings.')}</p>
         {taken && <p className="note warn">{t('An dieser Stelle liegt dein Motiv. Wähle für den Test eine freie Stelle.', 'Your design is in this spot. Choose a free one for the test.')}</p>}
         {machine.tool === 'empty' && <p className="note warn">{t('Der Plotter meldet, dass kein Messer eingesetzt ist. Sitzt es richtig?', 'The cutter reports that no blade is inserted. Is it seated?')}</p>}
         <div className="acts">
@@ -78,7 +78,7 @@ export function TestCut({ busy, cur, over, material, changed, onSave }: { busy: 
           <button type="button" disabled={busy} onClick={() => cut('matrix')}><Grid2x2 />{t('Grob vergleichen', 'Compare widely')}</button>
           <button type="button" disabled={busy} onClick={() => cut('fine')}><Rows3 />{t('Fein vergleichen', 'Compare finely')}</button>
         </div>
-        {placing === 'test' && <p className="note"><CircleHelp size={14} /> {t('Klicke auf die Matte oder zieh das Kästchen. Der gestrichelte Bereich ist der Platz für einen Vergleich.', 'Click the mat or drag the square. The dashed area is the space a comparison needs.')}</p>}
+        {placing === 'test' && <p className="note"><CircleHelp size={14} /> {t(`Klicke auf die Matte oder zieh das Kästchen. Jetzt liegt es ${len(testAt[0])} von links und ${len(testAt[1])} von oben. Der gestrichelte Bereich ist der Platz für einen Vergleich.`, `Click the mat or drag the square. It is now ${len(testAt[0])} from the left and ${len(testAt[1])} from the top. The dashed area is the space a comparison needs.`)}</p>}
       </>}
     </section>
   );

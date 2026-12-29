@@ -3,7 +3,7 @@ import { FontLibrary } from '../src/engine/fonts';
 import { applyCommand, DEFAULT_TEXT, emptyDoc, type Command } from '../src/core/commands';
 import { cleanFill, DEFAULT_FILL, fillPaths, hatch, tour } from '../src/core/hatch';
 import { boxOfContours, boxOfPts, flatten, insideRings, polyLength } from '../src/core/geometry';
-import { buildPlan, layerSettings } from '../src/core/plan';
+import { buildPlan, layerSettings, workOf } from '../src/core/plan';
 import { objectContours } from '../src/core/shapes';
 import { buildTiles, planTiles } from '../src/core/tiles';
 import { findPlotter } from '../src/core/machines';
@@ -212,5 +212,8 @@ describe('drawing that does not fit', () => {
     expect(preflight(right, [], 'pen', undefined, null, findPlotter('cameo5alpha'), ['pen', 'empty']).find((x) => x.id === 'holder-empty')!.text).toMatchObject({ de: expect.stringContaining('rechts'), en: expect.stringContaining('right holder') });
     // A single holder: still one after the other.
     expect(ids('portrait4', ['autoblade'])).toEqual(expect.arrayContaining(['pen', 'toolchange']));
+  });
+  it('tells drawing, cutting and both apart', () => {
+    expect([[], [false], [true, true], [true, false]].map(workOf)).toEqual(['cut', 'cut', 'pen', 'both']);
   });
 });

@@ -1,5 +1,6 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { t } from './api';
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as Keys, type ReactNode } from 'react';
+import { typedUnit, UNITS } from '../core/units';
+import { lang, len, say, t, unit as chosen } from './api';
 
 const fmt = (n: number, d: number) => (Math.round(n * 10 ** d) / 10 ** d).toString().replace('.', t(',', '.'));
 
@@ -18,22 +19,24 @@ export function evalNumber(s: string): number {
   return (flat as number[]).reduce((a, b) => a + b, 0);
 }
 
+/** A number field. Lengths come and go in millimetres and are shown in the person's unit. */
 export function Num({ label, value, onChange, unit = 'mm', min = -Infinity, max = Infinity, step = 1, digits = 1, disabled }: { label: string; value: number; onChange: (v: number) => void; unit?: string; min?: number; max?: number; step?: number; digits?: number; disabled?: boolean }) {
-  const [draft, setDraft] = useState<string | null>(null);
+  const [draft, setDraft] = useState<string | null>(null), u = chosen(), length = unit === 'mm', { mm, digits: more } = UNITS[length ? u : 'mm'];
+  const read = (s: string) => { const [n, by] = length ? typedUnit(s, u) : [s, 1]; return evalNumber(n) * by; };
   const commit = (v: number) => { if (Number.isFinite(v)) { const c = Math.max(min, Math.min(max, v)); if (Math.abs(c - value) > 1e-6) onChange(c); } };
   // Leaving the field is the only place that applies the draft, otherwise Enter would do it twice.
-  const drop = useRef(false), done = () => { if (draft !== null) { if (!drop.current) commit(evalNumber(draft)); setDraft(null); } drop.current = false; };
+  const drop = useRef(false), done = () => { if (draft !== null) { if (!drop.current) commit(read(draft)); setDraft(null); } drop.current = false; };
   return (
     <label className="num">
       <span>{label}</span>
       <span className="num-box">
-        <input disabled={disabled} inputMode="decimal" value={draft ?? fmt(value, digits)} onChange={(e) => setDraft(e.target.value)} onFocus={(e) => e.target.select()} onBlur={done}
+        <input disabled={disabled} inputMode="decimal" value={draft ?? fmt(value / mm, digits + more)} onChange={(e) => setDraft(e.target.value)} onFocus={(e) => e.target.select()} onBlur={done}
           onKeyDown={(e) => {
             if (e.key === 'Enter') e.currentTarget.blur();
             if (e.key === 'Escape') { drop.current = true; e.currentTarget.blur(); }
-            if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); setDraft(null); commit((draft !== null ? evalNumber(draft) : value) + (e.key === 'ArrowUp' ? 1 : -1) * step * (e.shiftKey ? 10 : 1)); }
+            if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); setDraft(null); commit((draft !== null ? read(draft) : value) + (e.key === 'ArrowUp' ? 1 : -1) * step * (length && u === 'in' ? 1.27 : 1) * (e.shiftKey ? 10 : 1)); }
           }} />
-        {unit && <i>{unit}</i>}
+        {unit && <i>{length ? UNITS[u][lang()] : unit}</i>}
       </span>
     </label>
   );
@@ -52,6 +55,12 @@ export function Slider({ label, value, min, max, onChange, hint, unit = '' }: { 
   );
 }
 
+/** The common lengths of a number field to slide through, with 0 in the middle. The field next to it takes the rest. */
+export function Reach({ label, value, onChange }: { label: string; value: number; onChange: (v: number) => void }) {
+  const step = chosen() === 'in' ? 0.635 : 0.5, n = 20;
+  return <input className="reach" type="range" aria-label={label} aria-valuetext={len(value)} min={-n} max={n} value={Math.round(value / step)} onChange={(e) => onChange(Number(e.target.value) * step)} />;
+}
+
 export function Toggle({ label, checked, onChange, hint }: { label: string; checked: boolean; onChange: (v: boolean) => void; hint?: ReactNode }) {
   return (
     <label className="toggle">
@@ -61,12 +70,33 @@ export function Toggle({ label, checked, onChange, hint }: { label: string; chec
   );
 }
 
+export function Swatches({ list, value, label, onPick, free }: { list: { hex: string; de: string; en: string }[]; value: string; label: string; onPick: (hex: string) => void; free?: boolean }) {
+  const at = list.findIndex((c) => c.hex === value.toLowerCase()), own = at < 0;
+  // One stop for the Tab key, arrows go on from there. A focus ring on another colour would look like a second choice.
+  const keys = (e: Keys<HTMLDivElement>) => {
+    const d = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key], l = [...e.currentTarget.querySelectorAll<HTMLElement>('[role=radio]')], i = l.indexOf(e.target as HTMLElement);
+    if (!d || i < 0) return;
+    e.preventDefault(); const n = (i + d + l.length) % l.length; l[n].focus(); onPick(list[n].hex);
+  };
+  return (
+    <div className="swatches" role="radiogroup" aria-label={label} onKeyDown={keys}>
+      {list.map((c, i) => <button type="button" key={c.hex} role="radio" tabIndex={i === Math.max(0, at) ? 0 : -1} aria-checked={c.hex === value.toLowerCase()} title={say(c)} aria-label={say(c)} style={{ background: c.hex }} onClick={() => onPick(c.hex)} />)}
+      {free && <label className={own ? 'free on' : 'free'} title={t('Andere Farbe', 'Another colour')} style={own ? { background: value } : undefined}><input type="color" value={value} aria-label={t('Andere Farbe', 'Another colour')} onChange={(e) => onPick(e.target.value)} /></label>}
+    </div>
+  );
+}
+
+/** One topic of the settings */
+export const Card = ({ title, children }: { title: string; children: ReactNode }) => <section className="card"><h3>{title}</h3>{children}</section>;
+
 export function IconBtn({ label, keys, onClick, children, active, disabled }: { label: string; keys?: string; onClick: () => void; children: ReactNode; active?: boolean; disabled?: boolean }) {
   return <button type="button" className={`icon-btn${active ? ' on' : ''}`} aria-label={label} aria-pressed={active} title={keys ? `${label} (${keys})` : label} onClick={onClick} disabled={disabled}>{children}</button>;
 }
 
-export function Menu({ button, children, label, align = 'left' }: { button: ReactNode; children: ReactNode; label: string; align?: 'left' | 'right' | 'side' }) {
+export function Menu({ button, children, label, align = 'left' }: { button: ReactNode; children: ReactNode; label: string; align?: 'left' | 'right' | 'side' | 'at' }) {
   const [open, setOpen] = useState(false), ref = useRef<HTMLDivElement>(null), btn = useRef<HTMLButtonElement>(null);
+  // Placed by the window, so that a scrolling row around the button does not cut the menu off.
+  const place = () => { const r = btn.current!.getBoundingClientRect(); return { left: Math.max(8, Math.min(r.left, innerWidth - 270)), top: r.bottom + 6 }; };
   useEffect(() => {
     if (!open) return;
     const out = (e: Event) => { if (!ref.current?.contains(e.target as Node)) setOpen(false); };
@@ -84,7 +114,7 @@ export function Menu({ button, children, label, align = 'left' }: { button: Reac
   return (
     <div className="menu" ref={ref}>
       <button type="button" ref={btn} className="menu-btn" aria-haspopup="menu" aria-expanded={open} title={label} aria-label={label} onClick={() => setOpen(!open)}>{button}</button>
-      {open && <div className={`menu-pop ${align}`} role="menu" onClick={(e) => { if ((e.target as Element).closest('button')) { btn.current?.focus({ preventScroll: true }); setOpen(false); } }}>{children}</div>}
+      {open && <div className={`menu-pop ${align}`} role="menu" style={align === 'at' ? place() : undefined} onClick={(e) => { if ((e.target as Element).closest('button')) { btn.current?.focus({ preventScroll: true }); setOpen(false); } }}>{children}</div>}
     </div>
   );
 }
@@ -120,7 +150,7 @@ export function Rename({ value, label, onDone }: { value: string; label: string;
   return <input className="rename" autoFocus aria-label={label} value={v} maxLength={200} onFocus={(e) => e.target.select()} onChange={(e) => setV(e.target.value)} onBlur={() => end(true)} onClick={(e) => e.stopPropagation()} onKeyDown={(e) => { if (e.key === 'Enter') end(true); if (e.key === 'Escape') end(false); e.stopPropagation(); }} />;
 }
 
-export function Dialog({ title, onClose, children, actions, tone }: { title: string; onClose?: () => void; children: ReactNode; actions: ReactNode; tone?: 'cut' | 'wide' }) {
+export function Dialog({ title, onClose, children, actions, tone }: { title: string; onClose?: () => void; children: ReactNode; actions: ReactNode; tone?: 'cut' | 'wide' | 'settings' }) {
   const ref = useRef<HTMLDialogElement>(null);
   // Closing gives the focus back to where it was.
   useEffect(() => { const from = document.activeElement as HTMLElement | null; ref.current?.showModal(); return () => { if (from?.isConnected) from.focus({ preventScroll: true }); }; }, []);

@@ -3,6 +3,9 @@ import { mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { findMaterial } from '../src/core/materials';
+import { pressSteps } from '../src/core/press';
+import type { Layer } from '../src/core/types';
 import { count, hasFrench, pick, tr, trMsg } from '../src/core/i18n';
 
 /**
@@ -59,6 +62,13 @@ describe('i18n français', () => {
     // nom de tapis dans le message du pré-vol : centimètres et virgule française
     expect(tr('fr', '', 'The 30.5 × 30.5 cm mat does not fit the Portrait 3.')).toBe('Le tapis 30,5 × 30,5 cm ne convient pas au traceur Portrait 3.');
     expect(tr('fr', '', 'Use the 20.3 × 30.5 cm mat')).toBe('Utiliser le tapis 20,3 × 30,5 cm');
+  });
+
+  it('no press step stays in English', () => {
+    const film = (name: string) => ({ id: name, name, color: '#ff0000', visible: true, locked: false, action: 'cut' }) as Layer;
+    for (const id of ['htv-smooth', 'sublimation']) for (const n of [1, 2, 3]) for (const peel of ['hot', 'warm', 'cold'] as const) {
+      for (const { text } of pressSteps(findMaterial(id), { temp: 150, time: 15, peel }, ['Rot', 'Blau', 'Gelb'].slice(0, n).map(film), true)) expect(pick('fr', text), text.en).not.toBe(text.en);
+    }
   });
 
   it('chaque texte du code a sa traduction (couverture complète)', () => {

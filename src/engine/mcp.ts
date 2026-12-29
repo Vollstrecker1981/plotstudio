@@ -128,7 +128,7 @@ export function createMcpServer(engine: Engine): McpServer {
 
   tool('set_job', 'Choose material, sheet size, mat, mirroring, weeding help and registration marks.', {
     material: z.string().optional().describe('Material id from list_materials'),
-    sheet: z.object({ w: z.number(), h: z.number() }).optional().describe('Size of the loaded material in mm'),
+    sheet: z.object({ w: z.number(), h: z.number() }).optional().describe('Size of the loaded material in mm. It may stick out of the mat by 16 mm on the right and 50 mm at the end; nothing can be cut there'),
     mat: z.enum(MAT_KINDS).optional().describe('Inches. get_document lists the mats that fit the cutter'), mirror: z.boolean().optional(),
     weedBox: z.boolean().optional(), weedMargin: z.number().min(0).optional(), weedLines: z.number().min(0).optional().describe('Spacing of helper cuts, 0 = off'),
     regmarks: z.boolean().optional().describe('Print and cut with registration marks'),
@@ -241,7 +241,7 @@ export function createMcpServer(engine: Engine): McpServer {
   tool('combine', 'Combine outlines. union welds, subtract cuts the later objects out of the first one in stacking order, intersect keeps the shared area, xor removes it. split separates one object into its pieces; group/ungroup keep objects together without changing them.', { ids, operation: z.enum(['union', 'subtract', 'intersect', 'xor', 'split', 'group', 'ungroup']) },
     ({ ids: l, operation }) => { const e = expand(l); return run(operation === 'split' || operation === 'group' || operation === 'ungroup' ? { type: operation, ids: e } : { type: 'boolean', op: operation, ids: e }); });
 
-  tool('offset_outline', 'Create a contour around objects (positive distance: sticker border, shadow layer) or inside them (negative).', { ids, distance: z.number(), outerOnly: z.boolean().optional().describe('Ignore holes'), sharp: z.boolean().optional(), layer: z.string().optional() },
+  tool('offset_outline', 'Create a contour around objects (positive distance: sticker border, shadow layer), inside them (negative) or exactly on their edge (0, for example to draw and cut the same line: put it on another layer).', { ids, distance: z.number(), outerOnly: z.boolean().optional().describe('Ignore holes'), sharp: z.boolean().optional(), layer: z.string().optional() },
     ({ ids: l, distance, outerOnly, sharp, layer }) => {
       const r = engine.dispatch({ type: 'offset', ids: expand(l), distance, outerOnly, sharp });
       if (layer) engine.dispatch({ type: 'update', ids: r.created, patch: { layerId: layer } });

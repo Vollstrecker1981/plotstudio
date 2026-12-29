@@ -3,7 +3,8 @@ import type { Box, DesignObject, Doc, Layer, Pt, Scrap, ShapeParams } from '../c
 import type { Tried } from '../core/advice';
 import { movable, selectionBox } from '../core/commands';
 import { mul, translate } from '../core/geometry';
-import { runLayers } from '../core/region';
+import { isPen, workOf, type Work } from '../core/plan';
+import { forRun, runLayers } from '../core/region';
 import type { ProjectInfo } from '../engine/library';
 import { act, app, createStore, t, dispatch, download, toast } from './api';
 
@@ -16,18 +17,23 @@ export interface UiState {
   mode: 'design' | 'cut';
   tool: Tool;
   sel: string[];
+  nest: { gap: number; rotate: boolean };
   layer: string | null;
   view: { x: number; y: number; k: number };
   fit: number;
   /** 0..1 position of the cut simulation, null = everything */
   sim: number | null;
   playing: boolean;
-  dialog: null | 'settings' | 'calibrate' | 'backside' | 'qr' | 'labels' | 'box' | 'puzzle' | 'update' | 'tee' | 'motif' | 'shirt' | 'press' | 'phone' | 'split' | { fill: ProjectInfo } | { photo: File } | { file: File; /** True width in mm if it is known */ width?: number } | { pdf: File; pages: PdfPage[] };
+  dialog: null | 'settings' | 'cutter' | 'calibrate' | 'backside' | 'qr' | 'labels' | 'box' | 'puzzle' | 'update' | 'tee' | 'motif' | 'shirt' | 'press' | 'phone' | 'split' | { fill: ProjectInfo } | { photo: File } | { file: File; /** True width in mm if it is known */ width?: number } | { pdf: File; pages: PdfPage[] };
   focusText: number;
   /** Top left corner of the next test cut */
   testAt: Pt;
   /** What is being placed on the mat with the mouse */
-  placing: null | 'test' | 'scrap';
+  placing: null | 'test' | 'scrap' | 'locate';
+  /** Corners of the leftover piece shown with the cutter, where its tool is sent, and which of the three steps the arrows take */
+  corners: Pt[];
+  aim: Pt | null;
+  stride: number;
   /** A leftover piece is wanted, but PlotStudio does not know yet where it lies */
   scrapping: boolean;
   /** Layer picked for the next run of a colour by colour job */
@@ -38,7 +44,10 @@ export interface UiState {
   parts: string[] | null;
   tried: (Tried & { key: string })[];
 }
-export const ui = createStore<UiState>({ home: false, menu: null, mode: 'design', tool: 'select', sel: [], layer: null, view: { x: -20, y: -20, k: 2 }, fit: 0, sim: null, playing: false, scrapping: false, dialog: null, focusText: 0, testAt: [5, 5], placing: null, colour: null, parts: null, photo: null, tried: [] });
+export const ui = createStore<UiState>({ home: false, menu: null, mode: 'design', tool: 'select', sel: [], nest: { gap: 2, rotate: true }, layer: null, view: { x: -20, y: -20, k: 2 }, fit: 0, sim: null, playing: false, scrapping: false, dialog: null, focusText: 0, testAt: [5, 5], placing: null, corners: [], aim: null, stride: 0, colour: null, parts: null, photo: null, tried: [] });
+
+/** What a run of the document would do, or of one layer or single objects of it */
+export const workIn = (doc: Doc, layer?: string | null, ids?: string[] | null): Work => { const run = forRun(doc, layer, ids); return workOf(runLayers(run).map((l) => isPen(run, l, app.get().config?.custom))); };
 
 /** The colour that is cut next: the picked one, else the first that is not done yet. */
 export function nextColour(doc: Doc, picked: string | null, done: string[]): Layer | null {
@@ -62,7 +71,21 @@ export function expandGroups(ids: string[]): string[] {
   const objs = app.get().doc?.objects ?? [], s = new Set(ids), g = new Set(objs.filter((o) => s.has(o.id) && o.groupId).map((o) => o.groupId));
   return objs.filter((o) => s.has(o.id) || (o.groupId && g.has(o.groupId))).map((o) => o.id);
 }
-export const select = (ids: string[]) => ui.set({ sel: expandGroups(ids) });
+/** Object selection ends node editing, which targets a single path even inside a group. */
+export const select = (ids: string[]) => ui.set((s) => ({ sel: expandGroups(ids), tool: s.tool === 'nodes' ? 'select' : s.tool }));
+
+/** Welding keeps open strokes. The other boolean operations need an area on each object. */
+export function pathActions(objs: DesignObject[]) {
+  const paths = objs.filter((o) => o.type !== 'image' && o.contours.length > 0);
+  const weld = paths.length >= 2 && paths.length === objs.length;
+  return {
+    outline: paths.length > 0,
+    weld,
+    combineAreas: weld && paths.every((o) => o.contours.some((c) => c.closed)),
+    split: paths.some((o) => o.contours.length > 1),
+  };
+}
+
 /** The picked layer, else one that is cut: new things should not end up on a layer that is only printed. */
 export function currentLayer(layers: Layer[], id: string | null, usable = false): Layer | undefined {
   const l = usable ? layers.filter((x) => !x.locked && x.visible) : layers;
@@ -97,7 +120,7 @@ const modes = new Map<string, UiState['mode']>();
 /** A different project came to the front: nothing that referred to the old one may stay. */
 export function resetFor(tab: string, before: string) {
   modes.set(before, ui.get().mode);
-  ui.set({ mode: modes.get(tab) ?? 'design', tool: 'select', sel: [], layer: null, sim: null, playing: false, placing: null, scrapping: false, colour: null, parts: null, photo: null, menu: null, focusText: 0 });
+  ui.set({ mode: modes.get(tab) ?? 'design', tool: 'select', sel: [], layer: null, sim: null, playing: false, placing: null, corners: [], scrapping: false, colour: null, parts: null, photo: null, menu: null, focusText: 0 });
 }
 export async function showTab(id: string) { ui.set({ home: false }); if (id !== app.get().tab) await act('tab.show', { id }); }
 export async function closeTab(id: string) { if (await act<boolean>('tab.close', { id })) ui.set({ home: true }); }

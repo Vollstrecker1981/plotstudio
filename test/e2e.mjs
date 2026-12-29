@@ -27,18 +27,42 @@ try {
   const btn = (name) => page.getByRole('button', { name, exact: true });
   const until = async (n) => { for (let i = 0; i < 50 && (await objects()) !== n; i++) await page.waitForTimeout(100); assert.equal(await objects(), n); };
   const objects = () => page.locator('.canvas [data-id]').count();
+  const holdCommand = (type) => page.evaluate((type) => {
+    const send = WebSocket.prototype.send;
+    WebSocket.prototype.send = function (data) {
+      const msg = JSON.parse(data);
+      if (msg.method !== 'dispatch' || msg.params[0]?.type !== type) return send.call(this, data);
+      WebSocket.prototype.send = send;
+      window.releaseCommand = () => send.call(this, data);
+    };
+  }, type);
+  const releaseCommand = () => page.evaluate(() => { window.releaseCommand(); delete window.releaseCommand; });
   await page.goto(url);
-  await page.getByText('Was möchtest du schneiden?').waitFor();
+  await page.locator('.canvas').waitFor();
+  assert.equal(await page.getByText('Was möchtest du schneiden?').count(), 0, 'a blank project opens directly on the canvas');
   await shot('1-leer');
 
+  const addText = async () => {
+    await btn('Text').click();
+    await page.locator('.canvas').click();
+  };
+
   // Text
-  await btn('Text schreiben').click();
+  await addText();
   await page.locator('textarea').fill('Lieblingsmensch');
   await page.waitForTimeout(500);
   await page.getByLabel('Schriftgröße').fill('38');
   await page.keyboard.press('Enter');
   await btn('Mittig aufs Material').click();
-  await btn('Kontur mit Abstand Erstellen').or(btn('Erstellen')).first().click();
+  // The slider and the field show the same distance, down to 0. The first outline is undone again.
+  const reach = page.getByLabel('Abstand der Kontur'), distance = page.getByLabel('Kontur mit Abstand', { exact: false }).first();
+  await reach.fill('0'); assert.equal(await distance.inputValue(), '0');
+  await btn('Erstellen').first().click(); await until(2);
+  await btn('Rückgängig').first().click(); await until(1);
+  await page.locator('.canvas').focus(); await page.keyboard.press('ControlOrMeta+a');
+  await reach.scrollIntoViewIfNeeded(); await shot('1b-kontur');
+  await reach.fill('6'); assert.equal(await distance.inputValue(), '3');
+  await btn('Erstellen').first().click();
   await until(2);
 
   // Shapes by mouse: heart, star with snapping off the text
@@ -54,9 +78,20 @@ try {
 
   // Move, undo, redo
   const star = page.locator('.canvas [data-id]').last(), before = await star.boundingBox();
-  await page.mouse.move(before.x + 50, before.y + 50); await page.mouse.down(); await page.mouse.move(before.x + 90, before.y + 260, { steps: 6 }); await page.mouse.up();
+  await page.mouse.move(before.x + 50, before.y + 50); await page.mouse.down(); await page.mouse.move(before.x + 90, before.y + 260, { steps: 6 });
+  const target = await star.boundingBox(), outline = page.locator('.canvas .sel-box').first(), targetBox = await outline.boundingBox();
+  await holdCommand('transform');
+  await page.mouse.up();
+  await page.mouse.move(before.x + 120, before.y + 280);
+  const samePosition = (actual, expected, message) => {
+    for (const axis of ['x', 'y']) assert.ok(Math.abs(actual[axis] - expected[axis]) < 0.1, message);
+  };
+  samePosition(await star.boundingBox(), target, 'the released star stays put while the engine is busy');
+  samePosition(await outline.boundingBox(), targetBox, 'the selection follows the released star');
+  await releaseCommand();
   await page.waitForTimeout(200);
   const moved = await star.boundingBox();
+  samePosition(moved, target, 'the document takes over at the same position');
   assert.ok(Math.abs(moved.x - before.x - 40) < 9, `star moved by ${moved.x - before.x}`);
   await page.keyboard.press('Control+z'); await page.waitForTimeout(200);
   assert.ok(Math.abs((await star.boundingBox()).x - before.x) < 1, 'undo restores the position');
@@ -74,16 +109,110 @@ try {
   await page.waitForTimeout(300);
   assert.equal(await wide.inputValue(), was);
 
+  // Another unit changes what is shown and typed, not the design. A unit typed along wins.
+  const units = async (u) => { await btn('Einstellungen').click(); await page.getByLabel('Maßeinheit').selectOption(u); await btn('Fertig').click(); };
+  await units('in');
+  const inches = async () => Number((await wide.inputValue()).replace(',', '.')) * 25.4;
+  await page.waitForFunction(() => [...document.querySelectorAll('.num-box i')].some((i) => i.textContent === 'Zoll'));
+  assert.ok(Math.abs(await inches() - Number(was.replace(',', '.'))) < 0.06, `${await inches()} instead of ${was}`);
+  await wide.click(); await page.keyboard.type('5 cm'); await page.keyboard.press('Enter');
+  await page.waitForTimeout(300);
+  assert.ok(Math.abs(await inches() - 50) < 0.06);
+  await page.keyboard.press('Control+z');
+  await shot('2b-zoll');
+  await units('mm');
+  await page.waitForTimeout(300);
+  assert.equal(await wide.inputValue(), was);
+
   // Node editing turns the star into a path with ten draggable points
-  await page.mouse.dblclick(moved.x + 50, moved.y + 50);
+  await page.mouse.dblclick(moved.x + 50, moved.y + 57);
   await page.locator('[data-node]').nth(9).waitFor();
   assert.equal(await page.locator('[data-node]').count(), 10);
   await shot('3-punkte');
+  const mid = async (l) => { const b = await l.boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2]; };
+  const near = (a, b, why) => assert.ok(Math.hypot(a[0] - b[0], a[1] - b[1]) < 1, `${why}: ${a} instead of ${b}`);
+  const corners = page.locator('[data-node]'), [tip, dent] = [await mid(corners.nth(4)), await mid(corners.nth(5))]; // at the bottom, clear of the lettering
   await page.keyboard.press('Escape'); await page.keyboard.press('Escape');
+
+  // Points near a path land on it: the pen on a corner and on a line, free with Alt. A dragged node does the same.
+  await page.keyboard.press('p');
+  await page.mouse.move(tip[0] + 5, tip[1] + 4);
+  await page.locator('.snap.node').waitFor();
+  near(await mid(page.locator('.snap')), tip, 'the mark sits on the corner');
+  await shot('3a-einrasten');
+  await page.mouse.down(); await page.mouse.up();
+  const side = [(tip[0] + dent[0]) / 2, (tip[1] + dent[1]) / 2], len = Math.hypot(dent[0] - tip[0], dent[1] - tip[1]), across = [-(dent[1] - tip[1]) / len, (dent[0] - tip[0]) / len];
+  await page.mouse.move(side[0] + across[0] * 5, side[1] + across[1] * 5);
+  await page.locator('.snap.line').waitFor();
+  near(await mid(page.locator('.snap')), side, 'the mark sits on the line');
+  await page.keyboard.down('Alt');
+  await page.mouse.move(tip[0] + 6, tip[1] + 5);
+  await page.locator('.snap').waitFor({ state: 'detached' });
+  await page.keyboard.up('Alt');
+  const free = [tip[0] + 60, tip[1] + 60];
+  await page.mouse.move(...free); await page.mouse.down(); await page.mouse.up();
+  await page.keyboard.press('Enter');
+  await until(6); // an open line has a second, wider one to grab it by
+  await page.keyboard.press('a');
+  await page.waitForFunction(() => document.querySelectorAll('[data-node]').length === 2);
+  near(await mid(corners.nth(0)), tip, 'the drawing starts on the corner');
+  near(await mid(corners.nth(1)), free, 'far from everything the point stays');
+  await page.waitForTimeout(450); // else this counts as a double click
+  await page.mouse.move(...free); await page.mouse.down(); await page.mouse.move(dent[0] + 20, dent[1] + 40, { steps: 3 }); await page.mouse.move(dent[0] + 3, dent[1] + 5, { steps: 3 });
+  await page.locator('.snap.node').waitFor();
+  await page.mouse.up();
+  await page.waitForTimeout(200);
+  near(await mid(corners.nth(1)), dent, 'the dragged node lands on the corner');
+  await page.keyboard.press('Escape');
+  // Switched off in the settings, points stay where they are put.
+  const snapping = async () => { await btn('Einstellungen').click(); await page.getByRole('tab', { name: 'Allgemein', selected: true }).waitFor(); await page.getByRole('switch', { name: /Punkte rasten/ }).click(); await shot('3b-einrasten-aus'); await btn('Fertig').click(); };
+  await snapping();
+  await page.getByText(/Nahe an einem Pfad/).waitFor({ state: 'detached' });
+  await page.keyboard.press('p');
+  await page.mouse.move(tip[0] + 5, tip[1] + 4);
+  await page.waitForTimeout(150);
+  assert.equal(await page.locator('.snap').count(), 0);
+  await snapping();
+  await page.mouse.move(tip[0] + 4, tip[1] + 4);
+  await page.locator('.snap.node').waitFor();
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Control+z'); await page.keyboard.press('Control+z');
+  await until(4);
+  await page.keyboard.press('Escape');
 
   const more = async () => { if (await page.locator('details.more').getAttribute('open') === null) await page.getByText('Weitere Einstellungen').click(); };
   // Cut mode: heat transfer film mirrors by itself, switching it off is caught by the check
-  await page.getByRole('tab', { name: 'Schneiden' }).click();
+  // A single design path can become several machine paths. Compare the styles for the same ink.
+  const strokes = (ink) => page.locator(`.canvas path[stroke="${ink}"]`).evaluateAll((paths) =>
+    [...new Set(paths.map((p) => {
+      const s = getComputedStyle(p);
+      return [s.strokeWidth, s.strokeOpacity, s.strokeLinejoin].join(' ');
+    }))].sort());
+  const cutInk = await page.locator('.canvas path[data-id]:not([stroke="transparent"])').first().getAttribute('stroke');
+  const cutStyles = await strokes(cutInk);
+  assert.ok(cutStyles.length);
+  const matRect = page.locator('.canvas .mat'), designBounds = await matRect.boundingBox();
+  assert.ok(designBounds);
+  const modes = page.locator('.modes'), canvasTop = (await page.locator('.canvas').boundingBox()).y;
+  const checkTabTop = async () => {
+    assert.equal((await modes.locator('[aria-selected="true"]').boundingBox()).y, canvasTop);
+    assert.equal(await modes.evaluate((bar) => getComputedStyle(bar, '::after').top), '0px');
+  };
+  await checkTabTop();
+  await page.getByRole('tab', { name: 'Fertigen' }).click();
+  await page.locator('.rail').waitFor({ state: 'hidden' });
+  await checkTabTop();
+  assert.deepEqual(await strokes(cutInk), cutStyles, 'cut contours keep their Design strokes in Make');
+  for (const keys of ['Control+a', 'Meta+a']) {
+    await page.keyboard.press(keys);
+    assert.equal(await page.evaluate(() => getSelection().toString()), '', 'Make never selects interface text');
+  }
+  assert.deepEqual(await matRect.boundingBox(), designBounds);
+  await page.getByRole('tab', { name: 'Gestalten' }).click();
+  await page.getByRole('navigation', { name: 'Werkzeuge' }).waitFor();
+  assert.equal(await page.locator('.sel-box').count(), 0, 'Make left the design selection alone');
+  assert.deepEqual(await matRect.boundingBox(), designBounds);
+  await page.getByRole('tab', { name: 'Fertigen' }).click();
   await page.getByLabel('Material', { exact: true }).selectOption('htv-smooth');
   await page.getByText('Gespiegelte Ansicht').waitFor();
   await more();
@@ -93,8 +222,10 @@ try {
   await page.getByRole('switch', { name: /Entgitterrahmen/ }).click();
   await page.waitForTimeout(300);
   await page.getByLabel('Vorschau', { exact: true }).fill('550');
-  await page.getByText(/Der Schnitt liegt [\d,]+ bis [\d,]+ Zoll von links/).waitFor();
+  await page.getByText(/Der Schnitt liegt [\d,]+ bis [\d,]+ mm von links/).waitFor();
   assert.ok((await page.locator('.rim text').count()) > 80, 'the mat rim is numbered');
+  // The unit that the grid does not follow has a mark for every number.
+  assert.equal((await page.locator('.rim path').getAttribute('d')).match(/v1\.6/g).length, 31);
   await shot('4-schneiden');
   const go = btn('Schnitt simulieren');
   await page.waitForFunction(() => !document.querySelector('.go')?.disabled);
@@ -121,7 +252,7 @@ try {
   await page.mouse.click(field.x + field.width / 2 + 40, field.y + field.height - 130);
   const spot = await page.locator('.test-figure').getAttribute('transform');
   assert.notEqual(spot, 'translate(5 5)');
-  await page.getByText(/^Schneidet bei [\d,]+ Zoll von links/).waitFor();
+  await page.getByText(/Jetzt liegt es [\d,]+ mm von links/).waitFor();
   await shot('6b-stelle');
   await btn('Ein Kästchen').click();
   await page.getByRole('button', { name: /^Nicht ganz durch/ }).click({ timeout: 30000 });
@@ -151,7 +282,8 @@ try {
   await page.getByRole('button', { name: 'Weitere Formen' }).click();
   await page.getByRole('menuitem', { name: 'Herz' }).click();
   await page.mouse.move(400, 300); await page.mouse.down(); await page.mouse.move(520, 420, { steps: 3 }); await page.mouse.up();
-  await page.getByRole('button', { name: 'Datei', exact: true }).click();
+  await page.getByRole('button', { name: 'Projekt', exact: true }).click();
+  assert.equal(await page.getByRole('menuitem', { name: 'Neues Projekt' }).count(), 0, 'the menu in the tab is about this project only');
   await page.getByRole('menuitem', { name: 'Auf mehrere Bögen teilen' }).click();
   await page.getByText('Das Motiv passt auf einen Bogen.').waitFor();
   await page.getByLabel('Breite des fertigen Motivs').fill('700');
@@ -227,8 +359,10 @@ try {
     ]);
     ws.close();
   });
-  await page.getByRole('tab', { name: 'Schneiden' }).click();
-  await btn('Farbe für Farbe').click();
+  await page.getByRole('tab', { name: 'Fertigen' }).click();
+  assert.ok(await page.getByRole('radio', { name: /^Alles in einem Durchgang/ }).isChecked());
+  await btn('Ebene für Ebene').click();
+  await page.waitForFunction(() => [...document.querySelectorAll('input[name=separate]')][1].checked);
   await page.getByRole('radio', { name: /^Blau/ }).waitFor();
   await page.getByText('Reststück verwenden').click();
   await page.getByText('Zeig zuerst, wo dein Reststück liegt.').waitFor();
@@ -238,6 +372,29 @@ try {
   await shot('10-rest-aufziehen');
   await page.mouse.up();
   await page.waitForTimeout(300);
+  // The same piece shown with the cutter: arrows, a click on the mat, two corners, then back to what was drawn
+  const drawnAt = await page.locator('.canvas .sheet').boundingBox();
+  await btn('Mit dem Plotter').click();
+  await btn('Zum Nullpunkt fahren').click();
+  await page.getByText('Steht 0 mm von links und 0 mm von oben.').waitFor();
+  assert.ok(await page.locator('.pointer .head').isVisible());
+  await btn('Nach rechts').click(); await page.getByText('Steht 10 mm von links').waitFor();
+  await page.keyboard.press('ArrowDown'); await page.getByText('und 10 mm von oben.').waitFor();
+  await page.getByRole('radio', { name: '1 mm', exact: true }).click();
+  await page.keyboard.press('ArrowLeft'); await page.getByText('Steht 9 mm von links').waitFor();
+  await page.mouse.click(mat.x + 30 * mm, mat.y + 40 * mm);
+  await page.getByText(/^Steht (29|30|31) mm von links und (39|40|41) mm von oben/).waitFor();
+  await btn('Ecke 1 ist hier').click();
+  await page.mouse.click(mat.x + 130 * mm, mat.y + 120 * mm);
+  await page.getByText(/^Steht (129|130|131) mm von links/).waitFor();
+  await btn('Ecke 2 ist hier').click();
+  await page.waitForTimeout(300);
+  await shot('10b-mit-dem-plotter');
+  const shownAt = await page.locator('.canvas .sheet').boundingBox();
+  for (const k of ['x', 'y', 'width', 'height']) assert.ok(Math.abs(shownAt[k] - drawnAt[k]) < 2.5 * mm, 'the piece shown with the cutter lies where it was drawn');
+  await btn('Zu Ecke 1 fahren').click();
+  await page.getByText(/^Steht (29|30|31) mm von links/).waitFor();
+  await page.locator('.locate').getByRole('button', { name: 'Fertig', exact: true }).click();
   await page.getByText('Maße eintippen').click();
   assert.ok(Math.abs(Number((await page.getByLabel('Von links').inputValue()).replace(',', '.')) - 30) <= 1, 'the scrap starts where it was drawn');
   await btn('Motiv hineinsetzen').click();
@@ -254,7 +411,7 @@ try {
   // One part again: click it on the mat, everything else stays out
   await btn('Schließen').click();
   await more();
-  await page.getByText('Nur einzelne Teile schneiden').click();
+  await page.getByText('Nur einzelne Teile').click();
   await page.getByText('Klicke auf der Matte die Teile an').waitFor();
   const part = await page.locator('.left-out').last().boundingBox();
   await page.mouse.click(part.x + part.width / 2, part.y + part.height / 2);
@@ -263,7 +420,7 @@ try {
   await btn('Teile simulieren').click();
   await page.getByText('Simulation fertig').waitFor({ timeout: 30000 });
   await btn('Schließen').click();
-  await page.getByText('Nur einzelne Teile schneiden').click();
+  await page.getByText('Nur einzelne Teile').click();
 
   // Position: the cross was measured 1.5 mm too far right
   const calibrate = async () => { await btn('Einstellungen').click(); await page.getByRole('tab', { name: 'Kalibrieren' }).click(); };
@@ -298,7 +455,7 @@ try {
   await until(had + 1);
 
   // Tabs, context menu, start page
-  const tabs = page.getByRole('navigation', { name: 'Offene Projekte' }), item = (name) => page.getByRole('menuitem', { name }), all = await objects();
+  const tabs = page.locator('.tabs-bar'), item = (name) => page.getByRole('menuitem', { name }), all = await objects();
   const canvas = page.locator('.canvas'), empty = { position: { x: 60, y: 60 }, button: 'right' };
   await canvas.click(empty);
   await item('Alles auswählen').click();
@@ -309,8 +466,7 @@ try {
   await shot('18-kontextmenue');
   await item('Kopieren').click();
   await tabs.getByRole('button', { name: 'Neuer Tab' }).click();
-  await page.getByText('Was möchtest du schneiden?').waitFor();
-  assert.equal(await objects(), 0);
+  await until(0);
   await canvas.click(empty);
   await item('Einfügen').click();
   await until(all);
@@ -320,7 +476,112 @@ try {
   await until(all);
   await page.keyboard.press('Control+z');
   await until(0);
-  await btn('Text schreiben').click();
+
+  // The rear circle's right edge is inside the front circle, clear of its handles.
+  for (const dx of [0, 45]) {
+    await btn('Kreis').click();
+    await page.mouse.move(cx - 100 + dx, cy - 70);
+    await page.mouse.down();
+    await page.mouse.move(cx + 40 + dx, cy + 70, { steps: 4 });
+    // Hold the add command until the mouse moves again. The preview must already be gone.
+    if (dx) await holdCommand('add');
+    await page.mouse.up();
+    if (dx) {
+      await page.mouse.move(cx + 55 + dx, cy + 80);
+      assert.equal(await canvas.locator('.preview').count(), 0);
+      assert.equal(await objects(), 1);
+      await releaseCommand();
+    }
+    await until(dx ? 2 : 1);
+  }
+  const arrange = page.locator('.panel section').filter({ has: page.getByRole('heading', { name: 'Anordnen', exact: true }) });
+  await arrange.getByRole('button', { name: 'Alle anordnen' }).waitFor();
+  const nestOptions = btn('Anordnung einstellen'), nestRotation = arrange.getByRole('switch', { name: /Drehen erlauben/ });
+  await nestOptions.click();
+  assert.equal(await nestRotation.isChecked(), true);
+  const pop = await arrange.locator('[popover]').boundingBox(), trigger = await nestOptions.boundingBox();
+  assert.ok(Math.abs(pop.x + pop.width - trigger.x - trigger.width) < 1, 'nest options align with the arrow');
+  await arrange.getByLabel('Teileabstand').fill('4');
+  await arrange.getByLabel('Teileabstand').press('Enter');
+  await nestRotation.click();
+  await page.keyboard.press('Escape');
+  await arrange.locator('[popover]').waitFor({ state: 'hidden' });
+  assert.equal(await btn('Alle anordnen').locator('small').innerText(), '4 mm');
+  assert.equal(await page.locator('.row3').getByLabel(/^Abstand/).inputValue(), '2');
+  await canvas.focus();
+  await page.keyboard.press('Control+a');
+  await btn('Platz sparen').waitFor();
+  assert.equal(await page.evaluate(() => getSelection().toString()), '');
+  await nestOptions.click();
+  assert.equal(await nestRotation.isChecked(), false);
+  assert.equal(await arrange.getByLabel('Teileabstand').inputValue(), '4');
+  await nestOptions.click();
+  await page.keyboard.press('Escape');
+
+  // Only the tint changes. Both the stroke and the interior stay selectable.
+  const circle = canvas.locator('path[data-id]').first();
+  const cutFill = page.getByRole('switch', { name: /Schnittflächen einfärben/ });
+  const appearance = async () => {
+    await btn('Einstellungen').click();
+    await page.getByRole('tab', { name: 'Darstellung' }).click();
+  };
+  assert.equal(await circle.getAttribute('fill'), 'none');
+  await appearance();
+  assert.equal(await cutFill.isChecked(), false);
+  assert.equal(await cutFill.evaluate((input) => input.closest('section').querySelector('h3').textContent), 'Arbeitsfläche');
+  await cutFill.click();
+  await canvas.locator('path[data-id][fill-opacity="0.14"]:not([fill="none"])').first().waitFor();
+  assert.equal(await circle.getAttribute('fill'), await circle.getAttribute('stroke'));
+  await btn('Fertig').click();
+  await appearance();
+  assert.equal(await cutFill.isChecked(), true);
+  await cutFill.click();
+  await canvas.locator('path[data-id][fill="none"]').first().waitFor();
+  await btn('Fertig').click();
+  const rear = await canvas.locator('[data-id]').first().boundingBox(), front = await canvas.locator('[data-id]').last().boundingBox();
+  const frame = canvas.locator('.sel-box').first();
+  await page.mouse.click(rear.x + rear.width, rear.y + rear.height / 2);
+  const rearFrame = await frame.boundingBox();
+  assert.ok(Math.abs(rearFrame.x - rear.x) < 3, 'a visible stroke wins over the interior above it');
+  await page.mouse.click(front.x + front.width / 2, front.y + front.height / 2);
+  const frontFrame = await frame.boundingBox();
+  assert.ok(Math.abs(frontFrame.x - front.x) < 3, 'the centre still selects the front circle');
+
+  // Measure frame against frame so the stroke width cancels out.
+  const bothWidth = frontFrame.x + frontFrame.width - rearFrame.x;
+  // The same rectangle encloses the rear circle and crosses the front one.
+  const startBox = [rear.x - 15, rear.y - 15], endBox = [rear.x + rear.width + 15, rear.y + rear.height + 15];
+  for (const [from, to, crossing] of [[startBox, endBox, false], [endBox, startBox, true]]) {
+    await page.mouse.move(...from);
+    await page.mouse.down();
+    await page.mouse.move(...to, { steps: 4 });
+    assert.equal(await canvas.locator('.marquee').getAttribute('stroke-dasharray'), crossing ? '6 4' : null);
+    await page.mouse.up();
+    const width = crossing ? bothWidth : rearFrame.width;
+    assert.ok(Math.abs((await frame.boundingBox()).width - width) < 1, 'drag direction changes which circles are selected');
+  }
+
+  // Leaving node editing on empty canvas must allow selecting and editing the group again without Escape.
+  await btn('Gruppieren').click();
+  await btn('Gruppe lösen').waitFor();
+  const clickAway = () => page.mouse.click(rear.x - 50, rear.y - 30);
+  await clickAway();
+  await frame.waitFor({ state: 'detached' });
+  for (const x of [front.x + front.width - 20, rear.x + 35]) {
+    await page.mouse.click(rear.x + 20, rear.y + rear.height / 2);
+    assert.ok(Math.abs((await frame.boundingBox()).width - bothWidth) < 1, 'the frame spans both circles');
+    await page.mouse.dblclick(x, rear.y + rear.height / 2);
+    await corners.first().waitFor();
+    await clickAway();
+    await corners.first().waitFor({ state: 'detached' });
+  }
+  await page.keyboard.press('Control+z');
+  await page.keyboard.press('ControlOrMeta+a');
+  await btn('Gruppieren').waitFor();
+  await page.keyboard.press('Control+z'); await until(1);
+  await page.keyboard.press('Control+z'); await until(0);
+
+  await addText();
   await page.locator('textarea').fill('Katzen');
   await until(1);
   await tabs.getByRole('button', { name: 'Unbenannt', exact: true }).last().dblclick();
@@ -333,7 +594,12 @@ try {
   await shot('19-kontextmenue-text');
   await item('Text bearbeiten').click();
   assert.equal(await page.evaluate(() => document.activeElement?.tagName), 'TEXTAREA');
-  await btn('Startseite').click();
+  const homeTab = btn('Startseite');
+  await homeTab.click();
+  assert.equal(await homeTab.getAttribute('aria-current'), 'page');
+  assert.equal(await tabs.locator('nav [aria-current]').count(), 0);
+  const homeBox = await homeTab.boundingBox();
+  assert.equal(homeBox.y + homeBox.height, (await page.locator('.home').boundingBox()).y);
   assert.equal(await page.locator('.update .news-open').textContent(), 'Version 99.0.0 ist da');
   await shot('update');
   await btn('Hinweis schließen').click();
@@ -353,6 +619,8 @@ try {
   await btn('Katzen Kopie öffnen').waitFor({ state: 'detached' });
   await btn('Zwei Farben öffnen').click();
   await until(all);
+  assert.equal(await homeTab.getAttribute('aria-current'), null);
+  assert.equal(await tabs.locator('nav [aria-current]').count(), 1);
   await btn('Katzen schließen').click();
   // Both in the same instant, before the window hears that the first one is gone.
   await page.evaluate(() => { for (const n of ['Unbenannt', 'Zwei Farben']) document.querySelector(`[aria-label="${n} schließen"]`).click(); });
@@ -361,7 +629,8 @@ try {
   await btn('Zwei Farben öffnen').click();
   await until(all);
 
-  await btn('Einstellungen').click();
+  await page.locator('.tabs-bar .machine .state').click(); // the cutter in the top bar leads to its own page of the settings
+  await page.getByRole('tab', { name: 'Plotter', selected: true }).waitFor();
   await page.locator('.version', { hasText: `PlotStudio ${createRequire(import.meta.url)('../package.json').version}` }).waitFor();
   assert.equal(await page.getByRole('link', { name: 'Einen Kaffee ausgeben' }).getAttribute('href'), 'https://buymeacoffee.com/plotstudio');
   await shot('8-einstellungen');
@@ -370,7 +639,26 @@ try {
   await shot('8-lizenzen');
   await btn('Zurück').click();
   await page.getByRole('tab', { name: 'Darstellung' }).click();
-  await page.getByLabel('Farbschema').selectOption('dark');
+  const green = await page.evaluate(() => getComputedStyle(document.querySelector('.mat')).fill);
+  const tint = page.locator('.swatches input[type=color]');
+  await tint.fill('#e1ff75');
+  await page.waitForFunction(() => getComputedStyle(document.querySelector('.mat')).fill === 'rgb(225, 255, 117)');
+  assert.equal(await page.locator('.rim text').first().evaluate((el) => getComputedStyle(el).fill), 'rgb(22, 33, 31)');
+  await tint.fill('#152333');
+  await page.waitForFunction(() => getComputedStyle(document.querySelector('.mat')).fill === 'rgb(21, 35, 51)');
+  assert.equal(await page.locator('.rim text').first().evaluate((el) => getComputedStyle(el).fill), 'rgb(255, 255, 255)');
+  await page.getByRole('radio', { name: 'Blau' }).click();
+  await page.waitForFunction((g) => getComputedStyle(document.querySelector('.mat')).fill !== g, green);
+  await page.waitForTimeout(500); // stored a moment after the last change
+  await page.reload();
+  await page.waitForFunction((g) => { const m = document.querySelector('.mat'); return m && getComputedStyle(m).fill !== g; }, green);
+  await btn('Einstellungen').click();
+  await page.getByRole('tab', { name: 'Darstellung' }).click();
+  await shot('look');
+  await page.getByRole('radio', { name: 'Mattengrün' }).click();
+  await page.waitForFunction((g) => getComputedStyle(document.querySelector('.mat')).fill === g, green);
+  await page.getByRole('radio', { name: 'Dunkel' }).click();
+  await page.getByRole('tab', { name: 'Allgemein' }).click();
   await page.locator('.version', { hasText: '99.0.0 ist da' }).waitFor();
   // What is new comes first, then the download page. Nothing from the notes runs as HTML.
   await page.locator('.version .link', { hasText: '99.0.0 ist da' }).click();
@@ -384,10 +672,9 @@ try {
   await page.getByRole('button', { name: 'Zum Download' }).click();
   assert.match(await page.evaluate(() => window.opened), /releases\/tag\/v99\.0\.0$/);
   await page.getByRole('button', { name: 'Einstellungen' }).click();
-  await page.getByRole('tab', { name: 'Darstellung' }).click();
+  await page.getByRole('tab', { name: 'Allgemein' }).click();
   await page.getByRole('switch', { name: /Neue Versionen melden/ }).click();
   await page.locator('.version', { hasText: '99.0.0' }).waitFor({ state: 'detached' });
-  await shot('look');
   await btn('Fertig').click();
   await page.waitForTimeout(300);
   await shot('9-dunkel');
@@ -421,7 +708,7 @@ try {
   await shot('22-schilder-bogen');
   await page.getByText('Stege für Schablonen').click();
   await page.getByLabel('Breite der Stege').waitFor();
-  await page.getByRole('tab', { name: 'Schneiden' }).click();
+  await page.getByRole('tab', { name: 'Fertigen' }).click();
   await page.locator('.cutbar li.error').waitFor({ state: 'detached' });
 
   // A shirt from a template: text, motif and colours change the preview, the project has one layer per film.
@@ -442,7 +729,7 @@ try {
   await btn('Rücken').click();
   await btn('Fertig').click();
   await page.locator('.shirt-btn', { hasText: 'Rücken' }).waitFor();
-  await page.getByRole('tab', { name: 'Schneiden' }).click();
+  await page.getByRole('tab', { name: 'Fertigen' }).click();
   await page.locator('.cutbar li.error').waitFor({ state: 'detached' });
   await page.getByText('Überlappungen aussparen').click();
   await page.getByLabel('Rand unter der oberen Folie').waitFor();
@@ -494,12 +781,13 @@ try {
   await page.getByRole('button', { name: 'Schachtel anlegen' }).click();
   await page.locator('.layers').getByText('Falzen').waitFor();
   await page.locator('.layers').getByText('Kontur').waitFor();
-  await page.getByRole('tab', { name: 'Schneiden' }).click();
+  await page.getByRole('tab', { name: 'Fertigen' }).click();
   await page.locator('.cutbar li.error').waitFor({ state: 'detached' });
   await shot('24-schachtel-schneiden');
 
   // The report for testers opens from the settings and goes to the clipboard.
   await page.getByRole('button', { name: 'Einstellungen' }).click();
+  await page.getByRole('tab', { name: 'Plotter' }).click();
   await page.getByText('Bericht über Plotter und System erstellen').click();
   await page.locator('pre.facts', { hasText: 'PlotStudio: ' }).waitFor();
   assert.match(await page.locator('pre.facts').innerText(), /Cutter: .*nothing was really cut/);
@@ -521,13 +809,13 @@ try {
   await page.locator('.layers').getByText('Muster').waitFor();
   assert.equal(await page.locator('.canvas image[data-id]').count(), 1);
   assert.equal(new Set(await page.locator('.canvas [data-id]').evaluateAll((l) => l.map((e) => e.dataset.id))).size, 4, 'pattern, name, folds and outline');
-  await page.getByRole('tab', { name: 'Schneiden' }).click();
+  await page.getByRole('tab', { name: 'Fertigen' }).click();
   await page.locator('.cutbar li.error').waitFor({ state: 'detached' });
 
   // An envelope written with the pen, only with the keyboard in the font list. The hint moves the writing off the cutting layer.
   await page.locator('.tabs-bar').getByRole('button', { name: 'Neuer Tab' }).click();
   await page.getByLabel('Größe').selectOption({ label: 'Umschlag DL' });
-  await page.getByRole('button', { name: 'Text schreiben' }).click();
+  await addText();
   await page.locator('textarea').fill('Käthe Groß\nWeg 5');
   const fontBox = page.getByLabel('Schriftart suchen');
   await fontBox.fill('capitol');
@@ -552,9 +840,12 @@ try {
   await page.waitForFunction((d) => document.querySelector('.pen-fill').getAttribute('d').length < d, linesAt.length);
   await page.getByRole('button', { name: 'Ringe', exact: true }).click();
   await page.getByLabel('Winkel').waitFor({ state: 'detached' });
+  const penInk = await page.locator('.pen-fill').getAttribute('stroke'), penStyles = await strokes(penInk);
+  assert.equal(penStyles.length, 2, 'hatching and pen outlines are distinct');
   await shot('27-umschlag');
-  await page.getByRole('tab', { name: 'Schneiden' }).click();
+  await page.getByRole('tab', { name: 'Fertigen' }).click();
   await page.getByRole('heading', { name: 'Stift', exact: true }).waitFor();
+  assert.deepEqual(await strokes(penInk), penStyles, 'pen hatching and contours keep their Design strokes in Make');
   assert.equal(await page.getByRole('heading', { name: 'Messer', exact: true }).count(), 0);
   // A new project keeps the marks of the job before; an envelope has no room for them.
   const marks = page.getByRole('switch', { name: /^Passermarken/ });
@@ -562,16 +853,35 @@ try {
   await page.getByText('Setz den Stift in den linken Halter').waitFor();
   await page.locator('button.go:enabled', { hasText: 'Zeichnen simulieren' }).waitFor();
   await shot('28-umschlag-zeichnen');
+  // With something to cut as well, the button says both, and only drawing is one click away.
+  await page.evaluate(async () => {
+    const ws = new WebSocket(`ws://${location.host}/ws`);
+    await new Promise((r) => { ws.onopen = r; });
+    const call = (id, params) => new Promise((ok) => { const on = (e) => { const m = JSON.parse(e.data); if (m.id !== id) return; ws.removeEventListener('message', on); ok(m.result); }; ws.addEventListener('message', on); ws.send(JSON.stringify({ id, method: 'dispatch', params })); });
+    const { created: [edge] } = await call(1, [{ type: 'layer.add', layer: { name: 'Rand', color: '#d6006d' } }]);
+    await call(2, [{ type: 'add', objects: [{ type: 'shape', layerId: edge, shape: { kind: 'rect', w: 40, h: 20, radius: 0 }, matrix: [1, 0, 0, 1, 60, 40] }] }]);
+    ws.close();
+  });
+  const drawAndCut = btn('Zeichnen und Schneiden simulieren');
+  await drawAndCut.waitFor();
+  assert.equal(await drawAndCut.locator('svg').count(), 0);
+  await page.getByText('Erst zeichnen, dann schneiden, auf demselben Material').waitFor();
+  await shot('29-zeichnen-und-schneiden');
+  await page.locator('.job-layers label', { hasText: 'Rand' }).click();
+  await btn('Zeichnen simulieren').waitFor();
 
   // Losing the engine must be announced without covering any button. Checked in the smallest window.
   const quiet = [...errors];
   await page.setViewportSize({ width: 900, height: 600 });
   server.kill();
   await gone;
-  const warning = page.locator('.top .offline');
+  const warning = page.locator('.tabs-bar .offline');
   await warning.waitFor();
   const w = await warning.boundingBox();
-  for (const b of await page.locator('.top button:visible, .tabs button:visible').all()) {
+  // The tabs scroll within their row, so the row counts and not each tab. The open one has to stay in sight in it.
+  const row = await page.locator('.tabs-bar nav').boundingBox(), undo = await btn('Rückgängig').boundingBox();
+  assert(undo.x >= row.x && undo.x + undo.width <= row.x + row.width, 'undo is out of sight');
+  for (const b of await page.locator('.tabs-bar > button:visible, .tabs-bar > nav, .status button:visible').all()) {
     const q = await b.boundingBox();
     assert(q.x >= w.x + w.width || q.x + q.width <= w.x || q.y >= w.y + w.height || q.y + q.height <= w.y, 'the warning covers a button');
   }
