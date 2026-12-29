@@ -79,7 +79,7 @@ export function CardsDialog({ top }: { top: ReactNode }) {
         back: mode === 'same' ? (same ? paint(same) : { pattern, color: ink }) : undefined,
       });
       ui.set({ dialog: null, home: false, mode: 'design' });
-      toast(r.sheets > 1 ? t(`${r.sheets} Bögen, jeder in einem eigenen Tab`, `${r.sheets} sheets, each in a tab of its own`) : t('Unter „Schneiden“ druckst du zuerst den Bogen und schneidest ihn dann.', 'Under “Cut” you first print the sheet and then cut it.'));
+      toast(r.sheets > 1 ? t(`${r.sheets} Bögen, jeder in einem eigenen Tab`, `${r.sheets} sheets, each in a tab of its own`) : t('Unter „Fertigen“ druckst du zuerst den Bogen und schneidest ihn dann.', 'Under “Make” you first print the sheet and then cut it.'));
     } catch (e) { setWrong(pickLang((e as Error).message)); }
     setBusy(false);
   };

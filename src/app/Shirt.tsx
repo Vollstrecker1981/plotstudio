@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Shirt as ShirtIcon } from 'lucide-react';
 import type { Doc, MatKind, ShirtPlace, ShirtSetup } from '../core/types';
 import { contoursToPath, scaleAbout, translate } from '../core/geometry';
@@ -12,7 +12,7 @@ import { parsePlayers, type Player } from '../core/team';
 import { cleanPress, pressFilms, pressOf, pressSteps, type Press } from '../core/press';
 import { act, app, call, dispatch, lang, matName, pickLang, plotter, say, t, toast } from './api';
 import { ui } from './ui';
-import { Dialog, Num, Toggle } from './controls';
+import { Dialog, Num, Swatches, Toggle } from './controls';
 import { MotifPic, MotifPicker, useMotifs } from './Motifs';
 
 export interface Films { films: { color: string; d: string }[]; w: number; h: number }
@@ -30,21 +30,6 @@ export function ShirtView({ size, place, color, art, top, close, label, children
   );
 }
 
-export function Swatches({ list, value, label, onPick, free }: { list: { hex: string; de: string; en: string }[]; value: string; label: string; onPick: (hex: string) => void; free?: boolean }) {
-  const at = list.findIndex((c) => c.hex === value.toLowerCase()), own = at < 0;
-  // One stop for the Tab key, arrows go on from there. A focus ring on another colour would look like a second choice.
-  const keys = (e: KeyboardEvent<HTMLDivElement>) => {
-    const d = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key], l = [...e.currentTarget.querySelectorAll<HTMLElement>('[role=radio]')], i = l.indexOf(e.target as HTMLElement);
-    if (!d || i < 0) return;
-    e.preventDefault(); const n = (i + d + l.length) % l.length; l[n].focus(); onPick(list[n].hex);
-  };
-  return (
-    <div className="swatches" role="radiogroup" aria-label={label} onKeyDown={keys}>
-      {list.map((c, i) => <button type="button" key={c.hex} role="radio" tabIndex={i === Math.max(0, at) ? 0 : -1} aria-checked={c.hex === value.toLowerCase()} title={say(c)} aria-label={say(c)} style={{ background: c.hex }} onClick={() => onPick(c.hex)} />)}
-      {free && <label className={own ? 'free on' : 'free'} title={t('Andere Farbe', 'Another colour')} style={own ? { background: value } : undefined}><input type="color" value={value} aria-label={t('Andere Farbe', 'Another colour')} onChange={(e) => onPick(e.target.value)} /></label>}
-    </div>
-  );
-}
 const Fonts = ({ value, onPick }: { value: string; onPick: (f: string) => void }) => (
   <div className="chips fonts" role="group" aria-label={t('Schrift', 'Font')}>{TEE_FONTS.map((f) => <button type="button" key={f} className={f === value ? 'on' : ''} aria-pressed={f === value} style={{ fontFamily: `"${f}"` }} onClick={() => onPick(f)}>{f}</button>)}</div>
 );

@@ -22,7 +22,7 @@ Erster Start: [Linux](#installieren) · [Mac](#mac-neu) · [Windows](#windows-te
 | | |
 |---|---|
 | **Projekte** | Startseite mit Vorschaubildern, mehrere Projekte in Tabs, jedes mit eigenem Rückgängig. Gespeichert wird von selbst |
-| **Gestalten** | Text mit allen installierten Schriften (Schreibschrift wird automatisch verschweißt, Text im Bogen, als Welle, im Kreis oder entlang jeder Linie), Formen, Zeichenfeder, Punktbearbeitung, Verschmelzen, Abziehen, Konturen mit Abstand, Ausrichten, magnetische Hilfslinien |
+| **Gestalten** | Text mit allen installierten Schriften (Schreibschrift wird automatisch verschweißt, Text im Bogen, als Welle, im Kreis oder entlang jeder Linie), Formen, Zeichenfeder, Punktbearbeitung, Punkte rasten an nahen Pfaden ein, Verschmelzen, Abziehen, Konturen mit Abstand, Ausrichten, magnetische Hilfslinien |
 | **T-Shirts** | Achtzehn Vorlagen vom Junggesellinnenabschied bis zum Fußballverein: Text, Motiv und Farben ändern und das Ergebnis in echter Größe auf dem Shirt sehen. Namen und Nummern für ein ganzes Team kommen aus einer Liste, auf Wunsch auf Folie von der Rolle ohne Matte. Überlappende Folien lassen sich aussparen, damit das Shirt weich bleibt, und eine Anleitung führt durchs Pressen |
 | **Motive** | Rund 1450 Motive, durchsuchbar auf Deutsch und Englisch, ein- oder mehrfarbig. Du darfst sie auch für Sachen nehmen, die du verkaufst |
 | **Etiketten und Schilder** | Texte eintippen, Motive wählen, fertig ist der Druckbogen mit Schnittlinien, in Farbe oder für Schwarz-Weiß-Drucker. 94 Motive nach Themen, vom schlichten Anhänger mit Loch bis zum Dinosaurier, mit Etiketten für Gläser, Flaschen, Kräutertöpfe und Beete, jedes in beliebiger Menge, dazu Schriftzüge aus Folie. Oder ein eigenes Projekt mit einer Liste füllen |
@@ -95,7 +95,7 @@ Die App wird automatisch auf einem echten Windows installiert und gestartet, abe
 
 ### Neue Versionen
 
-PlotStudio fragt einmal am Tag bei GitHub nach, ob es eine neue Version gibt, und zeigt dann einen Hinweis oben rechts. Installiert wird nichts von selbst. Abschalten kannst du das unter Einstellungen, Darstellung.
+PlotStudio fragt einmal am Tag bei GitHub nach, ob es eine neue Version gibt, und zeigt dann einen Hinweis oben rechts. Installiert wird nichts von selbst. Abschalten kannst du das unter Einstellungen, Allgemein.
 
 ### Aus dem Quellcode
 

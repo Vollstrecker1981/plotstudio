@@ -1,7 +1,7 @@
-import { BringToFront, ClipboardPaste, Combine, Copy, CopyPlus, Group, ImageDown, Maximize, Scissors, SendToBack, Spline, Split, SquareDashedBottom, SquareDashedMousePointer, SquaresSubtract, Trash2, Type, Ungroup } from 'lucide-react';
+import { BringToFront, ClipboardPaste, Combine, Copy, CopyPlus, Group, ImageDown, Maximize, PenLine, Scissors, SendToBack, Spline, Split, SquareDashedBottom, SquareDashedMousePointer, SquaresSubtract, Trash2, Type, Ungroup } from 'lucide-react';
 import { units } from '../core/commands';
 import { app, ctrl, dispatch, t } from './api';
-import { canPaste, copy, cuttableIds, paste, removeSelected, run, select, selectAll, toLayer, ui } from './ui';
+import { canPaste, copy, cuttableIds, paste, pathActions, removeSelected, run, select, selectAll, toLayer, ui, workIn } from './ui';
 import { Popup } from './controls';
 
 /** Only what fits the selection; everything else stays in the panel. */
@@ -17,17 +17,17 @@ export function ContextMenu({ onImport }: { onImport: () => void }) {
     {item(<ImageDown />, t('Motiv importieren', 'Import artwork'), onImport, ctrl('I'))}
     {item(<Maximize />, t('Alles zeigen', 'Fit view'), () => ui.set((s) => ({ fit: s.fit + 1 })), '0')}
   </>);
-  const groups = units(objs).length, lines = objs.every((o) => o.type !== 'image'), can = new Set(cuttableIds(doc)), cut = ids.filter((i) => can.has(i));
+  const groups = units(objs).length, actions = pathActions(objs), can = new Set(cuttableIds(doc)), cut = ids.filter((i) => can.has(i)), work = workIn(doc, null, cut);
   const layers = doc.layers.filter((l) => !l.locked), on = one || objs.every((o) => o.layerId === objs[0].layerId) ? objs[0].layerId : null;
   return pop(<>
     {one?.type === 'text' && item(<Type />, t('Text bearbeiten', 'Edit text'), () => ui.set((s) => ({ focusText: s.focusText + 1 })))}
-    {one && lines && one.type !== 'text' && item(<Spline />, t('Punkte bearbeiten', 'Edit nodes'), () => ui.set({ tool: 'nodes' }), 'A')}
-    {groups > 1 && lines && item(<Combine />, t('Verschmelzen', 'Weld'), () => void run({ type: 'boolean', op: 'union', ids }))}
-    {groups > 1 && lines && item(<SquaresSubtract />, t('Oberes ausstanzen', 'Subtract the upper one'), () => void run({ type: 'boolean', op: 'subtract', ids }))}
+    {one && actions.outline && one.type !== 'text' && item(<Spline />, t('Punkte bearbeiten', 'Edit nodes'), () => ui.set({ tool: 'nodes' }), 'A')}
+    {actions.weld && item(<Combine />, t('Verschmelzen', 'Weld'), () => void run({ type: 'boolean', op: 'union', ids }))}
+    {actions.combineAreas && item(<SquaresSubtract />, t('Oberes ausstanzen', 'Subtract the upper one'), () => void run({ type: 'boolean', op: 'subtract', ids }))}
     {groups > 1 && item(<Group />, t('Gruppieren', 'Group'), () => void dispatch({ type: 'group', ids }), ctrl('G'))}
     {objs.some((o) => o.groupId) && groups === 1 && item(<Ungroup />, t('Gruppe lösen', 'Ungroup'), () => void dispatch({ type: 'ungroup', ids }))}
-    {lines && item(<SquareDashedBottom />, t('Kontur mit 3 mm Abstand', 'Outline 3 mm around it'), () => void run({ type: 'offset', ids, distance: 3, outerOnly: true }))}
-    {one && lines && one.contours.length > 1 && item(<Split />, t('Zerlegen', 'Break apart'), () => void run({ type: 'split', ids }))}
+    {actions.outline && item(<SquareDashedBottom />, t('Kontur mit 3 mm Abstand', 'Outline 3 mm around it'), () => void run({ type: 'offset', ids, distance: 3, outerOnly: true }))}
+    {one && actions.split && item(<Split />, t('Zerlegen', 'Break apart'), () => void run({ type: 'split', ids }))}
     <hr />
     {item(<Copy />, t('Kopieren', 'Copy'), () => copy(ids), ctrl('C'))}
     {canPaste() && item(<ClipboardPaste />, t('Einfügen', 'Paste'), () => void paste(), ctrl('V'))}
@@ -38,7 +38,7 @@ export function ContextMenu({ onImport }: { onImport: () => void }) {
     </>}
     {layers.length > 1 && <div className="menu-layers" role="group" aria-label={t('Ebene', 'Layer')}><span>{t('Ebene', 'Layer')}</span>{layers.map((l) => <button type="button" role="menuitemradio" aria-checked={l.id === on} key={l.id} aria-label={l.name} title={l.name} style={{ background: l.color }} onClick={() => toLayer(l.id, ids)} />)}</div>}
     <hr />
-    {cut.length > 0 && cut.length < can.size && item(<Scissors />, t('Nur das schneiden', 'Cut only this'), () => { select([]); ui.set({ mode: 'cut', tool: 'select', parts: cut, sim: null, playing: false }); })}
+    {cut.length > 0 && cut.length < can.size && item(work === 'pen' ? <PenLine /> : <Scissors />, work === 'pen' ? t('Nur das zeichnen', 'Draw only this') : work === 'both' ? t('Nur das zeichnen und schneiden', 'Draw and cut only this') : t('Nur das schneiden', 'Cut only this'), () => { select([]); ui.set({ mode: 'cut', tool: 'select', parts: cut, sim: null, playing: false }); })}
     {item(<Trash2 />, t('Löschen', 'Delete'), removeSelected, t('Entf', 'Del'))}
   </>);
 }

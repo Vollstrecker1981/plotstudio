@@ -22,7 +22,7 @@ try {
   const shot = async (n) => { if (shots) { await page.waitForTimeout(400); await page.screenshot({ path: join(shots, `${n}.png`) }); } };
   const btn = (name) => page.getByRole('button', { name, exact: true }), tabs = () => page.locator('.tabs-bar button', { hasText: /\S/ });
   const start = (name) => btn('Startseite').click().then(() => page.getByRole('button', { name }).click());
-  const ready = async () => { await page.getByRole('tab', { name: 'Schneiden' }).click(); await page.locator('.cutbar').waitFor(); assert.equal(await page.locator('.cutbar li.error').count(), 0); };
+  const ready = async () => { await page.getByRole('tab', { name: 'Fertigen' }).click(); await page.locator('.cutbar').waitFor(); assert.equal(await page.locator('.cutbar li.error').count(), 0); };
   await page.goto(url);
   await page.getByText('Was möchtest du schneiden?').waitFor();
 

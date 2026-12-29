@@ -139,4 +139,12 @@ export const TPL_FR: { de: string; en: string; fr: string }[] = [
   { de: "${…}: entfernen", en: "${…}: remove", fr: "${…} : retirer" },
   { de: "Eine Karte muss zwischen ${…} und ${…} mm groß sein.", en: "a card has to measure between ${…} and ${…} mm", fr: "Une carte doit mesurer entre ${…} et ${…} mm." },
   { de: "Das wären ${…} Bögen, höchstens ${…} gehen auf einmal. Nimm weniger Karten oder ein größeres Blatt.", en: "that would be ${…} sheets, at most ${…} are possible at once", fr: "Cela ferait ${…} feuilles, au maximum ${…} sont possibles à la fois. Prenez moins de cartes ou une feuille plus grande." },
+  { de: "„${…}“ läuft", en: "“${…}” is running", fr: "« ${…} » en cours" },
+  { de: "Steht ${…} von links und ${…} von oben.", en: "At ${…} from the left and ${…} from the top.", fr: "À ${…} du bord gauche et à ${…} du haut." },
+  { de: "Ecke ${…} ist hier", en: "Corner ${…} is here", fr: "Le coin ${…} est ici" },
+  { de: "Zu Ecke ${…} fahren", en: "Go to corner ${…}", fr: "Aller au coin ${…}" },
+  { de: "Klicke auf die Matte oder zieh das Kästchen. Jetzt liegt es ${…} von links und ${…} von oben. Der gestrichelte Bereich ist der Platz für einen Vergleich.", en: "Click the mat or drag the square. It is now ${…} from the left and ${…} from the top. The dashed area is the space a comparison needs.", fr: "Cliquez sur le tapis ou déplacez le carré. Il est à ${…} du bord gauche et à ${…} du haut. La zone en pointillés indique la place nécessaire pour une comparaison." },
+  { de: "„${…}“ möchte jetzt ${…}", en: "“${…}” wants to ${…} now", fr: "« ${…} » demande à ${…} maintenant" },
+  { de: "Nur ${…} von ${…} Objekten sind dabei.", en: "Only ${…} of ${…} objects are included.", fr: "Seuls ${…} objets sur ${…} sont inclus." },
+  { de: "Gezeichnet wird nur „${…}“. Setz dafür den passenden Stift ein.", en: "Only “${…}” will be drawn. Insert the matching pen.", fr: "Seul « ${…} » sera dessiné. Insérez le stylo correspondant." },
 ];

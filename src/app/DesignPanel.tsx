@@ -6,14 +6,15 @@ import {
 import type { DesignObject, Layer, LayerAction, PenFill, ShapeParams, TextParams, TextPath } from '../core/types';
 import { matrixAngle, mul, rotateAbout, scaleAbout, translate } from '../core/geometry';
 import { selectionBox, units, type Edge } from '../core/commands';
-import { fullMats, MATS } from '../core/machines';
+import { fullMats, MATS, sheetMost } from '../core/machines';
+import { regionInDesign } from '../core/region';
 import { cleanFill, DEFAULT_FILL } from '../core/hatch';
 import { isPen } from '../core/plan';
 import { onlyLines } from '../core/shapes';
 import { app, dispatch, matName, plotter, t } from './api';
-import { currentLayer, run, select, toLayer, ui } from './ui';
+import { currentLayer, pathActions, run, select, toLayer, ui } from './ui';
 import { ShirtSection } from './Shirt';
-import { IconBtn, Num, Rename, Slider, Toggle } from './controls';
+import { IconBtn, Num, Reach, Rename, Slider, Toggle } from './controls';
 
 export const ACTIONS: Record<LayerAction, () => string> = { cut: () => t('Schneiden', 'Cut'), perforate: () => t('Perforieren', 'Perforate'), pen: () => t('Zeichnen', 'Draw'), print: () => t('Nur drucken', 'Print only') };
 
@@ -54,11 +55,12 @@ function Layers() {
 }
 
 function Sheet() {
-  const { job } = app.use().doc!;
+  const { doc, config } = app.use(), { job } = doc!, { tool } = ui.use();
   return (
     <section>
       <header><h3>{t('Material', 'Material')}</h3></header>
       <SheetSize />
+      {(tool === 'pen' || (tool === 'line' && config?.snap !== false)) && <p className="note">{tool === 'pen' && t('Ein Klick setzt einen Punkt, Ziehen macht eine Kurve daraus, Enter beendet. ', 'Click to set a point, drag to make it a curve, Enter to finish. ')}{config?.snap !== false && t('Nahe an einem Pfad rastet der Punkt ein, mit Alt bleibt er frei.', 'Near a path the point snaps to it, hold Alt to keep it free.')}</p>}
       <p className="note">{t('Wähle ein Objekt, um es zu bearbeiten. Mit gedrückter Leertaste verschiebst du die Ansicht, mit dem Mausrad zoomst du.', 'Select an object to edit it. Hold space to pan, use the wheel to zoom.')}</p>
       {job.regmarks && <p className="note">{t('Halte die drei Ecken mit den Passermarken frei.', 'Keep the three corners with the registration marks clear.')}</p>}
     </section>
@@ -75,7 +77,7 @@ export function SheetSize({ children }: { children?: ReactNode }) {
       <label className="field stack"><span>{t('Größe', 'Size')}</span><select value={free ? -1 : at} onChange={(e) => { const p = presets[Number(e.target.value)]; setOwn(!p); if (p) set(p[1], p[2]); }}>{presets.map(([n], i) => <option key={n} value={i}>{n}</option>)}<option value={-1}>{t('Eigene Größe', 'Custom size')}</option></select></label>
       {children}
     </div>
-    {free && <div className="row2"><Num label={t('Breite', 'Width')} value={job.media.w} min={10} max={widest} onChange={(v) => set(v, job.media.h)} /><Num label={t('Länge', 'Length')} value={job.media.h} min={10} max={3000} onChange={(v) => set(job.media.w, v)} /></div>}
+    {free && <div className="row2"><Num label={t('Breite', 'Width')} value={job.media.w} min={10} max={Math.max(widest, sheetMost(job.mat, mine).w)} onChange={(v) => set(v, job.media.h)} /><Num label={t('Länge', 'Length')} value={job.media.h} min={10} max={3000} onChange={(v) => set(job.media.w, v)} /></div>}
   </>;
 }
 
@@ -83,6 +85,8 @@ function Selection({ objs }: { objs: DesignObject[] }) {
   const doc = app.use().doc!, ids = objs.map((o) => o.id), b = selectionBox(doc, ids), one = objs.length === 1 ? objs[0] : null, groups = units(objs).length;
   // The one text of a label can be changed without taking the label apart.
   const texts = objs.filter((o) => o.type === 'text'), word = one ?? (groups === 1 && texts.length === 1 ? texts[0] : null);
+  const actions = pathActions(objs), ungroup = groups === 1 && !!objs[0].groupId;
+  const guide = objs.length === 2 && texts.length === 1 ? objs.find((o) => o.type !== 'text' && o.type !== 'image' && o.contours.length) : undefined;
   const [ratio, setRatio] = useState(true);
   const [gap, setGap] = useState(2), [cols, setCols] = useState(3), [rows, setRows] = useState(3), [off, setOff] = useState(3);
   const tr = (matrix: Parameters<typeof mul>[0]) => void dispatch({ type: 'transform', ids, matrix });
@@ -118,28 +122,37 @@ function Selection({ objs }: { objs: DesignObject[] }) {
         <IconBtn label={t('Senkrecht verteilen', 'Distribute vertically')} disabled={groups < 3} onClick={() => void dispatch({ type: 'distribute', ids, axis: 'y' })}><AlignVerticalSpaceAround /></IconBtn>
       </div>
     </section>}
-    {(!one || one.type !== 'image') && <section>
-      <header><h3>{t('Form', 'Outline')}</h3></header>
-      <div className="inline"><Num label={t('Kontur mit Abstand', 'Offset outline')} value={off} min={-50} max={50} step={0.5} onChange={setOff} /><button type="button" onClick={() => void run({ type: 'offset', ids, distance: off, outerOnly: off > 0 })}><SquareDashedBottom />{t('Erstellen', 'Create')}</button></div>
-      {(objs.length > 1 || !!one?.groupId || objs.some((o) => o.contours.length > 1)) && <div className="acts">
-        {objs.length > 1 && <>
-          <button type="button" onClick={() => void run({ type: 'boolean', op: 'union', ids })}><Combine />{t('Verschmelzen', 'Weld')}</button>
+    {actions.outline && <section>
+      <header><h3>{t('Kontur', 'Outline')}</h3></header>
+      <div className="inline"><Num label={t('Kontur mit Abstand', 'Offset outline')} value={off} min={-50} max={50} step={0.5} onChange={setOff} /><button type="button" onClick={() => void run({ type: 'offset', ids, distance: off, outerOnly: off >= 0 })}><SquareDashedBottom />{t('Erstellen', 'Create')}</button></div>
+      <Reach label={t('Abstand der Kontur', 'Distance of the outline')} value={off} onChange={setOff} />
+    </section>}
+    {actions.weld && <section>
+      <header><h3>{t('Boolesche Operationen', 'Boolean Operations')}</h3></header>
+      <div className={actions.combineAreas ? 'acts' : 'acts one'}>
+        <button type="button" onClick={() => void run({ type: 'boolean', op: 'union', ids })}><Combine />{t('Verschmelzen', 'Weld')}</button>
+        {actions.combineAreas && <>
           <button type="button" title={t('Das obere Objekt schneidet ein Loch in das untere', 'The upper object cuts a hole into the lower one')} onClick={() => void run({ type: 'boolean', op: 'subtract', ids })}><SquaresSubtract />{t('Ausstanzen', 'Subtract')}</button>
           <button type="button" title={t('Nur die Überlappung bleibt', 'Keeps only the overlap')} onClick={() => void run({ type: 'boolean', op: 'intersect', ids })}><SquaresIntersect />{t('Schnittmenge', 'Intersect')}</button>
           <button type="button" title={t('Nur die Überlappung verschwindet', 'Removes only the overlap')} onClick={() => void run({ type: 'boolean', op: 'xor', ids })}><SquaresExclude />{t('Ausschließen', 'Exclude')}</button>
         </>}
-        {objs.length === 2 && objs.some((o) => o.type === 'text') && objs.some((o) => o.type !== 'text') && <button type="button" title={t('Die Buchstaben folgen dann der Linie', 'The letters then follow the line')} onClick={() => { const text = objs.find((o) => o.type === 'text')!, line = objs.find((o) => o !== text)!; void dispatch({ type: 'along', id: text.id, shape: line.id }).then(() => select([text.id])); }}><Route />{t('Text an Linie setzen', 'Put text on line')}</button>}
-        {objs.some((o) => o.contours.length > 1) && <button type="button" onClick={() => void run({ type: 'split', ids })}><Split />{t('Zerlegen', 'Break apart')}</button>}
-        {one?.groupId || (objs.length > 1 && groups === 1) ? <button type="button" onClick={() => void dispatch({ type: 'ungroup', ids })}><Ungroup />{t('Gruppe lösen', 'Ungroup')}</button>
-          : objs.length > 1 && <button type="button" onClick={() => void dispatch({ type: 'group', ids })}><Group />{t('Gruppieren', 'Group')}</button>}
-      </div>}
+      </div>
+    </section>}
+    {(groups > 1 || ungroup || actions.split || guide) && <section>
+      <header><h3>{t('Anordnen', 'Arrange')}</h3></header>
+      <div className="acts">
+        {groups > 1 && <button type="button" onClick={() => void dispatch({ type: 'group', ids })}><Group />{t('Gruppieren', 'Group')}</button>}
+        {ungroup && <button type="button" onClick={() => void dispatch({ type: 'ungroup', ids })}><Ungroup />{t('Gruppe lösen', 'Ungroup')}</button>}
+        {actions.split && <button type="button" onClick={() => void run({ type: 'split', ids })}><Split />{t('Zerlegen', 'Break apart')}</button>}
+        {guide && <button type="button" title={t('Die Buchstaben folgen dann der Linie', 'The letters then follow the line')} onClick={() => void dispatch({ type: 'along', id: texts[0].id, shape: guide.id }).then(() => select([texts[0].id]))}><Route />{t('Text an Linie setzen', 'Put text on line')}</button>}
+      </div>
     </section>}
     <section>
       <header><h3>{t('Vervielfältigen', 'Copies')}</h3></header>
       <div className="row3"><Num label={t('Spalten', 'Columns')} unit="" digits={0} min={1} max={200} value={cols} onChange={setCols} /><Num label={t('Reihen', 'Rows')} unit="" digits={0} min={1} max={200} value={rows} onChange={setRows} /><Num label={t('Abstand', 'Gap')} min={0} value={gap} onChange={setGap} /></div>
       <div className="acts">
         <button type="button" disabled={cols * rows < 2} onClick={async () => { const c = await dispatch({ type: 'grid', ids, cols, rows, gap }); select([...ids, ...c]); }}><Grid3x3 />{t('Raster', 'Grid')}</button>
-        <button type="button" disabled={!b} onClick={async () => { const pad = 5, c = Math.max(1, Math.floor((media.w - 2 * pad + gap) / (b!.w + gap))), r = Math.max(1, Math.floor((media.h - 2 * pad + gap) / (b!.h + gap))); const add = await dispatch({ type: 'transform', ids, matrix: translate(pad - b!.x, pad - b!.y) }, { type: 'grid', ids, cols: c, rows: r, gap }); select([...ids, ...add]); }}><Blocks />{t('Material füllen', 'Fill sheet')}</button>
+        <button type="button" disabled={!b} onClick={async () => { const pad = 5, room = regionInDesign({ ...doc.job, scrap: null }), c = Math.max(1, Math.floor((room.w - 2 * pad + gap) / (b!.w + gap))), r = Math.max(1, Math.floor((room.h - 2 * pad + gap) / (b!.h + gap))); const add = await dispatch({ type: 'transform', ids, matrix: translate(room.x + pad - b!.x, pad - b!.y) }, { type: 'grid', ids, cols: c, rows: r, gap }); select([...ids, ...add]); }}><Blocks />{t('Material füllen', 'Fill sheet')}</button>
         <button type="button" onClick={() => void dispatch({ type: 'nest', ids: objs.length > 1 && groups > 1 ? ids : doc.objects.filter((o) => o.type !== 'image').map((o) => o.id), gap, rotate: true })} title={t('Platziert die Teile eng nebeneinander, damit wenig Verschnitt entsteht', 'Packs the parts tightly to save material')}><PackageOpen />{t('Platz sparen', 'Nest')}</button>
         <button type="button" onClick={() => void run({ type: 'duplicate', ids, dx: 5, dy: 5 })}><Copy />{t('Duplizieren', 'Duplicate')}</button>
       </div>
