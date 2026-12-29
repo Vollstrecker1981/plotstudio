@@ -22,7 +22,7 @@ Erster Start: [Linux](#installieren) · [Mac](#mac-neu) · [Windows](#windows-te
 | | |
 |---|---|
 | **Projekte** | Startseite mit Vorschaubildern, mehrere Projekte in Tabs, jedes mit eigenem Rückgängig. Gespeichert wird von selbst |
-| **Gestalten** | Text mit allen installierten Schriften (Schreibschrift wird automatisch verschweißt, Text im Bogen, als Welle, im Kreis oder entlang jeder Linie), Formen, Zeichenfeder, Punktbearbeitung, Punkte rasten an nahen Pfaden ein, Verschmelzen, Abziehen, Konturen mit Abstand, Ausrichten, magnetische Hilfslinien |
+| **Gestalten** | Text mit allen installierten Schriften (Schreibschrift wird automatisch verschweißt, Text im Bogen, als Welle, im Kreis oder entlang jeder Linie), Formen, Zeichenfeder, Punktbearbeitung, Punkte rasten an nahen Pfaden ein, Verschmelzen, Abziehen, Konturen mit Abstand, Ausrichten, magnetische Hilfslinien. Nach rechts aufziehen wählt, was ganz im Rahmen liegt, nach links alles, was er berührt. Einheiten in mm, cm oder Zoll, und die Matte in deiner Farbe |
 | **T-Shirts** | Achtzehn Vorlagen vom Junggesellinnenabschied bis zum Fußballverein: Text, Motiv und Farben ändern und das Ergebnis in echter Größe auf dem Shirt sehen. Namen und Nummern für ein ganzes Team kommen aus einer Liste, auf Wunsch auf Folie von der Rolle ohne Matte. Überlappende Folien lassen sich aussparen, damit das Shirt weich bleibt, und eine Anleitung führt durchs Pressen |
 | **Motive** | Rund 1450 Motive, durchsuchbar auf Deutsch und Englisch, ein- oder mehrfarbig. Du darfst sie auch für Sachen nehmen, die du verkaufst |
 | **Etiketten und Schilder** | Texte eintippen, Motive wählen, fertig ist der Druckbogen mit Schnittlinien, in Farbe oder für Schwarz-Weiß-Drucker. 94 Motive nach Themen, vom schlichten Anhänger mit Loch bis zum Dinosaurier, mit Etiketten für Gläser, Flaschen, Kräutertöpfe und Beete, jedes in beliebiger Menge, dazu Schriftzüge aus Folie. Oder ein eigenes Projekt mit einer Liste füllen |
@@ -33,7 +33,7 @@ Erster Start: [Linux](#installieren) · [Mac](#mac-neu) · [Windows](#windows-te
 | **Schablonen** | Stege halten das Innere von a, e und o fest, mit einem Schalter beim Text |
 | **Importieren** | SVG, DXF, PDF, PNG, JPG und Projekte aus Silhouette Studio (`.studio3`, außer kopiergeschützten), mit gestrichelten Falzen, Lochreihen und Linien ohne Schnitt. Eine PDF behält ihre echte Größe, bei mehreren Seiten wählst du eine. Bilder werden nachgezeichnet: als Form, als Außenkontur oder mit einer Ebene je Folienfarbe |
 | **Mehrere Farben** | Farbe für Farbe schneiden, mit gleichen Passkreuzen auf jeder Folie zum genauen Übereinanderkleben |
-| **Material sparen** | Reststücke: Stück auf der Matte aufziehen, PlotStudio setzt das Motiv hinein. Oder die Matte mit dem Handy fotografieren: QR-Code scannen, das Bild landet direkt in PlotStudio. Es findet die Stücke und nutzt auch krumme ganz aus. Dazu Raster, Material füllen, platzsparendes Anordnen nach echter Form |
+| **Material sparen** | Reststücke: Stück auf der Matte aufziehen oder den Plotter mit angehobenem Messer die Ecken anfahren lassen. Oder die Matte mit dem Handy fotografieren: QR-Code scannen, das Bild landet direkt in PlotStudio. Es findet die Stücke und nutzt auch krumme ganz aus. Dazu Raster, Material füllen, platzsparendes Anordnen nach echter Form mit eigenem Abstand. Das Blatt darf etwas größer sein als die Matte |
 | **Schneiden** | 18 Materialien mit Startwerten, bewährte Werte merkt sich PlotStudio, eigene Materialien, Entgitterrahmen und Hilfsschnitte, Perforieren, mehrere Durchgänge, Passermarken für Print & Cut |
 | **Große Motive** | Wandtattoos und Schriftzüge, die breiter sind als die Matte, teilt PlotStudio auf mehrere Bögen. Die Nähte liegen möglichst in Lücken |
 | **Schreiben und Zeichnen** | Mit einem Stift im Plotter: sieben Schriften aus einer einzigen Linie für Karten und Umschläge, Flächen mit Linien, Gitter oder Ringen ausmalen. Zeichnen und Schneiden gehen in einem Auftrag |
@@ -116,7 +116,7 @@ PlotStudio öffnet sich dann im Browser. `npm run app` startet stattdessen das P
 ## In fünf Schritten zum ersten Aufkleber
 
 1. Text tippen (Taste `T`) oder eine Datei ins Fenster ziehen.
-2. Oben auf **Schneiden** wechseln und das Material wählen.
+2. Rechts oben auf **Fertigen** wechseln und das Material wählen.
 3. Steht über dem Knopf ein Hinweis, behebst du ihn mit einem Klick.
 4. Material auf die Matte kleben, Matte einlegen, am Plotter laden.
 5. **Testschnitt**, dann **Jetzt schneiden**.

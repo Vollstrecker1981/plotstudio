@@ -22,7 +22,7 @@ Premier démarrage : [Linux](#installer) · [Mac](#mac-nouveau) · [Windows](#wi
 | | |
 |---|---|
 | **Projets** | Page d’accueil avec aperçus et plusieurs projets en onglets, chacun avec son propre historique d’annulation. Tout est enregistré pour vous |
-| **Création** | Texte dans toutes les polices installées (les lettres cursives sont soudées automatiquement, texte sur un arc, une vague, un cercle ou une ligne quelconque), formes, outil plume, édition des nœuds, soudure, soustraction, contours décalés, alignement et guides magnétiques |
+| **Création** | Texte dans toutes les polices installées (les lettres cursives sont soudées automatiquement, texte sur un arc, une vague, un cercle ou une ligne quelconque), formes, outil plume, édition des nœuds, soudure, soustraction, contours décalés, alignement et guides magnétiques. Tirez vers la droite pour sélectionner ce qui est entièrement dans le cadre, vers la gauche pour tout ce qu’il touche. Unités en mm, cm ou pouces, et le tapis dans votre couleur |
 | **T-shirts** | Dix-huit modèles, de l’enterrement de vie de jeune fille au club de foot : changez le texte, le motif et les couleurs et voyez le dessin à taille réelle sur le t-shirt. Noms et numéros de toute une équipe depuis une liste, aussi en flex sans tapis depuis le rouleau. Les flex qui se chevauchent peuvent être découpés pour que le t-shirt reste souple, et un guide vous accompagne au pressage |
 | **Motifs** | Environ 1450 motifs à rechercher en anglais et en allemand, en une ou plusieurs couleurs. Vous pouvez aussi les utiliser sur ce que vous vendez |
 | **Étiquettes et panneaux** | Tapez une liste, choisissez vos motifs et obtenez une feuille à imprimer et à découper, en couleur ou pour imprimantes noir et blanc. 94 motifs, de la simple étiquette avec trou aux étiquettes pour bocaux, bouteilles, pots d’herbes et bacs du jardin, chacun en quantité libre. Ou remplissez un projet à vous depuis une liste |
@@ -33,7 +33,7 @@ Premier démarrage : [Linux](#installer) · [Mac](#mac-nouveau) · [Windows](#wi
 | **Pochoirs** | Des ponts maintiennent l’intérieur des a, e et o en place, d’un simple interrupteur |
 | **Import** | SVG, DXF, PDF, PNG, JPG et projets Silhouette Studio (`.studio3`, sauf les protégés), avec leurs plis en pointillés, leurs lignes de trous et leurs lignes sans découpe. Un PDF garde sa taille réelle et, s’il a plusieurs pages, vous en choisissez une. Les images sont vectorisées en forme, en bord extérieur ou avec un calque par couleur de vinyle |
 | **Plusieurs couleurs** | Découpez couleur par couleur, avec des croix de repérage assorties sur chaque vinyle pour les superposer exactement |
-| **Économiser le matériau** | Dessinez votre chute sur le tapis, ou photographiez le tapis avec votre téléphone : scannez un QR code et la photo arrive dans PlotStudio, qui trouve les pièces, même de travers. Plus des grilles, le remplissage d’une feuille et l’imbrication par forme réelle |
+| **Économiser le matériau** | Indiquez où se trouve votre chute : dessinez-la sur le tapis, laissez le traceur rejoindre ses coins, lame relevée, ou photographiez le tapis avec votre téléphone : scannez un QR code et la photo arrive dans PlotStudio, qui trouve les pièces, même de travers. Plus des grilles, le remplissage d’une feuille et l’imbrication par forme réelle avec l’espacement de votre choix. La feuille peut être un peu plus grande que le tapis |
 | **Découpe** | 18 matériaux avec des valeurs de départ, les bons réglages peuvent être conservés, vos propres matériaux, cadre d’échenillage et découpes d’aide, perforation, passages multiples, repères d’alignement pour l’impression et la découpe |
 | **Grands dessins** | Les stickers muraux et les lettrages plus larges que votre tapis sont répartis sur plusieurs feuilles, avec les joints dans les vides quand c’est possible |
 | **Écrire et dessiner** | Avec un stylo dans le traceur : sept polices faites d’un seul trait pour cartes et enveloppes, formes coloriées avec des lignes, des hachures croisées ou des anneaux. Le dessin et la découpe se font dans un seul travail |
@@ -116,7 +116,7 @@ PlotStudio s’ouvre alors dans votre navigateur. `npm run app` lance la fenêtr
 ## Votre premier autocollant en cinq étapes
 
 1. Tapez un texte (touche `T`) ou glissez un fichier dans la fenêtre.
-2. Passez à **Découpe** en haut et choisissez votre matériau.
+2. Passez à **Fabriquer** en haut à droite et choisissez votre matériau.
 3. Si une indication s’affiche au-dessus du bouton, corrigez-la d’un clic.
 4. Posez le matériau sur le tapis et chargez le tapis dans le traceur.
 5. Faites un **test de découpe**, puis découpez.

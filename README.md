@@ -22,7 +22,7 @@ First start: [Linux](#install) · [Mac](#mac-new) · [Windows](#windows-test-ver
 | | |
 |---|---|
 | **Projects** | Start page with previews and several projects in tabs, each with its own undo history. Everything is saved for you |
-| **Design** | Text in every installed font (script letters are welded automatically, text on an arc, a wave, a circle or any line), shapes, pen tool, node editing, points that snap to nearby paths, weld, subtract, offset outlines, alignment and snapping guides |
+| **Design** | Text in every installed font (script letters are welded automatically, text on an arc, a wave, a circle or any line), shapes, pen tool, node editing, points that snap to nearby paths, weld, subtract, offset outlines, alignment and snapping guides. Drag to the right to select what lies fully inside, to the left for everything you touch. Units in mm, cm or inches, and the mat in your colour |
 | **T-shirts** | Eighteen templates from hen party to football club: change text, motif and colours and see the design in true size on the shirt. Names and numbers for a whole team come from a list, also on film from the roll without a mat. Overlapping films can be cut out so the shirt stays soft, and a guide leads you through pressing |
 | **Motifs** | About 1450 motifs to search in English and German, in one colour or several. You may use them on things you sell, too |
 | **Labels and signs** | Type a list, pick your motifs and get a sheet to print and cut, in colour or for black and white printers. 94 motifs, from a plain tag with a hole to labels for jars, bottles, herb pots and garden beds, each in any number. Or fill a project of your own from a list |
@@ -33,7 +33,7 @@ First start: [Linux](#install) · [Mac](#mac-new) · [Windows](#windows-test-ver
 | **Stencils** | Bridges hold the inside of a, e and o in place, with one switch |
 | **Import** | SVG, DXF, PDF, PNG, JPG and Silhouette Studio projects (`.studio3`, except protected ones), with their dashed folds, punched holes and lines that are not cut. A PDF keeps its true size, and with several pages you choose one. Pictures are traced as a shape, as an outer edge or with one layer per vinyl colour |
 | **Several colours** | Cut colour by colour, with matching alignment crosses on every vinyl for layering them exactly |
-| **Saving material** | Draw your leftover piece on the mat, or photograph the mat with your phone: scan a QR code and the picture lands in PlotStudio, which finds the pieces, crooked ones too. Plus grids, filling a sheet and nesting by true shape |
+| **Saving material** | Show where your leftover piece lies: draw it on the mat, let the cutter go to its corners with the blade raised, or photograph the mat with your phone: scan a QR code and the picture lands in PlotStudio, which finds the pieces, crooked ones too. Plus grids, filling a sheet and nesting by true shape with a gap of your choice. A sheet may be a little larger than the mat |
 | **Cutting** | 18 materials with starting values, good settings can be kept, your own materials, weeding box and helper cuts, perforation, multiple passes, registration marks for print and cut |
 | **Large designs** | Wall decals and lettering wider than your mat are split over several sheets, with seams in the gaps where possible |
 | **Writing and drawing** | With a pen in the cutter: seven fonts made of a single line for cards and envelopes, shapes coloured in with lines, crossed lines or rings. Drawing and cutting go in one job |
@@ -116,7 +116,7 @@ PlotStudio then opens in your browser. `npm run app` starts the app window inste
 ## Your first sticker in five steps
 
 1. Type a text (press `T`) or drag a file into the window.
-2. Switch to **Cut** at the top and choose your material.
+2. Switch to **Make** at the top right and choose your material.
 3. If a hint stands above the button, fix it with a click.
 4. Put the material on the mat and load the mat at the cutter.
 5. Make a **test cut**, then cut.

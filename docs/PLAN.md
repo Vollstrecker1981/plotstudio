@@ -92,7 +92,7 @@ Ein kleiner Dienst auf dem eigenen Rechner besitzt das Dokument und die Maschine
 - [x] Beitrag von Melkaz (PR 6) auf `v0.15` eingebaut: eine Leiste, „Fertigen“ statt „Schneiden“, Einstellungen nach Themen, Auswahl nach Richtung, Einrasten, Einheiten, Mattenfarbe, Reststück mit dem Plotter zeigen, Blatt über den Mattenrand
 - [x] Reststück mit dem Plotter zeigen: an der Cameo 4 geprüft
 - [x] Blatt, das rechts übersteht: an der Cameo 4 geprüft, kommt frei an den Rollen vorbei und die Zeichnung sitzt richtig
-- [ ] Bilder und Wortlaut im README für 0.15 erneuern
+- [x] Bilder und Wortlaut im README für 0.15 erneuert
 - [ ] Übersetzungen mit festen Kennungen (Issue 7, Vorschlag von ciroiriarte), nach 0.15 und in kleinen Schritten
 - [ ] Danach die gängigsten Sprachen vorbereiten: Spanisch, Italienisch, Niederländisch, Portugiesisch (Brasilien), Polnisch. Bei Spanisch zählt zuerst, was ciroiriarte schon übersetzt hat, der Entwurf füllt nur die Lücken. Jede Sprache gilt als Entwurf, bis jemand mit dieser Muttersprache sie gegengelesen hat, und ist in der Sprachauswahl so gekennzeichnet
 - [ ] Zweite Runde: Chinesisch (Mandarin, vereinfachte Schrift). Vorher prüfen, ob die Schriften im Programm, auf der Matte und in der Vorschau die Zeichen darstellen. Hindi, sobald jemand gegenlesen möchte
