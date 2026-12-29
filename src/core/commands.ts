@@ -66,11 +66,13 @@ export function emptyDoc(name = 'Unbenannt'): Doc {
   };
 }
 
-export const objectBox = (o: DesignObject): Box | null => {
-  if (o.type !== 'image') return boxOfContours(objectContours(o));
+/** An image has no cutting path, but its transformed rectangle can be selected. */
+export const selectionContours = (o: DesignObject): Contour[] => {
+  if (o.type !== 'image') return objectContours(o);
   const { w, h } = o.image;
-  return boxOfContours([{ closed: true, nodes: ([[0, 0], [w, 0], [w, h], [0, h]] as Pt[]).map(([x, y]) => { const p = applyPt(o.matrix, x, y); return { x: p[0], y: p[1] }; }) }]);
+  return [{ closed: true, nodes: ([[0, 0], [w, 0], [w, h], [0, h]] as Pt[]).map(([x, y]) => { const p = applyPt(o.matrix, x, y); return { x: p[0], y: p[1] }; }) }];
 };
+export const objectBox = (o: DesignObject): Box | null => boxOfContours(selectionContours(o));
 export const selectionBox = (doc: Doc, ids: string[]) => { const s = new Set(ids); return unionBox(doc.objects.filter((o) => s.has(o.id)).map(objectBox)); };
 /** Groups move as one, everything else stands alone. */
 export function units(objs: DesignObject[]): DesignObject[][] {
@@ -94,6 +96,13 @@ export function movable(doc: Doc, ids: string[], layerId: string): string[] {
   const action = new Map(doc.layers.map((l) => [l.id, l.action])), sel = new Set(ids), objs = doc.objects.filter((o) => sel.has(o.id));
   const other = objs.filter((o) => action.get(o.layerId) !== 'print');
   return (action.get(layerId) === 'print' || !other.length ? objs : other).map((o) => o.id);
+}
+
+/** Polygon operations ignore open strokes. Keep them for welding and outward offsets. */
+function combineContours(op: BooleanOp, objects: DesignObject[]): Contour[] {
+  const paths = objects.map(objectContours);
+  const open = (op === 'union' ? paths : [paths[0]]).flatMap((cs) => cs.filter((c) => !c.closed));
+  return [...booleanOp(op, paths[0], paths.slice(1)), ...open];
 }
 
 export function applyCommand(doc: Doc, cmd: Command, ctx: CommandContext): CommandResult {
@@ -217,9 +226,7 @@ export function applyCommand(doc: Doc, cmd: Command, ctx: CommandContext): Comma
       const [first, ...rest] = l;
       if (!first || (!rest.length && cmd.op !== 'union')) throw new CommandError('Mindestens 2 Objekte nötig / needs at least 2 objects');
       if (cmd.op !== 'union' && l.some(onlyLines)) throw new CommandError('Einzelne Linien haben keine Fläche. Dafür braucht es geschlossene Formen. / single lines have no area, this needs closed shapes');
-      // Open lines have no area; they stay as they are instead of vanishing.
-      const open = (cmd.op === 'union' ? l : [first]).flatMap((o) => objectContours(o).filter((c) => !c.closed));
-      const contours = [...booleanOp(cmd.op, objectContours(first), rest.map(objectContours)), ...open];
+      const contours = combineContours(cmd.op, l);
       if (!contours.length) throw new CommandError('Das Ergebnis wäre leer / the result would be empty');
       const s = new Set(l.map((o) => o.id)), o: DesignObject = { type: 'path', id: newId('o'), name: first.name, layerId: first.layerId, matrix: IDENTITY, contours, ...flat(first) };
       created.push(o.id);
@@ -228,8 +235,9 @@ export function applyCommand(doc: Doc, cmd: Command, ctx: CommandContext): Comma
     }
     case 'offset': {
       const l = pick(cmd.ids).filter((o) => o.type !== 'image');
-      if (!Number.isFinite(cmd.distance) || !cmd.distance) throw new CommandError('Abstand fehlt / distance missing');
-      const all = l.length > 1 ? booleanOp('union', objectContours(l[0]), l.slice(1).map(objectContours)) : l.flatMap(objectContours);
+      if (!Number.isFinite(cmd.distance)) throw new CommandError('Abstand fehlt / distance missing');
+      if (!cmd.distance && l.length && l.every(onlyLines)) throw new CommandError('Einzelne Linien haben keinen Rand, dafür braucht es einen Abstand über 0 / single lines have no edge, this needs a distance above 0');
+      const all = l.length > 1 ? combineContours('union', l) : l.flatMap(objectContours);
       const contours = offsetContours(all, cmd.distance, cmd.sharp ? 'miter' : 'round', cmd.outerOnly);
       if (!contours.length) throw new CommandError('Das Ergebnis wäre leer / the result would be empty');
       const o: DesignObject = { type: 'path', id: newId('o'), name: 'Kontur', layerId: l[0].layerId, matrix: IDENTITY, contours };
@@ -266,7 +274,7 @@ export function applyCommand(doc: Doc, cmd: Command, ctx: CommandContext): Comma
         if (cmd.edge === 'vcenter' || cmd.edge === 'center') dy = ref.y + ref.h / 2 - b.y - b.h / 2;
         if (cmd.edge === 'inside') {
           const fit = (p: number, l: number, max: number) => { const pad = Math.min(5, Math.max(0, (max - l) / 2)); return Math.max(pad, Math.min(p, max - l - pad)) - p; };
-          dx = fit(b.x, b.w, media.w); dy = fit(b.y, b.h, media.h);
+          dx = fit(b.x - media.x, b.w, media.w); dy = fit(b.y - media.y, b.h, media.h);
         }
         for (const o of u) moves.set(o.id, translate(dx, dy));
       }
