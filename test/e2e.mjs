@@ -25,12 +25,28 @@ try {
   const btn = (name) => page.getByRole('button', { name, exact: true });
   const until = async (n) => { for (let i = 0; i < 50 && (await objects()) !== n; i++) await page.waitForTimeout(100); assert.equal(await objects(), n); };
   const objects = () => page.locator('.canvas [data-id]').count();
+  const holdCommand = (type) => page.evaluate((type) => {
+    const send = WebSocket.prototype.send;
+    WebSocket.prototype.send = function (data) {
+      const msg = JSON.parse(data);
+      if (msg.method !== 'dispatch' || msg.params[0]?.type !== type) return send.call(this, data);
+      WebSocket.prototype.send = send;
+      window.releaseCommand = () => send.call(this, data);
+    };
+  }, type);
+  const releaseCommand = () => page.evaluate(() => { window.releaseCommand(); delete window.releaseCommand; });
   await page.goto(url);
-  await page.getByText('Was möchtest du schneiden?').waitFor();
+  await page.locator('.canvas').waitFor();
+  assert.equal(await page.getByText('Was möchtest du schneiden?').count(), 0, 'a blank project opens directly on the canvas');
   await shot('1-leer');
 
+  const addText = async () => {
+    await btn('Text').click();
+    await page.locator('.canvas').click();
+  };
+
   // Text
-  await btn('Text schreiben').click();
+  await addText();
   await page.locator('textarea').fill('Lieblingsmensch');
   await page.waitForTimeout(500);
   await page.getByLabel('Schriftgröße').fill('38');
@@ -60,9 +76,20 @@ try {
 
   // Move, undo, redo
   const star = page.locator('.canvas [data-id]').last(), before = await star.boundingBox();
-  await page.mouse.move(before.x + 50, before.y + 50); await page.mouse.down(); await page.mouse.move(before.x + 90, before.y + 260, { steps: 6 }); await page.mouse.up();
+  await page.mouse.move(before.x + 50, before.y + 50); await page.mouse.down(); await page.mouse.move(before.x + 90, before.y + 260, { steps: 6 });
+  const target = await star.boundingBox(), outline = page.locator('.canvas .sel-box').first(), targetBox = await outline.boundingBox();
+  await holdCommand('transform');
+  await page.mouse.up();
+  await page.mouse.move(before.x + 120, before.y + 280);
+  const samePosition = (actual, expected, message) => {
+    for (const axis of ['x', 'y']) assert.ok(Math.abs(actual[axis] - expected[axis]) < 0.1, message);
+  };
+  samePosition(await star.boundingBox(), target, 'the released star stays put while the engine is busy');
+  samePosition(await outline.boundingBox(), targetBox, 'the selection follows the released star');
+  await releaseCommand();
   await page.waitForTimeout(200);
   const moved = await star.boundingBox();
+  samePosition(moved, target, 'the document takes over at the same position');
   assert.ok(Math.abs(moved.x - before.x - 40) < 9, `star moved by ${moved.x - before.x}`);
   await page.keyboard.press('Control+z'); await page.waitForTimeout(200);
   assert.ok(Math.abs((await star.boundingBox()).x - before.x) < 1, 'undo restores the position');
@@ -420,8 +447,7 @@ try {
   await shot('18-kontextmenue');
   await item('Kopieren').click();
   await tabs.getByRole('button', { name: 'Neuer Tab' }).click();
-  await page.getByText('Was möchtest du schneiden?').waitFor();
-  assert.equal(await objects(), 0);
+  await until(0);
   await canvas.click(empty);
   await item('Einfügen').click();
   await until(all);
@@ -438,7 +464,15 @@ try {
     await page.mouse.move(cx - 100 + dx, cy - 70);
     await page.mouse.down();
     await page.mouse.move(cx + 40 + dx, cy + 70, { steps: 4 });
+    // Hold the add command until the mouse moves again. The preview must already be gone.
+    if (dx) await holdCommand('add');
     await page.mouse.up();
+    if (dx) {
+      await page.mouse.move(cx + 55 + dx, cy + 80);
+      assert.equal(await canvas.locator('.preview').count(), 0);
+      assert.equal(await objects(), 1);
+      await releaseCommand();
+    }
     await until(dx ? 2 : 1);
   }
   const arrange = page.locator('.panel section').filter({ has: page.getByRole('heading', { name: 'Anordnen', exact: true }) });
@@ -528,7 +562,7 @@ try {
   await page.keyboard.press('Control+z'); await until(1);
   await page.keyboard.press('Control+z'); await until(0);
 
-  await btn('Text schreiben').click();
+  await addText();
   await page.locator('textarea').fill('Katzen');
   await until(1);
   await tabs.getByRole('button', { name: 'Unbenannt', exact: true }).last().dblclick();
@@ -749,7 +783,7 @@ try {
   // An envelope written with the pen, only with the keyboard in the font list. The hint moves the writing off the cutting layer.
   await page.locator('.tabs-bar').getByRole('button', { name: 'Neuer Tab' }).click();
   await page.getByLabel('Größe').selectOption({ label: 'Umschlag DL' });
-  await page.getByRole('button', { name: 'Text schreiben' }).click();
+  await addText();
   await page.locator('textarea').fill('Käthe Groß\nWeg 5');
   const fontBox = page.getByLabel('Schriftart suchen');
   await fontBox.fill('capitol');

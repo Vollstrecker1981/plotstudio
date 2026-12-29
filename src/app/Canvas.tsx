@@ -17,6 +17,7 @@ import { app, dispatch, lang, len, MAC, t, unit } from './api';
 import { activeLayer, expandGroups, run, select, ui, cuttableIds, type UiState } from './ui';
 
 const RULER = 22;
+type PendingTransform = [id: string, matrix: Matrix][];
 type Drag =
   | { kind: 'test'; dx: number; dy: number }
   | { kind: 'scrap'; from: Pt; box: Box | null }
@@ -25,7 +26,7 @@ type Drag =
   | { kind: 'move'; from: Pt; m: Matrix; box: Box; moved: boolean; guides: { x?: number; y?: number }; clicked: string }
   | { kind: 'scale'; box: Box; hx: number; hy: number; m: Matrix }
   | { kind: 'rotate'; c: Pt; from: number; m: Matrix; deg: number }
-  | { kind: 'shape'; from: Pt; to: Pt; shape: ShapeParams | null; m: Matrix }
+  | { kind: 'shape'; tool: ShapeParams['kind']; from: Pt; shape: ShapeParams | null; m: Matrix }
   | { kind: 'node'; ci: number; ni: number; part: 'n' | 'hi' | 'ho'; from: Pt; start: Pt; moved: boolean }
   | { kind: 'pen'; from: Pt };
 
@@ -179,11 +180,19 @@ function Pointer({ px }: { px: number }) {
 }
 
 export function Canvas({ plan }: { plan: Plan | null }) {
-  const { doc: d0, job, running, testCells, config } = app.use(), custom = config?.custom, catching = config?.snap !== false, doc = d0!, u = ui.use(), { view, sel, tool, mode } = u;
+  const { doc: d0, job, running, testCells, config } = app.use(), custom = config?.custom, catching = config?.snap !== false, u = ui.use(), { view, sel, tool, mode } = u;
   const testing = running !== 'cut' && job.phase !== 'idle' && testCells.length > 0;
   const parts = job.phase !== 'idle' && running === 'cut' ? app.get().runParts : u.parts;
   const cutting = running === 'cut' && ['running', 'paused', 'toolchange'].includes(job.phase) ? job.progress : null;
   const ref = useRef<SVGSVGElement>(null), [size, setSize] = useState({ w: 800, h: 600 });
+  // Keep released gestures visible for rendering and hit testing until the engine replies.
+  // Absolute matrices avoid applying a transform twice when its document arrives first.
+  const [pending, setPending] = useState<PendingTransform[]>([]);
+  const doc = useMemo(() => {
+    if (!pending.length) return d0!;
+    const matrices = new Map(pending.flat());
+    return { ...d0!, objects: d0!.objects.map((o) => matrices.has(o.id) ? { ...o, matrix: matrices.get(o.id)! } : o) };
+  }, [d0, pending]);
   const [drag, setDrag] = useState<Drag | null>(null), [space, setSpace] = useState(false);
   const [pen, setPen] = useState<Contour | null>(null), [hover, setHover] = useState<Pt | null>(null), [hit, setHit] = useState<Snap | null>(null);
   // Pointer capture redirects click events to the canvas, so presses and double presses are tracked here.
@@ -338,7 +347,7 @@ export function Canvas({ plan }: { plan: Plan | null }) {
       if (ids.length) ui.set((s) => ({ focusText: s.focusText + 1 }));
       return;
     }
-    if (tool !== 'select' && tool !== 'nodes') { setDrag({ kind: 'shape', from: (tool === 'line' && catchPt(p, e)?.p) || [snapV(p[0]), snapV(p[1])], to: p, shape: null, m: IDENTITY }); return; }
+    if (tool !== 'select' && tool !== 'nodes') { setDrag({ kind: 'shape', tool, from: (tool === 'line' && catchPt(p, e)?.p) || [snapV(p[0]), snapV(p[1])], shape: null, m: IDENTITY }); return; }
     const nd = el.closest('[data-node]')?.getAttribute('data-node')?.split(',');
     if (nd && nodes) { const [ci, ni] = [+nd[0], +nd[1]], n = nodes[ci].nodes[ni]; setNodeSel([ci, ni]); setDrag({ kind: 'node', ci, ni, part: nd[2] as 'n', from: p, start: [n.x, n.y], moved: false }); return; }
     const h = el.getAttribute('data-handle');
@@ -404,9 +413,9 @@ export function Canvas({ plan }: { plan: Plan | null }) {
       }
       case 'shape': {
         // With Shift a line keeps to steps of 15 degrees, so its end cannot go to a path as well.
-        const c = tool === 'line' && !e.shiftKey ? catchPt(p, e) : null;
+        const c = drag.tool === 'line' && !e.shiftKey ? catchPt(p, e) : null;
         setHit(c);
-        const s = makeShape(tool as ShapeParams['kind'], drag.from, c?.p ?? [snapV(p[0]), snapV(p[1])], e.shiftKey); setDrag({ ...drag, to: p, ...s }); break;
+        const s = makeShape(drag.tool, drag.from, c?.p ?? [snapV(p[0]), snapV(p[1])], e.shiftKey); setDrag({ ...drag, ...s }); break;
       }
       case 'pen': setPen((c) => {
         if (!c) return c;
@@ -436,22 +445,32 @@ export function Canvas({ plan }: { plan: Plan | null }) {
   const onUp = async (e: PE<SVGSVGElement>) => {
     const d = drag;
     if (!d) return;
+    // End the gesture before any asynchronous command. Later moves belong to the next gesture.
+    setDrag(null);
+    setHit(null);
     if (d.kind === 'marquee') {
       const r = marquee(d.from, at(e));
       if (r.w * view.k > 3) select([...d.add, ...marqueeIds(doc, r)]);
     }
     if (d.kind === 'move' && d.moved && (MAC ? e.altKey : e.ctrlKey)) { await dispatch({ type: 'duplicate', ids: sel, dx: d.m[4], dy: d.m[5] }); }
-    else if ((d.kind === 'move' && d.moved) || ((d.kind === 'scale' || d.kind === 'rotate') && d.m !== IDENTITY)) await dispatch({ type: 'transform', ids: sel, matrix: d.m });
-    setHit(null);
+    else if ((d.kind === 'move' && d.moved) || ((d.kind === 'scale' || d.kind === 'rotate') && d.m !== IDENTITY)) {
+      const targets: PendingTransform = [];
+      for (const id of sel) {
+        const o = objects.get(id);
+        if (o) targets.push([id, mul(d.m, o.matrix)]);
+      }
+      setPending((all) => [...all, targets]);
+      try { await dispatch({ type: 'transform', ids: sel, matrix: d.m }); }
+      finally { setPending((all) => all.filter((entry) => entry !== targets)); }
+    }
     if (d.kind === 'node' && d.moved && nodes) saveNodes(nodes);
     // A mere click or a sliver is not a piece of foil.
     if (d.kind === 'scrap' && d.box && d.box.w >= 10 && d.box.h >= 10) { await setScrap(d.box); ui.set({ placing: null }); }
-    if (d.kind === 'shape') {
-      const s = d.shape ? d : { ...d, ...makeShape(tool as ShapeParams['kind'], [d.from[0] - 20, d.from[1] - 20], [d.from[0] + 20, d.from[1] + 20], true) };
+    if (d.kind === 'shape' && tool === d.tool) {
+      const s = d.shape ? d : { ...d, ...makeShape(d.tool, [d.from[0] - 20, d.from[1] - 20], [d.from[0] + 20, d.from[1] + 20], true) };
       ui.set({ tool: 'select' });
       if (s.shape) await run({ type: 'add', objects: [{ type: 'shape', layerId: activeLayer(), shape: s.shape, matrix: s.m }] });
     }
-    setDrag(null);
   };
 
   const onMenu = (e: MouseEvent<SVGSVGElement>) => {
@@ -482,7 +501,7 @@ export function Canvas({ plan }: { plan: Plan | null }) {
   const outline = box && [[box.x, box.y], [box.x + box.w, box.y], [box.x + box.w, box.y + box.h], [box.x, box.y + box.h]].map(([x, y]) => applyPt(live ?? IDENTITY, x, y));
   const frame = drag?.kind === 'marquee' ? marquee(drag.from, drag.to) : null;
   const hud = frame && frame.w * view.k > 3 ? (frame.crossing ? t('Berühren reicht', 'Inside or touching') : t('Ganz im Rahmen', 'Fully inside'))
-    : drag?.kind === 'rotate' ? `${drag.deg.toFixed(1)}°` : drag?.kind === 'scale' ? len(box!.w * drag.m[0], box!.h * drag.m[3]) : drag?.kind === 'move' && drag.moved ? lengths([box!.x + drag.m[4], box!.y + drag.m[5]], unit(), lang(), ' · ') : null;
+    : drag?.kind === 'rotate' ? `${drag.deg.toFixed(1)}°` : drag?.kind === 'scale' ? len(drag.box.w * drag.m[0], drag.box.h * drag.m[3]) : drag?.kind === 'move' && drag.moved ? lengths([drag.box.x + drag.m[4], drag.box.y + drag.m[5]], unit(), lang(), ' · ') : null;
 
   return (
     <svg ref={ref} className={`canvas tool-${!design && u.placing && !space ? 'draw' : !design && u.parts && !space ? 'select' : space || !design ? 'pan' : tool === 'select' || tool === 'nodes' ? 'select' : 'draw'}`} role="application" aria-label={t('Arbeitsfläche', 'Canvas')}

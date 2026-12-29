@@ -24,7 +24,7 @@ try {
   const until = async (n) => { for (let i = 0; i < 50 && (await objects()) !== n; i++) await page.waitForTimeout(100); assert.equal(await objects(), n); };
   const objects = () => page.locator('.canvas [data-id]').count();
   await page.goto(url);
-  await page.getByText('Was möchtest du schneiden?').waitFor();
+  await page.locator('.canvas').waitFor();
   // A picture is painted in the page and handed over as a file
   const paint = async (name, w, h, code) => { const b = await page.evaluate(([w, h, code]) => { const c = document.createElement('canvas'); c.width = w; c.height = h; new Function('g', code)(c.getContext('2d')); return c.toDataURL('image/png').split(',')[1]; }, [w, h, code]), f = join(home, name); writeFileSync(f, Buffer.from(b, 'base64')); return f; };
   const choose = async (click, file) => { const c = page.waitForEvent('filechooser'); await click(); await (await c).setFiles(file); };

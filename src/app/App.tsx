@@ -1,6 +1,6 @@
 import { forRun } from '../core/region';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type DragEvent } from 'react';
-import { ChevronDown, Circle, FolderOpen, Hammer, Heart, Hexagon, ImageDown, Grid2x2, Maximize, Minus, MousePointer2, PencilRuler, PenTool, Printer, QrCode, Redo2, Save, Settings, Shapes, Spline, Sticker, Square, Star, Package, Tags, Type, Undo2, FileCode2, X } from 'lucide-react';
+import { ChevronDown, Circle, Hammer, Heart, Hexagon, ImageDown, Grid2x2, Maximize, Minus, MousePointer2, PencilRuler, PenTool, Printer, QrCode, Redo2, Save, Settings, Shapes, Spline, Sticker, Square, Star, Type, Undo2, FileCode2, X } from 'lucide-react';
 import { buildPlan } from '../core/plan';
 import { BoxDialog } from './Box';
 import { PuzzleDialog } from './Puzzle';
@@ -97,11 +97,6 @@ export function App() {
         <ToolRail />
         <main className="stage">
           <Canvas plan={plan} />
-          {u.mode === 'design' && !s.doc.objects.length && <div className="empty">
-            <h1>{t('Was möchtest du schneiden?', 'What would you like to cut?')}</h1>
-            <p>{t('Zieh eine SVG-, PDF-, DXF-, STUDIO3- oder Bilddatei hierher oder fang direkt an.', 'Drop an SVG, PDF, DXF, STUDIO3 or image file here, or start right away.')}</p>
-            <div><button type="button" className="primary" onClick={() => pickFiles(IMPORT)}><FolderOpen />{t('Datei öffnen', 'Open file')}</button><button type="button" onClick={async () => { const ids = await run({ type: 'add', objects: [{ type: 'text', text: { text: t('Hallo', 'Hello'), size: Math.min(60, Math.round(s.doc!.job.media.h / 4)) } as never }] }); if (ids.length) { await dispatch({ type: 'align', ids, edge: 'center', to: 'media' }); ui.set((x) => ({ focusText: x.focusText + 1 })); } }}><Type />{t('Text schreiben', 'Write text')}</button><button type="button" onClick={() => ui.set({ dialog: 'labels' })}><Tags />{t('Etiketten, Schilder und Girlanden', 'Labels, signs and banners')}</button><button type="button" onClick={() => ui.set({ dialog: 'box' })}><Package />{t('Schachteln', 'Boxes')}</button></div>
-          </div>}
           {u.mode === 'cut' && s.doc.job.mirror && <p className="badge">{t('Gespiegelte Ansicht, so schneidet der Plotter', 'Mirrored view, as the cutter cuts it')}</p>}
           <div className="zoom"><IconBtn label={t('Alles zeigen', 'Fit view')} keys="0" onClick={() => ui.set((x) => ({ fit: x.fit + 1 }))}><Maximize /></IconBtn></div>
           {over && <div className="dropzone">{t('Loslassen zum Einfügen', 'Drop to add')}</div>}

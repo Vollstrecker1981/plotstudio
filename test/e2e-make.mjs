@@ -24,7 +24,7 @@ try {
   const start = (name) => btn('Startseite').click().then(() => page.getByRole('button', { name }).click());
   const ready = async () => { await page.getByRole('tab', { name: 'Fertigen' }).click(); await page.locator('.cutbar').waitFor(); assert.equal(await page.locator('.cutbar li.error').count(), 0); };
   await page.goto(url);
-  await page.getByText('Was möchtest du schneiden?').waitFor();
+  await page.locator('.canvas').waitFor();
 
   // A banner from a template, with a text of one's own. The source of the idea is named right there.
   await start(/^Etiketten, Schilder und Girlanden/);
