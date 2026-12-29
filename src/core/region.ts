@@ -2,11 +2,14 @@ import type { Box, Doc, JobSetup, Layer, Pt } from './types';
 import { boxOfPts, flatten, insideRings, mul, polyToContour, rotateAbout, scaleAbout, translate } from './geometry';
 import { offsetRings } from './boolean';
 import { objectContours } from './shapes';
+import { MATS } from './machines';
 import type { Command } from './commands';
 import { knockOut } from './knockout';
 
-/** Where material lies, seen as the machine sees the mat: the scrap if one is set, else the whole sheet. */
-export const region = (job: JobSetup): Box => (job.scrap && !job.regmarks ? job.scrap : { x: 0, y: 0, w: job.media.w, h: job.media.h });
+/** A sheet may stick out of the mat at the right and at the end, but there it has nothing under it to be cut on. */
+const onMat = ({ mat, media, regmarks }: JobSetup): Box => { const s = mat === 'none' || regmarks ? media : MATS[mat]; return { x: 0, y: 0, w: Math.min(media.w, s.w), h: Math.min(media.h, s.h) }; };
+/** Where material lies, seen as the machine sees the mat: the scrap if one is set, else the sheet as far as it is on the mat. */
+export const region = (job: JobSetup): Box => (job.scrap && !job.regmarks ? job.scrap : onMat(job));
 /** The same area in the coordinates of the design, which is only mirrored when it is cut. */
 export function regionInDesign(job: JobSetup): Box {
   const r = region(job);

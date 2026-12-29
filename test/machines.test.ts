@@ -5,6 +5,7 @@ import { canUse, findPlotter, fullMats, MATS, mediaFor, oldModel, plotterByName,
 import { MATERIALS, PEN_SETTINGS } from '../src/core/materials';
 import { buildPlan } from '../src/core/plan';
 import { preflight } from '../src/core/preflight';
+import { region } from '../src/core/region';
 import type { Doc, JobSetup } from '../src/core/types';
 import { Machine } from '../src/engine/machine';
 import { Simulator } from '../src/engine/transport';
@@ -82,6 +83,32 @@ describe('preflight per cutter', () => {
     const d = doc(20, 188, a4), i = errors(d, 'portrait3');
     expect(i.map((x) => x.id)).toEqual(['reach']);
     expect(errors(applyCommand(d, i[0].fix!.commands[0]).doc, 'portrait3')).toEqual([]);
+  });
+  it('takes a sheet that sticks out of the mat a little, but cuts only on the mat', () => {
+    const tall = { mat: '12x12' as const, media: { w: 240, h: 320 } }, ids = (d: Doc) => preflight(d, [], null, undefined, null, p('cameo5alpha')).map((i) => i.id);
+    expect(ids(doc(10, 50, tall))).toEqual([]);
+    const low = doc(10, 50, tall), at = applyCommand(low, { type: 'transform', ids: low.objects.map((o) => o.id), matrix: [1, 0, 0, 1, 0, 255] }).doc, i = errors(at, 'cameo5alpha');
+    expect(i.map((x) => x.id)).toEqual(['reach']);
+    expect(i[0].text.en).toContain('past the mat');
+    expect(errors(applyCommand(at, i[0].fix!.commands[0]).doc, 'cameo5alpha')).toEqual([]);
+    const inside = applyCommand(low, { type: 'align', ids: low.objects.map((o) => o.id), edge: 'bottom', to: 'media' }).doc;
+    expect(errors(inside, 'cameo5alpha')).toEqual([]);
+    // Crosswise it comes close to the rollers, and mirrored the part beside the mat is on the left of the design.
+    const wide = { mat: '12x12' as const, media: { w: 320, h: 240 } };
+    expect(ids(doc(10, 50, wide))).toEqual(['overhang']);
+    const right = doc(10, 50, { ...wide, mirror: true, materialId: 'htv-smooth' }), left = applyCommand(right, { type: 'align', ids: right.objects.map((o) => o.id), edge: 'left', to: 'media' }).doc;
+    expect(errors(left, 'cameo5alpha')).toEqual([]);
+    expect(region(low.job)).toEqual({ x: 0, y: 0, w: 240, h: MATS['12x12'].h });
+    expect(errors(doc(10, 50, { mat: '12x12', media: { w: 240, h: 360 } }), 'cameo5alpha').map((x) => x.id)).toEqual(['media']);
+    expect(mediaFor('12x12', { mat: '12x24', media: { w: 240, h: 320 } }, p('cameo5alpha'))).toEqual({ w: 240, h: 320 });
+    expect(mediaFor('12x12', { mat: '12x24', media: { w: 240, h: 500 } }, p('cameo5alpha')).h).toBeCloseTo(304.8);
+  });
+  it('keeps the registration marks on the mat', () => {
+    const d = doc(40, 50, { mat: '12x12', media: { w: 240, h: 320 }, regmarks: true, regInset: 10 }), i = errors(d, 'cameo5alpha');
+    expect(i.map((x) => x.id)).toEqual(['reg-mat']);
+    const e = applyCommand(d, i[0].fix!.commands[0]).doc;
+    expect(e.job.regInset).toBe(17);
+    expect(errors(e, 'cameo5alpha')).toEqual([]);
   });
   it('allows wide sheets only on wide machines', () => {
     const wide = { mat: 'none' as const, media: { w: 500, h: 400 } };

@@ -80,11 +80,17 @@ export const reach = (mat: MatKind, m: Plotter = DEFAULT_PLOTTER) => { const s =
 export const fullMats = (m: Plotter) => m.mats.filter((k) => k !== SMALL_MAT || m.width < 300);
 /** Cameos knew the small mat of the Portrait long before number 11 came with the Portrait 4. */
 export const matCode = (mat: MatKind, m: Plotter) => (mat === 'none' ? 0 : mat === SMALL_MAT && m.width > 300 ? MATS['8x12'].code : MATS[mat].code);
+/** How far a sheet may stick out past the grid of its mat, in mm: to the right it soon meets the rollers, at the end it only hangs over */
+const OVERHANG = { w: 16, h: 50 };
+/** The largest sheet that can be used, sticking out of the mat a little. The blade still stays within `reach`. */
+export const sheetMost = (mat: MatKind, m: Plotter = DEFAULT_PLOTTER) => { const s = sheetLimit(mat, m); return mat === 'none' ? s : { w: Math.max(s.w, MATS[mat].w + OVERHANG.w), h: s.h + OVERHANG.h }; };
+/** Keeps what may stick out and cuts anything larger down to the mat. */
+export const fitSheet = ({ w, h }: { w: number; h: number }, mat: MatKind, m: Plotter) => { const s = sheetLimit(mat, m), most = sheetMost(mat, m); return { w: w <= most.w + 0.01 ? w : s.w, h: h <= most.h + 0.01 ? h : s.h }; };
 /** The sheet after a change of mat: a full mat stays full, anything else shrinks only if it has to. */
 export function mediaFor(mat: MatKind, job: { mat: MatKind; media: { w: number; h: number } }, m: Plotter) {
-  const old = matSize(job.mat, m), now = sheetLimit(mat, m), { w, h } = job.media;
+  const old = matSize(job.mat, m), { w, h } = job.media;
   if (mat !== 'none' && job.mat !== 'none' && Math.abs(w - old.w) < 0.1 && Math.abs(h - old.h) < 0.1) return matSize(mat, m);
-  return { w: Math.min(w, now.w), h: Math.min(h, now.h) };
+  return fitSheet(job.media, mat, m);
 }
 export const canUse = (mat: MatKind, m: Plotter) => mat === 'none' || m.mats.includes(mat);
 /** The largest sheet that can be loaded; on a small machine A4 is wider than the mat */
