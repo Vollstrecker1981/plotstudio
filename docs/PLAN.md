@@ -86,7 +86,12 @@ Ein kleiner Dienst auf dem eigenen Rechner besitzt das Dokument und die Maschine
 **Später**
 - [x] Puzzles (0.12): `src/core/puzzle.ts`. Raster mit fast quadratischen Teilen, jede Trennlinie nur einmal, erst Innenlinien, dann Rand; Splitter am Rand gehen im Nachbarteil auf; große Puzzles werden entlang der Trennlinien geteilt; Foto über Drucken und Schneiden, Rahmen mit Bodenplatte, zweite Lage gespiegelt
 - [x] Girlanden (0.12): `src/core/banner.ts`. Angeregt von [Snip & String](https://snip-and-string.com/), von dort am 29.12.2026 auf Reddit erlaubt. Bedingung: Der Link bleibt in der Oberfläche direkt bei den Girlanden. Eigene Vorlagen und eigener Code
+- [x] Werkzeughalter von Hand angeben (0.14), für Halter, die der Plotter nicht erkennt. Gilt, bis er etwas anderes meldet. An der Cameo 4 mit gedrucktem Stifthalter zu prüfen
 - [x] Neuerungen vor dem Download (0.14): Der Hinweis auf eine neue Version zeigt zuerst die Texte aller übersprungenen Versionen, dazu ein dezenter Hinweis auf den Kaffee. Die Versionstexte auf GitHub brauchen dafür immer diese Form: Englisch, eine Zeile `---`, Deutsch, eine Zeile `---`, Französisch
+- [ ] Stickerbogen (0.15): mehrere Bilder hineinziehen, jedes bekommt seine Schnittlinie, der Bogen wird gefüllt
+- [ ] Druckbogen als PDF speichern (0.15), in Originalgröße und beidseitig, für den Copyshop
+- [ ] Mehrere Drucker mit eigener Kalibrierung und eigenem Versatz der Rückseite (0.15)
+- [ ] Kartenvorlagen mit Name, Bild, Text und Werten, auch aus einer Liste, einige in Schwarz-Weiß
 - [ ] Karten 1: fertige Kartenbögen aus anderen Programmen schneiden, etwa aus Proxxied (PDF und Silhouette-Export). Der Silhouette-Export von Proxxied ist laut deren Seite ein SVG mit Passermarken und Schnittlinien. Zuerst eine Beispieldatei ansehen: Sind Marken, Bilder und Schnittlinien getrennt, wo sitzen die Marken? Ziel: öffnen, drucken, schneiden, ohne Silhouette Studio
 - [x] Karten 2 (0.13): `src/core/cards.ts`. Eigene Bilder, Größen für Spielkarte, Memo, Visitenkarte und frei, runde Ecken, Beschnitt aus gespiegelten Bildrändern, Rückseite gemeinsam oder je Karte (Ebene mit `side: 'back'`, Druckseite 2). Messblatt für beide Seiten, der Versatz steht als `duplex` in den Einstellungen. Keine Kartensuche und keine Bilder von Spieleverlagen
 - [ ] Laminierte Karten (etwa 0,34 mm) als Material mit mehreren Durchgängen. Werte und die Markensuche unter glänzender Folie nur mit jemandem, der es an der Maschine prüft
