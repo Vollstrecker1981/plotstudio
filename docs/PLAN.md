@@ -91,7 +91,8 @@ Ein kleiner Dienst auf dem eigenen Rechner besitzt das Dokument und die Maschine
 - [x] Zeichnen mit gedrucktem Stifthalter („Cameo 4 universal pen holder“, MakerWorld) an der Cameo 4 bestätigt. Punkte und Kommas in kleiner Schrift fehlten: kurze Striche werden jetzt hin und her gezeichnet (0.14, an der Maschine zu prüfen)
 - [x] Beitrag von Melkaz (PR 6) auf `v0.15` eingebaut: eine Leiste, „Fertigen“ statt „Schneiden“, Einstellungen nach Themen, Auswahl nach Richtung, Einrasten, Einheiten, Mattenfarbe, Reststück mit dem Plotter zeigen, Blatt über den Mattenrand
 - [x] Reststück mit dem Plotter zeigen: an der Cameo 4 geprüft
-- [ ] Vor 0.15 an der Cameo 4 prüfen: ein Blatt, das rechts übersteht, kommt frei an den Rollen vorbei. Bilder im README erneuern
+- [x] Blatt, das rechts übersteht: an der Cameo 4 geprüft, kommt frei an den Rollen vorbei und die Zeichnung sitzt richtig
+- [ ] Bilder und Wortlaut im README für 0.15 erneuern
 - [ ] Übersetzungen mit festen Kennungen (Issue 7, Vorschlag von ciroiriarte), nach 0.15 und in kleinen Schritten
 - [ ] Danach die gängigsten Sprachen vorbereiten: Spanisch, Italienisch, Niederländisch, Portugiesisch (Brasilien), Polnisch. Bei Spanisch zählt zuerst, was ciroiriarte schon übersetzt hat, der Entwurf füllt nur die Lücken. Jede Sprache gilt als Entwurf, bis jemand mit dieser Muttersprache sie gegengelesen hat, und ist in der Sprachauswahl so gekennzeichnet
 - [ ] Zweite Runde: Chinesisch (Mandarin, vereinfachte Schrift). Vorher prüfen, ob die Schriften im Programm, auf der Matte und in der Vorschau die Zeichen darstellen. Hindi, sobald jemand gegenlesen möchte
