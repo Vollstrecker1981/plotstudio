@@ -664,6 +664,15 @@ describe('server and MCP', () => {
       engine.setConfig({ offset: { x: 0, y: 0 } });
       engine.machine.dismiss();
     }, 20000);
+    it('keeps a colour of one\'s own, and nothing that is not a colour', async () => {
+      send('config', { accent: '#2a5db0' });
+      await until(() => engine.config.accent === '#2a5db0');
+      for (const accent of ['', 'red', '#fff', '#2a5db0; }', 5]) expect(() => engine.setConfig({ accent: accent as string })).toThrow(/invalid colour/);
+      expect(engine.config.accent).toBe('#2a5db0');
+      expect(() => engine.setConfig({ unit: 'ell' as never })).toThrow(/unknown unit/);
+      send('config', { accent: null });
+      await until(() => engine.config.accent === null);
+    });
     it('aiCut never blocks', async () => {
       send('config', { aiCut: 'never' });
       await until(() => engine.config.aiCut === 'never');

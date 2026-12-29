@@ -44,6 +44,10 @@ export function layerSettings(doc: Doc, layer: Layer, custom: Material[] = []): 
 /** Drawn, not cut: a pen layer, or any cut layer while the whole job is set to the pen */
 export const isPen = (doc: Doc, layer: Layer, custom: Material[] = []) => layer.action === 'pen' || (layer.action === 'cut' && layerSettings(doc, layer, custom).bladeOffset === 0);
 
+export type Work = 'cut' | 'pen' | 'both';
+/** What a run does, from whether each of its layers draws */
+export const workOf = (pens: boolean[]): Work => (!pens.some(Boolean) ? 'cut' : pens.every(Boolean) ? 'pen' : 'both');
+
 const ORDER = { pen: 0, perforate: 1, cut: 2, print: 9 } as const;
 
 export function buildPlan(doc: Doc, custom: Material[] = [], printer?: Printer | null): Plan {

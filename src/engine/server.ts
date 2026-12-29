@@ -161,11 +161,12 @@ export async function startServer(engine: Engine, wanted = DEFAULT_PORT): Promis
       case 'bluetooth.list': return listBluetooth();
       case 'colours.reset': return engine.resetColours();
       case 'cancel': return engine.machine.cancel();
+      case 'locate': return engine.locate((p as { to: 'home' | 'end' | [number, number] }).to);
       case 'pause': return engine.machine.pause();
       case 'resume': return engine.machine.resume();
       case 'dismiss': engine.testCells = []; return engine.machine.dismiss();
       case 'answer': { const { id, ok } = p as { id: string; ok: boolean }; return engine.answerRequest(id, ok); }
-      case 'config': { const { simulator, aiCut, lang, theme, matUnit, updates, offset, search, printer, duplex, bluetooth, plotter } = p as Partial<Config>; return engine.setConfig(JSON.parse(JSON.stringify({ simulator, aiCut, lang, theme, matUnit, updates, offset, search, printer, duplex, bluetooth, plotter }))); }
+      case 'config': { const { simulator, aiCut, lang, theme, accent, snap, unit, matUnit, updates, offset, search, printer, duplex, bluetooth, plotter } = p as Partial<Config>; return engine.setConfig(JSON.parse(JSON.stringify({ simulator, aiCut, lang, theme, accent, snap, unit, matUnit, updates, offset, search, printer, duplex, bluetooth, plotter }))); }
       case 'lang': return engine.speak((p as { lang: Lang }).lang);
       case 'material.remember': return engine.rememberSettings();
       case 'material.save': { const m = p as Material; return engine.setConfig({ custom: [...engine.config.custom.filter((x) => x.id !== m.id), m] }); }

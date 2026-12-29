@@ -90,6 +90,59 @@ describe('gpgl', () => {
   });
 });
 
+describe('showing a spot with the cutter', () => {
+  it('starts at zero, moves with the tool raised and goes back', async () => {
+    const { m, sim } = await setup();
+    await expect(m.moveTo([10, 10])).rejects.toThrow(/zero first/);
+    await m.home('12x12');
+    expect(m.state.head).toEqual([0, 0]);
+    sim.log = '';
+    await m.moveTo([72, 124.5]);
+    expect(sent(sim.log)).toBe('M2490,1440\x03');
+    expect(m.state.head).toEqual([72, 124.5]);
+    await m.park();
+    expect(m.state.head).toBeUndefined();
+    expect(sent(sim.log)).toContain(encode(homeCommands()));
+    expect(hasCut(sim.log)).toBe(false);
+  });
+  it('drops targets that were overtaken by newer ones', async () => {
+    const { m, sim } = await setup(new Simulator(0.2));
+    await m.home('12x12');
+    sim.log = '';
+    const first = m.moveTo([50, 0]);
+    await until(() => sim.log.includes('M0,1000'));
+    void m.moveTo([60, 0]); void m.moveTo([70, 0]); void m.moveTo([80, 0]);
+    await first;
+    expect(sent(sim.log)).toBe('M0,1000\x03M0,1600\x03');
+    expect(m.state.head).toEqual([80, 0]);
+  });
+  it('forgets the position without a mat and for every job', async () => {
+    const { m, sim } = await setup();
+    await m.home('12x12');
+    sim.loaded = false;
+    await expect(m.moveTo([5, 5])).rejects.toThrow(/start again from zero/);
+    expect(m.state.head).toBeUndefined();
+    sim.loaded = true;
+    await m.home('12x12');
+    sim.loaded = false; await m.poll();
+    expect([m.state.status, m.state.head]).toEqual(['unloaded', undefined]);
+    sim.loaded = true; await m.poll();
+    await m.home('12x12');
+    await m.run(many());
+    expect([m.job.phase, m.state.head]).toEqual(['done', undefined]);
+  });
+  it('stays out of a running job', async () => {
+    const { m, sim } = await setup(new Simulator(0.05));
+    await m.home('12x12');
+    const job = m.run(many());
+    await expect(m.home('12x12')).rejects.toThrow(/already running/);
+    await m.park();
+    await job;
+    expect(m.job.phase).toBe('done');
+    expect(sim.log).toContain('D');
+  });
+});
+
 describe('machine with simulator', () => {
   it('full run sends exactly the plan and ends done', async () => {
     const { m, sim } = await setup(), plan = many();

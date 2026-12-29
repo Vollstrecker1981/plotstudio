@@ -1,4 +1,5 @@
 import type { BluetoothDevice } from '../core/bluetooth';
+import { UNITS, type Unit } from '../core/units';
 import { isAddress, isMacId, openBluetooth } from './bluetooth';
 import { offsetContours } from '../core/boolean';
 import { EventEmitter } from 'node:events';
@@ -13,7 +14,7 @@ import { LANGS, pick, tr, type Lang } from '../core/i18n';
 import { applyCommand, emptyDoc, newId, CommandError, type Command, type NewObject } from '../core/commands';
 import { boxOfContours, boxOfPts, contoursToPath, mul, polyToContour, transformContours, translate, unionBox } from '../core/geometry';
 import { buildPlan, buildTestPlan, regSize, shiftPlan, type Printer, type TestCell, type TestKind } from '../core/plan';
-import { forRun, region, runLayers, within } from '../core/region';
+import { forRun, region, regionInDesign, runLayers, within } from '../core/region';
 import { buildBox, FOLD_DASH, type BoxPrint, type BoxSpec } from '../core/boxes';
 import { isInk, patternSvg, type PatternId } from '../core/pattern';
 import { BANNER_FONTS, bannerDocs, bannerPicture, bannerSheets, planBanner, type BannerSpec } from '../core/banner';
@@ -49,7 +50,14 @@ export interface Config {
   aiCut: 'ask' | 'allow' | 'never';
   lang: Lang | null;
   theme: 'light' | 'dark' | null;
+  /** Colour of the mat and the controls as #rrggbb, null = the usual green */
+  accent: string | null;
+  /** Points catch on paths nearby while drawing and editing */
+  snap: boolean;
   /** Unit printed at the top and left of the person's mat */
+  /** Unit of every length that is shown or typed */
+  unit: Unit;
+  /** Numbers on the rim of the mat, only for the drawing of it */
   matUnit: 'in' | 'cm';
   /** Ask GitHub once a day whether there is a newer version */
   updates: boolean;
@@ -74,7 +82,7 @@ export interface ImportOptions { layerMode?: 'single' | 'colors'; trace?: Omit<T
 /** A PDF can come back with a question instead: which page, or how to trace a page that is only a picture (PNG in base64, true width in mm). */
 export interface ImportAnswer { created: string[]; warnings: string[]; pages?: PdfPage[]; picture?: { data: string; width: number } }
 
-const DEFAULTS: Config = { custom: [], simulator: false, aiCut: 'ask', lang: null, theme: null, matUnit: 'in', updates: true, offset: { x: 0, y: 0 }, search: { x: 0, y: 0 }, printer: null, duplex: null, bluetooth: null, plotter: null };
+const DEFAULTS: Config = { custom: [], simulator: false, aiCut: 'ask', lang: null, theme: null, accent: null, snap: true, unit: 'mm', matUnit: 'in', updates: true, offset: { x: 0, y: 0 }, search: { x: 0, y: 0 }, printer: null, duplex: null, bluetooth: null, plotter: null };
 const writeJson = (dir: string, name: string, data: unknown) => writeText(dir, name, JSON.stringify(data));
 
 /** What comes from outside, brought into range */
@@ -483,6 +491,8 @@ export class Engine extends EventEmitter {
     if (p.duplex && ![p.duplex.x, p.duplex.y].every((v) => Number.isFinite(v) && Math.abs(v) <= MAX_OFFSET)) throw new CommandError('Ungültige Korrektur / invalid correction');
     if (p.printer && !isPrinter(p.printer)) throw new CommandError('Der gemessene Abstand weicht zu stark ab. Prüfe die Papiergröße im Druckdialog und drucke noch einmal. / the measured distance is too far off, check the paper size in the print dialog and print again');
     if (p.simulator !== undefined && p.simulator !== sim && this.machine.busy) throw new Error('Während des Schneidens nicht möglich / not possible while cutting');
+    if (p.unit !== undefined && !Object.hasOwn(UNITS, p.unit)) throw new CommandError('Unbekannte Einheit / unknown unit');
+    if (p.accent != null && !isColor(p.accent)) throw new CommandError('Ungültige Farbe / invalid colour');
     if (p.plotter && !PLOTTERS.some((m) => m.id === p.plotter)) throw new CommandError('Unbekannter Plotter / unknown cutter');
     const model = p.plotter !== undefined && p.plotter !== this.config.plotter;
     if (model && this.config.simulator && this.machine.busy) throw new Error('Während des Schneidens nicht möglich / not possible while cutting');
@@ -534,13 +544,13 @@ export class Engine extends EventEmitter {
     // Hidden lines must not shrink the design.
     const seen = res.items.filter((i) => i.action !== 'off'), plain = res.items.filter((i) => !i.action), prints = res.items.filter((i) => i.action === 'print');
     const box = unionBox((seen.length ? seen : res.items).map((i) => boxOfContours(i.contours)))!;
-    const mw = media.w - 2 * pad, mh = media.h - 2 * pad, warnings = [...res.warnings];
+    const room = regionInDesign({ ...this.doc.job, scrap: null }), mw = room.w - 2 * pad, mh = room.h - 2 * pad, warnings = [...res.warnings];
     if (plain.length < res.items.length) warnings.push('uncut');
     let k = Math.min(1, mw / box.w, mh / box.h);
     if (!Number.isFinite(k)) k = 1;
     if (k < 1) warnings.push('scaled');
     const inPlace = k === 1 && box.x >= 0 && box.y >= 0 && box.x + box.w <= media.w && box.y + box.h <= media.h && ['svg', 'pdf', 'studio3', 'studio'].includes(ext);
-    const m = inPlace ? translate(0, 0) : mul(translate(pad + (mw - box.w * k) / 2, pad + (mh - box.h * k) / 2), [k, 0, 0, k, -box.x * k, -box.y * k]);
+    const m = inPlace ? translate(0, 0) : mul(translate(room.x + pad + (mw - box.w * k) / 2, pad + (mh - box.h * k) / 2), [k, 0, 0, k, -box.x * k, -box.y * k]);
     const several = (c: string[]) => !single && (o.layerMode ?? 'colors') === 'colors' && c.length > 1 && c.length <= 12;
     const colors = [...new Set(plain.map((i) => i.color))], split = several(colors), all = [...new Set(prints.map((i) => i.color))], inks = all.slice(0, MAX_INKS), ink = new Map(all.map((c, i) => [c, Math.min(i, MAX_INKS - 1)]));
     if (all.length > inks.length) warnings.push('inks');
@@ -615,6 +625,20 @@ export class Engine extends EventEmitter {
     if (!within(t.plan.bounds!, r) || !within(shiftPlan(t.plan, this.config.offset).bounds!, { x: 0, y: 0, ...reach(this.doc.job.mat, this.plotter) })) throw misfit;
     this.testCells = t.cells;
     this.launch(t.plan, kind);
+  }
+  /**
+   * Moves the raised tool over the mat, so that a person can point at things with it. Only the window asks for this,
+   * where somebody holds the arrow and sees the machine; an assistant has no tool for it.
+   */
+  async locate(to: 'home' | 'end' | Pt) {
+    const { mat } = this.doc.job;
+    if (to === 'end') return this.machine.park();
+    if (mat === 'none') throw new CommandError('Das geht nur mit Schneidematte / this needs a cutting mat');
+    if (this.machine.state.status === 'unloaded') throw new Error('Bitte erst Material einlegen / load material first');
+    if (to === 'home') return this.machine.home(mat);
+    if (!Array.isArray(to) || to.length !== 2 || !to.every(Number.isFinite)) throw new CommandError('Ungültige Stelle / invalid spot');
+    const r = reach(mat, this.plotter), { x, y } = this.config.offset, c = (v: number, hi: number) => Math.max(0, Math.min(hi, v));
+    return this.machine.moveTo([c(to[0] + x, r.w), c(to[1] + y, r.h)]);
   }
   private launch(plan: ReturnType<Engine['plan']>, kind: CutRequest['kind'], layer: string | null = null, ids: string[] | null = null) {
     const { state } = this.machine;
