@@ -28,10 +28,12 @@ export function nest(parts: Pt[][][], sheet: { w: number; h: number }, spacing: 
     const b0 = boxOfPts(part)!;
     const key = part.map((p) => p.length + ':' + p.map(([x, y]) => (x - b0.x).toFixed(2) + ',' + (y - b0.y).toFixed(2)).join(' ')).join('|');
     const hit = cache.get(key);
-    const base = hit ?? angles.map((angle) => {
+    const base = hit ?? angles.flatMap((angle) => {
       const local = part.map((p) => p.map(([x, y]) => [x - b0.x, y - b0.y] as Pt));
-      const grown = offsetRings(rot(local, angle).map((r) => ({ closed: true, nodes: r.map(([x, y]) => ({ x, y })) })), spacing / 2 + res * 0.71).filter((r) => polyArea(r) > 0);
-      const b = boxOfPts(grown)!, w = Math.ceil(b.w / res), h = Math.ceil(b.h / res), mw = Math.ceil(w / 32), rows = new Int32Array(mw * h);
+      const grown = offsetRings(rot(local, angle).map((r) => ({ closed: r.length > 2, nodes: r.map(([x, y]) => ({ x, y })) })), spacing / 2 + res * 0.71).filter((r) => polyArea(r) > 0);
+      const b = boxOfPts(grown);
+      if (!b) return [];
+      const w = Math.ceil(b.w / res), h = Math.ceil(b.h / res), mw = Math.ceil(w / 32), rows = new Int32Array(mw * h);
       for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (insideRings(b.x + (x + 0.5) * res, b.y + (y + 0.5) * res, grown)) rows[y * mw + (x >> 5)] |= 1 << (x & 31);
       return { w, h, rows, minX: b.x, minY: b.y, angle };
     });

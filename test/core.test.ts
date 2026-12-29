@@ -289,6 +289,13 @@ describe('nest', () => {
     const res = check([[part(1)], [part(40)], [part(40)]], { w: 30, h: 140 }, 2, 2, [0, 180]);
     expect(res.failed).toEqual([]);
   });
+  it('reserves space for straight strokes and reports empty masks without crashing', () => {
+    const line: Pt[] = [[0, 0], [0, 20]];
+    const res = nest([[line], [line], [[[0, 0], [0, 0], [0, 0]]]], { w: 100, h: 100 }, 2, 5, [0]);
+    expect(res.failed).toEqual([2]);
+    expect(res.placed).toHaveLength(2);
+    expect(res.placed[1].dx - res.placed[0].dx).toBeGreaterThanOrEqual(2);
+  });
   it('reports parts that do not fit', () => {
     const res = nest([[rectPts(0, 0, 300, 10)], [rectPts(0, 0, 10, 10)], []], { w: 100, h: 100 }, 2, 5, [0, 90]);
     expect(res.failed.sort()).toEqual([0, 2]);

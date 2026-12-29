@@ -142,6 +142,18 @@ p:has(+ .licenses) a { color: inherit; text-underline-offset: 3px; }
 .job-layers { display: grid; gap: 4px; } .job-layers i { width: 14px; height: 14px; border-radius: 4px; } .job-layers small { margin-left: auto; color: var(--muted); }
 .check { display: flex; gap: 8px; align-items: center; font-size: 13px; } input[type='checkbox'], input[type='radio'] { accent-color: var(--accent); }
 .acts { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; } .acts button { font-size: 13px; padding: 6px 9px; justify-content: flex-start; line-height: 1.2; text-align: left; }
+.nest { display: grid; grid-template-columns: 1fr 36px; }
+.nest > button:first-child { border-radius: 8px 0 0 8px; justify-content: flex-start; }
+.nest small { color: var(--muted); font-weight: 500; }
+.nest > button small { margin-left: auto; }
+.nest > button[popovertarget] { anchor-name: --nest-trigger; border-radius: 0 8px 8px 0; border-left: 1px solid var(--line); padding: 0; }
+.nest > button[popovertarget] svg { width: 15px; transition: rotate .15s ease-out; }
+.nest:has(:popover-open) > button[popovertarget] svg { rotate: 180deg; }
+#nest-options { width: 240px; padding: 14px; border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow); color: var(--ink); background: var(--panel); }
+#nest-options:popover-open { display: grid; gap: 14px; animation: drop .12s ease-out; }
+@supports (top: anchor(bottom)) {
+  #nest-options { position: fixed; position-anchor: --nest-trigger; inset: auto; top: anchor(bottom); right: anchor(right); margin: 6px 0; position-try-fallbacks: flip-block; }
+}
 .inline { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: end; }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; } .chips button { min-height: 28px; padding: 2px 10px; font-size: 13px; } .chips .on { background: var(--mat); color: #fff; }
 .layers { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; margin: 0 -8px; } .layers li { display: flex; align-items: center; gap: 4px; padding: 2px 4px 2px 8px; border-radius: 9px; } .layers li.on { background: var(--mat-soft); } .layers li.off .layer-name { opacity: .45; }

@@ -171,6 +171,11 @@ describe('applyCommand', () => {
     expect(() => apply(r.doc, { type: 'split', ids: [r.created[1]] })).toThrow(/single part/);
   });
 
+  it('rejects a partial nest before a small piece can land on an unplaced one', () => {
+    const a = make(rect(0, 0, 400), rect(175, 120, 25));
+    expect(() => apply(a.doc, { type: 'nest', ids: a.ids, gap: 2, rotate: true })).toThrow(/Could not place 1 part.*Nothing moved/);
+  });
+
   it('nest places everything on the material without overlap', () => {
     const a = make(rect(0, 0, 40), rect(0, 0, 40), rect(0, 0, 40));
     const d = apply(a.doc, { type: 'nest', ids: a.ids, gap: 2, rotate: true }).doc;

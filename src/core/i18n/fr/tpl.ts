@@ -115,7 +115,7 @@ export const TPL_FR: { de: string; en: string; fr: string }[] = [
   { de: "Das wären ${…} Bögen. Teile die Liste auf oder mach die Nummern kleiner.", en: "that would be ${…} sheets, split the list or use smaller numbers", fr: "Cela ferait ${…} feuilles. Divisez la liste ou réduisez les numéros." },
   { de: "Das wären ${…} Bögen. Teile die Liste auf oder mach die Stücke kleiner.", en: "that would be ${…} sheets, split the list or use smaller labels", fr: "Cela ferait ${…} feuilles. Divisez la liste ou réduisez les étiquettes." },
   { de: "Mindestens ${…} Objekte nötig", en: "needs at least ${…} objects", fr: "Il faut au moins ${…} objets" },
-  { de: "${…} Objekt(e) passen nicht auf das Material", en: "${…} object(s) do not fit", fr: "${…} objet(s) ne tiennent pas sur le matériau" },
+  { de: "${…} Teil(e) passen nicht. Nichts wurde verschoben.", en: "Could not place ${…} part(s). Nothing moved.", fr: "Placement impossible pour ${…} pièce(s). Aucun élément déplacé." },
   { de: "Ein Bogen, aufgehängt ${…} m lang", en: "One sheet, ${…} m long when hung", fr: "Une feuille, ${…} m de long une fois accrochée" },
   { de: "${…} Bögen, aufgehängt ${…} m lang", en: "${…} sheets, ${…} m long when hung", fr: "${…} feuilles, ${…} m de long une fois accrochée" },
   { de: "Karton in ${…}", en: "Card in ${…}", fr: "Carton : ${…}" },

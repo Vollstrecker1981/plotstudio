@@ -17,6 +17,7 @@ export interface UiState {
   mode: 'design' | 'cut';
   tool: Tool;
   sel: string[];
+  nest: { gap: number; rotate: boolean };
   layer: string | null;
   view: { x: number; y: number; k: number };
   fit: number;
@@ -43,7 +44,7 @@ export interface UiState {
   parts: string[] | null;
   tried: (Tried & { key: string })[];
 }
-export const ui = createStore<UiState>({ home: false, menu: null, mode: 'design', tool: 'select', sel: [], layer: null, view: { x: -20, y: -20, k: 2 }, fit: 0, sim: null, playing: false, scrapping: false, dialog: null, focusText: 0, testAt: [5, 5], placing: null, corners: [], aim: null, stride: 0, colour: null, parts: null, photo: null, tried: [] });
+export const ui = createStore<UiState>({ home: false, menu: null, mode: 'design', tool: 'select', sel: [], nest: { gap: 2, rotate: true }, layer: null, view: { x: -20, y: -20, k: 2 }, fit: 0, sim: null, playing: false, scrapping: false, dialog: null, focusText: 0, testAt: [5, 5], placing: null, corners: [], aim: null, stride: 0, colour: null, parts: null, photo: null, tried: [] });
 
 /** What a run of the document would do, or of one layer or single objects of it */
 export const workIn = (doc: Doc, layer?: string | null, ids?: string[] | null): Work => { const run = forRun(doc, layer, ids); return workOf(runLayers(run).map((l) => isPen(run, l, app.get().config?.custom))); };

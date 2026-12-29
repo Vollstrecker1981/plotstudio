@@ -436,6 +436,29 @@ try {
     await page.mouse.up();
     await until(dx ? 2 : 1);
   }
+  const arrange = page.locator('.panel section').filter({ has: page.getByRole('heading', { name: 'Anordnen', exact: true }) });
+  await arrange.getByRole('button', { name: 'Alle anordnen' }).waitFor();
+  const nestOptions = btn('Anordnung einstellen'), nestRotation = arrange.getByRole('switch', { name: /Drehen erlauben/ });
+  await nestOptions.click();
+  assert.equal(await nestRotation.isChecked(), true);
+  const pop = await arrange.locator('[popover]').boundingBox(), trigger = await nestOptions.boundingBox();
+  assert.ok(Math.abs(pop.x + pop.width - trigger.x - trigger.width) < 1, 'nest options align with the arrow');
+  await arrange.getByLabel('Teileabstand').fill('4');
+  await arrange.getByLabel('Teileabstand').press('Enter');
+  await nestRotation.click();
+  await page.keyboard.press('Escape');
+  await arrange.locator('[popover]').waitFor({ state: 'hidden' });
+  assert.equal(await btn('Alle anordnen').locator('small').innerText(), '4 mm');
+  assert.equal(await page.locator('.row3').getByLabel(/^Abstand/).inputValue(), '2');
+  await canvas.focus();
+  await page.keyboard.press('ControlOrMeta+a');
+  await btn('Platz sparen').waitFor();
+  await nestOptions.click();
+  assert.equal(await nestRotation.isChecked(), false);
+  assert.equal(await arrange.getByLabel('Teileabstand').inputValue(), '4');
+  await nestOptions.click();
+  await page.keyboard.press('Escape');
+
   // Only the tint changes. Both the stroke and the interior stay selectable.
   const circle = canvas.locator('path[data-id]').first();
   const cutFill = page.getByRole('switch', { name: /Schnittflächen einfärben/ });

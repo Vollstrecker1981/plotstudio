@@ -207,7 +207,7 @@ function useShortcuts() {
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       const el = e.target as Element;
-      if (el.closest('dialog')) return;
+      if (el.closest('dialog, [popover]') || (e.key === 'Escape' && document.querySelector(':popover-open'))) return;
       const mod = e.ctrlKey || e.metaKey, k = e.key.toLowerCase(), typing = !!el.closest('input:not([type=range]):not([type=checkbox]),textarea,select');
       const stop = () => e.preventDefault();
       if (mod && k === 's') { stop(); saveProject(); return; }

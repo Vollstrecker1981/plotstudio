@@ -22,7 +22,7 @@ function sections(...objects: NewObject[]) {
   const panel = new DOMParser().parseFromString(html, 'text/html');
   return Object.fromEntries(Array.from(panel.getElementsByTagName('section'), (section) => [
     section.getElementsByTagName('h3')[0]?.textContent,
-    Array.from(section.getElementsByTagName('button'), (button) => button.textContent),
+    Array.from(section.getElementsByTagName('button'), (button) => button.getAttribute('aria-label') || button.textContent),
   ]));
 }
 afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
@@ -31,7 +31,8 @@ it('keeps offset, boolean operations and grouping in separate sections', () => {
   const panel = sections(box, box);
   expect(panel.Outline).toEqual(['Create']);
   expect(panel['Boolean Operations']).toEqual(['Weld', 'Subtract', 'Intersect', 'Exclude']);
-  expect(panel.Arrange).toEqual(['Group']);
+  expect(panel.Arrange).toEqual(['Group', 'Nest', 'Nest options']);
+  expect(panel.Copies).not.toContain('Nest');
 });
 
 it('hides empty sections for a single path', () => {
@@ -57,7 +58,7 @@ it('can ungroup images without offering path operations', () => {
 
 it('keeps path tools accessible outside the boolean operations', () => {
   const panel = sections({ type: 'text', text: { ...DEFAULT_TEXT, text: 'Name' } }, { type: 'path', contours: parsePath('M0 0H30 M0 20H30') });
-  expect(panel.Arrange).toEqual(['Group', 'Break apart', 'Put text on line']);
+  expect(panel.Arrange).toEqual(['Group', 'Break apart', 'Put text on line', 'Nest', 'Nest options']);
 });
 
 it('keeps grouping available for a path and an image', () => {

@@ -107,14 +107,14 @@ function combineContours(op: BooleanOp, objects: DesignObject[]): Contour[] {
 
 export function applyCommand(doc: Doc, cmd: Command, ctx: CommandContext): CommandResult {
   const created: string[] = [];
-  let objects = doc.objects, note: string | undefined;
+  let objects = doc.objects;
   const pick = (ids: string[], min = 1) => {
     const s = new Set(ids), l = objects.filter((o) => s.has(o.id));
     if (l.length < min) throw new CommandError(min > 1 ? `Mindestens ${min} Objekte nötig / needs at least ${min} objects` : 'Objekt nicht gefunden / object not found');
     return l;
   };
   const moveMany = (m: Map<string, Matrix>) => { objects = objects.map((o) => (m.has(o.id) ? { ...o, matrix: mul(m.get(o.id)!, o.matrix) } : o)); };
-  const done = (patch: Partial<Doc> = {}): CommandResult => ({ doc: { ...doc, objects, ...patch }, created, note });
+  const done = (patch: Partial<Doc> = {}): CommandResult => ({ doc: { ...doc, objects, ...patch }, created });
 
   switch (cmd.type) {
     case 'add': {
@@ -308,10 +308,11 @@ export function applyCommand(doc: Doc, cmd: Command, ctx: CommandContext): Comma
     case 'nest': {
       const us = units(pick(cmd.ids).filter((o) => o.type !== 'image')), { regmarks, regInset } = doc.job, area = regionInDesign(doc.job);
       const res = nest(us.map((u) => u.flatMap((o) => objectContours(o).map((c) => flatten(c, 0.1)))), area, Math.max(0, cmd.gap), regmarks ? regInset + 21 : doc.job.scrap ? 2 : 5, cmd.rotate ? [0, 90, 180, 270] : [0]);
+      // Unplaced pieces would stay at their old coordinates, possibly under the new layout.
+      if (res.failed.length) throw new CommandError(`${res.failed.length} Teil(e) passen nicht. Nichts wurde verschoben. / Could not place ${res.failed.length} part(s). Nothing moved.`);
       const moves = new Map<string, Matrix>();
       for (const p of res.placed) for (const o of us[p.index]) moves.set(o.id, mul(translate(p.dx + area.x, p.dy + area.y), rotateAbout(p.angle, 0, 0)));
       moveMany(moves);
-      if (res.failed.length) note = `${res.failed.length} Objekt(e) passen nicht auf das Material / ${res.failed.length} object(s) do not fit`;
       return done();
     }
     case 'layer.add': {

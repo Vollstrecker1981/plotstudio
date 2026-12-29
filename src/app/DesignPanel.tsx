@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   AlignCenterHorizontal, AlignCenterVertical, AlignEndHorizontal, AlignEndVertical, AlignStartHorizontal, AlignStartVertical, AlignHorizontalSpaceAround, AlignVerticalSpaceAround,
-  Combine, Copy, Eye, EyeOff, FlipHorizontal2, FlipVertical2, Grid3x3, Group, Lock, LockOpen, PackageOpen, Plus, Route, Split, SquaresExclude, SquaresIntersect, SquaresSubtract, SquareDashedBottom, Trash2, Ungroup, Blocks, Focus, TextAlignStart, TextAlignCenter, TextAlignEnd,
+  ChevronDown, Combine, Copy, Eye, EyeOff, FlipHorizontal2, FlipVertical2, Grid3x3, Group, LayoutDashboard, Lock, LockOpen, Plus, Route, Split, SquaresExclude, SquaresIntersect, SquaresSubtract, SquareDashedBottom, Trash2, Ungroup, Blocks, Focus, TextAlignStart, TextAlignCenter, TextAlignEnd,
 } from 'lucide-react';
 import type { DesignObject, Layer, LayerAction, PenFill, ShapeParams, TextParams, TextPath } from '../core/types';
 import { matrixAngle, mul, rotateAbout, scaleAbout, translate } from '../core/geometry';
@@ -11,7 +11,7 @@ import { regionInDesign } from '../core/region';
 import { cleanFill, DEFAULT_FILL } from '../core/hatch';
 import { isPen } from '../core/plan';
 import { onlyLines } from '../core/shapes';
-import { app, dispatch, matName, plotter, t } from './api';
+import { app, dispatch, len, matName, plotter, t } from './api';
 import { currentLayer, pathActions, run, select, toLayer, ui } from './ui';
 import { ShirtSection } from './Shirt';
 import { IconBtn, Num, Reach, Rename, Slider, Toggle } from './controls';
@@ -81,6 +81,27 @@ export function SheetSize({ children }: { children?: ReactNode }) {
   </>;
 }
 
+function NestButton({ all, parts }: { all: boolean; parts: DesignObject[][] }) {
+  const { nest } = ui.use();
+  const label = all ? t('Alle anordnen', 'Nest all') : t('Platz sparen', 'Nest');
+  const options = t('Anordnung einstellen', 'Nest options');
+  const hint = all
+    ? t('Alle sichtbaren, nicht gesperrten Teile platzsparend anordnen. Zusammengehörige Linien vorher gruppieren.', 'Pack all visible, unlocked parts to save material. Group related paths first.')
+    : t('Ausgewählte Teile platzsparend anordnen. Zusammengehörige Linien vorher gruppieren.', 'Pack selected parts to save material. Group related paths first.');
+  return (
+    <div className="nest">
+      <button type="button" aria-label={label} title={hint} onClick={() => void dispatch({ type: 'nest', ids: parts.flat().map((o) => o.id), ...ui.get().nest })}>
+        <LayoutDashboard />{label}<small>{len(nest.gap)}</small>
+      </button>
+      <button type="button" popoverTarget="nest-options" aria-label={options} title={options}><ChevronDown /></button>
+      <div id="nest-options" popover="auto" role="group" aria-label={options}>
+        <Num label={t('Teileabstand', 'Nest gap')} min={0} step={0.5} value={nest.gap} onChange={(gap) => ui.set({ nest: { ...nest, gap } })} />
+        <Toggle label={t('Drehen erlauben', 'Allow rotation')} hint={t('In 90°-Schritten', 'In 90° increments')} checked={nest.rotate} onChange={(rotate) => ui.set({ nest: { ...nest, rotate } })} />
+      </div>
+    </div>
+  );
+}
+
 function Selection({ objs }: { objs: DesignObject[] }) {
   const doc = app.use().doc!, ids = objs.map((o) => o.id), b = selectionBox(doc, ids), one = objs.length === 1 ? objs[0] : null, groups = units(objs).length;
   // The one text of a label can be changed without taking the label apart.
@@ -89,6 +110,10 @@ function Selection({ objs }: { objs: DesignObject[] }) {
   const guide = objs.length === 2 && texts.length === 1 ? objs.find((o) => o.type !== 'text' && o.type !== 'image' && o.contours.length) : undefined;
   const [ratio, setRatio] = useState(true);
   const [gap, setGap] = useState(2), [cols, setCols] = useState(3), [rows, setRows] = useState(3), [off, setOff] = useState(3);
+  const hasArrangeActions = groups > 1 || ungroup || actions.split || guide;
+  const nestAll = groups === 1;
+  const available = new Set(doc.layers.filter((l) => l.visible && !l.locked).map((l) => l.id));
+  const nestParts = units(nestAll ? doc.objects : objs).filter((part) => part.every((o) => o.type !== 'image' && available.has(o.layerId)));
   const tr = (matrix: Parameters<typeof mul>[0]) => void dispatch({ type: 'transform', ids, matrix });
   const align = (edge: Edge) => void dispatch({ type: 'align', ids, edge, to: groups > 1 ? 'selection' : 'media' });
   const { media } = doc.job;
@@ -138,14 +163,15 @@ function Selection({ objs }: { objs: DesignObject[] }) {
         </>}
       </div>
     </section>}
-    {(groups > 1 || ungroup || actions.split || guide) && <section>
+    {(hasArrangeActions || nestParts.length > 1) && <section>
       <header><h3>{t('Anordnen', 'Arrange')}</h3></header>
-      <div className="acts">
+      {hasArrangeActions && <div className="acts">
         {groups > 1 && <button type="button" onClick={() => void dispatch({ type: 'group', ids })}><Group />{t('Gruppieren', 'Group')}</button>}
         {ungroup && <button type="button" onClick={() => void dispatch({ type: 'ungroup', ids })}><Ungroup />{t('Gruppe lösen', 'Ungroup')}</button>}
         {actions.split && <button type="button" onClick={() => void run({ type: 'split', ids })}><Split />{t('Zerlegen', 'Break apart')}</button>}
         {guide && <button type="button" title={t('Die Buchstaben folgen dann der Linie', 'The letters then follow the line')} onClick={() => void dispatch({ type: 'along', id: texts[0].id, shape: guide.id }).then(() => select([texts[0].id]))}><Route />{t('Text an Linie setzen', 'Put text on line')}</button>}
-      </div>
+      </div>}
+      {nestParts.length > 1 && <NestButton all={nestAll} parts={nestParts} />}
     </section>}
     <section>
       <header><h3>{t('Vervielfältigen', 'Copies')}</h3></header>
@@ -153,7 +179,6 @@ function Selection({ objs }: { objs: DesignObject[] }) {
       <div className="acts">
         <button type="button" disabled={cols * rows < 2} onClick={async () => { const c = await dispatch({ type: 'grid', ids, cols, rows, gap }); select([...ids, ...c]); }}><Grid3x3 />{t('Raster', 'Grid')}</button>
         <button type="button" disabled={!b} onClick={async () => { const pad = 5, room = regionInDesign({ ...doc.job, scrap: null }), c = Math.max(1, Math.floor((room.w - 2 * pad + gap) / (b!.w + gap))), r = Math.max(1, Math.floor((room.h - 2 * pad + gap) / (b!.h + gap))); const add = await dispatch({ type: 'transform', ids, matrix: translate(room.x + pad - b!.x, pad - b!.y) }, { type: 'grid', ids, cols: c, rows: r, gap }); select([...ids, ...add]); }}><Blocks />{t('Material füllen', 'Fill sheet')}</button>
-        <button type="button" onClick={() => void dispatch({ type: 'nest', ids: objs.length > 1 && groups > 1 ? ids : doc.objects.filter((o) => o.type !== 'image').map((o) => o.id), gap, rotate: true })} title={t('Platziert die Teile eng nebeneinander, damit wenig Verschnitt entsteht', 'Packs the parts tightly to save material')}><PackageOpen />{t('Platz sparen', 'Nest')}</button>
         <button type="button" onClick={() => void run({ type: 'duplicate', ids, dx: 5, dy: 5 })}><Copy />{t('Duplizieren', 'Duplicate')}</button>
       </div>
     </section>
