@@ -83,7 +83,7 @@ Nimm die `.dmg` mit `apple-silicon` für einen Mac mit M-Chip oder `intel` für 
 
 Mach das nur mit einer Datei von [dieser Seite](../../releases). Der ganze Quellcode ist offen, du kannst die App also auch selbst bauen.
 
-Die App wird automatisch auf echten Macs gebaut und gestartet, und **ein erster Auftrag wurde vom Mac aus gezeichnet und geschnitten**: per Bluetooth, an einer echten Cameo 5 Alpha. Aus der Community wurde auch von einem Intel-Mac aus per Bluetooth mit Stift auf einer Cameo 4 gezeichnet. USB am Mac und andere Modelle sind noch nicht bestätigt. Schließ den Plotter per USB an oder, neu, per Bluetooth: Einstellungen, **Plotter suchen**, und den Zugriff erlauben, wenn macOS fragt. In den Systemeinstellungen koppeln musst du nichts. Beende vorher Silhouette Studio und [schreib uns](https://github.com/Vollstrecker1981/plotstudio/issues), wie es lief.
+Die App wird automatisch auf echten Macs gebaut und gestartet, und **ein erster Auftrag wurde vom Mac aus gezeichnet und geschnitten**: per Bluetooth, an einer echten Cameo 5 Alpha. Aus der Community wurde auch von einem Intel-Mac mit macOS 13 (Ventura) aus per Bluetooth mit Stift auf einer Cameo 4 gezeichnet. USB am Mac und andere Modelle sind noch nicht bestätigt. Schließ den Plotter per USB an oder, neu, per Bluetooth: Einstellungen, **Plotter suchen**, und den Zugriff erlauben, wenn macOS fragt. In den Systemeinstellungen koppeln musst du nichts. Beende vorher Silhouette Studio und [schreib uns](https://github.com/Vollstrecker1981/plotstudio/issues), wie es lief.
 
 ### Windows (Testversion)
 

@@ -83,7 +83,7 @@ Prenez le `.dmg` avec `apple-silicon` pour un Mac à puce M, ou `intel` pour un 
 
 Ne le faites qu’avec un fichier de [cette page](../../releases). Tout le code source est ouvert, vous pouvez donc aussi compiler l’application vous-même.
 
-L’application est compilée et lancée automatiquement sur de vrais Mac, et **un premier travail a été dessiné et découpé depuis un Mac** : par Bluetooth, sur une vraie Cameo 5 Alpha. Un dessin au stylo a aussi été réalisé sur une Cameo 4 depuis un Mac Intel, par Bluetooth. L’USB sur Mac et les autres modèles ne sont pas encore confirmés. Branchez le traceur en USB ou, nouveauté, par Bluetooth : ouvrez les réglages, **Rechercher le traceur**, et autorisez l’accès quand macOS le demande. Il n’y a rien à appairer dans les Réglages Système. Quittez Silhouette Studio d’abord et [dites-nous ce que cela a donné](https://github.com/Vollstrecker1981/plotstudio/issues).
+L’application est compilée et lancée automatiquement sur de vrais Mac, et **un premier travail a été dessiné et découpé depuis un Mac** : par Bluetooth, sur une vraie Cameo 5 Alpha. Un dessin au stylo a aussi été réalisé sur une Cameo 4 depuis un Mac Intel sous macOS 13 (Ventura), par Bluetooth. L’USB sur Mac et les autres modèles ne sont pas encore confirmés. Branchez le traceur en USB ou, nouveauté, par Bluetooth : ouvrez les réglages, **Rechercher le traceur**, et autorisez l’accès quand macOS le demande. Il n’y a rien à appairer dans les Réglages Système. Quittez Silhouette Studio d’abord et [dites-nous ce que cela a donné](https://github.com/Vollstrecker1981/plotstudio/issues).
 
 ### Windows (version d’essai)
 

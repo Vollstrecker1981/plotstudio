@@ -83,7 +83,7 @@ Take the `.dmg` with `apple-silicon` for a Mac with an M chip, or `intel` for an
 
 Only do this with a file from [this page](../../releases). The whole source code is open, so you can also build the app yourself.
 
-The app is built and started on real Macs automatically, and **a first job has been drawn and cut from a Mac**: over Bluetooth, on a real Cameo 5 Alpha. A user has also drawn with a pen on a Cameo 4 from an Intel Mac, over Bluetooth. USB on the Mac and other models are not confirmed yet. Connect the cutter by USB or, new, by Bluetooth: open Settings, **Find the cutter**, and allow the access when macOS asks. There is nothing to pair in System Settings. Quit Silhouette Studio first and [tell us how it went](https://github.com/Vollstrecker1981/plotstudio/issues).
+The app is built and started on real Macs automatically, and **a first job has been drawn and cut from a Mac**: over Bluetooth, on a real Cameo 5 Alpha. A user has also drawn with a pen on a Cameo 4 from an Intel Mac with macOS 13 (Ventura), over Bluetooth. USB on the Mac and other models are not confirmed yet. Connect the cutter by USB or, new, by Bluetooth: open Settings, **Find the cutter**, and allow the access when macOS asks. There is nothing to pair in System Settings. Quit Silhouette Studio first and [tell us how it went](https://github.com/Vollstrecker1981/plotstudio/issues).
 
 ### Windows (test version)
 
