@@ -99,7 +99,7 @@ While the cutter works, the picture follows the machine. It never shows more tha
 ## Words
 
 - Say what someone sees on the table, not how it works inside: “Weeding box”, not “offset frame”.
-- A button says what happens: “Simulate cut”, not “OK”.
+- A button says what happens: “Draw the parts”, not “OK”.
 - Short sentences, spoken to directly. German uses “du”, French “vous”.
 - An error says what is wrong and what to do now. It does not apologise and blames nobody.
 - Warn before material is lost, and only then. Too many warnings are read by no one.
