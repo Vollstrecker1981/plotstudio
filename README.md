@@ -85,8 +85,6 @@ Only do this with a file from [this page](../../releases). The whole source code
 
 The app is built and started on real Macs automatically, and **a first job has been drawn and cut from a Mac**: over Bluetooth, on a real Cameo 5 Alpha. A user has also drawn with a pen on a Cameo 4 from an Intel Mac, over Bluetooth. USB on the Mac and other models are not confirmed yet. Connect the cutter by USB or, new, by Bluetooth: open Settings, **Find the cutter**, and allow the access when macOS asks. There is nothing to pair in System Settings. Quit Silhouette Studio first and [tell us how it went](https://github.com/Vollstrecker1981/plotstudio/issues).
 
-An Apple developer account costs 99 US dollars a year. If you like PlotStudio, a [coffee](https://buymeacoffee.com/plotstudio) helps. ☕
-
 ### Windows (test version)
 
 Take `PlotStudio-…-windows.exe` and open it. It is not signed, so Windows shows a warning: click **More info**, then **Run anyway**.

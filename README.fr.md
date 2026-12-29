@@ -85,8 +85,6 @@ Ne le faites qu’avec un fichier de [cette page](../../releases). Tout le code 
 
 L’application est compilée et lancée automatiquement sur de vrais Mac, et **un premier travail a été dessiné et découpé depuis un Mac** : par Bluetooth, sur une vraie Cameo 5 Alpha. Un dessin au stylo a aussi été réalisé sur une Cameo 4 depuis un Mac Intel, par Bluetooth. L’USB sur Mac et les autres modèles ne sont pas encore confirmés. Branchez le traceur en USB ou, nouveauté, par Bluetooth : ouvrez les réglages, **Rechercher le traceur**, et autorisez l’accès quand macOS le demande. Il n’y a rien à appairer dans les Réglages Système. Quittez Silhouette Studio d’abord et [dites-nous ce que cela a donné](https://github.com/Vollstrecker1981/plotstudio/issues).
 
-Un compte développeur Apple coûte 99 dollars américains par an. Si PlotStudio vous plaît, un [café](https://buymeacoffee.com/plotstudio) aide. ☕
-
 ### Windows (version d’essai)
 
 Prenez `PlotStudio-…-windows.exe` et ouvrez-le. Il n’est pas signé, Windows affiche donc un avertissement : cliquez sur **Informations complémentaires**, puis sur **Exécuter quand même**.
