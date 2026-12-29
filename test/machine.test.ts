@@ -233,6 +233,22 @@ describe('machine with simulator', () => {
     }
   });
 
+  it('believes the person about a holder it cannot read, until something else is reported', async () => {
+    const sim = new Simulator(0.001); sim.tools = '0,0';
+    const { m } = await setup(sim);
+    m.choose(1, 'pen');
+    expect(m.state).toMatchObject({ tool: 'pen', tools: ['pen', 'empty'], reported: ['empty', 'empty'] });
+    await m.poll(); expect(m.state.tools).toEqual(['pen', 'empty']);
+    sim.tools = '2,0'; await m.poll(); expect(m.state.tools).toEqual(['autoblade', 'empty']);
+    sim.tools = '0,0'; await m.poll(); expect(m.state.tools).toEqual(['empty', 'empty']);
+    m.choose(2, 'pen'); m.choose(2, null); expect(m.state.tools).toEqual(['empty', 'empty']);
+    // Pen on the right, blade on the left, neither recognised: no stop in between.
+    m.choose(1, 'blade'); m.choose(2, 'pen');
+    const two = penJob(), holds: string[] = []; two.steps[0].settings = { ...two.steps[0].settings, tool: 2 };
+    m.on('change', () => { if (m.job.phase === 'toolchange') { holds.push('stop'); void m.resume(); } });
+    await m.run(two); expect(m.job.phase).toBe('done'); expect(holds).toEqual([]);
+  });
+
   it('TF depth is only sent to an AutoBlade', async () => {
     for (const [tools, depth] of [['2,0', true], ['1,0', false], ['3,0', false]] as const) {
       const sim = new Simulator(0.001);

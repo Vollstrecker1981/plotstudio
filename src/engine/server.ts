@@ -165,6 +165,8 @@ export async function startServer(engine: Engine, wanted = DEFAULT_PORT): Promis
       case 'resume': return engine.machine.resume();
       case 'dismiss': engine.testCells = []; return engine.machine.dismiss();
       case 'answer': { const { id, ok } = p as { id: string; ok: boolean }; return engine.answerRequest(id, ok); }
+      case 'problem': return engine.problem(String((p as { text?: unknown }).text));
+      case 'holder': { const { holder, as } = p as { holder: 1 | 2; as: 'pen' | 'blade' | null }; if (![1, 2].includes(holder) || !['pen', 'blade', null].includes(as)) throw new Error('Ungültiger Halter / invalid holder'); return engine.machine.choose(holder, as); }
       case 'config': { const { simulator, aiCut, lang, theme, matUnit, updates, offset, search, printer, duplex, bluetooth, plotter } = p as Partial<Config>; return engine.setConfig(JSON.parse(JSON.stringify({ simulator, aiCut, lang, theme, matUnit, updates, offset, search, printer, duplex, bluetooth, plotter }))); }
       case 'lang': return engine.speak((p as { lang: Lang }).lang);
       case 'material.remember': return engine.rememberSettings();

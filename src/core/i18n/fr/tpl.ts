@@ -142,4 +142,5 @@ export const TPL_FR: { de: string; en: string; fr: string }[] = [
   { de: "Neu in Version ${…}", en: "New in version ${…}", fr: "Nouveautés de la version ${…}" },
   { de: "Version ${…}", en: "Version ${…}", fr: "Version ${…}" },
   { de: "Du nutzt Version ${…}. Deine Projekte und Einstellungen bleiben erhalten.", en: "You are using version ${…}. Your projects and settings stay as they are.", fr: "Vous utilisez la version ${…}. Vos projets et vos réglages sont conservés." },
+  { de: "Automatisch: ${…}", en: "Automatic: ${…}", fr: "Automatique : ${…}" },
 ];

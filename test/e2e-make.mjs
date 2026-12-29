@@ -113,7 +113,41 @@ try {
   await page.getByText(/^Korrektur aktiv/).waitFor();
   assert.match(await page.evaluate(async () => (await fetch('/print')).text()), /translate\(1\.5 0\) matrix\(-1 0 0 1 210 0\)/);
   await shot('36-karten-rueckseite');
+  await page.getByRole('button', { name: 'Fertig' }).click();
+
+  // A holder the cutter cannot read: the person says what is in it.
+  await page.getByRole('button', { name: 'Werkzeughalter 2: leer' }).click();
+  await page.getByRole('menuitemradio', { name: 'Stift' }).waitFor(); await shot('37-halter');
+  await page.getByRole('menuitemradio', { name: 'Stift' }).click();
+  await page.getByRole('button', { name: 'Werkzeughalter 2: Stift' }).click();
+  await page.getByRole('menuitemradio', { name: 'Automatisch: leer' }).click();
+  await page.getByRole('button', { name: 'Werkzeughalter 2: leer' }).waitFor();
+
+  // Drawing: the pointer goes on after letting go, or the tool changes on the way. Neither may empty the window.
+  const objects = () => page.locator('.canvas [data-id]').evaluateAll((l) => new Set(l.map((e) => e.getAttribute('data-id'))).size), arrive = async (n) => { for (let i = 0; i < 40 && (await objects()) !== n; i++) await page.waitForTimeout(50); assert.equal(await objects(), n); };
+  await btn('Neuer Tab').click(); await page.locator('.empty').waitFor(); await arrive(0);
+  let n = 0;
+  const pickShape = { Rechteck: () => page.keyboard.press('r'), Kreis: () => page.keyboard.press('o'), Linie: () => page.keyboard.press('l') };
+  for (const name of ['Stern', 'Herz', 'Vieleck']) pickShape[name] = async () => { await btn('Weitere Formen').click(); await page.getByRole('menuitem', { name }).click(); };
+  for (const pick of Object.values(pickShape)) {
+    await pick(); await page.mouse.move(330, 260); await page.mouse.down(); await page.mouse.move(400, 330, { steps: 3 }); await page.keyboard.press('v'); await page.mouse.move(420, 350, { steps: 3 });
+    await page.mouse.up(); for (let i = 0; i < 12; i++) await page.mouse.move(430 + 9 * i, 360 + 5 * i);
+    await arrive(++n);
+  }
+  // Escape gives up the shape, a mere click still makes one of the usual size.
+  await page.keyboard.press('o'); await page.mouse.move(600, 500); await page.mouse.down(); await page.mouse.move(660, 560, { steps: 3 }); await page.keyboard.press('Escape'); await page.mouse.move(680, 580); await page.mouse.up();
+  await page.waitForTimeout(200); await arrive(n);
+  await page.keyboard.press('o'); await page.mouse.click(620, 620); await arrive(++n);
   assert.deepEqual(errors, []);
+
+  // Should drawing the window fail after all, it says so and comes back.
+  const broken = await browser.newPage({ viewport: { width: 1440, height: 900 }, locale: 'de-DE' });
+  let harm = true;
+  await broken.routeWebSocket(/\/ws/, (ws) => { const s = ws.connectToServer(); s.onMessage((m) => ws.send(harm ? String(m).replaceAll('"objects":[', '"objects":7,"was":[') : m)); });
+  await broken.goto(url);
+  await broken.getByText('Die Anzeige ist hängen geblieben').waitFor(); if (shots) await broken.screenshot({ path: join(shots, '38-anzeige.png') });
+  harm = false; await broken.getByRole('button', { name: 'Neu laden' }).click();
+  await broken.locator('.tabs-bar').waitFor();
   console.log('e2e make ok');
 } catch (e) {
   for (const p of browser.contexts().flatMap((c) => c.pages())) await p.screenshot({ path: join(shots ?? tmpdir(), 'plotstudio-e2e-make-fail.png') });

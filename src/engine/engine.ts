@@ -42,6 +42,7 @@ import { FILMS, nearestFilm } from '../core/films';
 import { filmJob, roomFor, teeDoc, teePicture, type TeeSpec } from '../core/tees';
 import { MAX_PLAYERS, playerPicture, teamDocs, type Roll, type TeamSpec } from '../core/team';
 
+import type { Choice, Choices } from './machine';
 export interface Config {
   custom: Material[];
   simulator: boolean;
@@ -63,6 +64,8 @@ export interface Config {
   duplex: { x: number; y: number } | null;
   /** Paired cutter to use while none is connected by USB */
   bluetooth: BluetoothDevice | null;
+  /** What the person has put into holders that the cutter cannot read */
+  holders: Choices;
   /** Id of the cutter that was connected last, or that the person chose while none is connected */
   plotter: string | null;
 }
@@ -74,7 +77,8 @@ export interface ImportOptions { layerMode?: 'single' | 'colors'; trace?: Omit<T
 /** A PDF can come back with a question instead: which page, or how to trace a page that is only a picture (PNG in base64, true width in mm). */
 export interface ImportAnswer { created: string[]; warnings: string[]; pages?: PdfPage[]; picture?: { data: string; width: number } }
 
-const DEFAULTS: Config = { custom: [], simulator: false, aiCut: 'ask', lang: null, theme: null, matUnit: 'in', updates: true, offset: { x: 0, y: 0 }, search: { x: 0, y: 0 }, printer: null, duplex: null, bluetooth: null, plotter: null };
+const cleanChoices = (v: unknown): Choices => [0, 1].map((i) => { const c = Array.isArray(v) ? v[i] as Partial<Choice> | null : null; return c && (c.as === 'pen' || c.as === 'blade') && typeof c.reported === 'string' ? { as: c.as, reported: c.reported } : null; }) as Choices;
+const DEFAULTS: Config = { custom: [], simulator: false, aiCut: 'ask', lang: null, theme: null, matUnit: 'in', updates: true, offset: { x: 0, y: 0 }, search: { x: 0, y: 0 }, printer: null, duplex: null, holders: [null, null], bluetooth: null, plotter: null };
 const writeJson = (dir: string, name: string, data: unknown) => writeText(dir, name, JSON.stringify(data));
 
 /** What comes from outside, brought into range */
@@ -288,7 +292,10 @@ export class Engine extends EventEmitter {
     this.cur = this.open.find((x) => x.id === session?.active) ?? this.open[0];
     if (!session && opts.restore !== false) this.flush();
     this.machine = opts.machine ?? new Machine(this.source());
+    this.machine.choices = cleanChoices(this.config.holders);
     this.machine.on('change', () => {
+      // Kept over a restart, and dropped as soon as the cutter reads something else.
+      if (JSON.stringify(this.machine.choices) !== JSON.stringify(this.config.holders)) { this.config = { ...this.config, holders: this.machine.choices }; writeJson(CONFIG_DIR, 'config.json', this.config); }
       this.note(this.machine.job.error ?? this.machine.state.problem ?? '');
       // The program works for the cutter that is really there, also after it has been unplugged.
       const { plotter, kind } = this.machine.state;
@@ -477,6 +484,8 @@ export class Engine extends EventEmitter {
   private troubles: Trouble[] = [];
   private lastTrouble = '';
   /** Remembers the last few problems, each one once in a row. */
+  /** Something went wrong in the window; ends up in the report for testers */
+  problem(text: string) { this.note(`Window: ${text.replace(/\s+/g, ' ').slice(0, 300)}`); }
   private note(text: string) {
     if (text && text !== this.lastTrouble) this.troubles = [...this.troubles.slice(-4), { at: Date.now(), text }];
     this.lastTrouble = text;

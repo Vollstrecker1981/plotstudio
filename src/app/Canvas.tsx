@@ -21,7 +21,7 @@ type Drag =
   | { kind: 'move'; from: Pt; m: Matrix; box: Box; moved: boolean; guides: { x?: number; y?: number }; clicked: string }
   | { kind: 'scale'; box: Box; hx: number; hy: number; m: Matrix }
   | { kind: 'rotate'; c: Pt; from: number; m: Matrix; deg: number }
-  | { kind: 'shape'; from: Pt; to: Pt; shape: ShapeParams | null; m: Matrix }
+  | { kind: 'shape'; type: ShapeParams['kind']; from: Pt; to: Pt; shape: ShapeParams | null; m: Matrix }
   | { kind: 'node'; ci: number; ni: number; part: 'n' | 'hi' | 'ho' }
   | { kind: 'pen' };
 
@@ -250,14 +250,24 @@ export function Canvas({ plan }: { plan: Plan | null }) {
   const placeTest = (x: number, y: number) => { const r = region(doc.job), c = (v: number, lo: number, len: number) => Math.min(lo + Math.max(0, len - 10), Math.max(lo, Math.round(v))); ui.set({ testAt: [c(x, r.x, r.w), c(y, r.y, r.h)] }); };
   /** Whole millimetres on the sheet, with its exact edges within reach */
   const onMedia = ([x, y]: Pt): Pt => { const { w, h } = doc.job.media, c = (v: number, hi: number) => (v > hi - 1.5 ? hi : Math.max(0, Math.round(v))); return [c(x, w), c(y, h)]; };
+  // After letting go a gesture stays visible until the change has arrived, but the pointer no longer changes it.
+  const gesture = useRef(0), released = useRef(false);
+  const begin = (d: Drag) => { gesture.current++; released.current = false; setDrag(d); };
+  const drawing = drag?.kind === 'shape';
+  useEffect(() => {
+    if (!drawing) return;
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape' && !released.current) { e.preventDefault(); released.current = true; setDrag(null); } };
+    addEventListener('keydown', key, true);
+    return () => removeEventListener('keydown', key, true);
+  }, [drawing]);
   const onDown = async (e: PE<SVGSVGElement>) => {
     if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
     const p = at(e), el = e.target as Element;
     pressed.current = el;
-    if (!design && u.placing === 'scrap' && e.button === 0 && !space) { grab(e); setDrag({ kind: 'scrap', from: onMedia(p), box: null }); return; }
+    if (!design && u.placing === 'scrap' && e.button === 0 && !space) { grab(e); begin({ kind: 'scrap', from: onMedia(p), box: null }); return; }
     if (!design && u.placing === 'test' && e.button === 0 && !space) {
       const [x, y] = u.testAt, inside = p[0] >= x && p[0] <= x + 10 && p[1] >= y && p[1] <= y + 10, dx = inside ? p[0] - x : 5, dy = inside ? p[1] - y : 5;
-      grab(e); setDrag({ kind: 'test', dx, dy }); placeTest(p[0] - dx, p[1] - dy);
+      grab(e); begin({ kind: 'test', dx, dy }); placeTest(p[0] - dx, p[1] - dy);
       return;
     }
     if (!design && u.parts && job.phase === 'idle' && e.button === 0 && !space) {
@@ -266,7 +276,7 @@ export function Canvas({ plan }: { plan: Plan | null }) {
       const hit = doc.objects.filter((o) => can.has(o.id)).map((o) => ({ o, b: objectBox(o)! })).filter(({ b }) => x > b.x - 1 && x < b.x + b.w + 1 && y > b.y - 1 && y < b.y + b.h + 1).sort((a, b) => a.b.w * a.b.h - b.b.w * b.b.h)[0];
       if (hit) { const ids = expandGroups([hit.o.id]).filter((i) => can.has(i)), on = u.parts.includes(hit.o.id); ui.set({ parts: on ? u.parts.filter((i) => !ids.includes(i)) : [...u.parts, ...ids.filter((i) => !u.parts!.includes(i))], sim: null, playing: false }); return; }
     }
-    if (e.button === 1 || space || (!design && e.button === 0)) { grab(e); e.preventDefault(); setDrag({ kind: 'pan', px: e.clientX, py: e.clientY, vx: view.x, vy: view.y }); return; }
+    if (e.button === 1 || space || (!design && e.button === 0)) { grab(e); e.preventDefault(); begin({ kind: 'pan', px: e.clientX, py: e.clientY, vx: view.x, vy: view.y }); return; }
     if (e.button !== 0) return;
     const l = lastDown.current;
     lastDown.current = { t: e.timeStamp, x: e.clientX, y: e.clientY };
@@ -278,7 +288,7 @@ export function Canvas({ plan }: { plan: Plan | null }) {
         if (pen.nodes.length > 2 && Math.hypot(f.x - p[0], f.y - p[1]) * view.k < 9) { void finishPen(pen, true); return; }
       }
       const n: PathNode = { x: p[0], y: p[1] };
-      setPen({ closed: false, nodes: [...(pen?.nodes ?? []), n] }); setDrag({ kind: 'pen' });
+      setPen({ closed: false, nodes: [...(pen?.nodes ?? []), n] }); begin({ kind: 'pen' });
       return;
     }
     if (tool === 'text') {
@@ -287,13 +297,13 @@ export function Canvas({ plan }: { plan: Plan | null }) {
       if (ids.length) ui.set((s) => ({ focusText: s.focusText + 1 }));
       return;
     }
-    if (tool !== 'select' && tool !== 'nodes') { setDrag({ kind: 'shape', from: [snapV(p[0]), snapV(p[1])], to: p, shape: null, m: IDENTITY }); return; }
+    if (tool !== 'select' && tool !== 'nodes') { begin({ kind: 'shape', type: tool, from: [snapV(p[0]), snapV(p[1])], to: p, shape: null, m: IDENTITY }); return; }
     const nd = el.closest('[data-node]')?.getAttribute('data-node')?.split(',');
-    if (nd) { setNodeSel([+nd[0], +nd[1]]); setDrag({ kind: 'node', ci: +nd[0], ni: +nd[1], part: nd[2] as 'n' }); return; }
+    if (nd) { setNodeSel([+nd[0], +nd[1]]); begin({ kind: 'node', ci: +nd[0], ni: +nd[1], part: nd[2] as 'n' }); return; }
     const h = el.getAttribute('data-handle');
     if (h && box) {
-      if (h === 'rot') { const c: Pt = [box.x + box.w / 2, box.y + box.h / 2]; setDrag({ kind: 'rotate', c, from: Math.atan2(p[1] - c[1], p[0] - c[0]), m: IDENTITY, deg: 0 }); }
-      else { const [hx, hy] = h.split(',').map(Number); setDrag({ kind: 'scale', box, hx, hy, m: IDENTITY }); }
+      if (h === 'rot') { const c: Pt = [box.x + box.w / 2, box.y + box.h / 2]; begin({ kind: 'rotate', c, from: Math.atan2(p[1] - c[1], p[0] - c[0]), m: IDENTITY, deg: 0 }); }
+      else { const [hx, hy] = h.split(',').map(Number); begin({ kind: 'scale', box, hx, hy, m: IDENTITY }); }
       return;
     }
     const id = el.getAttribute('data-id'), o = id && doc.objects.find((x) => x.id === id);
@@ -303,17 +313,17 @@ export function Canvas({ plan }: { plan: Plan | null }) {
       else if (!sel.includes(o.id)) { next = expandGroups([o.id]); ui.set({ sel: next }); }
       ui.set({ layer: o.layerId });
       const b = selectionBox(doc, next);
-      if (b && tool === 'select') setDrag({ kind: 'move', from: p, m: IDENTITY, box: b, moved: false, guides: {}, clicked: o.id });
+      if (b && tool === 'select') begin({ kind: 'move', from: p, m: IDENTITY, box: b, moved: false, guides: {}, clicked: o.id });
       return;
     }
     if (!e.shiftKey) select([]);
-    setDrag({ kind: 'marquee', from: p, to: p, add: e.shiftKey ? sel : [] });
+    begin({ kind: 'marquee', from: p, to: p, add: e.shiftKey ? sel : [] });
   };
 
   const onMove = (e: PE<SVGSVGElement>) => {
     const p = at(e);
     if (pen) setHover(p);
-    if (!drag) return;
+    if (!drag || released.current) return;
     switch (drag.kind) {
       case 'test': placeTest(at(e)[0] - drag.dx, at(e)[1] - drag.dy); break;
       case 'scrap': { const q = onMedia(at(e)), f = drag.from; setDrag({ ...drag, box: { x: Math.min(f[0], q[0]), y: Math.min(f[1], q[1]), w: Math.abs(q[0] - f[0]), h: Math.abs(q[1] - f[1]) } }); break; }
@@ -343,7 +353,7 @@ export function Canvas({ plan }: { plan: Plan | null }) {
         setDrag({ ...drag, deg, m: rotateAbout(deg, drag.c[0], drag.c[1]) });
         break;
       }
-      case 'shape': { const s = makeShape(tool as ShapeParams['kind'], drag.from, [snapV(p[0]), snapV(p[1])], e.shiftKey); setDrag({ ...drag, to: p, ...s }); break; }
+      case 'shape': { const s = makeShape(drag.type, drag.from, [snapV(p[0]), snapV(p[1])], e.shiftKey); setDrag({ ...drag, to: p, ...s }); break; }
       case 'pen': setPen((c) => {
         if (!c) return c;
         const n = c.nodes[c.nodes.length - 1];
@@ -362,23 +372,26 @@ export function Canvas({ plan }: { plan: Plan | null }) {
   };
 
   const onUp = async (e: PE<SVGSVGElement>) => {
-    const d = drag;
-    if (!d) return;
+    const d = drag, mine = gesture.current;
+    if (!d || released.current) return;
+    released.current = true;
+    try { await finish(d, e.altKey, e.ctrlKey); } finally { if (gesture.current === mine) setDrag(null); }
+  };
+  const finish = async (d: Drag, alt: boolean, ctrl: boolean) => {
     if (d.kind === 'marquee') {
       const x0 = Math.min(d.from[0], d.to[0]), x1 = Math.max(d.from[0], d.to[0]), y0 = Math.min(d.from[1], d.to[1]), y1 = Math.max(d.from[1], d.to[1]);
       if ((x1 - x0) * view.k > 3) select([...d.add, ...doc.objects.filter((o) => { const l = layers.get(o.layerId), b = l?.visible && !l.locked && objectBox(o); return b && b.x < x1 && b.x + b.w > x0 && b.y < y1 && b.y + b.h > y0; }).map((o) => o.id)]);
     }
-    if (d.kind === 'move' && d.moved && (MAC ? e.altKey : e.ctrlKey)) { await dispatch({ type: 'duplicate', ids: sel, dx: d.m[4], dy: d.m[5] }); }
+    if (d.kind === 'move' && d.moved && (MAC ? alt : ctrl)) { await dispatch({ type: 'duplicate', ids: sel, dx: d.m[4], dy: d.m[5] }); }
     else if ((d.kind === 'move' && d.moved) || ((d.kind === 'scale' || d.kind === 'rotate') && d.m !== IDENTITY)) await dispatch({ type: 'transform', ids: sel, matrix: d.m });
     if (d.kind === 'node' && nodes) saveNodes(nodes);
     // A mere click or a sliver is not a piece of foil.
     if (d.kind === 'scrap' && d.box && d.box.w >= 10 && d.box.h >= 10) { await setScrap(d.box); ui.set({ placing: null }); }
     if (d.kind === 'shape') {
-      const s = d.shape ? d : { ...d, ...makeShape(tool as ShapeParams['kind'], [d.from[0] - 20, d.from[1] - 20], [d.from[0] + 20, d.from[1] + 20], true) };
+      const s = d.shape ? d : { ...d, ...makeShape(d.type, [d.from[0] - 20, d.from[1] - 20], [d.from[0] + 20, d.from[1] + 20], true) };
       ui.set({ tool: 'select' });
       if (s.shape) await run({ type: 'add', objects: [{ type: 'shape', layerId: activeLayer(), shape: s.shape, matrix: s.m }] });
     }
-    setDrag(null);
   };
 
   const onMenu = (e: MouseEvent<SVGSVGElement>) => {

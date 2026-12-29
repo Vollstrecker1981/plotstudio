@@ -30,6 +30,9 @@ async function start() {
     return { action: 'deny' };
   });
   win.webContents.on('will-navigate', (e, u) => { if (new URL(u).origin !== new URL(url).origin) e.preventDefault(); });
+  // The projects live in this process. A window that has died comes back, but not over and over.
+  let died = 0;
+  win.webContents.on('render-process-gone', (_e, d) => { if (d.reason === 'clean-exit' || Date.now() - died < 10_000) return; died = Date.now(); win?.webContents.reload(); });
   await win.loadURL(url);
   let closing = false;
   app.on('window-all-closed', () => app.quit());

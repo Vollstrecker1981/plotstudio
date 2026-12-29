@@ -1,20 +1,33 @@
-import { app, t } from './api';
+import { useState } from 'react';
+import { Check } from 'lucide-react';
+import { act, app, t } from './api';
+import { Popup } from './controls';
 import { ui } from './ui';
 
 /** Name of a tool as the machine reports it */
-export const toolName = (id: string) => ({ empty: t('leer', 'empty'), autoblade: 'AutoBlade', ratchet: t('Ratschenmesser', 'Ratchet blade'), pen: t('Stift', 'Pen'), deepcut: t('Tiefschnittmesser', 'Deep cut blade'), kraft: t('Kraftmesser', 'Kraft blade'), rotary: t('Rollmesser', 'Rotary blade'), error: t('nicht erkannt', 'not recognised') }[id] ?? t('unbekannt', 'unknown'));
+export const toolName = (id: string) => ({ empty: t('leer', 'empty'), autoblade: 'AutoBlade', ratchet: t('Ratschenmesser', 'Ratchet blade'), pen: t('Stift', 'Pen'), blade: t('Messer', 'Blade'), deepcut: t('Tiefschnittmesser', 'Deep cut blade'), kraft: t('Kraftmesser', 'Kraft blade'), rotary: t('Rollmesser', 'Rotary blade'), error: t('nicht erkannt', 'not recognised') }[id] ?? t('unbekannt', 'unknown'));
 
 /** The cutter in the top bar: its state, and below it what sits in each tool holder. */
 export function MachineCard({ lost }: { lost: boolean }) {
-  const { machine: m } = app.use(), away = m.status === 'offline' || m.status === 'no-permission';
+  const { machine: m, anyJob } = app.use(), away = m.status === 'offline' || m.status === 'no-permission', [at, setAt] = useState<{ n: number; x: number; y: number } | null>(null);
   const state = away ? '' : { ready: t('bereit', 'ready'), moving: t('in Bewegung', 'moving'), unloaded: t('kein Material', 'no material'), paused: t('angehalten', 'paused'), cancelled: t('abgebrochen', 'cancelled') }[m.status as 'ready'];
   const status = lost ? t('Plotter getrennt', 'Cutter disconnected') : m.status === 'offline' ? t('Kein Plotter gefunden', 'No cutter found') : m.status === 'no-permission' ? t('Kein Zugriff auf den Plotter', 'No access to the cutter') : `${m.model.replace('Silhouette ', '')}${m.kind === 'simulator' ? t(' (virtuell)', ' (virtual)') : ''} · ${state}`;
   // Older cutters do not tell what is inserted; for them the card stays a single line.
-  const tools = away ? [] : m.tools;
+  const tools = away ? [] : m.tools, busy = ['registering', 'running', 'paused', 'toolchange'].includes(anyJob.phase), own = (n: number) => m.tools[n] !== m.reported[n];
+  // Some holders cannot be read, for example printed ones. Then the person says what is in there.
+  const pick = (as: 'pen' | 'blade' | null) => { if (at) void act('holder', { holder: at.n + 1, as }); };
+  const item = (on: boolean, name: string, as: 'pen' | 'blade' | null) => <button type="button" role="menuitemradio" aria-checked={on} onClick={() => pick(as)}><Check style={on ? undefined : { visibility: 'hidden' }} />{name}</button>;
   return (
-    <button type="button" className={`machine ${lost ? 'lost' : m.status}`} onClick={() => ui.set(away ? { dialog: 'settings' } : { mode: 'cut', home: false })}>
-      <span className="state"><i />{status}</span>
-      {tools.length > 0 && <span className="slots">{tools.map((id, n) => <span key={n} className="slot" data-tool={id} title={t(`Werkzeughalter ${n + 1}: ${toolName(id)}`, `Tool holder ${n + 1}: ${toolName(id)}`)}><b>{n + 1}</b>{toolName(id)}</span>)}</span>}
-    </button>
+    <div className={`machine ${lost ? 'lost' : m.status}`}>
+      <button type="button" className="state" onClick={() => ui.set(away ? { dialog: 'settings' } : { mode: 'cut', home: false })}><i />{status}</button>
+      {tools.length > 0 && <span className="slots">{tools.map((id, n) => { const name = t(`Werkzeughalter ${n + 1}: ${toolName(id)}`, `Tool holder ${n + 1}: ${toolName(id)}`); return <button type="button" key={n} className={`slot${own(n) ? ' own' : ''}`} data-tool={id} disabled={busy} aria-haspopup="menu" aria-label={name} title={own(n) ? `${name} (${t('von dir gewählt', 'chosen by you')})` : name} onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); setAt({ n, x: r.left, y: r.bottom + 6 }); }}><b>{n + 1}</b>{toolName(id)}</button>; })}</span>}
+      {at && !busy && tools[at.n] && <Popup x={at.x} y={at.y} label={t('Was steckt im Halter?', 'What is in the holder?')} onClose={() => setAt(null)}>
+        <p className="menu-title">{at.n ? t('Rechter Halter', 'Right holder') : m.tools.length > 1 ? t('Linker Halter', 'Left holder') : t('Halter', 'Holder')}</p>
+        {item(!own(at.n), t(`Automatisch: ${toolName(m.reported[at.n])}`, `Automatic: ${toolName(m.reported[at.n])}`), null)}
+        {item(own(at.n) && tools[at.n] === 'pen', t('Stift', 'Pen'), 'pen')}
+        {item(own(at.n) && tools[at.n] === 'blade', t('Messer', 'Blade'), 'blade')}
+        <p className="menu-note">{t('Für Halter, die der Plotter nicht erkennt, etwa selbst gedruckte.', 'For holders the cutter does not recognise, such as printed ones.')}</p>
+      </Popup>}
+    </div>
   );
 }

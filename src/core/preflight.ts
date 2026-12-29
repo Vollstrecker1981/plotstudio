@@ -146,6 +146,9 @@ export function preflight(doc: Doc, custom: Material[] = [], tool: string | null
   const pen = plan.steps.find((s) => s.kind === 'pen'), knife = plan.steps.find((s) => s.kind === 'blade'), sits = (n: 1 | 2) => (n === 1 ? tool : tools[1] ?? null);
   // In holders of their own, pen and blade can both be in place from the start.
   const penAt = pen && holderOf(pen.settings, machine), swap = !!pen && !!knife && holderOf(knife.settings, machine) === penAt;
+  if (knife && !swap && sits(holderOf(knife.settings, machine)) === 'pen') {
+    out.push({ id: 'holder-pen', level: 'warning', text: { de: 'Im Halter für das Messer steckt ein Stift. Setz das Messer ein. Hast du den Stift selbst angegeben, stell den Halter oben wieder auf „Automatisch“.', en: 'There is a pen in the holder for the blade. Insert the blade. If you have set the pen yourself, set the holder at the top back to “Automatic”.' } });
+  }
   if (knife && !swap && sits(holderOf(knife.settings, machine)) === 'empty') {
     const side = machine.holders === 1 ? { de: '', en: '' } : holderOf(knife.settings, machine) === 2 ? { de: 'rechts ', en: 'right ' } : { de: 'links ', en: 'left ' };
     out.push({ id: 'holder-empty', level: 'warning', text: { de: `Der Plotter meldet, dass kein Messer eingesetzt ist. Setz es ${side.de}bis zum Anschlag ein und verriegle es.`, en: `The cutter reports that no blade is inserted. Push it all the way into the ${side.en}holder and lock it.` } });

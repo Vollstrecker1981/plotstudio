@@ -8,16 +8,19 @@ import { findDevice, PermissionError, Simulator, type Transport } from './transp
 
 export type MachineStatus = 'offline' | 'no-permission' | 'ready' | 'moving' | 'unloaded' | 'paused' | 'cancelled';
 export type JobPhase = 'idle' | 'registering' | 'running' | 'paused' | 'toolchange' | 'done' | 'cancelled' | 'error';
-export interface MachineState { status: MachineStatus; model: string; kind: Transport['kind'] | null; version: string; /** In holder 1 */ tool: string | null; /** In each holder, the left one first. Empty while the machine does not tell */ tools: string[]; /** Id of the model, see core/machines */ plotter: string | null; problem?: string }
+/** What the person says is in a holder the machine cannot read, such as a printed pen holder. Holds as long as the machine keeps reporting the same. */
+export interface Choice { as: 'pen' | 'blade'; reported: string }
+export type Choices = [Choice | null, Choice | null];
+export interface MachineState { status: MachineStatus; model: string; kind: Transport['kind'] | null; version: string; /** In holder 1 */ tool: string | null; /** In each holder, the left one first. Empty while the machine does not tell */ tools: string[]; /** What the machine itself reports, `tools` also knows what the person has chosen */ reported: string[]; /** Id of the model, see core/machines */ plotter: string | null; problem?: string }
 export interface JobState { phase: JobPhase; progress: number; label: string; step: number; steps: number; error?: string; startedAt?: number; needs?: 'pen' | 'blade'; /** During a tool change: the holder it goes into, and whether the tool used before has to come out of it */ holder?: 1 | 2; swap?: boolean }
 
 const TOOL_NAMES: Record<string, string> = { 0: 'empty', 1: 'ratchet', 2: 'autoblade', 3: 'deepcut', 4: 'kraft', 5: 'rotary', 7: 'pen', 255: 'error' };
-const BLADES = ['ratchet', 'autoblade', 'deepcut', 'kraft', 'rotary'];
+const BLADES = ['ratchet', 'autoblade', 'deepcut', 'kraft', 'rotary', 'blade'];
 const STATES: Record<string, MachineStatus> = { 0: 'ready', 1: 'moving', 2: 'unloaded', 3: 'paused', 4: 'cancelled' };
 class Cancelled extends Error {}
 
 export class Machine extends EventEmitter {
-  state: MachineState = { status: 'offline', model: '', kind: null, version: '', tool: null, tools: [], plotter: null };
+  state: MachineState = { status: 'offline', model: '', kind: null, version: '', tool: null, tools: [], reported: [], plotter: null };
   job: JobState = { phase: 'idle', progress: 0, label: '', step: 0, steps: 0 };
   private link: Transport | null = null;
   private timer?: NodeJS.Timeout;
@@ -32,12 +35,28 @@ export class Machine extends EventEmitter {
   async stop() { clearInterval(this.timer); this.timer = undefined; if (this.busy) await this.cancel(); await this.drop(); }
   get busy() { return ['registering', 'running', 'paused', 'toolchange'].includes(this.job.phase); }
 
+  choices: Choices = [null, null];
+  /** null: believe the machine again */
+  choose(holder: 1 | 2, as: Choice['as'] | null) {
+    if (this.busy) throw new Error('Während des Schneidens nicht möglich / not possible while cutting');
+    const reported = this.state.reported[holder - 1];
+    if (reported === undefined) throw new Error('Der Plotter meldet diesen Halter nicht / the cutter does not report this holder');
+    this.choices = this.choices.map((c, i) => (i === holder - 1 ? as && { as, reported } : c)) as Choices;
+    this.showTools(this.state.reported);
+  }
+  private showTools(reported: string[]) {
+    // Another reading means that the holder was changed, then the choice is out of date. An error may pass.
+    this.choices = this.choices.map((c, i) => (c && reported[i] !== undefined && reported[i] !== 'error' && reported[i] !== c.reported ? null : c)) as Choices;
+    const tools = reported.map((r, i) => (r !== 'error' && this.choices[i]?.as) || r);
+    this.setState({ tool: tools[0] ?? null, tools, reported });
+  }
+
   /** Switches between real hardware and the simulator. */
   async setSource(connect: () => Promise<Transport | null>) {
     if (this.busy) throw new Error('Während des Schneidens nicht möglich / not possible while cutting');
     this.connect = connect;
     await this.drop();
-    this.setState({ status: 'offline', model: '', kind: null, version: '', tool: null, tools: [], plotter: null });
+    this.setState({ status: 'offline', model: '', kind: null, version: '', tool: null, tools: [], reported: [], plotter: null });
     await this.poll();
   }
 
@@ -63,7 +82,7 @@ export class Machine extends EventEmitter {
       this.setState({ status: await this.status() });
     } catch (e) {
       await this.drop();
-      this.setState(e instanceof PermissionError ? { status: 'no-permission', model: e.message, kind: null, tool: null, tools: [] } : { status: 'offline', kind: null, tool: null, tools: [], problem: String((e as Error).message ?? e) });
+      this.setState(e instanceof PermissionError ? { status: 'no-permission', model: e.message, kind: null, tool: null, tools: [], reported: [] } : { status: 'offline', kind: null, tool: null, tools: [], reported: [], problem: String((e as Error).message ?? e) });
     } finally { this.polling = false; }
   }
   /** Replies may arrive glued together; only the last complete one counts. */
@@ -79,9 +98,9 @@ export class Machine extends EventEmitter {
   }
   private async readTool() {
     // The Cameo 3 does not know this question and would leave it unanswered.
-    if (this.link?.plotter?.dialect === 3) return this.setState({ tool: null, tools: [] });
+    if (this.link?.plotter?.dialect === 3) return this.setState({ tool: null, tools: [], reported: [] });
     const r = await this.ask(TOOLS, 1000), codes = r?.split(',').slice(0, this.link?.plotter?.holders ?? 2).map((x) => x.trim()) ?? [];
-    this.setState({ tool: TOOL_NAMES[codes[0]] ?? null, tools: codes.map((c) => TOOL_NAMES[c] ?? 'unknown') });
+    this.showTools(codes.map((c) => TOOL_NAMES[c] ?? 'unknown'));
   }
 
   async run(plan: Plan, search = { x: 0, y: 0 }): Promise<void> {

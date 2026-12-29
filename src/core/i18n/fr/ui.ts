@@ -750,4 +750,12 @@ export const UI_FR: Record<string, string> = {
   "Print on both sides, flipped on the long edge. If your printer cannot do that: print page 1, turn the sheet over, then page 2.": "Imprimez en recto verso, retourné sur le bord long. Si votre imprimante ne le permet pas : imprimez la page 1, retournez la feuille, puis la page 2.",
   "Align the back": "Aligner le verso",
   "With your own pictures, also on both sides": "Avec vos propres images, aussi en recto verso",
+  "chosen by you": "choisi par vous",
+  "What is in the holder?": "Qu’y a-t-il dans le porte-outil ?",
+  "Right holder": "Porte-outil droit",
+  "Left holder": "Porte-outil gauche",
+  "For holders the cutter does not recognise, such as printed ones.": "Pour les supports que la machine ne reconnaît pas, par exemple imprimés en 3D.",
+  "The display got stuck": "L’affichage s’est bloqué",
+  "Your projects are saved. Reload the display to go on. A running cut continues.": "Vos projets sont enregistrés. Rechargez l’affichage pour continuer. Une découpe en cours se poursuit.",
+  "Reload": "Recharger",
 };
