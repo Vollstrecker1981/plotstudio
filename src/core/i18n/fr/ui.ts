@@ -820,7 +820,7 @@ export const UI_FR: Record<string, string> = {
   "Cutting mat": "Tapis de découpe",
   "Only for the mat on the screen, as printed on the left and top of yours. The unit for lengths is under General.": "Cette unité concerne uniquement les graduations du tapis à l’écran, en haut et à gauche. Pour les longueurs, ouvrez « Général ».",
   "Colour of mat and controls": "Couleur du tapis et des commandes",
-  "PlotStudio adjusts the brightness so that everything stays readable.": "PlotStudio ajuste la luminosité pour préserver la lisibilité.",
+  "Numbers and icons switch between light and dark to suit your colour.": "Les chiffres et les icônes passent du clair au foncé selon la couleur choisie.",
   "Connect": "Connecter",
   "An assistant is connected": "Un assistant est connecté",
   "No assistant connected": "Aucun assistant connecté",

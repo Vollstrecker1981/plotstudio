@@ -106,6 +106,8 @@ function Look({ config }: { config: Config }) {
     <Card title={t('Farben', 'Colours')}>
       <div className="field"><span id="set-theme">{t('Farbschema', 'Theme')}</span><div className="seg" role="radiogroup" aria-labelledby="set-theme">{themes.map(([v, name]) => <label key={name} className={config.theme === v ? 'on' : ''}><input type="radio" name="theme" checked={config.theme === v} onChange={() => set({ theme: v })} />{name}</label>)}</div></div>
       <Tint saved={config.accent} />
+    </Card>
+    <Card title={t('Arbeitsfläche', 'Canvas')}>
       <Toggle label={t('Schnittflächen einfärben', 'Show cut fill')} hint={t('Zeigt geschlossene Schnittlinien beim Gestalten mit einer leichten Füllung in der Ebenenfarbe.', 'Lightly shade closed cut paths in the layer colour in Design.')} checked={config.showCutFill} onChange={(showCutFill) => set({ showCutFill })} />
     </Card>
     <Card title={t('Schneidematte', 'Cutting mat')}>
@@ -122,7 +124,7 @@ function Tint({ saved }: { saved: string | null }) {
   useEffect(() => store, []);
   const pick = (hex: string) => { const c = hex === GREEN ? null : hex; setNow(c); paint(c); open.current = c; clearTimeout(timer.current); timer.current = setTimeout(store, 250); };
   return <div className="field stack"><span>{t('Farbe von Matte und Bedienung', 'Colour of mat and controls')}</span><Swatches list={TINTS} value={now ?? GREEN} label={t('Farbe von Matte und Bedienung', 'Colour of mat and controls')} onPick={pick} free />
-    <small className="note">{t('Die Helligkeit passt PlotStudio an, damit alles lesbar bleibt.', 'PlotStudio adjusts the brightness so that everything stays readable.')}</small></div>;
+    <small className="note">{t('Zahlen und Symbole wechseln je nach Farbe zwischen hell und dunkel.', 'Numbers and icons switch between light and dark to suit your colour.')}</small></div>;
 }
 
 function Assistant({ config }: { config: Config }) {

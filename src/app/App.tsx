@@ -208,7 +208,7 @@ function useShortcuts() {
     const key = (e: KeyboardEvent) => {
       const el = e.target as Element;
       if (el.closest('dialog, [popover]') || (e.key === 'Escape' && document.querySelector(':popover-open'))) return;
-      const mod = e.ctrlKey || e.metaKey, k = e.key.toLowerCase(), typing = !!el.closest('input:not([type=range]):not([type=checkbox]),textarea,select');
+      const mod = e.ctrlKey || e.metaKey, k = e.key.toLowerCase(), editing = !!el.closest('input:not([type]),input[type=text],input[type=number],input[type=search],textarea,[contenteditable=true]');
       const stop = () => e.preventDefault();
       if (mod && k === 's') { stop(); saveProject(); return; }
       if (mod && k === 'o') { stop(); pickFiles(PROJECT); return; }
@@ -216,14 +216,20 @@ function useShortcuts() {
       if (mod && k === 't') { stop(); void newProject(); return; }
       if (mod && k === 'w') { stop(); if (!ui.get().home) void closeTab(app.get().tab); return; }
       if (mod && k === 'tab') { stop(); const { tabs, tab } = app.get(), i = tabs.findIndex((x) => x.id === tab), next = tabs[(i + (e.shiftKey ? tabs.length - 1 : 1)) % tabs.length]; if (next) void showTab(next.id); return; }
-      if (typing || ui.get().home) return;
+      // A focused dropdown still belongs to the workspace. Keep native selection in text editors.
+      if (mod && k === 'a' && !editing && !ui.get().home) {
+        stop();
+        window.getSelection()?.removeAllRanges();
+        if (ui.get().mode === 'design') selectAll();
+        return;
+      }
+      if (editing || el.closest('select,input[type=radio],input[type=color]') || ui.get().home) return;
       const { sel, mode } = ui.get(), doc = app.get().doc;
       if (mod && k === 'z') { stop(); void act(e.shiftKey ? 'redo' : 'undo'); return; }
       if (mod && k === 'y') { stop(); void act('redo'); return; }
       if (k === '0') { ui.set((s) => ({ fit: s.fit + 1 })); return; }
       if (mode !== 'design' || !doc) return;
       if (mod) {
-        if (k === 'a') { stop(); selectAll(); }
         if (k === 'c' && sel.length) copy(sel);
         if (k === 'd' && sel.length) { stop(); void run({ type: 'duplicate', ids: sel, dx: 5, dy: 5 }); }
         if (k === 'g' && sel.length) { stop(); void act('dispatch', [{ type: e.shiftKey ? 'ungroup' : 'group', ids: sel }]); }

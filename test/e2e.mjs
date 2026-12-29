@@ -157,9 +157,14 @@ try {
   assert.ok(designBounds);
   await page.getByRole('tab', { name: 'Fertigen' }).click();
   await page.locator('.rail').waitFor({ state: 'hidden' });
+  for (const keys of ['Control+a', 'Meta+a']) {
+    await page.keyboard.press(keys);
+    assert.equal(await page.evaluate(() => getSelection().toString()), '', 'Make never selects interface text');
+  }
   assert.deepEqual(await matRect.boundingBox(), designBounds);
   await page.getByRole('tab', { name: 'Gestalten' }).click();
   await page.getByRole('navigation', { name: 'Werkzeuge' }).waitFor();
+  assert.equal(await page.locator('.sel-box').count(), 0, 'Make left the design selection alone');
   assert.deepEqual(await matRect.boundingBox(), designBounds);
   await page.getByRole('tab', { name: 'Fertigen' }).click();
   await page.getByLabel('Material', { exact: true }).selectOption('htv-smooth');
@@ -451,8 +456,9 @@ try {
   assert.equal(await btn('Alle anordnen').locator('small').innerText(), '4 mm');
   assert.equal(await page.locator('.row3').getByLabel(/^Abstand/).inputValue(), '2');
   await canvas.focus();
-  await page.keyboard.press('ControlOrMeta+a');
+  await page.keyboard.press('Control+a');
   await btn('Platz sparen').waitFor();
+  assert.equal(await page.evaluate(() => getSelection().toString()), '');
   await nestOptions.click();
   assert.equal(await nestRotation.isChecked(), false);
   assert.equal(await arrange.getByLabel('Teileabstand').inputValue(), '4');
@@ -469,6 +475,7 @@ try {
   assert.equal(await circle.getAttribute('fill'), 'none');
   await appearance();
   assert.equal(await cutFill.isChecked(), false);
+  assert.equal(await cutFill.evaluate((input) => input.closest('section').querySelector('h3').textContent), 'Arbeitsfläche');
   await cutFill.click();
   await canvas.locator('path[data-id][fill-opacity="0.14"]:not([fill="none"])').first().waitFor();
   assert.equal(await circle.getAttribute('fill'), await circle.getAttribute('stroke'));
@@ -580,6 +587,13 @@ try {
   await btn('Zurück').click();
   await page.getByRole('tab', { name: 'Darstellung' }).click();
   const green = await page.evaluate(() => getComputedStyle(document.querySelector('.mat')).fill);
+  const tint = page.locator('.swatches input[type=color]');
+  await tint.fill('#e1ff75');
+  await page.waitForFunction(() => getComputedStyle(document.querySelector('.mat')).fill === 'rgb(225, 255, 117)');
+  assert.equal(await page.locator('.rim text').first().evaluate((el) => getComputedStyle(el).fill), 'rgb(22, 33, 31)');
+  await tint.fill('#152333');
+  await page.waitForFunction(() => getComputedStyle(document.querySelector('.mat')).fill === 'rgb(21, 35, 51)');
+  assert.equal(await page.locator('.rim text').first().evaluate((el) => getComputedStyle(el).fill), 'rgb(255, 255, 255)');
   await page.getByRole('radio', { name: 'Blau' }).click();
   await page.waitForFunction((g) => getComputedStyle(document.querySelector('.mat')).fill !== g, green);
   await page.waitForTimeout(500); // stored a moment after the last change
