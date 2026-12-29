@@ -16,7 +16,9 @@ for (let i = 0; i < 100; i++) { try { await fetch(`${url}/health`); break; } cat
 const browser = await chromium.launch();
 try {
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, locale: 'de-DE', deviceScaleFactor: shots ? 2 : 1 });
-  await page.route('https://api.github.com/**', (r) => r.fulfill({ json: { tag_name: 'v99.0.0', assets: [{ name: 'PlotStudio.AppImage' }] } }));
+  await page.route('https://api.github.com/**', (r) => r.fulfill({ json: [
+    { tag_name: 'v99.0.0', assets: [{ name: 'PlotStudio.AppImage' }], body: 'Better cards.\n\n---\n\n**Karten** werden noch besser. <img src=x onerror=alert(1)>\n- **Rückseiten** mit eigenem Muster\n- Danke an [Snip & String](https://snip-and-string.com/), nicht [so](javascript:alert(1))\n\n## Besser\n- Der Schnitt startet schneller, `create_cards` auch' },
+    { tag_name: 'v98.0.0', assets: [{ name: 'PlotStudio.AppImage' }], body: 'Older news.\n\n---\n\nWas dazwischen neu war.' }] }));
   page.setDefaultTimeout(6000);
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
@@ -332,7 +334,7 @@ try {
   await item('Text bearbeiten').click();
   assert.equal(await page.evaluate(() => document.activeElement?.tagName), 'TEXTAREA');
   await btn('Startseite').click();
-  assert.match(await page.locator('.update a').getAttribute('href'), /\/plotstudio\/releases\/tag\/v99\.0\.0$/);
+  assert.equal(await page.locator('.update .news-open').textContent(), 'Version 99.0.0 ist da');
   await shot('update');
   await btn('Hinweis schließen').click();
   assert.equal(await page.locator('.update').count(), 0);
@@ -370,6 +372,19 @@ try {
   await page.getByRole('tab', { name: 'Darstellung' }).click();
   await page.getByLabel('Farbschema').selectOption('dark');
   await page.locator('.version', { hasText: '99.0.0 ist da' }).waitFor();
+  // What is new comes first, then the download page. Nothing from the notes runs as HTML.
+  await page.locator('.version .link', { hasText: '99.0.0 ist da' }).click();
+  await page.getByRole('heading', { name: 'Neu in Version 99.0.0' }).waitFor();
+  assert.deepEqual(await page.locator('.news h3').allTextContents(), ['Version 99.0.0', 'Version 98.0.0']);
+  assert.equal(await page.locator('.news img').count(), 0);
+  assert.deepEqual(await page.locator('.news a').evaluateAll((l) => l.map((a) => a.href)), ['https://snip-and-string.com/']);
+  assert.equal(await page.locator('.coffee a').getAttribute('href'), 'https://buymeacoffee.com/plotstudio');
+  await page.waitForTimeout(250); await shot('neuerungen');
+  await page.evaluate(() => { window.open = (u) => { window.opened = u; return null; }; });
+  await page.getByRole('button', { name: 'Zum Download' }).click();
+  assert.match(await page.evaluate(() => window.opened), /releases\/tag\/v99\.0\.0$/);
+  await page.getByRole('button', { name: 'Einstellungen' }).click();
+  await page.getByRole('tab', { name: 'Darstellung' }).click();
   await page.getByRole('switch', { name: /Neue Versionen melden/ }).click();
   await page.locator('.version', { hasText: '99.0.0' }).waitFor({ state: 'detached' });
   await shot('look');

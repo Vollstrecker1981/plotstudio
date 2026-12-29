@@ -139,4 +139,7 @@ export const TPL_FR: { de: string; en: string; fr: string }[] = [
   { de: "${…}: entfernen", en: "${…}: remove", fr: "${…} : retirer" },
   { de: "Eine Karte muss zwischen ${…} und ${…} mm groß sein.", en: "a card has to measure between ${…} and ${…} mm", fr: "Une carte doit mesurer entre ${…} et ${…} mm." },
   { de: "Das wären ${…} Bögen, höchstens ${…} gehen auf einmal. Nimm weniger Karten oder ein größeres Blatt.", en: "that would be ${…} sheets, at most ${…} are possible at once", fr: "Cela ferait ${…} feuilles, au maximum ${…} sont possibles à la fois. Prenez moins de cartes ou une feuille plus grande." },
+  { de: "Neu in Version ${…}", en: "New in version ${…}", fr: "Nouveautés de la version ${…}" },
+  { de: "Version ${…}", en: "Version ${…}", fr: "Version ${…}" },
+  { de: "Du nutzt Version ${…}. Deine Projekte und Einstellungen bleiben erhalten.", en: "You are using version ${…}. Your projects and settings stay as they are.", fr: "Vous utilisez la version ${…}. Vos projets et vos réglages sont conservés." },
 ];

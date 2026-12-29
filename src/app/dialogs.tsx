@@ -1,7 +1,7 @@
 import { leAddress, NEEDS_PAIRING, type BluetoothDevice } from '../core/bluetooth';
 import { offsetContours } from '../core/boolean';
 import { VERSION } from '../version';
-import { releasePage, useUpdate } from './updates';
+import { useUpdate } from './updates';
 import { useEffect, useMemo, useState } from 'react';
 import { trace, type TraceOptions, type Raster } from '../core/trace';
 import { contoursToPath } from '../core/geometry';
@@ -115,7 +115,7 @@ export function SettingsDialog({ start }: { start: SettingsTab }) {
       <label className="field"><span>{t('Zahlen auf deiner Matte', 'Numbers on your mat')}</span><select value={config.matUnit} onChange={(e) => set({ matUnit: e.target.value as Config['matUnit'] })}><option value="in">{t('Zoll', 'Inches')}</option><option value="cm">{t('Zentimeter', 'Centimetres')}</option></select></label>
       <Toggle label={t('Neue Versionen melden', 'Tell me about new versions')} hint={t('Fragt einmal am Tag bei GitHub nach. Installiert wird nichts.', 'Asks GitHub once a day. Nothing is installed.')} checked={config.updates} onChange={(updates) => void act('config', { updates })} />
       </>}
-      <p className="note version">PlotStudio {VERSION} · {update && <><a href={releasePage(update.version)} target="_blank" rel="noreferrer">{t(`${update.version} ist da`, `${update.version} is out`)}</a> · </>}<a href="https://buymeacoffee.com/plotstudio" target="_blank" rel="noreferrer">{t('Einen Kaffee ausgeben', 'Buy me a coffee')}</a> · <button type="button" className="link" onClick={() => setLicenses(true)}>{t('Lizenzen', 'Licences')}</button></p>
+      <p className="note version">PlotStudio {VERSION} · {update && <><button type="button" className="link" onClick={() => ui.set({ dialog: 'update' })}>{t(`${update.version} ist da`, `${update.version} is out`)}</button> · </>}<a href="https://buymeacoffee.com/plotstudio" target="_blank" rel="noreferrer">{t('Einen Kaffee ausgeben', 'Buy me a coffee')}</a> · <button type="button" className="link" onClick={() => setLicenses(true)}>{t('Lizenzen', 'Licences')}</button></p>
     </Dialog>
   );
 }

@@ -11,7 +11,8 @@ import { findPlotter } from '../core/machines';
 import { preflight, type Issue } from '../core/preflight';
 import { translate } from '../core/geometry';
 import { act, app, call, ctrl, dispatch, download, importFile, lang, t, toast, toasts } from './api';
-import { checkForUpdate, hideUpdate, releasePage, useUpdate } from './updates';
+import { UpdateDialog } from './News';
+import { checkForUpdate, hideUpdate, useUpdate } from './updates';
 import { closeTab, copy, newProject, paste, removeSelected, resetFor, run, saveProject, select, selectAll, showTab, ui, nextColour, type Tool } from './ui';
 import { ContextMenu } from './ContextMenu';
 import { Home } from './Home';
@@ -114,6 +115,7 @@ export function App() {
       {u.dialog === 'qr' && <QrDialog />}
       {u.dialog === 'labels' && <LabelsDialog />}
       {u.dialog === 'box' && <BoxDialog />}
+      {u.dialog === 'update' && <UpdateDialog />}
       {u.dialog === 'puzzle' && <PuzzleDialog />}
       {u.dialog === 'tee' && <TeeDialog />}
       {u.dialog === 'motif' && <MotifDialog />}
@@ -163,7 +165,7 @@ function Header() {
       {s.mcpClients > 0 && <span className="ai" title={t('Ein KI-Assistent ist über MCP verbunden und kann den Entwurf bearbeiten', 'An AI assistant is connected through MCP and can edit the design')}>{t('KI verbunden', 'AI connected')}</span>}
       {s.online ? <MachineCard lost={lost} />
         : <span className="offline" role="alert" title={t('Der Programmkern von PlotStudio antwortet nicht. Bleibt das so, starte PlotStudio neu.', 'The PlotStudio engine does not respond. If this stays, restart PlotStudio.')}>{t('PlotStudio verbindet sich neu …', 'PlotStudio is reconnecting …')}</span>}
-      {update && !update.hidden && ['idle', 'done', 'error', 'cancelled'].includes(s.job.phase) && <span className="update" role="status"><a href={releasePage(update.version)} target="_blank" rel="noreferrer" title={t('Ansehen und herunterladen', 'View and download')}>{t(`Version ${update.version} ist da`, `Version ${update.version} is out`)}</a><button type="button" aria-label={t('Hinweis schließen', 'Close hint')} onClick={hideUpdate}><X /></button></span>}
+      {update && !update.hidden && ['idle', 'done', 'error', 'cancelled'].includes(s.job.phase) && <span className="update" role="status"><button type="button" className="news-open" title={t('Neuerungen ansehen', 'See what is new')} onClick={() => ui.set({ dialog: 'update' })}>{t(`Version ${update.version} ist da`, `Version ${update.version} is out`)}</button><button type="button" aria-label={t('Hinweis schließen', 'Close hint')} onClick={hideUpdate}><X /></button></span>}
       <IconBtn label={t('Einstellungen', 'Settings')} onClick={() => ui.set({ dialog: 'settings' })}><Settings /></IconBtn>
     </header>
   );

@@ -22,7 +22,7 @@ export interface UiState {
   /** 0..1 position of the cut simulation, null = everything */
   sim: number | null;
   playing: boolean;
-  dialog: null | 'settings' | 'calibrate' | 'backside' | 'qr' | 'labels' | 'box' | 'puzzle' | 'tee' | 'motif' | 'shirt' | 'press' | 'phone' | 'split' | { fill: ProjectInfo } | { photo: File } | { file: File; /** True width in mm if it is known */ width?: number } | { pdf: File; pages: PdfPage[] };
+  dialog: null | 'settings' | 'calibrate' | 'backside' | 'qr' | 'labels' | 'box' | 'puzzle' | 'update' | 'tee' | 'motif' | 'shirt' | 'press' | 'phone' | 'split' | { fill: ProjectInfo } | { photo: File } | { file: File; /** True width in mm if it is known */ width?: number } | { pdf: File; pages: PdfPage[] };
   focusText: number;
   /** Top left corner of the next test cut */
   testAt: Pt;

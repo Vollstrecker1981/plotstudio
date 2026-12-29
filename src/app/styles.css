@@ -201,7 +201,7 @@ dialog.wide { width: min(1040px, calc(100vw - 40px)); max-width: none; } dialog.
 
 /* Helpers on the start page: their results lie on the cutting mat */
 .home .home-start { margin-bottom: 28px; }
-.update { display: flex; align-items: center; background: var(--mat-soft); color: var(--ink); border-radius: 20px; font-size: 13px; white-space: nowrap; } .update a { color: inherit; font-weight: 600; text-decoration: none; padding: 5px 2px 5px 12px; border-radius: 20px; } .update a:hover { text-decoration: underline; text-underline-offset: 3px; } .update button { display: grid; place-items: center; background: none; width: 28px; height: 28px; padding: 0; border-radius: 50%; } .update button svg { width: 14px; }
+.update { display: flex; align-items: center; background: var(--mat-soft); color: var(--ink); border-radius: 20px; font-size: 13px; white-space: nowrap; } .update .news-open { width: auto; height: auto; min-height: 28px; font-weight: 600; padding: 5px 2px 5px 12px; border-radius: 20px; } .update .news-open:hover:not(:disabled) { background: none; text-decoration: underline; text-underline-offset: 3px; } .update button:not(.news-open) { display: grid; place-items: center; background: none; width: 28px; height: 28px; padding: 0; border-radius: 50%; } .update button svg { width: 14px; }
 .makers { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 18px; max-width: 1080px; margin-bottom: 48px; }
 .makers > button, .makers > button:not(.on):hover:not(:disabled) { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: start; gap: 1px; padding: 0; background: none; text-align: left; font-weight: 400; border-radius: 12px; }
 .makers b { font-size: 16px; font-weight: 650; margin-top: 10px; } .makers small { font-size: 13.5px; color: var(--muted); }
@@ -288,3 +288,5 @@ dialog.wide { width: min(1040px, calc(100vw - 40px)); max-width: none; } dialog.
 .on-mat .fan { flex: 1.35 1 0; } .fan .cut { fill: #fff; stroke: #d6006d; stroke-width: 1.4; }
 @media (max-height: 760px) { .box-stage.cards { min-height: 380px; } .add-card.first { min-height: 340px; } }
 .box .inks + button { margin-top: 9px; justify-self: start; }
+.news { max-height: 46vh; overflow-y: auto; padding-right: 8px; line-height: 1.5; } .news section + section { border-top: 1px solid var(--line); margin-top: 18px; padding-top: 14px; } .news h3, .news h4 { margin: 14px 0 6px; } .news h3:first-child, .news h4:first-child { margin-top: 0; } .news p { margin: 0 0 10px; } .news ul { margin: 0 0 12px; padding-left: 20px; list-style: disc; } .news li { margin: 5px 0; } .news a { color: inherit; } .news + .note { margin-top: 14px; }
+.coffee { border-top: 1px solid var(--line); padding-top: 12px; margin-top: 12px; } .coffee a { color: inherit; }
