@@ -89,6 +89,13 @@ const clone = (o: DesignObject, groups: Map<string, string>): DesignObject => {
   return { ...o, id: newId('o'), groupId };
 };
 
+/** What of a selection may move to a layer. Printed shapes picked together with lines to cut must not become cuts themselves; picked on their own they go anywhere. */
+export function movable(doc: Doc, ids: string[], layerId: string): string[] {
+  const action = new Map(doc.layers.map((l) => [l.id, l.action])), sel = new Set(ids), objs = doc.objects.filter((o) => sel.has(o.id));
+  const other = objs.filter((o) => action.get(o.layerId) !== 'print');
+  return (action.get(layerId) === 'print' || !other.length ? objs : other).map((o) => o.id);
+}
+
 export function applyCommand(doc: Doc, cmd: Command, ctx: CommandContext): CommandResult {
   const created: string[] = [];
   let objects = doc.objects, note: string | undefined;

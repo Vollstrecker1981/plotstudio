@@ -1,11 +1,11 @@
 import type { PdfPage } from '../engine/pdf';
 import type { Box, DesignObject, Doc, Layer, Pt, Scrap, ShapeParams } from '../core/types';
 import type { Tried } from '../core/advice';
-import { selectionBox } from '../core/commands';
+import { movable, selectionBox } from '../core/commands';
 import { mul, translate } from '../core/geometry';
 import { runLayers } from '../core/region';
 import type { ProjectInfo } from '../engine/library';
-import { act, app, createStore, t, dispatch, download } from './api';
+import { act, app, createStore, t, dispatch, download, toast } from './api';
 
 export type Tool = 'select' | 'nodes' | 'text' | 'pen' | ShapeParams['kind'];
 export interface UiState {
@@ -46,6 +46,14 @@ export function nextColour(doc: Doc, picked: string | null, done: string[]): Lay
   return !doc.job.separate || runs.length < 2 ? null : runs.find((l) => l.id === picked) ?? runs.find((l) => !done.includes(l.id)) ?? runs[0];
 }
 
+/** Makes a layer the current one and puts the given objects on it. */
+export function toLayer(id: string, ids: string[]) {
+  ui.set({ layer: id });
+  const { doc } = app.get(), move = doc ? movable(doc, ids, id) : [];
+  if (!move.length) return;
+  void dispatch({ type: 'update', ids: move, patch: { layerId: id } });
+  if (move.length < ids.length) toast(t('Was nur gedruckt wird, bleibt auf seiner Ebene.', 'What is only printed stays on its layer.'));
+}
 /** Objects that the machine could cut or draw */
 export const cuttableIds = (doc: Doc) => { const l = new Set(runLayers(doc).map((x) => x.id)); return doc.objects.filter((o) => l.has(o.layerId) && o.type !== 'image' && o.contours.length).map((o) => o.id); };
 

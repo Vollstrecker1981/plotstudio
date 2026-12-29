@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyCommand, emptyDoc, objectBox, selectionBox, type Command, type CommandContext, type NewObject } from '../src/core/commands';
+import { applyCommand, emptyDoc, movable, objectBox, selectionBox, type Command, type CommandContext, type NewObject } from '../src/core/commands';
 import { booleanRings, ringsArea } from '../src/core/boolean';
 import { boxOfContours, parsePath, translate } from '../src/core/geometry';
 import { objectContours } from '../src/core/shapes';
@@ -207,5 +207,17 @@ describe('preflight', () => {
     const fixed = apply(d, ...preflight(d).find((i) => i.id === 'overlap')!.fix!.commands).doc;
     expect(fixed.objects.map((o) => o.layerId).sort()).toEqual(['cut', red].sort());
     expect(fixed.objects.map((o) => boxOfContours(objectContours(o))!.w)).toEqual([expect.closeTo(15, 1), expect.closeTo(15, 1)]);
+  });
+});
+
+describe('moving a selection to a layer', () => {
+  it('leaves printed shapes where they are, unless they are all that is selected', () => {
+    const layers = apply(emptyDoc(), { type: 'layer.add', layer: { action: 'print' } }, { type: 'layer.add', layer: { action: 'pen' } }), [print, pen] = layers.created;
+    const { doc, created: [a, b] } = apply(layers.doc, { type: 'add', objects: [rect(0, 0, 10, 10, { layerId: 'cut' }), rect(20, 0, 10, 10, { layerId: print })] });
+    expect(movable(doc, [a, b], 'cut')).toEqual([a]);
+    expect(movable(doc, [a, b], pen)).toEqual([a]);
+    expect(movable(doc, [a, b], print)).toEqual([a, b]);
+    expect(movable(doc, [b], 'cut')).toEqual([b]);
+    expect(movable(doc, [], 'cut')).toEqual([]);
   });
 });

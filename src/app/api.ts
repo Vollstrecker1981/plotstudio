@@ -130,6 +130,9 @@ export async function sendFile(file: File, options?: ImportOptions): Promise<Imp
     text: t('Text in der Datei wurde übersprungen. Wandle ihn vorher in Pfade um (Inkscape: Pfad, Objekt in Pfad umwandeln).', 'Text in the file was skipped. Convert it to paths first (Inkscape: Path, Object to Path).'),
     image: t('Eingebettete Pixelbilder wurden übersprungen.', 'Embedded pixel images were skipped.'),
     scaled: t('Das Motiv war größer als das Material und wurde verkleinert.', 'The design was larger than the material and has been scaled down.'),
+    uncut: t('Was nicht geschnitten wird, liegt auf eigenen Ebenen: mit Füllung zum Drucken, reine Linien ausgeblendet.', 'What is not cut is on layers of its own: filled shapes for printing, bare lines hidden.'),
+    pattern: t('Muster zum Beispiel zum Skizzieren, Prägen oder Gravieren wurden nicht übernommen. Diese Formen werden an ihrem Umriss geschnitten, prüfe sie vor dem Schnitt.', 'Patterns, for example for sketching, embossing or engraving, were not imported. These shapes are cut along their outline, so check them before you cut.'),
+    inks: t('Die Datei hat sehr viele Druckfarben. Nur die ersten 200 blieben erhalten, der Rest hat die Farbe der letzten.', 'The file has a great many colours to print. Only the first 200 were kept, the rest have the colour of the last one.'),
   };
   [...new Set(r.warnings)].forEach((w) => toast(say[w] ?? t(`Nicht alles wurde übernommen (${w}).`, `Some content was not imported (${w}).`)));
   // The new objects can only be selected once the document with them is here.

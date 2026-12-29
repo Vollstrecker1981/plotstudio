@@ -36,7 +36,7 @@ export function transformContours(cs: Contour[], m: Matrix): Contour[] {
 }
 
 /** Pairs of nodes that form a segment, including the closing one. */
-function segments(c: Contour): [PathNode, PathNode][] {
+export function segments(c: Contour): [PathNode, PathNode][] {
   const out: [PathNode, PathNode][] = [];
   for (let i = 1; i < c.nodes.length; i++) out.push([c.nodes[i - 1], c.nodes[i]]);
   if (c.closed && c.nodes.length > 1) out.push([c.nodes[c.nodes.length - 1], c.nodes[0]]);

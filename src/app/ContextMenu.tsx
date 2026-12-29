@@ -1,7 +1,7 @@
 import { BringToFront, ClipboardPaste, Combine, Copy, CopyPlus, Group, ImageDown, Maximize, Scissors, SendToBack, Spline, Split, SquareDashedBottom, SquareDashedMousePointer, SquaresSubtract, Trash2, Type, Ungroup } from 'lucide-react';
 import { units } from '../core/commands';
 import { app, ctrl, dispatch, t } from './api';
-import { canPaste, copy, cuttableIds, paste, removeSelected, run, select, selectAll, ui } from './ui';
+import { canPaste, copy, cuttableIds, paste, removeSelected, run, select, selectAll, toLayer, ui } from './ui';
 import { Popup } from './controls';
 
 /** Only what fits the selection; everything else stays in the panel. */
@@ -36,7 +36,7 @@ export function ContextMenu({ onImport }: { onImport: () => void }) {
       {item(<BringToFront />, t('Nach vorn', 'Bring to front'), () => void dispatch({ type: 'order', ids, to: 'front' }))}
       {item(<SendToBack />, t('Nach hinten', 'Send to back'), () => void dispatch({ type: 'order', ids, to: 'back' }))}
     </>}
-    {layers.length > 1 && <div className="menu-layers" role="group" aria-label={t('Ebene', 'Layer')}><span>{t('Ebene', 'Layer')}</span>{layers.map((l) => <button type="button" role="menuitemradio" aria-checked={l.id === on} key={l.id} aria-label={l.name} title={l.name} style={{ background: l.color }} onClick={() => { ui.set({ layer: l.id }); void dispatch({ type: 'update', ids, patch: { layerId: l.id } }); }} />)}</div>}
+    {layers.length > 1 && <div className="menu-layers" role="group" aria-label={t('Ebene', 'Layer')}><span>{t('Ebene', 'Layer')}</span>{layers.map((l) => <button type="button" role="menuitemradio" aria-checked={l.id === on} key={l.id} aria-label={l.name} title={l.name} style={{ background: l.color }} onClick={() => toLayer(l.id, ids)} />)}</div>}
     <hr />
     {cut.length > 0 && cut.length < can.size && item(<Scissors />, t('Nur das schneiden', 'Cut only this'), () => { select([]); ui.set({ mode: 'cut', tool: 'select', parts: cut, sim: null, playing: false }); })}
     {item(<Trash2 />, t('Löschen', 'Delete'), removeSelected, t('Entf', 'Del'))}

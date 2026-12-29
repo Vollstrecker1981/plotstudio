@@ -132,6 +132,7 @@ export const NAMES_FR: Record<string, string> = {
   "Narrow material without a mat: make sure both pinch rollers grip it.": "Matériau étroit sans tapis : vérifiez que les deux galets presseurs agrippent le matériau.",
   "Navy": "Bleu foncé",
   "Neck": "Col",
+  "Not cut": "Sans découpe",
   "Number": "Numéro",
   "Objects overlap the registration mark area. The sensor would misread the marks.": "Des objets empiètent sur la zone des repères d’alignement. Le capteur les lirait mal.",
   "Objects overlap. The blade will cut straight through the neighbouring shape.": "Des objets se chevauchent. La lame y couperait en travers du motif voisin.",
