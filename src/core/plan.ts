@@ -61,7 +61,7 @@ export function buildPlan(doc: Doc, custom: Material[] = [], printer?: Printer |
       const cs = objectContours(o);
       const fill = pen ? fillPaths(o) : [];
       fills.push(fill);
-      for (const c of cs) { if (fill.length && c.closed && o.fill!.outline === false) continue; const p = flatten(c); if (polyLength(p) > 0.05) lines.push(p); }
+      for (const c of cs) { if (fill.length && c.closed && o.fill!.outline === false) continue; const p = flatten(c); if (pen ? p.length > 1 : polyLength(p) > 0.05) lines.push(p); }
       if (layer.action === 'cut') cutRings.push(...closedRings(cs, 0.05));
     }
     if (!lines.length && !fills.some((f) => f.length)) continue;
@@ -69,6 +69,7 @@ export function buildPlan(doc: Doc, custom: Material[] = [], printer?: Printer |
     if (layer.action === 'cut' && marks.length) { lines.push(...marks); cutRings.push(...marks); marks = []; }
     const kind = layer.action === 'pen' || settings.bladeOffset === 0 ? 'pen' : 'blade';
     lines = orderPaths(lines.map(mx));
+    if (pen) lines = lines.map(penDot);
     if (layer.action === 'perforate') lines = lines.flatMap((p) => dash(p, job.perforation.cut, job.perforation.gap));
     // Colouring in comes first, then the outline tidies up the ends of its lines.
     else lines = [...nearest(fills).map(mx), ...lines].map((p) => repeat(p, settings.passes, kind === 'blade' ? settings.overcut : 0));
@@ -117,6 +118,16 @@ export function weedPaths(job: JobSetup, rings: Pt[][]): Pt[][] {
 
 const isClosed = (p: Pt[]) => p.length > 3 && Math.hypot(p[0][0] - p[p.length - 1][0], p[0][1] - p[p.length - 1][1]) < 1e-3;
 
+/** The dot of an i or a full stop is so short that the pen hardly touches the paper: it gets a visible size and is drawn to and fro. */
+function penDot(p: Pt[]): Pt[] {
+  const long = polyLength(p);
+  if (long >= 0.8) return p;
+  let q = p;
+  if (long < 0.2) { const b = boxOfPts([p])!, x = b.x + b.w / 2, y = b.y + b.h / 2; q = [[x - 0.1, y], [x + 0.1, y]]; }
+  const out = q.slice(), closed = isClosed(q);
+  for (let i = 1, one = polyLength(q); i * one < 0.8; i++) out.push(...(closed || i % 2 === 0 ? q : q.slice().reverse()).slice(1));
+  return out;
+}
 /** Runs a path several times without lifting and overshoots the start so that the shape separates cleanly. */
 function repeat(p: Pt[], passes: number, overcut: number): Pt[] {
   const closed = isClosed(p), out = p.slice();

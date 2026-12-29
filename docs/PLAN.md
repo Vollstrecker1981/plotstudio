@@ -86,8 +86,9 @@ Ein kleiner Dienst auf dem eigenen Rechner besitzt das Dokument und die Maschine
 **Später**
 - [x] Puzzles (0.12): `src/core/puzzle.ts`. Raster mit fast quadratischen Teilen, jede Trennlinie nur einmal, erst Innenlinien, dann Rand; Splitter am Rand gehen im Nachbarteil auf; große Puzzles werden entlang der Trennlinien geteilt; Foto über Drucken und Schneiden, Rahmen mit Bodenplatte, zweite Lage gespiegelt
 - [x] Girlanden (0.12): `src/core/banner.ts`. Angeregt von [Snip & String](https://snip-and-string.com/), von dort am 29.12.2026 auf Reddit erlaubt. Bedingung: Der Link bleibt in der Oberfläche direkt bei den Girlanden. Eigene Vorlagen und eigener Code
-- [x] Werkzeughalter von Hand angeben (0.14), für Halter, die der Plotter nicht erkennt. Gilt, bis er etwas anderes meldet. An der Cameo 4 mit gedrucktem Stifthalter zu prüfen
+- [x] Werkzeughalter von Hand angeben (0.14), für Halter, die der Plotter nicht erkennt. Gilt, bis er etwas anderes meldet.
 - [x] Neuerungen vor dem Download (0.14): Der Hinweis auf eine neue Version zeigt zuerst die Texte aller übersprungenen Versionen, dazu ein dezenter Hinweis auf den Kaffee. Die Versionstexte auf GitHub brauchen dafür immer diese Form: Englisch, eine Zeile `---`, Deutsch, eine Zeile `---`, Französisch
+- [x] Zeichnen mit gedrucktem Stifthalter („Cameo 4 universal pen holder“, MakerWorld) an der Cameo 4 bestätigt. Punkte und Kommas in kleiner Schrift fehlten: kurze Striche werden jetzt hin und her gezeichnet (0.14, an der Maschine zu prüfen)
 - [ ] Stickerbogen (0.15): mehrere Bilder hineinziehen, jedes bekommt seine Schnittlinie, der Bogen wird gefüllt
 - [ ] Druckbogen als PDF speichern (0.15), in Originalgröße und beidseitig, für den Copyshop
 - [ ] Mehrere Drucker mit eigener Kalibrierung und eigenem Versatz der Rückseite (0.15)
