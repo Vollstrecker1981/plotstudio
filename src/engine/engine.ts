@@ -543,7 +543,7 @@ export class Engine extends EventEmitter {
     const { media, regmarks, regInset } = this.doc.job, pad = regmarks ? regInset + 2 : 5;
     let res: ImportResult, objects: NewObject[] = [], single = false;
     if (read) res = read;
-    else if (ext === 'svg') res = importSvg(data.toString('utf8'));
+    else if (ext === 'svg') res = importSvg(data.toString('utf8'), this.fonts);
     else if (ext === 'dxf') res = importDxf(data.toString('utf8'));
     else if (ext === 'studio3' || ext === 'studio') res = importStudio(data);
     else if (['png', 'jpg', 'jpeg'].includes(ext)) {
@@ -586,7 +586,9 @@ export class Engine extends EventEmitter {
     const hidden = cmds.length;
     if (plain.length + prints.length < res.items.length) cmds.push({ type: 'layer.add', layer: { name: this.word('Ohne Schnitt'), color: '#9aa3ad', action: 'print', visible: false } });
     const layerOf = (i: ImportedItem) => (i.action === 'off' ? String(hidden) : i.action === 'print' ? String(first + ink.get(i.color)!) : own ? String(split ? colors.indexOf(i.color) : 0) : undefined);
-    objects = res.items.map((i) => ({ type: 'path', name: i.name || title, matrix: m, contours: i.contours, groupId: i.action === 'off' ? undefined : groupId, layerId: layerOf(i) }));
+    objects = res.items.map((i) => ({ ...(i.words
+      ? { type: 'text' as const, matrix: mul(mul(m, i.words.matrix), [1 / k, 0, 0, 1 / k, 0, 0]), text: { ...i.words.params, size: i.words.params.size * k, letterSpacing: i.words.params.letterSpacing * k } }
+      : { type: 'path' as const, matrix: m, contours: i.contours }), name: i.name || title, groupId: i.action === 'off' ? undefined : groupId, layerId: layerOf(i) }));
     if (!cmds.length) return { created: this.dispatch({ type: 'add', objects }).created, warnings };
     const created = this.addOnNewLayers(cmds, objects);
     // The window selects what it gets; hidden lines would move along unseen, for example onto a layer that is cut.

@@ -1,4 +1,4 @@
-import { execFile } from 'node:child_process';
+import { execFile, execFileSync } from 'node:child_process';
 import { homedir } from 'node:os';
 import { readdirSync, readFileSync } from 'node:fs';
 import { isAbsolute, join } from 'node:path';
@@ -76,6 +76,37 @@ export class FontLibrary {
     const n = name.toLowerCase();
     return this.fonts.get(name) ?? this.list().find((f) => f.name.toLowerCase() === n) ?? this.list().find((f) => f.name.toLowerCase().startsWith(n));
   }
+  private matched = new Map<string, { name: string; exact: boolean }>();
+  /** A font for the list of families a drawing asks for. What is missing gets the closest one the computer has. */
+  match = (families: string[], bold: boolean, italic: boolean): { name: string; exact: boolean } => {
+    const key = JSON.stringify([families, bold, italic]), known = this.matched.get(key);
+    if (known) return known;
+    const names = new Map([...this.fonts.keys()].map((n) => [n.toLowerCase(), n]));
+    const styles = bold && italic ? [' bold italic', ' bold oblique', ' bold', ''] : bold ? [' bold', ' semibold', ''] : italic ? [' italic', ' oblique', ''] : ['', ' regular'];
+    const own = (family: string) => { for (const s of styles) { const n = names.get(family.toLowerCase() + s); if (n) return n; } return undefined; };
+    const generic = families.findIndex((f) => /^(serif|sans-serif|monospace|cursive|fantasy|system-ui|ui-.*)$/i.test(f)), asked = generic < 0 ? families : families.slice(0, generic);
+    const hit = asked.map(own).find(Boolean), kind = families[generic]?.toLowerCase() ?? '', all = `${kind} ${asked.join(' ')}`.toLowerCase();
+    const near = /mono|courier|consol|code/.test(all) ? ['Liberation Mono', 'Courier New', 'DejaVu Sans Mono', 'Noto Sans Mono', 'Menlo'] : /(^|\s)(serif|times|georgia|garamond)/.test(all) ? ['Liberation Serif', 'Times New Roman', 'DejaVu Serif', 'Noto Serif'] : kind === 'cursive' ? ['Pacifico'] : ['Liberation Sans', 'Arial', 'DejaVu Sans', 'Noto Sans', 'Helvetica'];
+    const found = { name: hit ?? this.closest(families, bold, italic) ?? near.map(own).find(Boolean) ?? 'Fredoka', exact: !!hit || !asked.length };
+    if (this.matched.size < 500) this.matched.set(key, found);
+    return found;
+  };
+  private asked = 0;
+  /** Fontconfig knows which fonts have the same widths as missing ones. */
+  private closest(families: string[], bold: boolean, italic: boolean): string | undefined {
+    if (process.platform !== 'linux' || !families.length || ++this.asked > 200) return undefined;
+    try {
+      const pattern = `${families.slice(0, 8).map((f) => f.replace(/[^\p{L}\p{N} ]/gu, '\\$&')).join(',')}${bold ? ':bold' : ''}${italic ? ':italic' : ''}`;
+      const files = execFileSync('fc-match', ['-s', '--format', '%{file}\n', '--', pattern], { encoding: 'utf8', timeout: 3000, maxBuffer: 1 << 24, stdio: ['ignore', 'pipe', 'ignore'] }).split('\n').slice(0, 20);
+      const by = new Map([...this.fonts.values()].map((f) => [f.file, f.name]));
+      return files.map((f) => by.get(f)).find(Boolean);
+    } catch { return undefined; }
+  }
+  /** Width of one line, from the start of the first letter to where the next one would begin */
+  advance = (t: TextParams): number => {
+    const pen = this.pen(t.font), letters = pen ? [...t.text.normalize('NFC')].map((c) => ({ adv: pen(c).adv * t.size, kern: 0 })) : this.outlines(t)(t.text);
+    return letters.reduce((x, g, i) => x + g.adv + (i ? g.kern + t.letterSpacing : 0), 0);
+  };
   private pen(name: string): PenFont | null {
     const info = this.find(name);
     if (!info?.pen) return null;

@@ -128,7 +128,8 @@ export async function sendFile(file: File, options?: ImportOptions): Promise<Imp
   const url = await new Promise<string>((ok, fail) => { const r = new FileReader(); r.onload = () => ok(r.result as string); r.onerror = () => fail(r.error); r.readAsDataURL(file); });
   const r = await call<ImportAnswer>('import', { name: file.name, data: url.slice(url.indexOf(',') + 1), options });
   const say: Record<string, string> = {
-    text: t('Text in der Datei wurde übersprungen. Wandle ihn vorher in Pfade um (Inkscape: Pfad, Objekt in Pfad umwandeln).', 'Text in the file was skipped. Convert it to paths first (Inkscape: Path, Object to Path).'),
+    text: t('Ein Teil des Textes in der Datei wurde übersprungen. Wandle ihn vorher in Pfade um (Inkscape: Pfad, Objekt in Pfad umwandeln).', 'Some of the text in the file was skipped. Convert it to paths first (Inkscape: Path, Object to Path).'),
+    font: t('Eine Schrift aus der Datei fehlt auf diesem Computer. PlotStudio hat eine ähnliche genommen, prüfe die Texte.', 'A font of the file is missing on this computer. PlotStudio took a similar one, check the texts.'),
     image: t('Eingebettete Pixelbilder wurden übersprungen.', 'Embedded pixel images were skipped.'),
     scaled: t('Das Motiv war größer als das Material und wurde verkleinert.', 'The design was larger than the material and has been scaled down.'),
     uncut: t('Was nicht geschnitten wird, liegt auf eigenen Ebenen: mit Füllung zum Drucken, reine Linien ausgeblendet.', 'What is not cut is on layers of its own: filled shapes for printing, bare lines hidden.'),

@@ -1,12 +1,15 @@
 import { DOMParser, type Element, type Node } from '@xmldom/xmldom';
-import type { Contour, Matrix } from './types';
+import type { Contour, Matrix, TextParams } from './types';
 import { IDENTITY, boxOfContours, closeContour, mul, parsePath, rotateAbout, transformContours, translate } from './geometry';
 import { shapeContours } from './shapes';
+import { fontSize, readText, type TextShaper, type TextStyle } from './svg-text';
 
 export interface ImportedItem {
   contours: Contour[]; color: string; name: string;
   /** Not to be cut: "print" is shown and printed, "off" is only kept on a hidden layer. Missing = cut */
   action?: 'print' | 'off';
+  /** Still a text that can be edited; `contours` are its outlines moved by `matrix` */
+  words?: { params: TextParams; matrix: Matrix };
 }
 export interface ImportResult { items: ImportedItem[]; width: number; height: number; warnings: string[] }
 
@@ -25,8 +28,8 @@ const MAX_ITEMS = 20000, MAX_USE_DEPTH = 20, MAX_DEPTH = 400, MAX_VISITS = 20000
 const SKIP = new Set(['defs', 'clipPath', 'mask', 'pattern', 'marker', 'symbol', 'style', 'metadata', 'title', 'desc', 'script']);
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
-type Style = { fill?: string; stroke?: string; visibility?: string; display?: string };
-const PROPS = ['fill', 'stroke', 'visibility', 'display'] as const;
+const PROPS = ['fill', 'stroke', 'visibility', 'display', 'font-family', 'font-size', 'font-weight', 'font-style', 'text-anchor', 'letter-spacing', 'dominant-baseline'] as const;
+type Style = Partial<Record<(typeof PROPS)[number], string>>;
 interface Rule { tag: string; ids: string[]; classes: string[]; spec: number; order: number; style: Style }
 interface Ctx { matrix: Matrix; style: Style; vw: number; vh: number; depth: number; uses: Set<Element>; label: string }
 
@@ -64,8 +67,11 @@ function declarations(text: string): Style {
   const out: Style = {};
   for (const part of text.split(';')) {
     const i = part.indexOf(':');
-    const key = part.slice(0, i).trim().toLowerCase() as (typeof PROPS)[number];
-    if (i > 0 && PROPS.includes(key)) out[key] = part.slice(i + 1).replace(/!\s*important/i, '').trim();
+    const key = part.slice(0, i).trim().toLowerCase() as (typeof PROPS)[number], value = part.slice(i + 1).replace(/!\s*important/i, '').trim();
+    if (i > 0 && PROPS.includes(key)) out[key] = value;
+    // "italic bold 12px/1.5 Arial, sans-serif"
+    const short = i > 0 && String(key) === 'font' ? /^([a-z0-9\s-]*?)\s*((?:\d+\.?\d*|\.\d+)(?:px|pt|em|mm|cm|in|pc|rem|%))(?:\/\S+)?\s+(\S.*)$/i.exec(value) : null;
+    if (short) Object.assign(out, { 'font-size': short[2], 'font-family': short[3], 'font-weight': /\b(bold|[6-9]00)\b/i.exec(short[1])?.[1] ?? 'normal', 'font-style': /\b(italic|oblique)\b/i.exec(short[1])?.[1] ?? 'normal' });
   }
   return out;
 }
@@ -166,7 +172,8 @@ function geometry(tag: string, el: Element, c: Ctx): Contour[] | null {
   }
 }
 
-export function importSvg(source: string): ImportResult {
+/** Without `shaper` texts are left out. */
+export function importSvg(source: string, shaper?: TextShaper): ImportResult {
   let root: Element | null;
   try {
     const parser = new DOMParser({ onError: () => {} });
@@ -203,8 +210,10 @@ export function importSvg(source: string): ImportResult {
       }
     }
     Object.assign(own, declarations(attr(el, 'style')));
-    const out: Style = { fill: parent.fill, stroke: parent.stroke, visibility: parent.visibility };
+    const out: Style = { ...parent, display: undefined };
     for (const p of PROPS) if (own[p] && own[p] !== 'inherit') out[p] = own[p];
+    // Sizes such as 1.5em refer to the parent, so the true one is handed on.
+    if (own['font-size'] && own['font-size'] !== 'inherit') out['font-size'] = String(fontSize(own['font-size'], Number(parent['font-size'] ?? 16)));
     return out;
   };
 
@@ -214,6 +223,22 @@ export function importSvg(source: string): ImportResult {
     if (vb) m = mul(m, viewBoxMatrix(vb, w, h, attr(el, 'preserveAspectRatio')));
     return { ...c, matrix: m, vw: vb ? vb[2] : w, vh: vb ? vb[3] : h };
   };
+
+  const written = (s: Style): TextStyle => ({ fill: s.fill, stroke: s.stroke, display: s.display, visibility: s.visibility, family: s['font-family'], size: Number(s['font-size'] ?? 16), bold: /^(bold|bolder|[6-9]00)$/i.test(s['font-weight'] ?? ''), italic: /^(italic|oblique)/i.test(s['font-style'] ?? ''), anchor: s['text-anchor'] ?? 'start', spacing: s['letter-spacing'] ?? 'normal', baseline: s['dominant-baseline'] ?? '' });
+  function text(el: Element, c: Ctx, label: string) {
+    const styles = new Map<TextStyle, Style>(), known = (s: Style) => { const t = written(s); styles.set(t, s); return t; };
+    try {
+      const { pieces, skipped } = readText(el, c.matrix, c.vw, c.vh, (child, parent) => known(styleOf(child, styles.get(parent)!)), known(c.style), shaper!);
+      if (skipped) warnings.add('text');
+      for (const p of pieces) {
+        const fill = p.style.fill ?? 'black', stroke = p.style.stroke ?? 'none', none = (v: string) => v === 'none' || v === 'transparent';
+        if ((none(fill) && none(stroke)) || !p.contours.every((k) => k.nodes.every((n) => Number.isFinite(n.x) && Number.isFinite(n.y)))) continue;
+        for (const k of p.contours) nodes += k.nodes.length;
+        if (!p.exact) warnings.add('font');
+        items.push({ contours: p.contours, color: parseColor(none(fill) ? stroke : fill), name: label || p.text.text.slice(0, 40), words: { params: p.text, matrix: p.matrix } });
+      }
+    } catch { warnings.add('text'); }
+  }
 
   const children = (el: Element, c: Ctx) => { for (const child of elementChildren(el)) visit(child, c); };
 
@@ -227,11 +252,12 @@ export function importSvg(source: string): ImportResult {
     }
     const style = styleOf(el, parent.style);
     if (style.display === 'none' || style.visibility === 'hidden' || style.visibility === 'collapse') return;
-    if (tag === 'text' || tag === 'image') { warnings.add(tag); return; }
+    if (tag === 'image' || (tag === 'text' && !shaper)) { warnings.add(tag); return; }
     const label = attr(el, 'inkscape:label') || attr(el, 'id');
     let c: Ctx = { ...parent, style, depth: parent.depth + 1 };
     if (el.hasAttribute('transform')) c.matrix = mul(c.matrix, parseTransform(attr(el, 'transform')));
 
+    if (tag === 'text') return text(el, c, label);
     if (tag === 'g' || tag === 'a') return children(el, c);
     if (tag === 'switch') {
       const first = elementChildren(el)[0];
