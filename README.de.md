@@ -8,14 +8,14 @@
 
 | Linux | Mac | Windows |
 |---|---|---|
-| [**AppImage**](https://github.com/Vollstrecker1981/plotstudio/releases/download/v0.13.0/PlotStudio-0.13.0-x86_64.AppImage), alle Systeme | [**Apple Silicon (M-Chip)**](https://github.com/Vollstrecker1981/plotstudio/releases/download/v0.13.0/PlotStudio-0.13.0-mac-apple-silicon.dmg) | [**Testversion**](https://github.com/Vollstrecker1981/plotstudio/releases/download/v0.13.0/PlotStudio-0.13.0-windows.exe) |
-| [**.deb**](https://github.com/Vollstrecker1981/plotstudio/releases/download/v0.13.0/PlotStudio-0.13.0-amd64.deb), Debian, Ubuntu, Mint | [**Intel**](https://github.com/Vollstrecker1981/plotstudio/releases/download/v0.13.0/PlotStudio-0.13.0-mac-intel.dmg) | |
+| [**AppImage**](https://github.com/Vollstrecker1981/plotstudio/releases/download/v0.14.0/PlotStudio-0.14.0-x86_64.AppImage), alle Systeme | [**Apple Silicon (M-Chip)**](https://github.com/Vollstrecker1981/plotstudio/releases/download/v0.14.0/PlotStudio-0.14.0-mac-apple-silicon.dmg) | [**Testversion**](https://github.com/Vollstrecker1981/plotstudio/releases/download/v0.14.0/PlotStudio-0.14.0-windows.exe) |
+| [**.deb**](https://github.com/Vollstrecker1981/plotstudio/releases/download/v0.14.0/PlotStudio-0.14.0-amd64.deb), Debian, Ubuntu, Mint | [**Intel**](https://github.com/Vollstrecker1981/plotstudio/releases/download/v0.14.0/PlotStudio-0.14.0-mac-intel.dmg) | |
 
 Erster Start: [Linux](#installieren) · [Mac](#mac-neu) · [Windows](#windows-testversion). Ältere Versionen liegen auf der [Release-Seite](../../releases).
 
 ![Gestalten](docs/img/de/design.jpg)
 
-> **Stand: Version 0.14.** Bis 0.1.6 hieß das Programm „Klinge“. An einer echten Cameo 4 erprobt sind Schneiden per USB und Bluetooth, Testschnitt, mehrere Farben, Reststücke, gedruckte Aufkleber mit Passermarken und die Bedienung per KI. Die T-Shirt-Funktionen mit echter Folie und Presse, Anhalten, Sublimation, bedruckte Schachteln, Girlanden, Puzzles, Karten und der Wechsel zwischen Stift und Messer sind dort noch nicht bestätigt. Mach bei jedem neuen Material einen Testschnitt auf einem Reststück und bleib daneben stehen. Rückmeldungen sind sehr willkommen.
+> **Stand: Version 0.14.** Bis 0.1.6 hieß das Programm „Klinge“. An einer echten Cameo 4 erprobt sind Schneiden per USB und Bluetooth, Testschnitt, Zeichnen mit Stift, mehrere Farben, Reststücke, gedruckte Aufkleber mit Passermarken und die Bedienung per KI. Die T-Shirt-Funktionen mit echter Folie und Presse, Anhalten, Sublimation, bedruckte Schachteln, Girlanden, Puzzles, Karten und der Wechsel zwischen Stift und Messer sind dort noch nicht bestätigt. Mach bei jedem neuen Material einen Testschnitt auf einem Reststück und bleib daneben stehen. Rückmeldungen sind sehr willkommen.
 
 ## Was PlotStudio kann
 
@@ -83,7 +83,7 @@ Nimm die `.dmg` mit `apple-silicon` für einen Mac mit M-Chip oder `intel` für 
 
 Mach das nur mit einer Datei von [dieser Seite](../../releases). Der ganze Quellcode ist offen, du kannst die App also auch selbst bauen.
 
-Die App wird automatisch auf echten Macs gebaut und gestartet, und **ein erster Auftrag wurde vom Mac aus gezeichnet und geschnitten**: per Bluetooth, an einer echten Cameo 5 Alpha. USB am Mac und andere Modelle sind noch nicht bestätigt. Schließ den Plotter per USB an oder, neu, per Bluetooth: Einstellungen, **Plotter suchen**, und den Zugriff erlauben, wenn macOS fragt. In den Systemeinstellungen koppeln musst du nichts. Beende vorher Silhouette Studio und [schreib uns](https://github.com/Vollstrecker1981/plotstudio/issues), wie es lief.
+Die App wird automatisch auf echten Macs gebaut und gestartet, und **ein erster Auftrag wurde vom Mac aus gezeichnet und geschnitten**: per Bluetooth, an einer echten Cameo 5 Alpha. Aus der Community wurde auch von einem Intel-Mac aus per Bluetooth mit Stift auf einer Cameo 4 gezeichnet. USB am Mac und andere Modelle sind noch nicht bestätigt. Schließ den Plotter per USB an oder, neu, per Bluetooth: Einstellungen, **Plotter suchen**, und den Zugriff erlauben, wenn macOS fragt. In den Systemeinstellungen koppeln musst du nichts. Beende vorher Silhouette Studio und [schreib uns](https://github.com/Vollstrecker1981/plotstudio/issues), wie es lief.
 
 Ein Entwicklerkonto bei Apple kostet 99 US-Dollar im Jahr. Wenn dir PlotStudio gefällt, hilft ein [Kaffee](https://buymeacoffee.com/plotstudio). ☕
 
@@ -135,7 +135,7 @@ Danach zum Beispiel: *„Mach mir 12 runde Aufkleber mit 4 cm Durchmesser und �
 
 | Modell | Stand |
 |---|---|
-| **Cameo 4** | an der echten Maschine erprobt, per USB und Bluetooth |
+| **Cameo 4** | an der echten Maschine erprobt, per USB und Bluetooth. Zeichnen mit Stift in einem Halter aus dem 3D-Drucker: oben auf den Halter klicken und „Stift“ wählen. Aus der Community wurde per Bluetooth von einem Intel-Mac aus gezeichnet |
 | **Cameo 5 Alpha** | mit Version 0.8 per USB aus der Community bestätigt: Schneiden verschiedener Materialien und Zeichnen mit Stift. Per Bluetooth vom Mac aus: Zeichnen mit Kugelschreiber und Schneiden von Karton mit dem AutoBlade |
 | **Cameo 3** | mit Version 0.8.1 per Bluetooth aus der Community bestätigt: Schneiden von Vinylfolie mit dem AutoBlade, auch auf der A4-Matte von Silhouette (Einstellung 12 × 12 Zoll) |
 | **Cameo 4 Plus** | Testschnitt von einem Nutzer mit Version 0.10.1 per USB bestätigt (80-g-Papier, Kraft 5, Tempo 8) |

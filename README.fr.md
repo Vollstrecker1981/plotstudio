@@ -8,14 +8,14 @@
 
 | Linux | Mac | Windows |
 |---|---|---|
-| [**AppImage**](https://github.com/Vollstrecker1981/plotstudio/releases/download/v0.13.0/PlotStudio-0.13.0-x86_64.AppImage), tous les systèmes | [**Apple silicon (puce M)**](https://github.com/Vollstrecker1981/plotstudio/releases/download/v0.13.0/PlotStudio-0.13.0-mac-apple-silicon.dmg) | [**Version d’essai**](https://github.com/Vollstrecker1981/plotstudio/releases/download/v0.13.0/PlotStudio-0.13.0-windows.exe) |
-| [**.deb**](https://github.com/Vollstrecker1981/plotstudio/releases/download/v0.13.0/PlotStudio-0.13.0-amd64.deb), Debian, Ubuntu, Mint | [**Intel**](https://github.com/Vollstrecker1981/plotstudio/releases/download/v0.13.0/PlotStudio-0.13.0-mac-intel.dmg) | |
+| [**AppImage**](https://github.com/Vollstrecker1981/plotstudio/releases/download/v0.14.0/PlotStudio-0.14.0-x86_64.AppImage), tous les systèmes | [**Apple silicon (puce M)**](https://github.com/Vollstrecker1981/plotstudio/releases/download/v0.14.0/PlotStudio-0.14.0-mac-apple-silicon.dmg) | [**Version d’essai**](https://github.com/Vollstrecker1981/plotstudio/releases/download/v0.14.0/PlotStudio-0.14.0-windows.exe) |
+| [**.deb**](https://github.com/Vollstrecker1981/plotstudio/releases/download/v0.14.0/PlotStudio-0.14.0-amd64.deb), Debian, Ubuntu, Mint | [**Intel**](https://github.com/Vollstrecker1981/plotstudio/releases/download/v0.14.0/PlotStudio-0.14.0-mac-intel.dmg) | |
 
 Premier démarrage : [Linux](#installer) · [Mac](#mac-nouveau) · [Windows](#windows-version-dessai). Les anciennes versions sont sur la [page des versions](../../releases).
 
 ![Création](docs/img/en/design.jpg)
 
-> **Version 0.14.** Jusqu’à 0.1.6, le programme s’appelait « Klinge ». Éprouvé sur une vraie Cameo 4 : découpe par USB et Bluetooth, tests de découpe, plusieurs couleurs, chutes, autocollants imprimés avec repères d’alignement et pilotage par un assistant IA. Pas encore confirmés sur cette machine : les fonctions t-shirt avec du vrai flex et une presse, la pause, la sublimation, les boîtes imprimées, les guirlandes, les puzzles, les cartes, le passage du stylo à la lame et le pliage des boîtes dans du vrai carton. Faites un test de découpe sur une chute à chaque nouveau matériau et restez à côté de la machine. Les retours sont très bienvenus.
+> **Version 0.14.** Jusqu’à 0.1.6, le programme s’appelait « Klinge ». Éprouvé sur une vraie Cameo 4 : découpe par USB et Bluetooth, tests de découpe, dessin au stylo, plusieurs couleurs, chutes, autocollants imprimés avec repères d’alignement et pilotage par un assistant IA. Pas encore confirmés sur cette machine : les fonctions t-shirt avec du vrai flex et une presse, la pause, la sublimation, les boîtes imprimées, les guirlandes, les puzzles, les cartes, le passage du stylo à la lame et le pliage des boîtes dans du vrai carton. Faites un test de découpe sur une chute à chaque nouveau matériau et restez à côté de la machine. Les retours sont très bienvenus.
 
 ## Ce que PlotStudio sait faire
 
@@ -83,7 +83,7 @@ Prenez le `.dmg` avec `apple-silicon` pour un Mac à puce M, ou `intel` pour un 
 
 Ne le faites qu’avec un fichier de [cette page](../../releases). Tout le code source est ouvert, vous pouvez donc aussi compiler l’application vous-même.
 
-L’application est compilée et lancée automatiquement sur de vrais Mac, et **un premier travail a été dessiné et découpé depuis un Mac** : par Bluetooth, sur une vraie Cameo 5 Alpha. L’USB sur Mac et les autres modèles ne sont pas encore confirmés. Branchez le traceur en USB ou, nouveauté, par Bluetooth : ouvrez les réglages, **Rechercher le traceur**, et autorisez l’accès quand macOS le demande. Il n’y a rien à appairer dans les Réglages Système. Quittez Silhouette Studio d’abord et [dites-nous ce que cela a donné](https://github.com/Vollstrecker1981/plotstudio/issues).
+L’application est compilée et lancée automatiquement sur de vrais Mac, et **un premier travail a été dessiné et découpé depuis un Mac** : par Bluetooth, sur une vraie Cameo 5 Alpha. Un dessin au stylo a aussi été réalisé sur une Cameo 4 depuis un Mac Intel, par Bluetooth. L’USB sur Mac et les autres modèles ne sont pas encore confirmés. Branchez le traceur en USB ou, nouveauté, par Bluetooth : ouvrez les réglages, **Rechercher le traceur**, et autorisez l’accès quand macOS le demande. Il n’y a rien à appairer dans les Réglages Système. Quittez Silhouette Studio d’abord et [dites-nous ce que cela a donné](https://github.com/Vollstrecker1981/plotstudio/issues).
 
 Un compte développeur Apple coûte 99 dollars américains par an. Si PlotStudio vous plaît, un [café](https://buymeacoffee.com/plotstudio) aide. ☕
 
@@ -125,7 +125,7 @@ PlotStudio s’ouvre alors dans votre navigateur. `npm run app` lance la fenêtr
 
 | Modèle | État |
 |---|---|
-| **Cameo 4** | éprouvé sur la vraie machine, par USB et Bluetooth |
+| **Cameo 4** | éprouvé sur la vraie machine, par USB et Bluetooth. Dessin au stylo dans un support imprimé en 3D : cliquez sur le porte-outil en haut et choisissez « Stylo ». Un dessin a été réalisé par Bluetooth depuis un Mac Intel |
 | **Cameo 5 Alpha** | confirmé par un utilisateur avec la version 0.8 par USB : découpe de plusieurs matériaux et dessin au stylo. Par Bluetooth depuis un Mac : dessin au stylo à bille et découpe de papier cartonné avec l’AutoBlade |
 | **Cameo 3** | confirmé par un utilisateur avec la version 0.8.1 par Bluetooth : découpe de vinyle avec la lame automatique, aussi sur le tapis A4 de Silhouette (réglé sur 30,5 × 30,5 cm) |
 | **Cameo 4 Plus** | test de découpe réussi par un utilisateur par USB (papier 80 g, force 5, vitesse 8) |
