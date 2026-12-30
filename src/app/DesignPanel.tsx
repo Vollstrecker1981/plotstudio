@@ -4,7 +4,7 @@ import {
   ChevronDown, Combine, Copy, Eye, EyeOff, FlipHorizontal2, FlipVertical2, Grid3x3, Group, LayoutDashboard, Lock, LockOpen, Plus, Route, Split, SquaresExclude, SquaresIntersect, SquaresSubtract, SquareDashedBottom, Trash2, Ungroup, Blocks, Focus, TextAlignStart, TextAlignCenter, TextAlignEnd,
   FolderOpen,
 } from 'lucide-react';
-import type { DesignObject, Layer, LayerAction, PenFill, ShapeParams, TextParams, TextPath } from '../core/types';
+import type { DesignObject, Doc, Layer, LayerAction, PenFill, ShapeParams, TextParams, TextPath } from '../core/types';
 import { matrixAngle, mul, rotateAbout, scaleAbout, translate } from '../core/geometry';
 import { selectionBox, units, type Edge } from '../core/commands';
 import { fullMats, MATS, sheetMost } from '../core/machines';
@@ -13,7 +13,7 @@ import { cleanFill, DEFAULT_FILL } from '../core/hatch';
 import { isPen } from '../core/plan';
 import { onlyLines } from '../core/shapes';
 import { app, dispatch, len, matName, plotter, t } from './api';
-import { currentLayer, pathActions, run, select, toLayer, ui } from './ui';
+import { currentLayer, nesting, pathActions, run, select, toLayer, ui } from './ui';
 import { ShirtSection } from './Shirt';
 import { IconBtn, Num, Reach, Rename, Slider, Toggle } from './controls';
 
@@ -25,9 +25,15 @@ export function DesignPanel({ onOpen }: { onOpen: () => void }) {
   return (
     <aside className="panel" aria-label={t('Eigenschaften', 'Properties')}>
       <Layers />
-      {objs.length ? <Selection objs={objs} /> : <><ShirtSection /><Sheet onOpen={onOpen} /></>}
+      {objs.length ? <Selection objs={objs} /> : <><ShirtSection /><Sheet onOpen={onOpen} /><NestAll doc={doc} /></>}
     </aside>
   );
+}
+
+/** Without a selection, too: this is where people look for it. */
+function NestAll({ doc }: { doc: Doc }) {
+  const pack = nesting(doc, []);
+  return pack && <section><header><h3>{t('Anordnen', 'Arrange')}</h3></header><NestButton {...pack} /></section>;
 }
 
 function Layers() {
@@ -83,16 +89,15 @@ export function SheetSize({ children }: { children?: ReactNode }) {
   </>;
 }
 
-function NestButton({ all, parts }: { all: boolean; parts: DesignObject[][] }) {
+function NestButton({ all, label, run }: NonNullable<ReturnType<typeof nesting>>) {
   const { nest } = ui.use();
-  const label = all ? t('Alle anordnen', 'Nest all') : t('Platz sparen', 'Nest');
   const options = t('Anordnung einstellen', 'Nest options');
   const hint = all
     ? t('Alle sichtbaren, nicht gesperrten Teile platzsparend anordnen. Zusammengehörige Linien vorher gruppieren.', 'Pack all visible, unlocked parts to save material. Group related paths first.')
     : t('Ausgewählte Teile platzsparend anordnen. Zusammengehörige Linien vorher gruppieren.', 'Pack selected parts to save material. Group related paths first.');
   return (
     <div className="nest">
-      <button type="button" aria-label={label} title={hint} onClick={() => void dispatch({ type: 'nest', ids: parts.flat().map((o) => o.id), ...ui.get().nest })}>
+      <button type="button" aria-label={label} title={hint} onClick={run}>
         <LayoutDashboard />{label}<small>{len(nest.gap)}</small>
       </button>
       <button type="button" popoverTarget="nest-options" aria-label={options} title={options}><ChevronDown /></button>
@@ -113,9 +118,7 @@ function Selection({ objs }: { objs: DesignObject[] }) {
   const [ratio, setRatio] = useState(true);
   const [gap, setGap] = useState(2), [cols, setCols] = useState(3), [rows, setRows] = useState(3), [off, setOff] = useState(3);
   const hasArrangeActions = groups > 1 || ungroup || actions.split || guide;
-  const nestAll = groups === 1;
-  const available = new Set(doc.layers.filter((l) => l.visible && !l.locked).map((l) => l.id));
-  const nestParts = units(nestAll ? doc.objects : objs).filter((part) => part.every((o) => o.type !== 'image' && available.has(o.layerId)));
+  const pack = nesting(doc, objs);
   const tr = (matrix: Parameters<typeof mul>[0]) => void dispatch({ type: 'transform', ids, matrix });
   const align = (edge: Edge) => void dispatch({ type: 'align', ids, edge, to: groups > 1 ? 'selection' : 'media' });
   const { media } = doc.job;
@@ -165,7 +168,7 @@ function Selection({ objs }: { objs: DesignObject[] }) {
         </>}
       </div>
     </section>}
-    {(hasArrangeActions || nestParts.length > 1) && <section>
+    {(hasArrangeActions || pack) && <section>
       <header><h3>{t('Anordnen', 'Arrange')}</h3></header>
       {hasArrangeActions && <div className="acts">
         {groups > 1 && <button type="button" onClick={() => void dispatch({ type: 'group', ids })}><Group />{t('Gruppieren', 'Group')}</button>}
@@ -173,7 +176,7 @@ function Selection({ objs }: { objs: DesignObject[] }) {
         {actions.split && <button type="button" onClick={() => void run({ type: 'split', ids })}><Split />{t('Zerlegen', 'Break apart')}</button>}
         {guide && <button type="button" title={t('Die Buchstaben folgen dann der Linie', 'The letters then follow the line')} onClick={() => void dispatch({ type: 'along', id: texts[0].id, shape: guide.id }).then(() => select([texts[0].id]))}><Route />{t('Text an Linie setzen', 'Put text on line')}</button>}
       </div>}
-      {nestParts.length > 1 && <NestButton all={nestAll} parts={nestParts} />}
+      {pack && <NestButton {...pack} />}
     </section>}
     <section>
       <header><h3>{t('Vervielfältigen', 'Copies')}</h3></header>

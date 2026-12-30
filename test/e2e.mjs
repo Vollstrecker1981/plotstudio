@@ -511,6 +511,24 @@ try {
   await canvas.focus();
   await page.keyboard.press('Control+a');
   await btn('Platz sparen').waitFor();
+  // The same in the context menu, for the selection and for everything
+  const spots = () => canvas.locator('[data-id]').evaluateAll((l) => l.map((e) => JSON.stringify(e.getBoundingClientRect())).join());
+  const entry = (name) => page.getByRole('menuitem', { name, exact: true }), unpacked = await spots();
+  await canvas.locator('path[data-id]').first().click({ button: 'right', force: true });
+  await entry('Platz sparen').click();
+  for (let i = 0; i < 60 && (await spots()) === unpacked; i++) await page.waitForTimeout(50);
+  assert.notEqual(await spots(), unpacked);
+  await canvas.focus();
+  await page.keyboard.press('Control+z');
+  for (let i = 0; i < 60 && (await spots()) !== unpacked; i++) await page.waitForTimeout(50);
+  assert.equal(await spots(), unpacked);
+  await page.keyboard.press('Escape');
+  await arrange.getByRole('button', { name: 'Alle anordnen' }).waitFor();
+  await canvas.click({ position: { x: 60, y: 60 }, button: 'right' });
+  await entry('Alle anordnen').waitFor();
+  await page.keyboard.press('Escape');
+  await canvas.focus();
+  await page.keyboard.press('Control+a');
   assert.equal(await page.evaluate(() => getSelection().toString()), '');
   await nestOptions.click();
   assert.equal(await nestRotation.isChecked(), false);

@@ -1,7 +1,7 @@
 import type { PdfPage } from '../engine/pdf';
 import type { Box, DesignObject, Doc, Layer, Pt, Scrap, ShapeParams } from '../core/types';
 import type { Tried } from '../core/advice';
-import { movable, selectionBox } from '../core/commands';
+import { movable, selectionBox, units } from '../core/commands';
 import { mul, translate } from '../core/geometry';
 import { isPen, workOf, type Work } from '../core/plan';
 import { forRun, runLayers } from '../core/region';
@@ -75,6 +75,12 @@ export function expandGroups(ids: string[]): string[] {
 export const select = (ids: string[]) => ui.set((s) => ({ sel: expandGroups(ids), tool: s.tool === 'nodes' ? 'select' : s.tool }));
 
 /** Welding keeps open strokes. The other boolean operations need an area on each object. */
+/** What nesting would arrange: the selection if it has several parts, otherwise everything on the mat. Null if there is nothing to arrange. */
+export function nesting(doc: Doc, objs: DesignObject[]) {
+  const all = units(objs).length < 2, free = new Set(doc.layers.filter((l) => l.visible && !l.locked).map((l) => l.id));
+  const parts = units(all ? doc.objects : objs).filter((part) => part.every((o) => o.type !== 'image' && free.has(o.layerId)));
+  return parts.length < 2 ? null : { label: all ? t('Alle anordnen', 'Nest all') : t('Platz sparen', 'Nest'), all, run: () => void dispatch({ type: 'nest', ids: parts.flat().map((o) => o.id), ...ui.get().nest }) };
+}
 export function pathActions(objs: DesignObject[]) {
   const paths = objs.filter((o) => o.type !== 'image' && o.contours.length > 0);
   const weld = paths.length >= 2 && paths.length === objs.length;

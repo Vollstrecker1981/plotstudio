@@ -1,7 +1,7 @@
-import { BringToFront, ClipboardPaste, Combine, Copy, CopyPlus, Group, ImageDown, Maximize, PenLine, Scissors, SendToBack, Spline, Split, SquareDashedBottom, SquareDashedMousePointer, SquaresSubtract, Trash2, Type, Ungroup } from 'lucide-react';
+import { BringToFront, ClipboardPaste, Combine, Copy, CopyPlus, Group, ImageDown, LayoutDashboard, Maximize, PenLine, Scissors, SendToBack, Spline, Split, SquareDashedBottom, SquareDashedMousePointer, SquaresSubtract, Trash2, Type, Ungroup } from 'lucide-react';
 import { units } from '../core/commands';
 import { app, ctrl, dispatch, t } from './api';
-import { canPaste, copy, cuttableIds, paste, pathActions, removeSelected, run, select, selectAll, toLayer, ui, workIn } from './ui';
+import { canPaste, copy, cuttableIds, nesting, paste, pathActions, removeSelected, run, select, selectAll, toLayer, ui, workIn } from './ui';
 import { Popup } from './controls';
 
 /** Only what fits the selection; everything else stays in the panel. */
@@ -11,9 +11,11 @@ export function ContextMenu({ onImport }: { onImport: () => void }) {
   const objs = doc.objects.filter((o) => sel.includes(o.id)), ids = objs.map((o) => o.id), one = objs.length === 1 ? objs[0] : null;
   const item = (icon: React.ReactNode, text: string, fn: () => void, keys?: string) => <button type="button" role="menuitem" onClick={fn}>{icon}{text}{keys && <kbd>{keys}</kbd>}</button>;
   const pop = (children: React.ReactNode) => <Popup key={`${menu.x},${menu.y}`} x={menu.x} y={menu.y} label={t('Aktionen', 'Actions')} onClose={() => ui.set({ menu: null })}>{children}</Popup>;
+  const pack = nesting(doc, objs), nest = pack && item(<LayoutDashboard />, pack.label, pack.run);
   if (!objs.length) return pop(<>
     {canPaste() && item(<ClipboardPaste />, t('Einfügen', 'Paste'), () => void paste(), ctrl('V'))}
     {doc.objects.length > 0 && item(<SquareDashedMousePointer />, t('Alles auswählen', 'Select all'), selectAll, ctrl('A'))}
+    {nest}
     {item(<ImageDown />, t('Motiv importieren', 'Import artwork'), onImport, ctrl('I'))}
     {item(<Maximize />, t('Alles zeigen', 'Fit view'), () => ui.set((s) => ({ fit: s.fit + 1 })), '0')}
   </>);
@@ -26,6 +28,7 @@ export function ContextMenu({ onImport }: { onImport: () => void }) {
     {actions.combineAreas && item(<SquaresSubtract />, t('Oberes ausstanzen', 'Subtract the upper one'), () => void run({ type: 'boolean', op: 'subtract', ids }))}
     {groups > 1 && item(<Group />, t('Gruppieren', 'Group'), () => void dispatch({ type: 'group', ids }), ctrl('G'))}
     {objs.some((o) => o.groupId) && groups === 1 && item(<Ungroup />, t('Gruppe lösen', 'Ungroup'), () => void dispatch({ type: 'ungroup', ids }))}
+    {nest}
     {actions.outline && item(<SquareDashedBottom />, t('Kontur mit 3 mm Abstand', 'Outline 3 mm around it'), () => void run({ type: 'offset', ids, distance: 3, outerOnly: true }))}
     {one && actions.split && item(<Split />, t('Zerlegen', 'Break apart'), () => void run({ type: 'split', ids }))}
     <hr />
