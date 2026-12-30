@@ -114,4 +114,5 @@ export const MSG_ES: Record<string, string> = {
   "not all pictures fit on one sheet, make the stickers smaller or set the amounts yourself": "No caben todas las imágenes en una hoja. Haz los adhesivos más pequeños o elige tú las cantidades.",
   "choose pictures for the stickers first": "Primero elige imágenes para los adhesivos.",
   "there is no picture in this PDF, use “Open file” for drawings": "Este PDF no contiene ninguna imagen. Para dibujos, usa “Abrir un archivo”.",
+  "The cutter searched for the registration marks but sent no answer. Turn it off and on again, reconnect it and try once more.": "La máquina ha buscado las marcas de registro, pero no ha enviado ninguna respuesta. Apágala y vuelve a encenderla, conéctala de nuevo e inténtalo otra vez.",
 };

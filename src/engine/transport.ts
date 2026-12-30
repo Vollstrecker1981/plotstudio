@@ -18,6 +18,28 @@ export interface Transport {
 }
 export class PermissionError extends Error {}
 
+/**
+ * Reading with a time limit. A request the usb library has given up on stays with the cutter, takes the next answer and
+ * throws it away. So there is only ever one request without a limit, and the next read goes on waiting for the same one.
+ */
+export function patient(take: () => Promise<string | null>): Transport['read'] {
+  let open: Promise<string | null> | null = null;
+  return async (ms) => {
+    for (const end = Date.now() + ms; ;) {
+      const mine = (open ??= take());
+      let timer: NodeJS.Timeout | undefined;
+      const late = new Promise<'late'>((r) => { timer = setTimeout(() => r('late'), Math.max(0, end - Date.now())); });
+      try {
+        const r = await Promise.race([mine.then((got) => ({ got })), late]);
+        if (r === 'late') return null;
+        open = null;
+        if (r.got) return r.got;
+        await sleep(5);
+      } catch (e) { open = null; throw e; } finally { clearTimeout(timer); }
+    }
+  };
+}
+
 
 export async function findDevice(): Promise<Transport | null> {
   if (process.platform !== 'win32') return findUsb();
@@ -55,15 +77,8 @@ async function findUsb(): Promise<Transport | null> {
           o += n;
         }
       },
-      async read(ms) {
-        try {
-          const r = await dev.nativeTransferIn(epIn, ms, 64);
-          return r?.length ? Buffer.from(r).toString('latin1') : null;
-        } catch (e) {
-          if (/time|cancel/i.test(String(e))) return null;
-          throw e;
-        }
-      },
+      // 0: no limit, see patient()
+      read: patient(async () => { const r = await dev.nativeTransferIn(epIn, 0, 64); return r?.length ? Buffer.from(r).toString('latin1') : null; }),
       async close() {
         await dev.releaseInterface(0).catch(() => {});
         if (detached) await dev.attachKernelDriver(0).catch(() => {});

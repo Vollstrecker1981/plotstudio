@@ -7,7 +7,7 @@ import { buildPlan, measuredOn, printScale, type Plan } from '../src/core/plan';
 import { translate } from '../src/core/geometry';
 import type { Doc, JobSetup } from '../src/core/types';
 import { Machine, type JobPhase } from '../src/engine/machine';
-import { Simulator, type Transport } from '../src/engine/transport';
+import { patient, Simulator, type Transport } from '../src/engine/transport';
 
 const vinyl = findMaterial('vinyl-gloss').settings;
 const ctx = { layoutText: () => [] };
@@ -256,6 +256,56 @@ describe('machine with simulator', () => {
     }
   });
 
+  it('gets an answer over USB that takes longer than one wait', async () => {
+    // Like the usb library: a request that timed out stays in the queue and swallows the next answer.
+    const queue: { over: boolean; give: (s: string) => void }[] = [], request = (ms: number) => new Promise<string>((res, rej) => {
+      const q = { over: false, give: res };
+      queue.push(q);
+      if (ms) setTimeout(() => { q.over = true; rej(new Error('Cancelled')); }, ms);
+    }), answer = (s: string) => { const q = queue.shift(); if (q && !q.over) q.give(s); };
+    const read = patient(() => request(0));
+    expect([await read(10), await read(10)]).toEqual([null, null]);
+    expect(queue).toHaveLength(1);
+    answer('    0\x03');
+    expect(await read(10)).toBe('    0\x03');
+    // The way it was before
+    queue.length = 0;
+    await request(5).catch(() => {});
+    const second = request(20).catch(() => null);
+    answer('    0\x03');
+    expect(await second).toBe(null);
+    // Nobody waits when the cable is pulled, and the next read says so.
+    let pull = (_: Error) => {};
+    const gone = patient(() => new Promise((_, rej) => { pull = rej; }));
+    expect(await gone(5)).toBe(null);
+    pull(new Error('disconnected'));
+    await new Promise((r) => setTimeout(r, 5));
+    await expect(gone(5)).rejects.toThrow('disconnected');
+  });
+  it('takes only the answer to the search for the marks as its result', async () => {
+    // Over Bluetooth an answer may come in pieces, and the end of an earlier one must not count as "not found".
+    const sim = new Simulator(0.001), pieces: string[] = [], read = sim.read.bind(sim);
+    sim.read = async (ms) => { if (pieces.length) return pieces.shift()!; const r = await read(ms); if (r && r.length > 1) { pieces.push(r.slice(-1)); return r.slice(0, -1); } return r; };
+    const { m } = await setup(sim);
+    await m.run(buildPlan(doc([ellipse(100, 100)], { regmarks: true })));
+    expect([m.job.phase, hasCut(sim.log)]).toEqual(['done', true]);
+  });
+  it('waits for a slow search, passes over strays, and says when no answer came at all', async () => {
+    const plan = buildPlan(doc([ellipse(100, 100)], { regmarks: true })), answer = async (replies: string[]) => {
+      const sim = new Simulator(0.001), read = sim.read.bind(sim), write = sim.write.bind(sim);
+      let queue: string[] | null = null;
+      sim.write = async (d) => { await write(d); if (d.includes('TB123')) { await read(5); queue = [...replies]; } else if (d.includes('\x1b')) queue = null; };
+      sim.read = async (ms) => (queue ? (await new Promise((r) => setTimeout(r, 5)), queue.shift() ?? null) : read(ms));
+      const { m } = await setup(sim);
+      m.searchTime = 300;
+      const error = await m.run(plan).then(() => '', (e: Error) => e.message);
+      return { error, cut: hasCut(sim.log) };
+    };
+    expect(await answer(['\x03', '0\x03', '  ', '  0', '\x03'])).toEqual({ error: '', cut: true });
+    const failed = await answer(['    1\x03']), silent = await answer([]);
+    expect(failed.error).toContain('Antwort der Maschine: 1'); expect(failed.cut).toBe(false);
+    expect(silent.error).toContain('keine Antwort'); expect(silent.cut).toBe(false);
+  });
   it('missing registration marks: error and not a single cut', async () => {
     const { m, sim } = await setup();
     sim.regmarksVisible = false;

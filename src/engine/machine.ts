@@ -90,11 +90,12 @@ export class Machine extends EventEmitter {
       this.setState(e instanceof PermissionError ? { status: 'no-permission', model: e.message, kind: null, tool: null, tools: [], reported: [] } : { status: 'offline', kind: null, tool: null, tools: [], reported: [], problem: String((e as Error).message ?? e) });
     } finally { this.polling = false; }
   }
-  /** Replies may arrive glued together; only the last complete one counts. */
+  /** Replies may arrive glued together, then only the last complete one counts, or in pieces, then the rest follows at once. */
   private async ask(q: string, ms = 2000): Promise<string | null> {
     if (!this.link) throw new Error('Keine Verbindung zur Maschine / not connected');
     await this.link.write(q);
-    const r = await this.link.read(ms);
+    let r = await this.link.read(ms);
+    for (let i = 0; r && !r.endsWith('\x03') && i < 5; i++) r += (await this.link.read(100)) ?? '';
     return r ? r.split('\x03').filter((x) => x !== '').pop() ?? null : null;
   }
   private async status(): Promise<MachineStatus> {
@@ -183,12 +184,13 @@ export class Machine extends EventEmitter {
       await link.write(encode(setupCommands(plan.mat, link.plotter)));
       let origin: Pt = [0, 0];
       if (plan.regmarks) {
+        // A late answer to an earlier question must not pass for the result of the search.
+        for (let i = 0; i < 5 && (await link.read(50)) !== null; i++);
         await link.write(encode(regmarkCommands(plan.regmarks, search)));
-        // Status queries would mix with the search result, so this waits for the reply alone.
-        let reply = '';
-        for (const end = Date.now() + 40000; !reply.includes('\x03') && Date.now() < end;) { this.check(); reply += (await link.read(1000)) ?? ''; }
-        if (!reply.startsWith(REG_FOUND)) {
-          const code = reply.replace(/\x03/g, '').trim() || '–';
+        const found = await this.searched(link);
+        if (found === null) throw new Error('Der Plotter hat nach den Passermarken gesucht, aber keine Antwort geschickt. Schalte ihn aus und wieder ein, verbinde ihn neu und versuch es noch einmal. / The cutter searched for the registration marks but sent no answer. Turn it off and on again, reconnect it and try once more.');
+        if (found !== REG_FOUND) {
+          const code = found.replace(/\x03/g, '').trim();
           throw new Error(`Passermarken nicht gefunden (Antwort der Maschine: ${code}). Miss den Abstand der gedruckten Marken nach, prüfe Lage auf der Matte und Licht, oder verschiebe die Suche. / Registration marks not found (machine replied: ${code}). Measure the distance between the printed marks, check position on the mat and lighting, or shift the search.`);
         }
         origin = [plan.regmarks.inset, plan.regmarks.inset];
@@ -255,6 +257,19 @@ export class Machine extends EventEmitter {
       this.setJob({ phase: cancelled ? 'cancelled' : 'error', error: cancelled ? undefined : (e as Error).message, needs: undefined, holder: undefined, swap: undefined });
       if (!cancelled) { await this.drop(); throw e; }
     }
+  }
+  /** How long the search for the marks may take, in ms */
+  searchTime = 90000;
+  /** The result of the search, null without one. Status queries would mix with it, so this only listens. The result is padded; anything else is a stray. */
+  private async searched(link: Transport): Promise<string | null> {
+    let heard = '';
+    for (const end = Date.now() + this.searchTime; Date.now() < end;) {
+      this.check();
+      heard += (await link.read(1000)) ?? '';
+      const result = heard.match(/[^\x03]*\x03/g)?.find((x) => /^ +\S/.test(x));
+      if (result) return result;
+    }
+    return heard.match(/[^\x03]*\S[^\x03]*\x03/g)?.pop() ?? null;
   }
   /** Waits for resume() or cancel(). Listening starts before the phase is announced, so neither can get lost. */
   private async hold(job: Partial<JobState>) {
