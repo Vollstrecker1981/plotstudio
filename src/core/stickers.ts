@@ -21,10 +21,15 @@ const INSIDE = 0.4;
 /** Rounding of the corners of a picture that is cut square */
 const CORNER = 2;
 
+/** Most that a colour may differ from the background and still belong to it */
+const LOOSE = 26;
+/** Share of dots in a leftover patch that must have exactly the colour of the background */
+const CLEAN = 0.6;
+
 export interface CutOut { img: Raster; /** What was removed looks like bare paper, so the picture can be cropped to what is left. */ bare: boolean }
 /**
  * The picture without its background, or null if there is none, as in a photo. The background is what is transparent, or one colour
- * that reaches in from the edge. The same colour inside the motif stays.
+ * that reaches in from the edge. The same colour inside the motif stays, also when only a narrow gap leads there.
  */
 export function cutOut(img: Raster): CutOut | null {
   const { width: w, height: h, data } = img, n = w * h;
@@ -36,20 +41,39 @@ export function cutOut(img: Raster): CutOut | null {
   for (let x = 0; x < w; x++) rim.push(x, (h - 1) * w + x);
   for (let y = 1; y < h - 1; y++) rim.push(y * w, y * w + w - 1);
   const middle = (c: number) => rim.map((i) => data[i * 4 + c]).sort((a, b) => a - b)[rim.length >> 1], bg = [middle(0), middle(1), middle(2)];
-  const like = (i: number) => Math.max(Math.abs(data[i * 4] - bg[0]), Math.abs(data[i * 4 + 1] - bg[1]), Math.abs(data[i * 4 + 2] - bg[2])) <= 26;
+  const off = (i: number) => Math.max(Math.abs(data[i * 4] - bg[0]), Math.abs(data[i * 4 + 1] - bg[1]), Math.abs(data[i * 4 + 2] - bg[2])), like = (i: number) => off(i) <= LOOSE;
   const start = rim.filter(like);
   // A motif may touch the edge a little, but a photo has all kinds of colours there.
   if (start.length < rim.length * 0.85) return null;
+  // The cleaner the background, the closer a colour has to come to it: dark folds in the motif are not the black behind it.
+  const usual = start.map(off).sort((x, y) => x - y)[Math.floor(start.length * 0.9)], strict = Math.min(LOOSE, usual + 16);
+  // How far each dot is from the motif. Beyond the edge of the picture the background goes on.
+  const room = new Uint8Array(n), reach = Math.max(1, Math.round(Math.max(w, h) / 500)), at = (x: number, y: number) => (x < 0 || y < 0 || x >= w || y >= h ? 255 : room[y * w + x]);
+  for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i++) room[i] = off(i) > strict ? 0 : Math.min(254, at(x - 1, y), at(x, y - 1), at(x - 1, y - 1), at(x + 1, y - 1)) + 1;
+  for (let y = h - 1, i = n - 1; y >= 0; y--) for (let x = w - 1; x >= 0; x--, i--) if (room[i]) room[i] = Math.min(room[i], Math.min(254, at(x + 1, y), at(x, y + 1), at(x + 1, y + 1), at(x - 1, y + 1)) + 1);
   const gone = new Uint8Array(n), stack = new Int32Array(n);
   let top = 0, count = 0;
-  const take = (i: number) => { if (!gone[i] && like(i)) { gone[i] = 1; count++; stack[top++] = i; } };
+  const around = (i: number, go: (k: number) => void) => { const x = i % w; if (x > 0) go(i - 1); if (x < w - 1) go(i + 1); if (i >= w) go(i - w); if (i < n - w) go(i + w); };
+  // Only where there is room: a gap in the outline of the motif must not let the background run into it.
+  const take = (i: number) => { if (!gone[i] && room[i] > reach) { gone[i] = 1; count++; stack[top++] = i; } };
   start.forEach(take);
-  while (top) {
-    const i = stack[--top], x = i % w;
-    if (x > 0) take(i - 1);
-    if (x < w - 1) take(i + 1);
-    if (i >= w) take(i - w);
-    if (i < n - w) take(i + w);
+  while (top) around(stack[--top], take);
+  // Then up to the motif and a little into its corners
+  let front: number[] = [];
+  for (let i = 0; i < n; i++) if (gone[i]) { let open = false; around(i, (k) => { if (!gone[k]) open = true; }); if (open) front.push(i); }
+  for (let step = 0; step < reach * 5 && front.length; step++) {
+    const next: number[] = [];
+    for (const i of front) around(i, (k) => { if (!gone[k] && off(k) <= (step <= reach ? LOOSE : strict)) { gone[k] = 1; count++; next.push(k); } });
+    front = next;
+  }
+  // What is left in narrow places next to it: a clean patch is background, dark drawing has all kinds of shades.
+  const seen = new Uint8Array(n);
+  for (let s = 0; s < n; s++) if (!gone[s] && !seen[s] && off(s) <= strict) {
+    let end = 0, clean = 0, beside = false;
+    const add = (k: number) => { if (gone[k]) beside = true; else if (!seen[k] && off(k) <= strict) { seen[k] = 1; stack[end++] = k; } };
+    add(s);
+    for (let k = 0; k < end; k++) { if (off(stack[k]) <= usual + 3) clean++; around(stack[k], add); }
+    if (beside && clean > end * CLEAN) for (let k = 0; k < end; k++) { gone[stack[k]] = 1; count++; }
   }
   if (count < n * 0.02 || count > n * 0.998) return null;
   const out = new Uint8ClampedArray(data);

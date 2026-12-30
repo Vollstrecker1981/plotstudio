@@ -30,6 +30,18 @@ describe('stickers', () => {
     expect(cutOut(photo)).toBeNull();
     expect(cutOut(paint(50, 50, () => WHITE))).toBeNull();
   });
+  it('does not run through a gap in the outline into dark parts of the motif', () => {
+    // A light ring with a gap, inside it folds that are nearly as black as the background
+    const img = paint(400, 400, (x, y) => (!disc(x, y, 200, 200, 120) ? [0, 0, 0, 255] : disc(x, y, 200, 200, 114) ? ((x + y) % 40 >= 20 ? [14, 14, 18, 255] : [40, 60, 120, 255]) : Math.abs(y - 200) < 2 && x > 200 ? [6, 6, 6, 255] : [240, 220, 180, 255]));
+    const c = cutOut(img)!, there = (x: number, y: number) => c.img.data[(y * 400 + x) * 4 + 3] > 0;
+    expect(there(10, 10)).toBe(false); expect(there(330, 100)).toBe(false);
+    let holes = 0; for (let y = 0; y < 400; y++) for (let x = 0; x < 400; x++) if (disc(x, y, 200, 200, 100) && !there(x, y)) holes++;
+    expect(holes).toBe(0);
+  });
+  it('clears narrow places between lines', () => {
+    const img = paint(400, 400, (x, y) => (disc(x, y, 250, 200, 90) || (x > 60 && x < 200 && y > 180 && y < 220 && y % 10 < 5) ? [240, 200, 90, 255] : [0, 0, 0, 255]));
+    const c = cutOut(img)!; expect(c.img.data[(197 * 400 + 130) * 4 + 3]).toBe(0);
+  });
   it('keeps to the size with the white edge, in every shape', () => {
     const drawn = look(paint(300, 200, (x, y) => (disc(x, y, 80, 100, 40) || disc(x, y, 220, 100, 40) ? RED : WHITE)));
     for (const l of [drawn, look(photo)]) for (const shape of ['contour', 'rect', 'circle'] as const) for (const border of [0, 2, 5]) {
