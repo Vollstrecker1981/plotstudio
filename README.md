@@ -15,7 +15,7 @@ First start: [Linux](#install) · [Mac](#mac-new) · [Windows](#windows-test-ver
 
 ![Designing](docs/img/en/design.jpg)
 
-> **Version 0.15.** Up to 0.1.6 the program was called “Klinge”. Tried on a real Cameo 4: cutting over USB and Bluetooth, test cuts, drawing with a pen, several colours, leftover pieces, printed stickers with registration marks and control by an AI assistant. Not confirmed there yet: the T-shirt functions with real film and press, pausing, sublimation, printed boxes, banners, puzzles, cards, switching between pen and blade, and folding the boxes from real card. Make a test cut on scrap with every new material and stay with the machine. Feedback is very welcome.
+> **Version 0.16.** Up to 0.1.6 the program was called “Klinge”. Tried on a real Cameo 4: cutting over USB and Bluetooth, test cuts, drawing with a pen, several colours, leftover pieces, printed stickers with registration marks and control by an AI assistant. Not confirmed there yet: the T-shirt functions with real film and press, pausing, sublimation, printed boxes, banners, puzzles, cards, switching between pen and blade, and folding the boxes from real card. Make a test cut on scrap with every new material and stay with the machine. Feedback is very welcome.
 
 ## What PlotStudio can do
 
@@ -25,6 +25,7 @@ First start: [Linux](#install) · [Mac](#mac-new) · [Windows](#windows-test-ver
 | **Design** | Text in every installed font (script letters are welded automatically, text on an arc, a wave, a circle or any line), shapes, pen tool, node editing, points that snap to nearby paths, weld, subtract, offset outlines, alignment and snapping guides. Drag to the right to select what lies fully inside, to the left for everything you touch. Units in mm, cm or inches, and the mat in your colour |
 | **T-shirts** | Eighteen templates from hen party to football club: change text, motif and colours and see the design in true size on the shirt. Names and numbers for a whole team come from a list, also on film from the roll without a mat. Overlapping films can be cut out so the shirt stays soft, and a guide leads you through pressing |
 | **Motifs** | About 1450 motifs to search in English and German, in one colour or several. You may use them on things you sell, too |
+| **Stickers** | Drop in your own pictures, as many as you like, and get a finished sheet to print and cut. PlotStudio removes a plain background, draws the cut line around each picture and turns them so that they save paper. One picture with many motifs on it is taken apart, also from a PDF. Set the size, the white edge and how many of each, or fill the sheet. Round and square stickers let you choose the crop with the mouse. Cut them to peel off, or right through as single pieces |
 | **Labels and signs** | Type a list, pick your motifs and get a sheet to print and cut, in colour or for black and white printers. 94 motifs, from a plain tag with a hole to labels for jars, bottles, herb pots and garden beds, each in any number. Or fill a project of your own from a list |
 | **Banners** | Type a text and hang it up: single letters or pennants with letters to glue on, with holes or a flap for the string. Everything is placed so that it hangs straight, even the dots of an Ä stay on, and the parts are sorted onto sheets by colour. The idea comes from [Snip & String](https://snip-and-string.com/), a banner generator for the browser |
 | **Boxes** | Sixteen kinds to fold: tuck box, box with lid, gable box, handbag box without glue, pillow box, exploding box, polygon box, drawer box, round box, little house, pyramid, basket, card wallet, bow box, heart box and gift bag. Type the size, add a window, and the parts lie on your sheet with cut and fold lines. Print a pattern and a name on them if you like |
@@ -34,7 +35,7 @@ First start: [Linux](#install) · [Mac](#mac-new) · [Windows](#windows-test-ver
 | **Import** | SVG, DXF, PDF, PNG, JPG and Silhouette Studio projects (`.studio3`, except protected ones), with their dashed folds, punched holes and lines that are not cut. Text in an SVG stays text you can edit. A PDF keeps its true size, and with several pages you choose one. Pictures are traced as a shape, as an outer edge or with one layer per vinyl colour |
 | **Several colours** | Cut colour by colour, with matching alignment crosses on every vinyl for layering them exactly |
 | **Saving material** | Show where your leftover piece lies: draw it on the mat, let the cutter go to its corners with the blade raised, or photograph the mat with your phone: scan a QR code and the picture lands in PlotStudio, which finds the pieces, crooked ones too. Plus grids, filling a sheet and nesting by true shape with a gap of your choice. A sheet may be a little larger than the mat |
-| **Cutting** | 18 materials with starting values, good settings can be kept, your own materials, weeding box and helper cuts, perforation, multiple passes, registration marks for print and cut |
+| **Cutting** | 19 materials with starting values, good settings can be kept, your own materials, weeding box and helper cuts, perforation, multiple passes, registration marks for print and cut |
 | **Large designs** | Wall decals and lettering wider than your mat are split over several sheets, with seams in the gaps where possible |
 | **Writing and drawing** | With a pen in the cutter: seven fonts made of a single line for cards and envelopes, shapes coloured in with lines, crossed lines or rings. Drawing and cutting go in one job |
 | **Printed stickers** | Load a picture, PlotStudio draws the cut line around it, prints registration marks and cuts along them. If your printer shrinks the page, measure it once and every cut fits. Sublimation mirrors print and cut together |
@@ -54,6 +55,8 @@ First start: [Linux](#install) · [Mac](#mac-new) · [Windows](#windows-test-ver
 ![Puzzles](docs/img/en/puzzle.jpg)
 
 ![Cards](docs/img/en/cards.jpg)
+
+![Stickers](docs/img/en/stickers.jpg)
 
 ![Labels and signs](docs/img/en/labels.jpg)
 

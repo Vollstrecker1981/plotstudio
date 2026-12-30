@@ -15,7 +15,7 @@ Erster Start: [Linux](#installieren) · [Mac](#mac-neu) · [Windows](#windows-te
 
 ![Gestalten](docs/img/de/design.jpg)
 
-> **Stand: Version 0.15.** Bis 0.1.6 hieß das Programm „Klinge“. An einer echten Cameo 4 erprobt sind Schneiden per USB und Bluetooth, Testschnitt, Zeichnen mit Stift, mehrere Farben, Reststücke, gedruckte Aufkleber mit Passermarken und die Bedienung per KI. Die T-Shirt-Funktionen mit echter Folie und Presse, Anhalten, Sublimation, bedruckte Schachteln, Girlanden, Puzzles, Karten und der Wechsel zwischen Stift und Messer sind dort noch nicht bestätigt. Mach bei jedem neuen Material einen Testschnitt auf einem Reststück und bleib daneben stehen. Rückmeldungen sind sehr willkommen.
+> **Stand: Version 0.16.** Bis 0.1.6 hieß das Programm „Klinge“. An einer echten Cameo 4 erprobt sind Schneiden per USB und Bluetooth, Testschnitt, Zeichnen mit Stift, mehrere Farben, Reststücke, gedruckte Aufkleber mit Passermarken und die Bedienung per KI. Die T-Shirt-Funktionen mit echter Folie und Presse, Anhalten, Sublimation, bedruckte Schachteln, Girlanden, Puzzles, Karten und der Wechsel zwischen Stift und Messer sind dort noch nicht bestätigt. Mach bei jedem neuen Material einen Testschnitt auf einem Reststück und bleib daneben stehen. Rückmeldungen sind sehr willkommen.
 
 ## Was PlotStudio kann
 
@@ -25,6 +25,7 @@ Erster Start: [Linux](#installieren) · [Mac](#mac-neu) · [Windows](#windows-te
 | **Gestalten** | Text mit allen installierten Schriften (Schreibschrift wird automatisch verschweißt, Text im Bogen, als Welle, im Kreis oder entlang jeder Linie), Formen, Zeichenfeder, Punktbearbeitung, Punkte rasten an nahen Pfaden ein, Verschmelzen, Abziehen, Konturen mit Abstand, Ausrichten, magnetische Hilfslinien. Nach rechts aufziehen wählt, was ganz im Rahmen liegt, nach links alles, was er berührt. Einheiten in mm, cm oder Zoll, und die Matte in deiner Farbe |
 | **T-Shirts** | Achtzehn Vorlagen vom Junggesellinnenabschied bis zum Fußballverein: Text, Motiv und Farben ändern und das Ergebnis in echter Größe auf dem Shirt sehen. Namen und Nummern für ein ganzes Team kommen aus einer Liste, auf Wunsch auf Folie von der Rolle ohne Matte. Überlappende Folien lassen sich aussparen, damit das Shirt weich bleibt, und eine Anleitung führt durchs Pressen |
 | **Motive** | Rund 1450 Motive, durchsuchbar auf Deutsch und Englisch, ein- oder mehrfarbig. Du darfst sie auch für Sachen nehmen, die du verkaufst |
+| **Sticker** | Eigene Bilder hineinziehen, so viele du willst, und fertig ist der Bogen zum Drucken und Schneiden. PlotStudio entfernt einen einfarbigen Hintergrund, zieht die Schnittlinie um jedes Bild und dreht sie so, dass wenig Papier übrig bleibt. Ein Bild mit vielen Motiven wird zerlegt, auch aus einer PDF. Größe, weißer Rand und Anzahl sind frei, oder du füllst den ganzen Bogen. Bei runden und eckigen Stickern wählst du den Ausschnitt mit der Maus. Geschnitten wird zum Abziehen oder ganz durch, als einzelne Stücke |
 | **Etiketten und Schilder** | Texte eintippen, Motive wählen, fertig ist der Druckbogen mit Schnittlinien, in Farbe oder für Schwarz-Weiß-Drucker. 94 Motive nach Themen, vom schlichten Anhänger mit Loch bis zum Dinosaurier, mit Etiketten für Gläser, Flaschen, Kräutertöpfe und Beete, jedes in beliebiger Menge, dazu Schriftzüge aus Folie. Oder ein eigenes Projekt mit einer Liste füllen |
 | **Girlanden** | Text eintippen und aufhängen: einzelne Buchstaben oder Wimpel mit Buchstaben zum Aufkleben, mit Löchern oder einer Lasche für die Schnur. Alles sitzt so, dass es gerade hängt, sogar die Punkte vom Ä halten, und die Teile liegen nach Farben sortiert auf den Bögen. Die Idee stammt von [Snip & String](https://snip-and-string.com/), einem Girlanden-Generator für den Browser |
 | **Schachteln** | Sechzehn Arten zum Falten: Faltschachtel, Schachtel mit Deckel, Tragebox, Henkelbox ohne Kleber, Kissenschachtel, Explosionsbox, Vieleckschachtel, Schubladenbox, runde Dose, Häuschen, Pyramide, Körbchen, Gutscheinbox, Schleifenbox, Herzbox und Geschenktüte mit Wellenrand. Innenmaße eintippen, Fenster dazu, und die Teile liegen mit Schnitt- und Falzlinien auf dem Blatt, wenn nötig schräg. Mit Muster und Namen bedrucken geht auch |
@@ -34,7 +35,7 @@ Erster Start: [Linux](#installieren) · [Mac](#mac-neu) · [Windows](#windows-te
 | **Importieren** | SVG, DXF, PDF, PNG, JPG und Projekte aus Silhouette Studio (`.studio3`, außer kopiergeschützten), mit gestrichelten Falzen, Lochreihen und Linien ohne Schnitt. Text in einer SVG bleibt bearbeitbar. Eine PDF behält ihre echte Größe, bei mehreren Seiten wählst du eine. Bilder werden nachgezeichnet: als Form, als Außenkontur oder mit einer Ebene je Folienfarbe |
 | **Mehrere Farben** | Farbe für Farbe schneiden, mit gleichen Passkreuzen auf jeder Folie zum genauen Übereinanderkleben |
 | **Material sparen** | Reststücke: Stück auf der Matte aufziehen oder den Plotter mit angehobenem Messer die Ecken anfahren lassen. Oder die Matte mit dem Handy fotografieren: QR-Code scannen, das Bild landet direkt in PlotStudio. Es findet die Stücke und nutzt auch krumme ganz aus. Dazu Raster, Material füllen, platzsparendes Anordnen nach echter Form mit eigenem Abstand. Das Blatt darf etwas größer sein als die Matte |
-| **Schneiden** | 18 Materialien mit Startwerten, bewährte Werte merkt sich PlotStudio, eigene Materialien, Entgitterrahmen und Hilfsschnitte, Perforieren, mehrere Durchgänge, Passermarken für Print & Cut |
+| **Schneiden** | 19 Materialien mit Startwerten, bewährte Werte merkt sich PlotStudio, eigene Materialien, Entgitterrahmen und Hilfsschnitte, Perforieren, mehrere Durchgänge, Passermarken für Print & Cut |
 | **Große Motive** | Wandtattoos und Schriftzüge, die breiter sind als die Matte, teilt PlotStudio auf mehrere Bögen. Die Nähte liegen möglichst in Lücken |
 | **Schreiben und Zeichnen** | Mit einem Stift im Plotter: sieben Schriften aus einer einzigen Linie für Karten und Umschläge, Flächen mit Linien, Gitter oder Ringen ausmalen. Zeichnen und Schneiden gehen in einem Auftrag |
 | **Bedruckte Aufkleber** | Bild laden, PlotStudio zieht die Schnittlinie darum, druckt Passermarken mit und schneidet danach. Verkleinert dein Drucker das Blatt, misst du ihn einmal in den Einstellungen, und jeder Schnitt passt dazu. Für Sublimation werden Druck und Schnitt gemeinsam gespiegelt |
@@ -54,6 +55,8 @@ Erster Start: [Linux](#installieren) · [Mac](#mac-neu) · [Windows](#windows-te
 ![Puzzles](docs/img/de/puzzle.jpg)
 
 ![Karten](docs/img/de/cards.jpg)
+
+![Sticker](docs/img/de/stickers.jpg)
 
 ![Etiketten und Schilder](docs/img/de/labels.jpg)
 
