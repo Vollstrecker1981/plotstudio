@@ -100,17 +100,17 @@ While the cutter works, the picture follows the machine. It never shows more tha
 
 - Say what someone sees on the table, not how it works inside: “Weeding box”, not “offset frame”.
 - A button says what happens: “Draw the parts”, not “OK”.
-- Short sentences, spoken to directly. German uses “du”, French “vous”.
+- Short sentences, spoken to directly. German uses “du”, French “vous”, Spanish “tú”.
 - An error says what is wrong and what to do now. It does not apologise and blames nobody.
 - Warn before material is lost, and only then. Too many warnings are read by no one.
 - Do not promise what has not been tried on a real machine. Say so instead.
-- Every text exists in English, German and French. `npx vitest run test/i18n.test.ts` names what is missing.
+- Every text exists in English, German, French and Spanish. `npx vitest run test/i18n.test.ts test/i18n-es.test.ts` names what is missing.
 
 ## Check before you finish
 
 - [ ] Light and dark view, and one other colour for the mat
 - [ ] A small window (about 1000 × 700) and a large one
-- [ ] German and French: their words are longer than the English ones
+- [ ] German, French and Spanish: their words are longer than the English ones
 - [ ] Keyboard only
 - [ ] An empty project and one with several hundred objects
 - [ ] Does it need all of its controls?

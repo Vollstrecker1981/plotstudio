@@ -734,6 +734,8 @@ export const UI_FR: Record<string, string> = {
   "Not every picture could be read. Save it as JPG or PNG.": "Certaines images n’ont pas pu être lues. Enregistrez-les en JPG ou PNG.",
   "Business cards": "Cartes de visite",
   "Cards": "Cartes",
+  "Puzzle": "Puzzle",
+  "Use it": "Appliquer",
   "Puzzles and cards": "Puzzles et cartes",
   "Choose pictures for the cards first.": "Choisissez d’abord des images pour les cartes.",
   "Create cards": "Créer les cartes",

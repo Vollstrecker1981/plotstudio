@@ -309,17 +309,35 @@ describe('projects and tabs', () => {
     e.deleteProject(e.tab);
     expect(start().projects()).toEqual([]); // and does not bring it back
   });
+  it('says layer names that are put together word by word', () => {
+    const e = offline(), team = { players: [{ name: 'Ana', number: '7', size: 'M' }], font: 'Bebas Neue', color: '#ffffff', border: '#111111', height: 120, title: 'Team' }, names = () => e.doc.layers.map((l) => l.name).sort();
+    e.speak('en'); e.createTeam(team);
+    expect(names()).toEqual(['Border Black', 'White']);
+    e.speak('es'); e.createTeam(team);
+    expect(names()).toEqual(['Blanco', 'Borde Negro']);
+    // Names that people gave are not taken apart when a design is split over sheets.
+    const mine = ['Base 1', 'Light sky', 'Pause 1'];
+    expect(mine.map((n) => (e as unknown as { word(s: string): string }).word(n))).toEqual(mine);
+  });
   it('an untouched project takes the language of the window, one in use keeps its names', () => {
     const e = offline(), names = () => [e.doc.name, e.doc.layers[0].name];
     e.newDoc(); e.speak('en');
     expect(names()).toEqual(['Untitled', 'Design']);
     e.speak('de');
     expect(names()).toEqual(['Unbenannt', 'Motiv']);
+    e.speak('es');
+    expect(names()).toEqual(['Sin título', 'Diseño']);
+    e.speak('fr'); e.speak('es'); e.speak('de');
+    expect(names()).toEqual(['Unbenannt', 'Motiv']);
     e.dispatch(rect(10)); e.speak('en');
     expect(names()).toEqual(['Unbenannt', 'Motiv']);
     e.newDoc();
     expect(names()).toEqual(['Untitled', 'Design']);
     expect(() => e.speak('xx' as 'en')).toThrow();
+  });
+  it('takes the language of the system if the saved one comes from a newer version', () => {
+    writeFileSync(join(home, 'config.json'), '{"lang":"xx","unit":"cm"}');
+    try { expect(offline().config).toMatchObject({ lang: null, unit: 'cm' }); } finally { rmSync(join(home, 'config.json')); }
   });
   it('pastes into another project with layers and groups, in one step', () => {
     const e = offline();
@@ -696,6 +714,7 @@ describe('server and MCP', () => {
       for (const accent of ['', 'red', '#fff', '#2a5db0; }', 5]) expect(() => engine.setConfig({ accent: accent as string })).toThrow(/invalid colour/);
       expect(engine.config.accent).toBe('#2a5db0');
       expect(() => engine.setConfig({ unit: 'ell' as never })).toThrow(/unknown unit/);
+      expect(() => engine.setConfig({ lang: 'xx' as never })).toThrow(/unknown language/);
       send('config', { accent: null });
       await until(() => engine.config.accent === null);
     });

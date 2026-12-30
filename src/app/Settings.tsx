@@ -1,3 +1,4 @@
+import { LANGS, LANG_NAMES } from '../core/i18n';
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { Cable, Crosshair, Palette, SlidersHorizontal, Sparkles } from 'lucide-react';
 import { leAddress, NEEDS_PAIRING, type BluetoothDevice } from '../core/bluetooth';
@@ -144,7 +145,7 @@ function Assistant({ config }: { config: Config }) {
 function General({ config }: { config: Config }) {
   return <>
     <Card title={t('Sprache und Einheiten', 'Language and units')}>
-      <label className="field"><span>{t('Sprache von PlotStudio', 'Language of PlotStudio')}</span><select value={config.lang ?? ''} onChange={(e) => set({ lang: (e.target.value || null) as Config['lang'] })}><option value="">{t('Wie das System', 'System')}</option><option value="de">Deutsch</option><option value="en">English</option><option value="fr">Français</option></select></label>
+      <label className="field"><span>{t('Sprache von PlotStudio', 'Language of PlotStudio')}</span><select value={config.lang ?? ''} onChange={(e) => set({ lang: (e.target.value || null) as Config['lang'] })}><option value="">{t('Wie das System', 'System')}</option>{LANGS.map((l) => <option key={l} value={l}>{LANG_NAMES[l]}</option>)}</select></label>
       <label className="field"><span>{t('Maßeinheit', 'Units')}</span><select value={config.unit} onChange={(e) => set({ unit: e.target.value as Config['unit'] })}><option value="mm">{t('Millimeter', 'Millimetres')}</option><option value="cm">{t('Zentimeter', 'Centimetres')}</option><option value="in">{t('Zoll', 'Inches')}</option></select></label>
     </Card>
     <Card title={t('Zeichnen', 'Drawing')}>

@@ -1,5 +1,5 @@
 import { findPlotter, matLabel } from '../core/machines';
-import { tr, trMsg, type Lang } from '../core/i18n';
+import { systemLang, tr, trMsg, type Lang } from '../core/i18n';
 import { keepSame } from '../core/same';
 import { inUnit, lengths, type Unit } from '../core/units';
 import { useSyncExternalStore } from 'react';
@@ -145,12 +145,7 @@ export async function sendFile(file: File, options?: ImportOptions): Promise<Imp
   return r;
 }
 export const importFile = (file: File, options?: ImportOptions): Promise<string[]> => sendFile(file, options).then((r) => r.created, (e: Error) => { toast(pickLang(e.message), 'error'); return []; });
-export const lang = (): Lang => {
-  const c = app.get().config?.lang;
-  if (c) return c;
-  const n = navigator.language;
-  return n.startsWith('de') ? 'de' : n.startsWith('fr') ? 'fr' : 'en';
-};
+export const lang = (): Lang => app.get().config?.lang ?? systemLang(navigator.language);
 export const unit = (): Unit => app.get().config?.unit ?? 'mm';
 /** Texts are written in millimetres or centimetres and come out in the person's unit. */
 export const t = (de: string, en: string) => inUnit(tr(lang(), de, en), unit(), lang());

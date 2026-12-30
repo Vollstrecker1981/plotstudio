@@ -188,7 +188,7 @@ function ToolRail() {
       {b('select', t('Auswählen', 'Select'), 'V', <MousePointer2 />)}
       {b('nodes', t('Punkte bearbeiten', 'Edit nodes'), 'A', <Spline />)}
       <hr />
-      {b('text', 'Text', 'T', <Type />)}
+      {b('text', t('Text', 'Text'), 'T', <Type />)}
       {b('rect', t('Rechteck', 'Rectangle'), 'R', <Square />)}
       {b('ellipse', t('Kreis', 'Circle'), 'O', <Circle />)}
       <Menu align="side" label={t('Weitere Formen', 'More shapes')} button={more.find(([x]) => x === tool)?.[2] ?? <Shapes />}>{more.map(([id, n, i]) => <button type="button" role="menuitem" key={id} onClick={() => ui.set({ tool: id })}>{i}{n}</button>)}<button type="button" role="menuitem" onClick={() => ui.set({ dialog: 'qr' })}><QrCode />{t('QR-Code', 'QR code')}</button></Menu>

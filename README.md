@@ -1,8 +1,8 @@
 # PlotStudio
 
-**The cutting studio for Silhouette plotters on Linux and Mac, and for trying out on Windows.** Design, check, cut, and let an AI assistant help if you like. Free and open source, in English, German and French.
+**The cutting studio for Silhouette plotters on Linux and Mac, and for trying out on Windows.** Design, check, cut, and let an AI assistant help if you like. Free and open source, in English, German, French and Spanish.
 
-[Deutsch](README.de.md) · [Français](README.fr.md)
+[Deutsch](README.de.md) · [Français](README.fr.md) · [Español](README.es.md)
 
 ## Download
 

@@ -10,7 +10,7 @@ import jpeg from 'jpeg-js';
 import { PNG } from 'pngjs';
 import type { JobSetup, Doc, MatKind, Matrix, Pt, ShirtSetup } from '../core/types';
 import { findMaterial } from '../core/materials';
-import { LANGS, pick, tr, type Lang } from '../core/i18n';
+import { LANGS, isLang, pick, tr, type Lang } from '../core/i18n';
 import { applyCommand, emptyDoc, newId, CommandError, type Command, type NewObject } from '../core/commands';
 import { boxOfContours, boxOfPts, contoursToPath, mul, polyToContour, transformContours, translate, unionBox } from '../core/geometry';
 import { buildPlan, buildTestPlan, regSize, shiftPlan, type Printer, type TestCell, type TestKind } from '../core/plan';
@@ -294,6 +294,7 @@ export class Engine extends EventEmitter {
   constructor(opts: { machine?: Machine; restore?: boolean } = {}) {
     super();
     this.config = { ...DEFAULTS, ...readJson<Partial<Config>>(join(CONFIG_DIR, 'config.json')) };
+    if (!isLang(this.config.lang)) this.config.lang = null; // from a newer version
     this.library = new Library(join(DATA_DIR, 'projects'), isDoc);
     const session = opts.restore === false ? null : readJson<Session>(join(DATA_DIR, 'session.json'));
     for (const id of Array.isArray(session?.open) ? session.open : []) { const doc = this.library.read(id); if (doc) this.open.push(tabOf(doc, id, false)); }
@@ -427,18 +428,23 @@ export class Engine extends EventEmitter {
   redo() { const d = this.cur.future.pop(); if (d) { this.cur.past.push(this.doc); this.set(d); } return !!d; }
   get history() { return { undo: this.cur.past.length > 0, redo: this.cur.future.length > 0 }; }
 
-  /** Generated layer names in the language of the person */
-  private word = (de: string) => (this.lang === 'de' ? de : tr(this.lang, de, WORDS[de] ?? de.split(' ').map((w) => WORDS[w] ?? w).join(' ')));
+  /** Generated layer names in the language of the person. „Rand Weiß“ is said word by word, but only if every word is ours: people name layers too. */
+  private word = (de: string) => {
+    if (this.lang === 'de') return de;
+    const ours = (w: string) => Object.hasOwn(WORDS, w), parts = de.split(' ');
+    if (ours(de)) return tr(this.lang, de, WORDS[de]);
+    return parts.every((w) => ours(w) || /^\d+$/.test(w)) ? parts.map((w) => (ours(w) ? tr(this.lang, w, WORDS[w]) : w)).join(' ') : de;
+  };
   /** What the window shows when the settings follow the system. Only the window knows that. */
   private shown: Lang = 'de';
   private get lang() { return this.config.lang ?? this.shown; }
   /** The window tells its language. A project that nobody has touched yet gets its names in it. */
   speak(lang: Lang) {
-    if (!LANGS.includes(lang)) throw new Error('Unbekannte Sprache / unknown language');
+    if (!isLang(lang)) throw new Error('Unbekannte Sprache / unknown language');
     this.shown = lang;
     let changed = false;
     for (const x of this.open) {
-      const [layer, ...more] = x.doc.layers, names = ['Motiv', WORDS.Motiv, pick('fr', { de: 'Motiv', en: WORDS.Motiv })], untitled = [UNTITLED.de, UNTITLED.en, pick('fr', UNTITLED)];
+      const [layer, ...more] = x.doc.layers, names = LANGS.map((l) => pick(l, { de: 'Motiv', en: WORDS.Motiv })), untitled = LANGS.map((l) => pick(l, UNTITLED));
       if (!this.blank(x) || x.past.length || more.length || !untitled.includes(x.doc.name) || !names.includes(layer.name)) continue;
       const name = pick(this.lang, UNTITLED), own = this.word('Motiv');
       if (x.doc.name === name && layer.name === own) continue;
@@ -514,6 +520,7 @@ export class Engine extends EventEmitter {
     if (p.duplex && ![p.duplex.x, p.duplex.y].every((v) => Number.isFinite(v) && Math.abs(v) <= MAX_OFFSET)) throw new CommandError('Ungültige Korrektur / invalid correction');
     if (p.printer && !isPrinter(p.printer)) throw new CommandError('Der gemessene Abstand weicht zu stark ab. Prüfe die Papiergröße im Druckdialog und drucke noch einmal. / the measured distance is too far off, check the paper size in the print dialog and print again');
     if (p.simulator !== undefined && p.simulator !== sim && this.machine.busy) throw new Error('Während des Schneidens nicht möglich / not possible while cutting');
+    if (p.lang != null && !isLang(p.lang)) throw new CommandError('Unbekannte Sprache / unknown language');
     if (p.unit !== undefined && !Object.hasOwn(UNITS, p.unit)) throw new CommandError('Unbekannte Einheit / unknown unit');
     if (p.accent != null && !isColor(p.accent)) throw new CommandError('Ungültige Farbe / invalid colour');
     if (p.plotter && !PLOTTERS.some((m) => m.id === p.plotter)) throw new CommandError('Unbekannter Plotter / unknown cutter');

@@ -2,7 +2,7 @@
 
 **Das Schneidestudio für Silhouette-Plotter unter Linux und auf dem Mac, zum Ausprobieren auch unter Windows.** Entwerfen, prüfen, schneiden, und wenn du magst, hilft eine KI mit.
 
-[English](README.md) · [Français](README.fr.md)
+[English](README.md) · [Français](README.fr.md) · [Español](README.es.md)
 
 ## Herunterladen
 
