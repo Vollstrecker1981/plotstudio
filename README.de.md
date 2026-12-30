@@ -15,7 +15,7 @@ Erster Start: [Linux](#installieren) · [Mac](#mac-neu) · [Windows](#windows-te
 
 ![Gestalten](docs/img/de/design.jpg)
 
-> **Stand: Version 0.16.** Bis 0.1.6 hieß das Programm „Klinge“. An einer echten Cameo 4 erprobt sind Schneiden per USB und Bluetooth, Testschnitt, Zeichnen mit Stift, mehrere Farben, Reststücke, gedruckte Aufkleber mit Passermarken und die Bedienung per KI. Die T-Shirt-Funktionen mit echter Folie und Presse, Anhalten, Sublimation, bedruckte Schachteln, Girlanden, Puzzles, Karten und der Wechsel zwischen Stift und Messer sind dort noch nicht bestätigt. Mach bei jedem neuen Material einen Testschnitt auf einem Reststück und bleib daneben stehen. Rückmeldungen sind sehr willkommen.
+> **Stand: Version 0.17.** Bis 0.1.6 hieß das Programm „Klinge“. An einer echten Cameo 4 erprobt sind Schneiden per USB und Bluetooth, Testschnitt, Zeichnen mit Stift, mehrere Farben, Reststücke, gedruckte Aufkleber mit Passermarken, Anhalten und Abbrechen und die Bedienung per KI. Die T-Shirt-Funktionen mit echter Folie und Presse, Sublimation, bedruckte Schachteln, Girlanden, Puzzles, Karten und der Wechsel zwischen Stift und Messer sind dort noch nicht bestätigt. Mach bei jedem neuen Material einen Testschnitt auf einem Reststück und bleib daneben stehen. Rückmeldungen sind sehr willkommen.
 
 ## Was PlotStudio kann
 

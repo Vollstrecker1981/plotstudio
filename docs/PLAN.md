@@ -93,7 +93,7 @@ Ein kleiner Dienst auf dem eigenen Rechner besitzt das Dokument und die Maschine
 - [x] Reststück mit dem Plotter zeigen: an der Cameo 4 geprüft
 - [x] Blatt, das rechts übersteht: an der Cameo 4 geprüft, kommt frei an den Rollen vorbei und die Zeichnung sitzt richtig
 - [x] Bilder und Wortlaut im README für 0.15 erneuert
-- [ ] Übersetzungen mit festen Kennungen (Issue 7, Vorschlag von ciroiriarte), nach 0.15 und in kleinen Schritten
+- [ ] Übersetzungen mit festen Kennungen (Issue 7, Vorschlag von ciroiriarte), in kleinen Schritten. Erster Schritt übernommen (0.17): 33 Texte in `locales/`, siehe `locales/README.md`; nach einem Zusammenführen `npm run i18n -- --catalog`. Als Nächstes die Fehlermeldungen (Pull Request 11, Entwurf), nach 0.17
 - [ ] Danach die gängigsten Sprachen vorbereiten: Italienisch, Niederländisch, Portugiesisch (Brasilien), Polnisch. Spanisch übersetzt ciroiriarte selbst und öffnet dafür einen Pull Request. 0.15.0 wartet nicht darauf, Spanisch kommt mit der Version danach. Jede Sprache gilt als Entwurf, bis jemand mit dieser Muttersprache sie gegengelesen hat, und ist in der Sprachauswahl so gekennzeichnet
 - [ ] Zweite Runde: Chinesisch (Mandarin, vereinfachte Schrift). Vorher prüfen, ob die Schriften im Programm, auf der Matte und in der Vorschau die Zeichen darstellen. Hindi, sobald jemand gegenlesen möchte
 - [x] Stickerbogen (0.16): `src/core/stickers.ts`, `src/app/Stickers.tsx`, `create_stickers`. Hintergrund wird entfernt, ein Bild mit vielen Motiven (auch als PDF, etwa aus einer Bild-KI) zerlegt `src/core/motifsheet.ts`, Schnittlinie um das Motiv, eckig oder rund, Anzahl je Bild oder ganzer Bogen. Werte für „ganz durchgeschnitten“ (Tiefe 4, Kraft 20, Tempo 4) sind geschätzt und an der Maschine zu prüfen
@@ -114,5 +114,5 @@ Ein kleiner Dienst auf dem eigenen Rechner besitzt das Dokument und die Maschine
 - [ ] Dicker Karton mit dem Kraftmesser (3 mm nur im rechten Halter der Cameo 4, 2 mm links mit Adapter): Messer wählbar machen, mehrere Durchgänge mit steigender Kraft, langsam; Werte und Messerversatz an der echten Maschine ermitteln
 - [ ] Weitere Marken: Plotter mit offener Sprache (HPGL, GPGL: Graphtec, Roland, Vevor und ähnliche) und Dateien für den Brother ScanNCut, jeweils nur mit jemandem, der das Gerät hat. Cricut nicht direkt: verschlüsselte Verbindung, nur das eigene Programm ist zugelassen. Dafür bleibt der Weg über SVG und Design Space
 - Nach jedem Release: die Download-Links oben in den drei README auf die neue Version setzen, erst wenn alle fünf Dateien da sind
-- [ ] Strass-Schablonen
+- [ ] Strass-Schablonen, für 0.18 vorgemerkt (Wunsch aus Reddit): Steine entlang von Linien, in Flächen und in Text, Steingrößen (SS6, SS10, SS16), Abstand, Anzahl je Größe und Farbe, Löcher etwas größer als die Steine; geschnitten wird die Schablonenfolie
 - [ ] Flatpak
