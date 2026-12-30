@@ -1,6 +1,7 @@
 # Builds the Mac app on real Macs, starts it there and, for a release, attaches the .dmg files.
 name: Mac
-on: { push: { branches: [main, 'mac-**'], tags: ['v*'] } }
+# Not on main: before a release the same commit goes to mac-build, and the tag builds it once more.
+on: { push: { branches: ['mac-**'], tags: ['v*'] } }
 permissions: { contents: write }
 jobs:
   app:
