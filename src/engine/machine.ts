@@ -263,7 +263,8 @@ export class Machine extends EventEmitter {
             settled();
           }
           last = /[MD]([-\d]+,[-\d]+)\x03$/.exec(p)?.[1] ?? '';
-          before = p;
+          // Two points are needed to see the curve, and a packet may hold just one.
+          before = (before + p).slice(-100);
         }
       }
       await link.write(encode(homeCommands()));

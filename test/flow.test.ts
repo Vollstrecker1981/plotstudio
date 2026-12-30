@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { packing, pathCommands } from '../src/core/gpgl';
+import { inCurve, packing, pathCommands } from '../src/core/gpgl';
 import { Flow, Pace, Tracker } from '../src/core/progress';
 import type { Pt } from '../src/core/types';
 
@@ -54,6 +54,13 @@ describe('sending ahead', () => {
       }
     });
   }
+  it('knows whether a stop would leave a mark in a curve', () => {
+    const [a, b, c, d] = pathCommands([ring(50, 50, 20)]).map((x) => `${x}\x03`);
+    expect(inCurve(a + b, c + d)).toBe(true);
+    expect(inCurve(a + b + c, d)).toBe(true);
+    expect(inCurve(a + b, 'M0,0\x03')).toBe(false);
+    expect(inCurve('M0,0\x03D0,400\x03', 'D400,400\x03')).toBe(false);
+  });
   it('packets hold every command once, also when a long curve is divided', () => {
     const cmds = pathCommands([ring(100, 100, 90)]), out = [...packing(cmds, 3072, 100, 200)];
     expect(out.join('')).toBe([...packing(cmds, 1e9, Infinity)].join(''));
