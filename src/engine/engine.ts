@@ -427,8 +427,13 @@ export class Engine extends EventEmitter {
   redo() { const d = this.cur.future.pop(); if (d) { this.cur.past.push(this.doc); this.set(d); } return !!d; }
   get history() { return { undo: this.cur.past.length > 0, redo: this.cur.future.length > 0 }; }
 
-  /** Generated layer names in the language of the person */
-  private word = (de: string) => (this.lang === 'de' ? de : tr(this.lang, de, WORDS[de] ?? de.split(' ').map((w) => WORDS[w] ?? w).join(' ')));
+  /** Generated layer names in the language of the person. „Rand Weiß“ is said word by word, but only if every word is ours: people name layers too. */
+  private word = (de: string) => {
+    if (this.lang === 'de') return de;
+    const parts = de.split(' '), en = parts.map((w) => WORDS[w] ?? w).join(' ');
+    if (!WORDS[de] && parts.every((w) => WORDS[w] || /^\d+$/.test(w))) return parts.map((w) => (WORDS[w] ? tr(this.lang, w, WORDS[w]) : w)).join(' ');
+    return tr(this.lang, de, WORDS[de] ?? en);
+  };
   /** What the window shows when the settings follow the system. Only the window knows that. */
   private shown: Lang = 'de';
   private get lang() { return this.config.lang ?? this.shown; }
@@ -438,7 +443,7 @@ export class Engine extends EventEmitter {
     this.shown = lang;
     let changed = false;
     for (const x of this.open) {
-      const [layer, ...more] = x.doc.layers, names = ['Motiv', WORDS.Motiv, pick('fr', { de: 'Motiv', en: WORDS.Motiv })], untitled = [UNTITLED.de, UNTITLED.en, pick('fr', UNTITLED)];
+      const [layer, ...more] = x.doc.layers, names = LANGS.map((l) => pick(l, { de: 'Motiv', en: WORDS.Motiv })), untitled = LANGS.map((l) => pick(l, UNTITLED));
       if (!this.blank(x) || x.past.length || more.length || !untitled.includes(x.doc.name) || !names.includes(layer.name)) continue;
       const name = pick(this.lang, UNTITLED), own = this.word('Motiv');
       if (x.doc.name === name && layer.name === own) continue;

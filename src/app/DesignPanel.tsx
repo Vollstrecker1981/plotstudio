@@ -211,8 +211,8 @@ function TextProps({ id, p }: { id: string; p: TextParams }) {
   const take = (font: string) => { set({ font }); setQuery(null); (document.activeElement as HTMLElement)?.blur(); };
   return (
     <section>
-      <header><h3>Text</h3></header>
-      <textarea ref={ref} rows={Math.min(5, text.split('\n').length + 1)} value={text} aria-label="Text" onChange={(e) => type(e.target.value)} onBlur={() => { clearTimeout(timer.current); if (text.trim() && text !== p.text) set({ text }); }} />
+      <header><h3>{t('Text', 'Text')}</h3></header>
+      <textarea ref={ref} rows={Math.min(5, text.split('\n').length + 1)} value={text} aria-label={t('Text', 'Text')} onChange={(e) => type(e.target.value)} onBlur={() => { clearTimeout(timer.current); if (text.trim() && text !== p.text) set({ text }); }} />
       <div className="font-pick">
         <input aria-label={t('Schriftart suchen', 'Search fonts')} value={query ?? short(p.font)} style={lines ? undefined : { fontFamily: `"${p.font}"` }} onFocus={(e) => { clearTimeout(closing.current); setQuery(''); e.target.select(); }} onBlur={() => { closing.current = setTimeout(() => setQuery(null), 150); }} onChange={(e) => setQuery(e.target.value)}
           onKeyDown={(e) => { if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); setAt((at + (e.key === 'ArrowDown' ? 1 : at < 0 ? 0 : -1) + list.length) % (list.length || 1)); } else if (e.key === 'Enter') { const f = list[Math.max(0, at)]; if (f && (query || at >= 0)) take(f.name); } else if (e.key === 'Escape') { setQuery(null); e.currentTarget.blur(); } }} placeholder={t('Schriftart suchen', 'Search fonts')} />

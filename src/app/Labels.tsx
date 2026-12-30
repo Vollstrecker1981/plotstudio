@@ -53,7 +53,7 @@ export function LabelsDialog() {
 /** Motif labels: names on the left, motifs on the right, and what each name gets below. */
 function LabelMaker({ top }: { top: ReactNode }) {
   const [text, setText] = useState(''), [motifs, setMotifs] = useState<string[]>([]), [size, setSize] = useState(50), [own, setOwn] = useState<Record<number, string>>({}), [wrong, setWrong] = useState(''), [counts, setCounts] = useState<Record<string, number>>({}), [line2, setLine2] = useState(''), [topic, setTopic] = useState<Topic>(seasonal), [colour, setColour] = useState(remembered);
-  const names = useMemo(() => parseNames(text), [text]), first = names[0] ?? 'Text', vinyl = findTemplate(motifs[0] ?? '')?.group === 'vinyl';
+  const names = useMemo(() => parseNames(text), [text]), first = names[0] ?? t('Text', 'Text'), vinyl = findTemplate(motifs[0] ?? '')?.group === 'vinyl';
   // The amount belongs to the name and stays when the list above it changes.
   const keys = names.map((n, i) => `${n}|${names.slice(0, i).filter((x) => x === n).length}`);
   const items = motifs.length ? names.map((name, i) => ({ name, template: motifs.includes(own[i]) ? own[i] : motifs[i % motifs.length], line2: line2.trim(), count: counts[keys[i]] ?? 1 })) : [], total = countLabels(items), second = motifs.some((x) => findTemplate(x)!.sub);

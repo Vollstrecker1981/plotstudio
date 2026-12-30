@@ -1,8 +1,8 @@
 # PlotStudio
 
-**Le studio de découpe pour traceurs Silhouette sous Linux et sur Mac, et à l’essai sous Windows.** Concevez, vérifiez, découpez, et laissez un assistant IA vous aider si vous voulez. Libre et open source, en anglais, en allemand et en français.
+**Le studio de découpe pour traceurs Silhouette sous Linux et sur Mac, et à l’essai sous Windows.** Concevez, vérifiez, découpez, et laissez un assistant IA vous aider si vous voulez. Libre et open source, en anglais, en allemand, en français et en espagnol.
 
-[Deutsch](README.de.md) · [English](README.md)
+[Deutsch](README.de.md) · [English](README.md) · [Español](README.es.md)
 
 ## Télécharger
 

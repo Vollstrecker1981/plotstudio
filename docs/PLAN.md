@@ -70,7 +70,7 @@ Ein kleiner Dienst auf dem eigenen Rechner besitzt das Dokument und die Maschine
 - [x] Silhouette Studio: gestrichelte Falze, Lochreihen und Linien ohne Schnitt übernehmen (0.13, von ciroiriarte). Der Abstand der Löcher ist angenähert (bis 0,1 mm je Loch), Skizzier-, Präge- und Gravurmuster fehlen noch: der Umriss wird geschnitten, eine Meldung weist darauf hin
 - [ ] Bluetooth ohne vorheriges Koppeln: gebaut (0.9), an der Cameo zu bestätigen; laut [BladePilot](https://github.com/TechnikWeber/BladePilot) geht es an der Portrait 4 (nächste Version)
 - [ ] Kleine Matte (A4) an der Cameo: wählbar (0.9), Lage des Schnitts zu bestätigen. Die echte A4-Matte läuft an der Cameo 3 mit der Einstellung 12 × 12 (zwei Schnitte, Community)
-- [x] Beiträge aus der Community: Bluetooth LE am Mac und zwei Halter (Melkaz), Französisch und Cameo 4 Plus (petitwilly). Neue Texte brauchen eine französische Fassung in `src/core/i18n/fr/`, sonst schlägt `test/i18n.test.ts` fehl
+- [x] Beiträge aus der Community: Bluetooth LE am Mac und zwei Halter (Melkaz), Französisch und Cameo 4 Plus (petitwilly). Neue Texte brauchen eine französische und eine spanische Fassung in `src/core/i18n/fr/` und `es/`, sonst schlagen `test/i18n.test.ts` und `test/i18n-es.test.ts` fehl
 - [ ] Windows: Testversion gebaut (USB über den Druckertreiber von Windows, ohne Treibertausch), an einem echten Plotter zu bestätigen. Liegt als Testversion im Release. Bluetooth vielleicht über `ble.ts` (noble kann auch Windows)
 - [x] Mac: Schnitt am echten Plotter (Cameo 5 Alpha, per Bluetooth; Cameo 4 mit Stift vom Intel-Mac, per Bluetooth); per USB noch zu bestätigen
 - [x] Mac: Bluetooth LE (`src/engine/ble.ts`, eigener Prozess `ble-helper.ts`), an einer echten Cameo 5 Alpha gezeichnet und geschnitten
