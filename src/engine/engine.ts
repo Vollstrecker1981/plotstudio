@@ -8,10 +8,11 @@ import { join } from 'node:path';
 import { gunzipSync } from 'node:zlib';
 import jpeg from 'jpeg-js';
 import { PNG } from 'pngjs';
-import type { JobSetup, Doc, MatKind, Matrix, Pt, ShirtSetup } from '../core/types';
-import { findMaterial } from '../core/materials';
+import type { JobSetup, Doc, MatKind, Matrix, Pt, ShirtSetup, TextParams } from '../core/types';
+import { findMaterial, STONE_FILM } from '../core/materials';
+import { cleanStones, findStone, STONES } from '../core/stones';
 import { LANGS, isLang, pick, tr, type Lang } from '../core/i18n';
-import { applyCommand, emptyDoc, newId, CommandError, type Command, type NewObject } from '../core/commands';
+import { applyCommand, DEFAULT_TEXT, emptyDoc, newId, CommandError, type Command, type NewObject } from '../core/commands';
 import { boxOfContours, boxOfPts, contoursToPath, mul, polyToContour, transformContours, translate, unionBox } from '../core/geometry';
 import { buildPlan, buildTestPlan, regSize, shiftPlan, type Printer, type TestCell, type TestKind, wrongTool } from '../core/plan';
 import { forRun, region, regionInDesign, runLayers, within } from '../core/region';
@@ -64,6 +65,8 @@ export interface Config {
   unit: Unit;
   /** Numbers on the rim of the mat, only for the drawing of it */
   matUnit: 'in' | 'cm';
+  /** Holes for rhinestones that the person has found out by trying, by size */
+  stoneHoles: Record<string, number>;
   /** Ask GitHub once a day whether there is a newer version */
   updates: boolean;
   /** Position correction in mm, found with the measuring cross */
@@ -90,7 +93,7 @@ export interface ImportOptions { layerMode?: 'single' | 'colors'; trace?: Omit<T
 export interface ImportAnswer { created: string[]; warnings: string[]; pages?: PdfPage[]; picture?: { data: string; width: number } }
 
 const cleanChoices = (v: unknown): Choices => [0, 1].map((i) => { const c = Array.isArray(v) ? v[i] as Partial<Choice> | null : null; return c && (c.as === 'pen' || c.as === 'blade') && typeof c.reported === 'string' ? { as: c.as, reported: c.reported } : null; }) as Choices;
-const DEFAULTS: Config = { custom: [], simulator: false, aiCut: 'ask', lang: null, theme: null, accent: null, snap: true, showCutFill: false, unit: 'mm', matUnit: 'in', updates: true, offset: { x: 0, y: 0 }, search: { x: 0, y: 0 }, printer: null, duplex: null, holders: [null, null], bluetooth: null, plotter: null };
+const DEFAULTS: Config = { custom: [], simulator: false, aiCut: 'ask', lang: null, theme: null, accent: null, snap: true, showCutFill: false, unit: 'mm', matUnit: 'in', updates: true, offset: { x: 0, y: 0 }, search: { x: 0, y: 0 }, printer: null, stoneHoles: {}, duplex: null, holders: [null, null], bluetooth: null, plotter: null };
 const writeJson = (dir: string, name: string, data: unknown) => writeText(dir, name, JSON.stringify(data));
 
 /** What comes from outside, brought into range */
@@ -163,6 +166,37 @@ export class Engine extends EventEmitter {
   }
   bannerPicture(q: { banner: BannerSpec; sheet: { w: number; h: number } }) {
     try { const plan = planBanner(cleanBanner(q.banner), this.fonts.layout); return bannerPicture(plan, bannerSheets(plan, q.sheet)); } catch (e) { throw new CommandError((e as Error).message); }
+  }
+  /** A project that starts with a word in stones, ready to be typed over */
+  newStones(q: { text?: string } = {}) {
+    const { mat, media } = this.doc.job, text: TextParams = { ...DEFAULT_TEXT, text: String(q.text || this.word('Glitzer')).slice(0, 200), size: 60 }, b = boxOfContours(this.fonts.layout(text));
+    const k = b ? Math.min(1, (media.w - 20) / b.w, (media.h - 20) / b.h) : 1; text.size *= k;
+    const at = b ? translate(media.w / 2 - (b.x + b.w / 2) * k, media.h / 2 - (b.y + b.h / 2) * k) : undefined;
+    const { doc, created } = applyCommand({ ...emptyDoc(this.word('Strass')), job: { ...emptyDoc().job, materialId: STONE_FILM, mat, media } }, { type: 'add', objects: [{ type: 'text', text, matrix: at, stones: cleanStones({ layout: 'center' }, this.config.stoneHoles) }] }, { layoutText: this.fonts.layout });
+    this.openSheets([doc]);
+    return { tab: this.tab, text: created[0] };
+  }
+  /** A small sheet with holes of five sizes around the current one, to find out which holds the stones best */
+  stoneTest(q: { size: string; hole?: number }) {
+    const { id, name } = findStone(q.size), { hole } = cleanStones({ size: id, hole: q.hole }, this.config.stoneHoles), sizes = [-2, -1, 0, 1, 2].map((k) => Math.max(1, Math.round(hole * 10 + k) / 10)), step = Math.max(17, hole * 2);
+    const base = { layerId: 'cut' }, objects = sizes.flatMap((d, i): NewObject[] => {
+      const x = 12 + step / 2 + i * step, label = this.lang === 'en' ? String(d.toFixed(1)) : d.toFixed(1).replace('.', ','), text = { ...DEFAULT_TEXT, text: label, font: 'Lilita One', size: 9 }, b = boxOfContours(this.fonts.layout(text))!;
+      return [{ ...base, type: 'text', name: label, text, matrix: translate(x - b.x - b.w / 2, 12 - b.y) },
+        ...[0, 1, 2].map((k): NewObject => ({ ...base, type: 'shape', name: label, shape: { kind: 'ellipse', w: d, h: d }, matrix: translate(x, 25 + d / 2 + k * (d + 2)) }))];
+    });
+    const { mat, media } = this.doc.job, doc = applyCommand({ ...emptyDoc(`${this.word('Lochtest')} ${name}`), job: { ...emptyDoc().job, materialId: STONE_FILM, mat, media, stoneTest: { size: id, holes: sizes, tab: this.tab } } }, { type: 'add', objects }, { layoutText: this.fonts.layout }).doc;
+    this.openSheets([doc]);
+    return { sizes };
+  }
+  /** The hole that has turned out best. It is kept for this size, and the project that asked for the test goes on with it. */
+  setHole(q: { size: string; hole: number }) {
+    const from = this.doc.job.stoneTest?.tab;
+    this.setConfig({ stoneHoles: { ...this.config.stoneHoles, [q.size]: q.hole } });
+    if (!from || !this.open.some((x) => x.id === from)) return { back: false };
+    this.showTab(from);
+    const ids = this.doc.objects.filter((o) => o.stones?.size === q.size).map((o) => o.id);
+    if (ids.length) this.dispatch({ type: 'stones', ids, stones: { hole: q.hole } });
+    return { back: true };
   }
   /** A picture from this computer with its size in pixels */
   readPhoto(path: string) {
@@ -557,6 +591,7 @@ export class Engine extends EventEmitter {
     if (p.duplex && ![p.duplex.x, p.duplex.y].every((v) => Number.isFinite(v) && Math.abs(v) <= MAX_OFFSET)) throw new CommandError('Ungültige Korrektur / invalid correction');
     if (p.printer && !isPrinter(p.printer)) throw new CommandError('Der gemessene Abstand weicht zu stark ab. Prüfe die Papiergröße im Druckdialog und drucke noch einmal. / the measured distance is too far off, check the paper size in the print dialog and print again');
     if (p.simulator !== undefined && p.simulator !== sim && this.machine.busy) throw new Error('Während des Schneidens nicht möglich / not possible while cutting');
+    if (p.stoneHoles && !Object.entries(p.stoneHoles).every(([k, v]) => STONES.some((s) => s.id === k) && v >= 1 && v <= 15)) throw new CommandError('Ungültige Lochgröße / invalid hole size');
     if (p.lang != null && !isLang(p.lang)) throw new CommandError('Unbekannte Sprache / unknown language');
     if (p.unit !== undefined && !Object.hasOwn(UNITS, p.unit)) throw new CommandError('Unbekannte Einheit / unknown unit');
     if (p.accent != null && !isColor(p.accent)) throw new CommandError('Ungültige Farbe / invalid colour');
@@ -764,7 +799,7 @@ export function isDoc(d: unknown): d is Doc {
 }
 
 const UNTITLED = { de: 'Unbenannt', en: 'Untitled' };
-const WORDS: Record<string, string> = { ...Object.fromEntries(FILMS.map((f) => [f.de, f.en])), Motiv: 'Design', Druck: 'Print', Kontur: 'Outline', Schrift: 'Lettering', 'Weiße Schrift': 'White lettering', Rand: 'Border', Schwarz: 'Black', Weiß: 'White', Grau: 'Grey', Braun: 'Brown', Rot: 'Red', Gelb: 'Yellow', Grün: 'Green', Türkis: 'Turquoise', Blau: 'Blue', Violett: 'Purple', Falzen: 'Fold', 'Innenlinien': 'Inner lines', Puzzlerand: 'Puzzle edge', Kartenrand: 'Card edge', Vorderseite: 'Front', 'Rückseite': 'Back', Bild: 'Picture', Muster: 'Pattern', Stift: 'Pen', 'Ohne Schnitt': 'Not cut', Name: 'Name' };
+const WORDS: Record<string, string> = { ...Object.fromEntries(FILMS.map((f) => [f.de, f.en])), Motiv: 'Design', Lochtest: 'Hole test', Strass: 'Rhinestones', Glitzer: 'Glitter', Druck: 'Print', Kontur: 'Outline', Schrift: 'Lettering', 'Weiße Schrift': 'White lettering', Rand: 'Border', Schwarz: 'Black', Weiß: 'White', Grau: 'Grey', Braun: 'Brown', Rot: 'Red', Gelb: 'Yellow', Grün: 'Green', Türkis: 'Turquoise', Blau: 'Blue', Violett: 'Purple', Falzen: 'Fold', 'Innenlinien': 'Inner lines', Puzzlerand: 'Puzzle edge', Kartenrand: 'Card edge', Vorderseite: 'Front', 'Rückseite': 'Back', Bild: 'Picture', Muster: 'Pattern', Stift: 'Pen', 'Ohne Schnitt': 'Not cut', Name: 'Name' };
 /** Readable layer names for imported colours; people can rename them. */
 function colorName(hex: string): string {
   const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255), hi = Math.max(r, g, b), lo = Math.min(r, g, b), d = hi - lo;

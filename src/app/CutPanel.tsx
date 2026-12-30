@@ -18,6 +18,7 @@ import { SheetSize } from './DesignPanel';
 import { runLayers } from '../core/region';
 import { Colours, Parts, Scrap } from './Material';
 import { Dialog, Num, Slider, Toggle } from './controls';
+import { StoneTest } from './Stones';
 import { TestCut, words } from './TestCut';
 
 const GROUPS: Record<Material['group'], () => string> = { custom: () => t('Eigene', 'Custom'), vinyl: () => t('Klebefolien', 'Adhesive vinyl'), htv: () => t('Zum Aufpressen', 'Heat press'), paper: () => t('Papier und Karton', 'Paper and card'), special: () => t('Sonstiges', 'Other'), pen: () => t('Zeichnen', 'Drawing') };
@@ -75,6 +76,7 @@ export function CutPanel({ plan, issues, colour }: { plan: Plan; issues: Issue[]
   return (
     <aside className="panel cut" aria-label={t('Fertigen', 'Make')}>
       <fieldset disabled={busy}>
+        <StoneTest />
         <section>
           <header><h3>{t('Material', 'Material')}</h3>{mat.group === 'custom' && !onlyPens && <button type="button" className="link" onClick={() => setRemoving(true)}>{t('Material löschen', 'Delete material')}</button>}</header>
           {removing && <Dialog title={t(`„${say(mat.name)}“ löschen?`, `Delete “${say(mat.name)}”?`)} onClose={() => setRemoving(false)} actions={<><button type="button" onClick={() => setRemoving(false)}>{t('Behalten', 'Keep')}</button><button type="button" className="danger" onClick={() => { setRemoving(false); pickMaterial(MATERIALS[0].id); void act('material.delete', { id: mat.id }); }}><Trash2 />{t('Löschen', 'Delete')}</button></>}><p>{t(`Die Werte dieses Materials sind dann weg: ${words(mat.settings)}.`, `The settings of this material will be gone: ${words(mat.settings)}.`)}</p></Dialog>}

@@ -2,7 +2,8 @@ import { regionInDesign } from './region';
 import type { Box, Contour, DesignObject, Doc, JobSetup, Layer, Matrix, PenFill, Pt, ShapeParams, TextParams } from './types';
 import { boxOfPts, applyPt, boxOfContours, contoursToPath, flatten, IDENTITY, insideRings, matrixScale, mul, polyLength, rotateAbout, translate, unionBox } from './geometry';
 import { booleanOp, offsetContours, type BooleanOp } from './boolean';
-import { objectContours, onlyLines, shapeContours } from './shapes';
+import { objectContours, onlyLines, ownContours, shapeContours } from './shapes';
+import { cleanStones, type Stones } from './stones';
 import { nest } from './nest';
 import { guideLine } from './text-path';
 import { cleanFill, sheetAngle } from './hatch';
@@ -17,6 +18,8 @@ export type Command =
   | { type: 'update'; ids: string[]; patch: { name?: string; layerId?: string } }
   /** Colour in with the pen; null = only the outline */
   | { type: 'fill'; ids: string[]; fill: Partial<PenFill> | null }
+  /** Set with rhinestones; null = the outline again */
+  | { type: 'stones'; ids: string[]; stones: Partial<Stones> | null }
   /** Draw with the pen from now on. The layer turns into a pen layer, unless something else on it is still to be cut. */
   | { type: 'draw'; ids: string[]; name?: string }
   | { type: 'transform'; ids: string[]; matrix: Matrix }
@@ -68,7 +71,7 @@ export function emptyDoc(name = 'Unbenannt'): Doc {
 
 /** An image has no cutting path, but its transformed rectangle can be selected. */
 export const selectionContours = (o: DesignObject): Contour[] => {
-  if (o.type !== 'image') return objectContours(o);
+  if (o.type !== 'image') return ownContours(o);
   const { w, h } = o.image;
   return [{ closed: true, nodes: ([[0, 0], [w, 0], [w, h], [0, h]] as Pt[]).map(([x, y]) => { const p = applyPt(o.matrix, x, y); return { x: p[0], y: p[1] }; }) }];
 };
@@ -81,9 +84,8 @@ export function units(objs: DesignObject[]): DesignObject[][] {
   return [...g.values()];
 }
 
-/** The fill of an object whose turning moves into its outline */
-/** The fill for outlines that have the turn of the object baked in */
-export const flat = (o: DesignObject) => (o.fill ? { fill: { ...o.fill, angle: sheetAngle(o, o.fill.angle) } } : {});
+/** Fill and stones for outlines that have the turn of the object baked in */
+export const flat = (o: DesignObject) => ({ ...(o.fill ? { fill: { ...o.fill, angle: sheetAngle(o, o.fill.angle) } } : {}), ...(o.stones ? { stones: o.stones } : {}) });
 const finite = (m: Matrix) => { if (!Array.isArray(m) || m.length !== 6 || !m.every(Number.isFinite) || Math.abs(m[0] * m[3] - m[1] * m[2]) < 1e-9) throw new CommandError('Ungültige Transformation / invalid transform'); return m; };
 const clone = (o: DesignObject, groups: Map<string, string>): DesignObject => {
   let groupId = o.groupId;
@@ -100,7 +102,7 @@ export function movable(doc: Doc, ids: string[], layerId: string): string[] {
 
 /** Polygon operations ignore open strokes. Keep them for welding and outward offsets. */
 function combineContours(op: BooleanOp, objects: DesignObject[]): Contour[] {
-  const paths = objects.map(objectContours);
+  const paths = objects.map(ownContours);
   const open = (op === 'union' ? paths : [paths[0]]).flatMap((cs) => cs.filter((c) => !c.closed));
   return [...booleanOp(op, paths[0], paths.slice(1)), ...open];
 }
@@ -128,7 +130,7 @@ export function applyCommand(doc: Doc, cmd: Command, ctx: CommandContext): Comma
       const group = (g?: string) => { if (!g || !cmd.layers) return g; if (!groups.has(g)) groups.set(g, newId('g')); return groups.get(g); };
       const add = cmd.objects.map((raw): DesignObject => {
         const known = from.get(raw.layerId ?? '') ?? raw.layerId, layerId = layers.some((l) => l.id === known) ? known! : (doc.layers.find((l) => l.action !== 'print' && l.visible) ?? doc.layers[0]).id;
-        const base = { id: newId('o'), name: raw.name ?? '', layerId, groupId: group(raw.groupId), matrix: finite(raw.matrix ?? IDENTITY), contours: raw.contours ?? [], ...(raw.fill ? { fill: cleanFill(raw.fill) } : {}) };
+        const base = { id: newId('o'), name: raw.name ?? '', layerId, groupId: group(raw.groupId), matrix: finite(raw.matrix ?? IDENTITY), contours: raw.contours ?? [], ...(raw.fill ? { fill: cleanFill(raw.fill) } : {}), ...(raw.stones && raw.type !== 'image' ? { stones: cleanStones(raw.stones) } : {}) };
         created.push(base.id);
         if (raw.type === 'text') { const text = { ...DEFAULT_TEXT, ...raw.text }; return { ...base, type: 'text', text, contours: ctx.layoutText(text) }; }
         if (raw.type === 'shape') return { ...base, type: 'shape', shape: raw.shape!, contours: shapeContours(raw.shape!) };
@@ -152,6 +154,13 @@ export function applyCommand(doc: Doc, cmd: Command, ctx: CommandContext): Comma
       objects = objects.map((o) => { if (!s.has(o.id)) return o; const { fill, ...rest } = o; return cmd.fill ? { ...rest, fill: cleanFill({ ...fill, ...cmd.fill }) } as DesignObject : rest as DesignObject; });
       return done();
     }
+    case 'stones': {
+      const s = new Set(pick(cmd.ids).filter((o) => o.type !== 'image' && o.contours.length).map((o) => o.id));
+      if (!s.size) throw new CommandError('Bilder lassen sich nicht mit Steinen besetzen. Zeichne sie zuerst nach. / pictures cannot be set with stones, trace them first');
+      // Another size brings its own hole.
+      objects = objects.map((o) => { if (!s.has(o.id)) return o; const { stones, ...rest } = o; return (cmd.stones ? { ...rest, stones: cleanStones({ ...stones, ...(cmd.stones.size && cmd.stones.size !== stones?.size ? { hole: undefined } : {}), ...cmd.stones }) } : rest) as DesignObject; });
+      return done();
+    }
     case 'draw': {
       const l = pick(cmd.ids).filter((o) => o.type !== 'image'), s = new Set<DesignObject>(l), from = new Set(l.map((o) => o.layerId));
       let to = doc.layers.find((x) => x.action === 'pen' && x.visible && !x.locked), layers = doc.layers;
@@ -172,7 +181,7 @@ export function applyCommand(doc: Doc, cmd: Command, ctx: CommandContext): Comma
     case 'along': {
       const [t] = pick([cmd.id]), [s] = pick([cmd.shape]);
       if (t.type !== 'text' || s.type === 'image' || s === t) throw new CommandError('Wähle einen Text und eine Linie oder Form / pick a text and a line or shape');
-      const d = contoursToPath(objectContours(s)), g = guideLine(d);
+      const d = contoursToPath(ownContours(s)), g = guideLine(d);
       if (!g) throw new CommandError('Diese Linie ist zu kurz / this line is too short');
       const size = t.text.size * matrixScale(t.matrix), length = polyLength(g.line), k = size / t.text.size;
       const text: TextParams = { ...t.text, size, letterSpacing: t.text.letterSpacing * k, bend: 0, align: 'center', path: { kind: 'own', d, gap: 0 } }, straight = boxOfContours(ctx.layoutText({ ...text, path: undefined }));
@@ -198,8 +207,8 @@ export function applyCommand(doc: Doc, cmd: Command, ctx: CommandContext): Comma
         if (t.type !== 'shape') throw new CommandError('Keine Form / not a shape');
         next = { ...t, shape: cmd.shape, contours: shapeContours(cmd.shape) };
       } else {
-        const { id, name, layerId, groupId, matrix, fill } = t;
-        next = { id, name, layerId, groupId, matrix, ...(fill ? { fill } : {}), type: 'path', contours: cmd.contours };
+        const { id, name, layerId, groupId, matrix, fill, stones } = t;
+        next = { id, name, layerId, groupId, matrix, ...(fill ? { fill } : {}), ...(stones ? { stones } : {}), type: 'path', contours: cmd.contours };
       }
       objects = objects.map((o) => (o === t ? next : o));
       return done();
@@ -237,7 +246,7 @@ export function applyCommand(doc: Doc, cmd: Command, ctx: CommandContext): Comma
       const l = pick(cmd.ids).filter((o) => o.type !== 'image');
       if (!Number.isFinite(cmd.distance)) throw new CommandError('Abstand fehlt / distance missing');
       if (!cmd.distance && l.length && l.every(onlyLines)) throw new CommandError('Einzelne Linien haben keinen Rand, dafür braucht es einen Abstand über 0 / single lines have no edge, this needs a distance above 0');
-      const all = l.length > 1 ? combineContours('union', l) : l.flatMap(objectContours);
+      const all = l.length > 1 ? combineContours('union', l) : l.flatMap(ownContours);
       const contours = offsetContours(all, cmd.distance, cmd.sharp ? 'miter' : 'round', cmd.outerOnly);
       if (!contours.length) throw new CommandError('Das Ergebnis wäre leer / the result would be empty');
       const o: DesignObject = { type: 'path', id: newId('o'), name: 'Kontur', layerId: l[0].layerId, matrix: IDENTITY, contours };
@@ -250,7 +259,7 @@ export function applyCommand(doc: Doc, cmd: Command, ctx: CommandContext): Comma
       const l = pick(cmd.ids);
       objects = objects.flatMap((o): DesignObject[] => {
         if (!l.includes(o) || o.type === 'image' || o.contours.length < 2) return [o];
-        const parts = islands(objectContours(o));
+        const parts = islands(ownContours(o));
         if (parts.length < 2) return [o];
         return parts.map((contours, i) => { const id = newId('o'); created.push(id); return { type: 'path', id, name: `${o.name || 'Teil'} ${i + 1}`, layerId: o.layerId, matrix: IDENTITY, contours, ...flat(o) }; });
       });

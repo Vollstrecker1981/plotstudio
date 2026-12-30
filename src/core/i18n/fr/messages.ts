@@ -106,4 +106,6 @@ export const MSG_FR: Record<string, string> = {
   "there is a blade in the holder for the pen, insert the pen first": "Il y a une lame dans le porte-outil du stylo, insérez d’abord le stylo",
   "there is a pen in the holder for the blade, insert the blade first": "Il y a un stylo dans le porte-outil de la lame, insérez d’abord la lame",
   "the cutter has another driver on Windows": "Le traceur a un autre pilote sous Windows",
+  "pictures cannot be set with stones, trace them first": "Les images ne peuvent pas recevoir de strass, vectorisez-les d’abord",
+  "invalid hole size": "Taille de trou non valide",
 };

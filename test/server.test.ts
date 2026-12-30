@@ -37,6 +37,21 @@ function png(...squares: [number, number, number[]][]) {
 }
 
 describe('engine', () => {
+  it('starts a project in stones, and a hole test brings its answer back to it', async () => {
+    const e = offline();
+    await e.fonts.ready;
+    const { tab, text } = e.newStones(), o = e.doc.objects[0], b = objectBox(o)!, { media } = e.doc.job;
+    expect(o.id).toBe(text); expect(e.tab).toBe(tab); expect(e.doc.job.materialId).toBe('rhinestone-film');
+    expect(b.x + b.w / 2).toBeCloseTo(media.w / 2, 0); expect(b.y + b.h / 2).toBeCloseTo(media.h / 2, 0);
+    expect(e.stoneTest({ size: 'ss10' }).sizes).toEqual([3.2, 3.3, 3.4, 3.5, 3.6]);
+    expect(e.doc.objects.filter((x) => x.type === 'shape')).toHaveLength(15);
+    expect(isDoc(JSON.parse(JSON.stringify(e.doc)))).toBe(true);
+    expect(e.setHole({ size: 'ss10', hole: 3.2 })).toEqual({ back: true });
+    expect(e.tab).toBe(tab); expect(e.doc.objects[0].stones!.hole).toBe(3.2); expect(e.config.stoneHoles).toEqual({ ss10: 3.2 });
+    expect(() => e.setHole({ size: 'ss10', hole: NaN })).toThrow('hole size');
+    e.setConfig({ stoneHoles: {} });
+    await e.close();
+  });
   it('keeps good settings for a material, in all projects, until they are reset', () => {
     const e = offline(), usual = findMaterial('vinyl-gloss').settings;
     e.dispatch({ type: 'job', patch: { overrides: { force: 12, speed: 4 } } });
@@ -435,6 +450,11 @@ describe('server and MCP', () => {
     const b = await ok('create_banner', { text: 'JA ♥', colors: ['#d4202f', '#ffffff'], title: 'Wedding' });
     expect(b.sheets).toBe(2); expect(b.length).toBeGreaterThan(200); expect(engine.doc.job.regmarks).toBe(false);
     expect((await call('create_banner', { text: '' })).content[0].text).toContain('text'); fresh();
+    const [set] = (await ok('add_shape', { shape: { kind: 'heart', w: 60, h: 55 } })).created;
+    expect((await ok('edit_objects', { ids: [set.id], stones: { size: 'ss16', layout: 'rows' } })).objects[0].stones).toMatchObject({ size: 'ss16', hole: 4.4, layout: 'rows', count: expect.any(Number) });
+    expect((await ok('edit_objects', { ids: [set.id], stones: { gap: 1 } })).objects[0].stones).toMatchObject({ size: 'ss16', gap: 1, layout: 'rows' });
+    expect((await ok('edit_objects', { ids: [set.id], stones: null })).objects[0].stones).toBeUndefined();
+    expect((await ok('create_stone_test', { size: 'ss6' })).sizes).toHaveLength(5);
     const p = await ok('create_puzzle', { w: 150, h: 100, count: 12, shape: 'heart' });
     expect(p.pieces).toBeGreaterThan(8); expect(engine.doc.layers.map((l) => l.id)).toEqual(['inner', 'rim']); fresh();
     const file = join(process.env.PLOTSTUDIO_HOME!, 'photo.png'), png = new PNG({ width: 60, height: 40 }); png.data.fill(200); writeFileSync(file, PNG.sync.write(png));

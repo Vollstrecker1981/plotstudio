@@ -10,6 +10,7 @@ import { BannerSample } from './Banner';
 import { BoxDrawing } from './Box';
 import { StickerSample } from './Stickers';
 import { PuzzleSample } from './Puzzle';
+import { newStones, StoneSample } from './Stones';
 import { Motif } from './Labels';
 import { act, app, lang, t } from './api';
 import { newProject, saveProject, ui } from './ui';
@@ -55,6 +56,10 @@ function Makers() {
       <button type="button" onClick={() => ui.set({ dialog: 'cards' })}>
         <span className="on-mat"><CardSample /></span>
         <b>{t('Karten', 'Cards')}</b><small>{t('Mit eigenen Bildern, auch beidseitig', 'With your own pictures, also on both sides')}</small>
+      </button>
+      <button type="button" onClick={() => void newStones()}>
+        <span className="on-mat"><StoneSample /></span>
+        <b>{t('Strass', 'Rhinestones')}</b><small>{t('Schrift und Formen aus Steinen', 'Lettering and shapes in stones')}</small>
       </button>
     </div>
   );

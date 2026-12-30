@@ -104,6 +104,7 @@ Ein kleiner Dienst auf dem eigenen Rechner besitzt das Dokument und die Maschine
 - [ ] Cameo 4 Pro in den READMEs bestätigen, sobald Schneiden und Passermarken per USB mit 0.16 unverändert laufen
 - [ ] Stickerbogen, zweiter Schritt: außen herum zusätzlich ganz durchschneiden, damit ein kleiner Bogen zum Mitgeben entsteht. Größe je Bild, falls es gewünscht wird
 - [x] Startseite (0.16): sechs Kacheln: Sticker und Etiketten zusammen, Girlanden, Puzzles und Karten haben je eine eigene
+- [x] Strass (0.18, Wunsch aus Reddit): `src/core/stones.ts`. Die Steine sind eine Eigenschaft des Objekts wie das Ausmalen, Text und Form bleiben änderbar, und beim Vergrößern behalten die Löcher ihr Maß. Vier Anordnungen: eine Reihe in der Mitte der Striche (Ausdünnen auf einem feinen Raster), gefüllt entlang des Umrisses, versetzte Reihen, nur am Rand. Lochtest mit fünf Größen als eigenes Projekt, die Antwort geht zurück ins Motiv und bleibt je Steingröße gemerkt. Lochgrößen aus Tabellen von Händlern, Schnittwerte für die Schablonenfolie geschätzt: beides in der Praxis noch zu prüfen. Gibt es mehrere Farben der Steine, liegt jede auf einer eigenen Ebene
 - [x] Passermarken über USB (0.16): Die usb-Bibliothek behält abgelaufene Anfragen, und diese verschluckten die Antwort der Suche (`patient` in `src/engine/transport.ts`). An der Cameo 4 bestätigt
 - [ ] Druckbogen als PDF speichern (0.15), in Originalgröße und beidseitig, für den Copyshop
 - [ ] Mehrere Drucker mit eigener Kalibrierung und eigenem Versatz der Rückseite (0.15)
@@ -114,5 +115,4 @@ Ein kleiner Dienst auf dem eigenen Rechner besitzt das Dokument und die Maschine
 - [ ] Dicker Karton mit dem Kraftmesser (3 mm nur im rechten Halter der Cameo 4, 2 mm links mit Adapter): Messer wählbar machen, mehrere Durchgänge mit steigender Kraft, langsam; Werte und Messerversatz an der echten Maschine ermitteln
 - [ ] Weitere Marken: Plotter mit offener Sprache (HPGL, GPGL: Graphtec, Roland, Vevor und ähnliche) und Dateien für den Brother ScanNCut, jeweils nur mit jemandem, der das Gerät hat. Cricut nicht direkt: verschlüsselte Verbindung, nur das eigene Programm ist zugelassen. Dafür bleibt der Weg über SVG und Design Space
 - Nach jedem Release: die Download-Links oben in den drei README auf die neue Version setzen, erst wenn alle fünf Dateien da sind
-- [ ] Strass-Schablonen, für 0.18 vorgemerkt (Wunsch aus Reddit): Steine entlang von Linien, in Flächen und in Text, Steingrößen (SS6, SS10, SS16), Abstand, Anzahl je Größe und Farbe, Löcher etwas größer als die Steine; geschnitten wird die Schablonenfolie
 - [ ] Flatpak

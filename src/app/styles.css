@@ -94,6 +94,10 @@ kbd { margin-left: auto; font: inherit; font-size: 12px; color: var(--muted); pa
 .stage { flex: 1; position: relative; min-width: 0; overflow: hidden; }
 .canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; user-select: none; background: var(--desk); outline-offset: -3px; }
 .canvas.tool-pan { cursor: grab; } .canvas.tool-pan:active { cursor: grabbing; } .canvas.tool-draw { cursor: crosshair; }
+.stones { fill-opacity: .5; stroke-width: 1; } .stone-guide { stroke: var(--muted); stroke-width: 1; stroke-dasharray: 3 4; stroke-opacity: .55; }
+.stone-set { display: grid; gap: 10px; } .stone-count { display: flex; align-items: center; gap: 7px; margin: 0; } .stone-count svg { width: 17px; height: 17px; color: var(--accent); } .stone-count span { color: var(--muted); font-size: 13px; }
+.stone-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 7px; } .stone-list li { display: flex; align-items: center; gap: 9px; } .stone-list i { width: 11px; height: 11px; border-radius: 50%; flex: none; } .stone-list span { flex: 1; } .stone-list small { color: var(--muted); margin-left: 7px; }
+.stone-sample path { fill: #fff; fill-opacity: .92; }
 .pen-fill { fill: none; stroke-width: 1; stroke-opacity: .62; stroke-linejoin: round; pointer-events: none; }
 .canvas.tool-select [data-id], .canvas.tool-select [data-edge] { cursor: move; }
 .mat { fill: var(--mat); } .mat-line { fill: none; stroke: var(--mat-ink); stroke-opacity: .13; stroke-width: .3; } .mat-line.strong { stroke-opacity: .3; stroke-width: .45; } .mat-arrow { fill: var(--mat-ink); fill-opacity: .55; }
@@ -257,7 +261,7 @@ dialog.wide { width: min(1040px, calc(100vw - 40px)); max-width: none; } dialog.
 /* Helpers on the start page: their results lie on the cutting mat */
 .home .home-start { margin-bottom: 28px; }
 .update { display: flex; align-items: center; background: var(--mat-soft); color: var(--ink); border-radius: 20px; font-size: 13px; white-space: nowrap; } .update .news-open { width: auto; height: auto; min-height: 28px; font-weight: 600; padding: 5px 2px 5px 12px; border-radius: 20px; } .update .news-open:hover:not(:disabled) { background: none; text-decoration: underline; text-underline-offset: 3px; } .update button:not(.news-open) { display: grid; place-items: center; background: none; width: 28px; height: 28px; padding: 0; border-radius: 50%; } .update button svg { width: 14px; }
-.makers { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; max-width: 1080px; margin-bottom: 48px; }
+.makers { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 18px; max-width: 1080px; margin-bottom: 48px; }
 .makers > button, .makers > button:not(.on):hover:not(:disabled) { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: start; gap: 1px; padding: 0; background: none; text-align: left; font-weight: 400; border-radius: 12px; }
 .makers b { font-size: 16px; font-weight: 650; margin-top: 10px; } .makers small { font-size: 13.5px; color: var(--muted); }
 .on-mat { --g: color-mix(in srgb, var(--mat-ink) 16%, transparent); display: flex; align-items: center; justify-content: center; gap: 18px; width: 100%; height: 160px; padding: 16px 22px; border-radius: 12px; background: linear-gradient(var(--g) 1px, transparent 1px) 0 -1px / 22px 22px, linear-gradient(90deg, var(--g) 1px, transparent 1px) -1px 0 / 22px 22px, var(--mat); }

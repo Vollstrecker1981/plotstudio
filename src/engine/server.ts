@@ -142,6 +142,9 @@ export async function startServer(engine: Engine, wanted = DEFAULT_PORT): Promis
       case 'banner.picture': return engine.bannerPicture(p as Parameters<Engine['bannerPicture']>[0]);
       case 'puzzle': return engine.createPuzzle(p as Parameters<Engine['createPuzzle']>[0]);
       case 'pdf.pictures': return readPdfPictures(Buffer.from((p as { data: string }).data, 'base64')).then((l) => l.map((b) => `data:image/png;base64,${b.toString('base64')}`));
+      case 'stones.new': return engine.newStones(p as Parameters<Engine['newStones']>[0]);
+      case 'stones.hole': return engine.setHole(p as Parameters<Engine['setHole']>[0]);
+      case 'stones.test': return engine.stoneTest(p as Parameters<Engine['stoneTest']>[0]);
       case 'stickers': return engine.createStickers(p as Parameters<Engine['createStickers']>[0]);
       case 'cards': return engine.createCards(p as Parameters<Engine['createCards']>[0]);
       case 'motifs': return engine.motifs();
@@ -171,7 +174,7 @@ export async function startServer(engine: Engine, wanted = DEFAULT_PORT): Promis
       case 'answer': { const { id, ok } = p as { id: string; ok: boolean }; return engine.answerRequest(id, ok); }
       case 'problem': return engine.problem(String((p as { text?: unknown }).text));
       case 'holder': { const { holder, as } = p as { holder: 1 | 2; as: 'pen' | 'blade' | null }; if (![1, 2].includes(holder) || !['pen', 'blade', null].includes(as)) throw new Error('Ungültiger Halter / invalid holder'); return engine.machine.choose(holder, as); }
-      case 'config': { const { simulator, aiCut, lang, theme, accent, snap, showCutFill, unit, matUnit, updates, offset, search, printer, duplex, bluetooth, plotter } = p as Partial<Config>; return engine.setConfig(JSON.parse(JSON.stringify({ simulator, aiCut, lang, theme, accent, snap, showCutFill, unit, matUnit, updates, offset, search, printer, duplex, bluetooth, plotter }))); }
+      case 'config': { const { simulator, aiCut, lang, theme, accent, snap, showCutFill, unit, matUnit, updates, offset, search, printer, stoneHoles, duplex, bluetooth, plotter } = p as Partial<Config>; return engine.setConfig(JSON.parse(JSON.stringify({ simulator, aiCut, lang, theme, accent, snap, showCutFill, unit, matUnit, updates, offset, search, printer, stoneHoles, duplex, bluetooth, plotter }))); }
       case 'lang': return engine.speak((p as { lang: Lang }).lang);
       case 'material.remember': return engine.rememberSettings();
       case 'material.save': { const m = p as Material; return engine.setConfig({ custom: [...engine.config.custom.filter((x) => x.id !== m.id), m] }); }

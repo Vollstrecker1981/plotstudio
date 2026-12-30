@@ -6,6 +6,7 @@ import { objectBox, selectionBox } from '../core/commands';
 import { marquee, marqueeIds } from '../core/marquee';
 import { shapeContours, objectContours } from '../core/shapes';
 import { fillPaths } from '../core/hatch';
+import { stoneHoles } from '../core/stones';
 import { isPen, REG, printScale, type Plan } from '../core/plan';
 import { matSize } from '../core/machines';
 import { markPaths, region, regionInDesign, shapeInDesign, within } from '../core/region';
@@ -48,6 +49,17 @@ const Obj = memo(function Obj({ o, layer, k, dim, pen = false, showCutFill, shee
   const fill = useMemo(() => (pen && o.fill ? fillPaths({ ...o, matrix: [a, b, c, e, 0, 0] }).map((p) => `M${p.map((q) => `${q[0].toFixed(2)} ${q[1].toFixed(2)}`).join('L')}`).join('') : ''), [pen, o.contours, o.fill, a, b, c, e]);
   const tr = `matrix(${o.matrix.join(' ')})`;
   if (o.type === 'image') return <image data-id={o.id} href={o.image.href} width={o.image.w} height={o.image.h} preserveAspectRatio="none" transform={tr} opacity={dim ? 0.35 : 1} />;
+  // The stones lie on the outline that they follow. It stays the part to click and to edit.
+  const holes = useMemo(() => (o.stones ? stoneHoles({ ...o, matrix: [a, b, c, e, 0, 0] }) : null), [o.stones, o.contours, a, b, c, e]);
+  if (holes) {
+    const path = contoursToPath(holes), ink = layer.action === 'print' ? layer.color : lineColor(layer.color);
+    return (
+      <g opacity={dim ? 0.3 : 1}>
+        <path data-id={o.id} d={d} transform={tr} fill="none" className="stone-guide" vectorEffect="non-scaling-stroke" pointerEvents="all" />
+        <g transform={`translate(${x} ${y})`}><path data-edge={o.id} d={path} className="stones" fill={ink} stroke={ink} vectorEffect="non-scaling-stroke" pointerEvents="all" /></g>
+      </g>
+    );
+  }
   const open = !o.contours.some((c) => c.closed), print = layer.action === 'print', ink = print ? layer.color : lineColor(layer.color);
   return (
     <g opacity={dim ? 0.3 : 1}>

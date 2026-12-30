@@ -13,6 +13,7 @@ import { applyCommand, movable, objectBox, selectionBox, type Command } from '..
 import { contoursToPath, rotateAbout, scaleAbout, translate, mul, parsePath, boxOfContours, IDENTITY } from '../core/geometry';
 import { allMaterials, findMaterial } from '../core/materials';
 import { DEFAULT_FILL, FILL_KINDS } from '../core/hatch';
+import { cleanStones, DEFAULT_STONES, STONE_LAYOUTS, stonePoints, STONES } from '../core/stones';
 import { hasBack, layerSettings } from '../core/plan';
 import { BOXES, findBox, PAPERS, type BoxKind } from '../core/boxes';
 import { BANNER_FONTS, BANNER_HEIGHT, PENNANTS, type PennantShape } from '../core/banner';
@@ -56,7 +57,7 @@ export function createMcpServer(engine: Engine): McpServer {
   const describe = (o: DesignObject) => {
     const b = objectBox(o);
     return {
-      id: o.id, type: o.type, name: o.name || undefined, layer: o.layerId, group: o.groupId, penFill: o.fill,
+      id: o.id, type: o.type, name: o.name || undefined, layer: o.layerId, group: o.groupId, penFill: o.fill, stones: o.stones && { ...o.stones, count: stonePoints(o).length },
       box: b && { x: round(b.x), y: round(b.y), w: round(b.w), h: round(b.h) },
       ...(o.type === 'text' ? { text: o.text } : o.type === 'shape' ? { shape: o.shape } : {}),
     };
@@ -210,12 +211,22 @@ export function createMcpServer(engine: Engine): McpServer {
       kind: z.enum(FILL_KINDS).optional().describe('lines = parallel, cross = crossed lines, rings = outlines inside each other'), gap: z.number().min(0.2).max(50).optional().describe(`Distance of the lines in mm, about the width of the pen, default ${DEFAULT_FILL.gap}`),
       angle: z.number().min(-360).max(360).optional().describe(`Degrees, default ${DEFAULT_FILL.angle}`), outline: z.boolean().optional().describe('Also draw the edge, default true'),
     }).nullable().optional().describe('Fill closed shapes with pen lines. Stays editable and only works on layers with action "pen"; null removes it'),
+    stones: z.object({
+      size: z.enum(STONES.map((s) => s.id) as [string, ...string[]]).optional().describe(`Stone size: ${STONES.map((s) => `${s.id} = ${s.d} mm`).join(', ')}. Default ${DEFAULT_STONES.size}`),
+      layout: z.enum(STONE_LAYOUTS).optional().describe('rings = filled along the outline (default), rows = filled in straight rows, center = one row in the middle of each stroke, good for lettering, edge = one row on the outline. Open lines always carry one row'),
+      gap: z.number().min(0.2).max(50).optional().describe(`Film between two holes in mm, default ${DEFAULT_STONES.gap}`), hole: z.number().min(1).max(15).optional().describe('Diameter of the holes in mm. Leave it out to use the size the person has found by trying'),
+    }).nullable().optional().describe('Rhinestones: set shapes, lines or text with stones. What gets cut are the holes of a template from rhinestone-film, not mirrored. The object stays editable and the stones are laid anew after every change; the answer tells their number. null removes them'),
   }, (a) => {
     const l = expand(a.ids), b = selectionBox(engine.doc, l), cmds: Command[] = [];
     const go = a.layer ? movable(engine.doc, l, a.layer) : l, moved = new Set(go), stay = l.filter((id) => !moved.has(id));
     if (a.layer) cmds.push({ type: 'update', ids: go, patch: { layerId: a.layer } });
     if (a.name !== undefined) cmds.push({ type: 'update', ids: l, patch: { name: a.name } });
     if (a.penFill !== undefined) cmds.push({ type: 'fill', ids: l, fill: a.penFill && defined(a.penFill) });
+    if (a.stones) {
+      const { size, hole } = a.stones, known = new Map(engine.doc.objects.map((o) => [o.id, o.stones?.size]));
+      // Each object keeps what is not mentioned, but a new size takes the hole that belongs to it.
+      for (const id of l) { const to = size ?? known.get(id) ?? DEFAULT_STONES.size; cmds.push({ type: 'stones', ids: [id], stones: { ...defined(a.stones), size: to, ...(hole || to === known.get(id) ? {} : { hole: cleanStones({ size: to }, engine.config.stoneHoles).hole }) } }); }
+    } else if (a.stones === null) cmds.push({ type: 'stones', ids: l, stones: null });
     if (b) {
       let m = translate(0, 0);
       const cx = b.x + b.w / 2, cy = b.y + b.h / 2;
@@ -231,6 +242,10 @@ export function createMcpServer(engine: Engine): McpServer {
     if (cmds.length) engine.dispatch(cmds);
     return text({ ok: true, ...(stay.length ? { notMoved: stay, reason: 'Printed shapes stay on their layer when they are moved together with others, so that they are not cut. Give only them to move them anyway.' } : {}), objects: show(l) });
   });
+
+  tool('create_stone_test', 'Opens a new project with holes of five sizes, 0.1 mm apart, to find out which one holds the stones best. The person cuts it from template film, tries the stones and tells the size; then pass it as stones.hole.', {
+    size: z.enum(STONES.map((s) => s.id) as [string, ...string[]]).default(DEFAULT_STONES.size), hole: z.number().min(1).max(15).optional().describe('Middle of the five sizes, by default the one in use'),
+  }, async (q) => { await engine.fonts.ready; return text({ ok: true, ...engine.stoneTest(q), created: engine.claimSheets(), id: engine.tab, open: engine.tabs }); });
 
   tool('edit_text', 'Change wording, font or layout of a text object.', { id: z.string(), text: z.string().optional(), font: z.string().optional(), size: z.number().positive().optional(), letterSpacing: z.number().optional(), lineHeight: z.number().positive().optional(), align: z.enum(['left', 'center', 'right']).optional(), bend: z.number().min(-350).max(350).optional(), path: textPath, weld: z.boolean().optional(), bridge: z.number().min(0).max(20).optional().describe('Width in mm of stencil bridges, so that the inside of a, e or o does not fall out when the letters are cut out of a sheet; 0 = none') },
     ({ id, ...patch }) => { engine.dispatch({ type: 'text', id, patch: defined(patch) }); return text({ ok: true, object: show([id])[0] }); });

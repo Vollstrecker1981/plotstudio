@@ -18,6 +18,8 @@ export interface Material {
 export const BLADE: Pick<CutSettings, 'tool' | 'bladeOffset' | 'overcut' | 'passes'> = { tool: 1, bladeOffset: 0.9, overcut: 0.5, passes: 1 };
 const s = (depth: number, force: number, speed: number, passes = 1): CutSettings => ({ ...BLADE, depth, force, speed, passes });
 
+/** The template that holds the stones until they stick to the transfer film */
+export const STONE_FILM = 'rhinestone-film';
 /**
  * Starting points for the Cameo 4 AutoBlade, gathered from vendor tables (see docs/RECHERCHE.md).
  * Brands and blade wear vary, which is why the app always offers a test cut.
@@ -27,6 +29,7 @@ export const MATERIALS: Material[] = [
   { id: 'vinyl-matte', group: 'vinyl', name: { de: 'Vinylfolie matt', en: 'Vinyl, matte' }, settings: s(2, 10, 5) },
   { id: 'vinyl-glitter', group: 'vinyl', name: { de: 'Vinylfolie Glitzer', en: 'Vinyl, glitter' }, settings: s(3, 16, 5) },
   { id: 'stencil-film', group: 'vinyl', name: { de: 'Schablonenfolie', en: 'Stencil film' }, settings: s(2, 7, 5) },
+  { id: STONE_FILM, group: 'vinyl', name: { de: 'Schablonenfolie für Strass', en: 'Rhinestone template film' }, settings: s(5, 25, 4), tip: { de: 'Geschätzte Startwerte, mach zuerst einen Testschnitt. Mit der Trägerseite nach unten einlegen.', en: 'Estimated values, make a test cut first. Load with the backing down.' } },
   { id: 'sticker-paper', group: 'vinyl', name: { de: 'Stickerpapier (Kiss Cut)', en: 'Sticker paper (kiss cut)' }, settings: s(2, 14, 5), tip: { de: 'Nur die Oberseite schneiden, das Trägerpapier soll ganz bleiben.', en: 'Cut the top layer only, the backing should stay whole.' } },
   { id: 'sticker-through', group: 'vinyl', name: { de: 'Stickerpapier, ganz durchgeschnitten', en: 'Sticker paper, cut all the way through' }, needsMat: true, settings: s(4, 20, 4), tip: { de: 'Schneidet auch das Trägerpapier. Mach zuerst einen Testschnitt, Stickerpapier ist unterschiedlich dick.', en: 'Cuts the backing too. Do a test cut first, sticker paper varies in thickness.' } },
   { id: 'htv-smooth', group: 'htv', name: { de: 'Flexfolie glatt', en: 'Heat transfer, smooth' }, mirrored: true, settings: s(3, 6, 8), tip: { de: 'Mit der glänzenden Trägerseite nach unten einlegen.', en: 'Load with the shiny carrier side down.' } },

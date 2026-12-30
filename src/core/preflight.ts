@@ -3,7 +3,8 @@ import type { Doc, Pt } from './types';
 import { boxOfContours, boxOfPts, flatten, insideRings, polyArea, polyLength, translate } from './geometry';
 import { booleanRings, closedRings, ringsArea } from './boolean';
 import { objectContours, onlyLines } from './shapes';
-import { findMaterial, type Material } from './materials';
+import { crowded } from './stones';
+import { findMaterial, STONE_FILM, type Material } from './materials';
 import { buildPlan, isPen, layerSettings, REG, shiftPlan, type Printer } from './plan';
 import { canUse, DEFAULT_PLOTTER, fitSheet, holderOf, MATS, matLabel, reach, sheetLimit, sheetMost, SMALL_MAT, type Plotter } from './machines';
 import type { Command } from './commands';
@@ -98,7 +99,7 @@ export function preflight(doc: Doc, custom: Material[] = [], tool: string | null
   }
   if (!job.scrap && extra.w > 0.05 && !out.some((i) => i.id === 'media')) out.push({ id: 'overhang', level: 'warning', text: { de: `Das Material ragt rechts ${mm(extra.w).toString().replace('.', ',')} mm über das Raster der Matte. Dieser Streifen bleibt frei, das Motiv muss auf der Matte liegen. Prüfe, ob das Material frei an den Andruckrollen vorbeikommt, oder lege es hochkant auf.`, en: `The material sticks out ${mm(extra.w)} mm past the grid of the mat on the right. This strip stays empty, the design has to lie on the mat. Check that the material clears the pinch rollers, or lay it down upright.` } });
   const blade = plan.steps.some((s) => s.kind === 'blade');
-  if (blade && mat.mirrored && !job.mirror) {
+  if (blade && mat.mirrored && !job.mirror && !objs.every((o) => o.stones)) {
     out.push({ id: 'mirror', level: 'error', text: { de: 'Dieses Material muss gespiegelt geschnitten werden, sonst ist das Motiv am Ende verkehrt herum.', en: 'This material has to be cut mirrored, otherwise the design ends up reversed.' }, fix: { label: { de: 'Spiegeln einschalten', en: 'Turn on mirroring' }, commands: [{ type: 'job', patch: { mirror: true } }] } });
   } else if (!mat.mirrored && job.mirror && mat.group !== 'custom') {
     out.push({ id: 'mirror-off', level: 'warning', text: { de: 'Spiegeln ist an, für dieses Material aber unüblich.', en: 'Mirroring is on, which is unusual for this material.' }, fix: { label: { de: 'Spiegeln ausschalten', en: 'Turn off mirroring' }, commands: [{ type: 'job', patch: { mirror: false } }] } });
@@ -122,7 +123,8 @@ export function preflight(doc: Doc, custom: Material[] = [], tool: string | null
 
   // Unwelded overlaps would cut right through the neighbour.
   const drawn = new Set([...active.values()].filter((l) => isPen(doc, l, custom)).map((l) => l.id)), cut = objs.filter((o) => active.get(o.layerId)!.action === 'cut' && !drawn.has(o.layerId));
-  const geo = cut.slice(0, 150).map((o) => { const cs = objectContours(o); return { o, cs, b: boxOfContours(cs)!, closed: cs.some((c) => c.closed) }; }).filter((g) => g.closed);
+  const set = cut.filter((o) => o.stones), plain = cut.filter((o) => !o.stones);
+  const geo = plain.slice(0, 150).map((o) => { const cs = objectContours(o); return { o, cs, b: boxOfContours(cs)!, closed: cs.some((c) => c.closed) }; }).filter((g) => g.closed);
   const over = new Set<string>(), dup = new Set<string>();
   for (let i = 0; i < geo.length; i++) for (let j = i + 1; j < geo.length; j++) {
     const p = geo[i], q = geo[j];
@@ -138,16 +140,21 @@ export function preflight(doc: Doc, custom: Material[] = [], tool: string | null
   if (over.size) out.push({ id: 'overlap', level: 'warning', objects: [...over], text: { de: 'Objekte überschneiden sich. Das Messer schneidet dort quer durch das Nachbarmotiv.', en: 'Objects overlap. The blade will cut straight through the neighbouring shape.' }, fix: { label: { de: 'Verschmelzen', en: 'Weld' }, // One weld per layer, so that nothing changes colour.
     commands: [...active.keys()].map((id) => cut.filter((o) => o.layerId === id && over.has(o.id)).map((o) => o.id)).filter((ids) => ids.length).map((ids): Command => ({ type: 'boolean', op: 'union', ids })) } });
 
+  // Within one object the stones keep their distance by themselves.
+  const near = crowded(set);
+  if (near.length) out.push({ id: 'stones-near', level: 'warning', objects: near, text: { de: 'Steine verschiedener Objekte liegen zu dicht beieinander, ihre Löcher gehen ineinander über. Schieb die Objekte etwas auseinander.', en: 'Stones of different objects are too close, so their holes run into each other. Move the objects apart a little.' } });
+  if (set.length && job.materialId !== STONE_FILM && (mat.mirrored || mat.group === 'vinyl')) out.push({ id: 'stones-film', level: 'info', text: { de: 'Die Löcher für die Steine schneidest du in Schablonenfolie für Strass, nicht in das Material für das Shirt. Zum Ausprobieren geht auch Karton.', en: 'The holes for the stones are cut into rhinestone template film, not into the material for the shirt. Card will do to try it out.' }, fix: { label: { de: 'Schablonenfolie wählen', en: 'Choose template film' }, commands: [{ type: 'job', patch: { materialId: STONE_FILM, mirror: false, overrides: undefined } }] } });
+
   const tiny = geo.filter((g) => closedRings(g.cs, 0.05).some((r, _, all) => {
     const b = boxOfPts([r])!;
     return Math.max(b.w, b.h) < 1.2 && !(all.length > 1 && all.some((q) => q !== r && Math.abs(polyArea(q)) < Math.abs(polyArea(r)) && insideRings(q[0][0], q[0][1], [r])));
   }));
   if (tiny.length) out.push({ id: 'tiny', level: 'warning', objects: tiny.map((g) => g.o.id), text: { de: 'Einige Teile sind kleiner als 1,2 mm. Sie lösen sich beim Entgittern leicht mit ab.', en: 'Some parts are smaller than 1.2 mm and tend to lift off while weeding.' } });
 
-  const written = objs.filter((o) => o.type === 'text' && onlyLines(o) && !drawn.has(o.layerId));
+  const written = objs.filter((o) => o.type === 'text' && !o.stones && onlyLines(o) && !drawn.has(o.layerId));
   if (written.length) out.push({ id: 'pen-text', level: 'warning', objects: written.map((o) => o.id), text: { de: 'Diese Schrift ist zum Schreiben mit dem Stift gedacht. Das Messer würde nur feine Schlitze ins Material ritzen.', en: 'This writing is meant for a pen. The blade would only slit fine lines into the material.' }, fix: { label: { de: 'Mit dem Stift zeichnen', en: 'Draw it with the pen' }, commands: [{ type: 'draw', ids: written.map((o) => o.id) }] } });
   // The lines of a puzzle run from edge to edge, so this hint would only confuse.
-  const open = cut.filter((o) => !(o.layerId === 'inner' && doc.layers.some((l) => l.id === 'rim')) && !written.includes(o) && o.contours.some((c) => !c.closed && polyLength(flatten(c)) > 2));
+  const open = plain.filter((o) => !(o.layerId === 'inner' && doc.layers.some((l) => l.id === 'rim')) && !written.includes(o) && o.contours.some((c) => !c.closed && polyLength(flatten(c)) > 2));
   if (open.length) out.push({ id: 'open', level: 'info', objects: open.map((o) => o.id), text: { de: 'Offene Linien werden geschnitten, lösen aber kein Teil heraus.', en: 'Open lines will be cut but do not release a piece.' } });
 
   for (const l of active.values()) {

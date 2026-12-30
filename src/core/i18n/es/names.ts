@@ -409,4 +409,12 @@ export const NAMES_ES: Record<string, string> = {
   "Summer party": "Fiesta de verano",
   "Sticker paper, cut all the way through": "Papel adhesivo, cortado por completo",
   "Cuts the backing too. Do a test cut first, sticker paper varies in thickness.": "Corta también el respaldo. Haz antes un corte de prueba, el grosor del papel adhesivo varía.",
+  "Rhinestone template film": "Lámina para plantillas de strass",
+  "Estimated values, make a test cut first. Load with the backing down.": "Valores estimados, haz primero un corte de prueba. Carga con el soporte hacia abajo.",
+  "Stones of different objects are too close, so their holes run into each other. Move the objects apart a little.": "Hay piedras de distintos objetos demasiado juntas y sus agujeros se unen. Separa un poco los objetos.",
+  "The holes for the stones are cut into rhinestone template film, not into the material for the shirt. Card will do to try it out.": "Los agujeros para las piedras se cortan en lámina para plantillas, no en el material de la camiseta. Para probar también sirve cartulina.",
+  "Choose template film": "Elegir la lámina para plantillas",
+  "Hole test": "Prueba de agujeros",
+  "Glitter": "Brillo",
+  "Rhinestones": "Strass",
 };

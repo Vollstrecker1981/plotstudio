@@ -1,7 +1,7 @@
 import type { DesignObject, Doc, LayerAction, Matrix } from './types';
 import { contoursToPath, mul, polyToContour, transformContours } from './geometry';
 import { fillPaths } from './hatch';
-import { onlyLines } from './shapes';
+import { objectContours, onlyLines } from './shapes';
 
 const escapeXml = (s: string) => s
   // Control characters are not representable in XML 1.0 at all
@@ -18,6 +18,7 @@ export function exportSvg(doc: Doc, opts: { mirror?: boolean; onlyIds?: string[]
     if (o.type === 'image') {
       return `<image ${attrs} width="${o.image.w}" height="${o.image.h}" preserveAspectRatio="none" transform="${matrixAttr(mul(mirror, o.matrix))}" href="${escapeXml(o.image.href)}"/>`;
     }
+    if (o.stones) return `<path ${attrs} d="${contoursToPath(transformContours(objectContours(o), mirror))}"/>`;
     const cs = o.fill?.outline === false && action === 'pen' ? o.contours.filter((c) => !c.closed) : o.contours, fill = action === 'pen' ? fillPaths(o) : [];
     // Writing on a print layer would vanish or turn into blots if it were painted as an area.
     const line = action === 'print' && onlyLines(o) ? ` fill="none" stroke="${color}" stroke-width="0.5"` : '';

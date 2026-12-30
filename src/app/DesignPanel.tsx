@@ -15,6 +15,7 @@ import { onlyLines } from '../core/shapes';
 import { app, dispatch, len, matName, plotter, t } from './api';
 import { currentLayer, nesting, pathActions, run, select, toLayer, ui } from './ui';
 import { ShirtSection } from './Shirt';
+import { StoneList, StoneSection, StoneTest } from './Stones';
 import { IconBtn, Num, Reach, Rename, Slider, Toggle } from './controls';
 
 export const ACTIONS: Record<LayerAction, () => string> = { cut: () => t('Schneiden', 'Cut'), perforate: () => t('Perforieren', 'Perforate'), pen: () => t('Zeichnen', 'Draw'), print: () => t('Nur drucken', 'Print only') };
@@ -25,7 +26,7 @@ export function DesignPanel({ onOpen }: { onOpen: () => void }) {
   return (
     <aside className="panel" aria-label={t('Eigenschaften', 'Properties')}>
       <Layers />
-      {objs.length ? <Selection objs={objs} /> : <><ShirtSection /><Sheet onOpen={onOpen} /><NestAll doc={doc} /></>}
+      {objs.length ? <Selection objs={objs} /> : <><ShirtSection /><StoneTest /><StoneList doc={doc} /><Sheet onOpen={onOpen} /><NestAll doc={doc} /></>}
     </aside>
   );
 }
@@ -126,6 +127,7 @@ function Selection({ objs }: { objs: DesignObject[] }) {
     {word?.type === 'text' && <TextProps key={word.id} id={word.id} p={word.text} />}
     {one?.type === 'shape' && <ShapeProps id={one.id} s={one.shape} />}
     <Fill objs={objs} />
+    <StoneSection objs={objs} />
     {b && <section>
       <header><h3>{t('Größe und Lage', 'Size and position')}</h3></header>
       <div className="row2">
@@ -221,7 +223,7 @@ function TextProps({ id, p }: { id: string; p: TextParams }) {
           onKeyDown={(e) => { if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); setAt((at + (e.key === 'ArrowDown' ? 1 : at < 0 ? 0 : -1) + list.length) % (list.length || 1)); } else if (e.key === 'Enter') { const f = list[Math.max(0, at)]; if (f && (query || at >= 0)) take(f.name); } else if (e.key === 'Escape') { setQuery(null); e.currentTarget.blur(); } }} placeholder={t('Schriftart suchen', 'Search fonts')} />
         {query !== null && <ul ref={ul}>{groups.map(([title, l]) => <Fragment key={title}><li><h4>{title}</h4></li>{l.map((f) => <li key={f.name}><button type="button" tabIndex={-1} className={f === list[at] ? 'at' : ''} aria-label={short(f.name)} onPointerDown={(e) => { e.preventDefault(); take(f.name); }} style={f.pen ? undefined : { fontFamily: `"${f.name}", sans-serif` }}>{f.pen ? <svg viewBox={`-1 -20 ${f.pen.w + 2} 28`} aria-hidden><path d={f.pen.d} vectorEffect="non-scaling-stroke" /></svg> : f.name}</button></li>)}</Fragment>)}{!list.length && <li className="note">{t('Keine Schrift gefunden', 'No font found')}</li>}</ul>}
       </div>
-      {lines && !pen && layer.action !== 'print' && <div className="note warn">{t('Diese Schrift ist zum Schreiben mit dem Stift. Ihre Ebene wird aber geschnitten.', 'This font is for writing with a pen, but its layer will be cut.')} <button type="button" className="link" onClick={() => void dispatch({ type: 'draw', ids: [id] })}>{t('Mit dem Stift zeichnen', 'Draw it with the pen')}</button></div>}
+      {lines && !pen && !o.stones && layer.action !== 'print' && <div className="note warn">{t('Diese Schrift ist zum Schreiben mit dem Stift. Ihre Ebene wird aber geschnitten.', 'This font is for writing with a pen, but its layer will be cut.')} <button type="button" className="link" onClick={() => void dispatch({ type: 'draw', ids: [id] })}>{t('Mit dem Stift zeichnen', 'Draw it with the pen')}</button></div>}
       {!lines && pen && !o.fill && fonts.some((f) => f.pen) && <p className="note">{t('Der Stift zieht hier nur den Rand der Buchstaben nach. In der Liste gibt es Schriften, die er wie von Hand schreibt.', 'The pen only traces the edge of these letters. The list has fonts that it writes like a hand.')}</p>}
       <div className="row2">
         <Num label={t('Schriftgröße', 'Font size')} value={p.size} min={1} max={1000} onChange={(size) => set({ size })} />
@@ -230,7 +232,7 @@ function TextProps({ id, p }: { id: string; p: TextParams }) {
         <div className="btn-row end">{([['left', TextAlignStart], ['center', TextAlignCenter], ['right', TextAlignEnd]] as const).map(([a, I]) => <IconBtn key={a} active={p.align === a} label={{ left: t('Linksbündig', 'Left'), center: t('Zentriert', 'Centred'), right: t('Rechtsbündig', 'Right') }[a]} onClick={() => set({ align: a })}><I /></IconBtn>)}</div>
       </div>
       <Course p={p} set={set} />
-      {!lines && <><Toggle label={t('Buchstaben verschmelzen', 'Weld letters')} hint={pen ? undefined : t('Schreibschrift wird in einem Stück geschnitten', 'Script fonts cut as one piece')} checked={p.weld} onChange={(weld) => set({ weld })} />
+      {!lines && !o.stones && <><Toggle label={t('Buchstaben verschmelzen', 'Weld letters')} hint={pen ? undefined : t('Schreibschrift wird in einem Stück geschnitten', 'Script fonts cut as one piece')} checked={p.weld} onChange={(weld) => set({ weld })} />
       {(!pen || !!p.bridge) && <Toggle label={t('Stege für Schablonen', 'Stencil bridges')} hint={t('Das Innere von a, e und o bleibt hängen', 'The inside of a, e and o stays attached')} checked={!!p.bridge} onChange={(on) => set({ bridge: on ? bridgeFor(p.size) : 0 })} />}
       {!!p.bridge && <Num label={t('Breite der Stege', 'Bridge width')} value={p.bridge} step={0.1} min={0.3} max={20} onChange={(bridge) => set({ bridge })} />}</>}
     </section>

@@ -118,4 +118,6 @@ export const MSG_ES: Record<string, string> = {
   "there is a blade in the holder for the pen, insert the pen first": "Hay una cuchilla en el portaherramientas del bolígrafo; coloca primero el bolígrafo",
   "there is a pen in the holder for the blade, insert the blade first": "Hay un bolígrafo en el portaherramientas de la cuchilla; coloca primero la cuchilla",
   "the cutter has another driver on Windows": "La máquina tiene otro controlador en Windows",
+  "pictures cannot be set with stones, trace them first": "Las imágenes no pueden llevar piedras, vectorízalas primero",
+  "invalid hole size": "Tamaño de agujero no válido",
 };

@@ -111,6 +111,8 @@ export function buildTiles(doc: Doc, plan: TilePlan): Doc[] {
     const objects = ready.flatMap(({ o, cs, b }): DesignObject[] => {
       if (b.x >= q.x + q.w || b.x + b.w <= q.x || b.y >= q.y + q.h || b.y + b.h <= q.y) return [];
       if (b.x >= q.x - 0.01 && b.y >= q.y - 0.01 && b.x + b.w <= q.x + q.w + 0.01 && b.y + b.h <= q.y + q.h + 0.01) return [{ ...o, id: newId('o'), matrix: mul(place, o.matrix) }];
+      // A stone lies on one sheet or on the other, never on both.
+      if (o.stones) { const contours = cs.filter(({ nodes: [l, , r] }) => { const x = (l.x + r.x) / 2, y = (l.y + r.y) / 2; return x >= q.x && x < q.x + q.w && y >= q.y && y < q.y + q.h; }); return contours.length ? [{ id: newId('o'), type: 'path', name: o.name, layerId: o.layerId, groupId: o.groupId, matrix: place, contours }] : []; }
       const closed = cs.filter((c) => c.closed), open = cs.filter((c) => !c.closed), rect: [Pt, Pt] = [[q.x, q.y], [q.x + q.w, q.y + q.h]];
       const contours = [...(closed.length ? booleanOp('intersect', closed, [[frame]]) : []), ...(open.length ? clipLinesInside(open.map((c) => flatten(c, 0.02)), rect).map((p) => polyToContour(p, false)) : [])];
       return contours.length ? [{ id: newId('o'), type: 'path', name: o.name, layerId: o.layerId, groupId: o.groupId, matrix: place, contours, ...flat(o) }] : [];

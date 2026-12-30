@@ -54,6 +54,21 @@ try {
   assert.ok(await tabs().filter({ hasText: 'MIA WIRD 5' }).count() >= 4);
   await ready();
 
+  // Rhinestones: the word can be typed over at once, the stones follow. A hole test brings its answer back.
+  await start(/^Strass/);
+  const count = async () => Number((await page.locator('.stone-count b').textContent()).match(/\d+/)[0]), stones = await count();
+  await page.waitForFunction(() => document.activeElement?.tagName === 'TEXTAREA');
+  await page.keyboard.type('Mia');
+  await page.waitForFunction((n) => parseInt(document.querySelector('.stone-count b').textContent) < n, stones);
+  const row = await count();
+  await btn('SS6').click(); await page.waitForFunction((n) => parseInt(document.querySelector('.stone-count b').textContent) > n, row);
+  await btn('Gefüllt').click(); await shot('31-strass');
+  await btn('Lochgröße testen').click(); await page.getByText('Welches Loch passt?').waitFor();
+  await page.getByRole('tab', { name: 'Fertigen' }).click(); await shot('31-lochtest'); await btn('2,6 mm').click();
+  await page.locator('.canvas .stones').waitFor(); await page.getByRole('tab', { name: 'Gestalten' }).click();
+  await page.locator('.canvas .stone-guide').click(); assert.equal(await page.getByLabel('Lochgröße').inputValue(), '2,6');
+  await ready();
+
   // A puzzle in the shape of a motif
   await start(/^Puzzles/);
   await btn('Motiv').click();

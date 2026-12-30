@@ -1,3 +1,4 @@
+import type { Stones } from './stones';
 /** All lengths are millimetres, all angles degrees, y points down (like SVG and like the mat). */
 export type Pt = [number, number];
 export type Matrix = [number, number, number, number, number, number];
@@ -92,6 +93,8 @@ export interface BaseObject {
   /** Outline in local coordinates. Regenerated from params for text and shapes. */
   contours: Contour[];
   fill?: PenFill;
+  /** Set with rhinestones: the outline stays editable, what gets cut are the holes of a template */
+  stones?: Stones;
 }
 export type DesignObject =
   | (BaseObject & { type: 'path' })
@@ -128,6 +131,8 @@ export interface JobSetup {
   overrides?: Partial<CutSettings>;
   /** Colours that lie on top of each other: the lower film gets a hole and only reaches this far (mm) under the upper one */
   knockout?: number;
+  /** A sheet for trying holes for rhinestones, and the open project that wants to know */
+  stoneTest?: { size: string; holes: number[]; tab: string };
   /** What the design is pressed onto, for the preview */
   shirt?: ShirtSetup;
 }

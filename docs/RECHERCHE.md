@@ -44,3 +44,7 @@ Die Materialwerte für Flexfolie und Karton lehnen sich an [7][8] an. Die übrig
 8. https://www.proworldinc.com/media/pdf/siser-cutter-settings-2023.pdf
 9. https://support.uscutter.com/support/solutions/articles/153000143426-blade-offset
 10. https://silhouetteamerica.freshdesk.com/support/solutions/articles/35000209051
+
+## Strasssteine (30. Dezember 2026)
+
+Händler nennen für Schablonen Löcher, die 0,2 bis 0,6 mm größer sind als der Stein. The Rhinestone World gibt für Schablonen vom Schneideplotter SS6 0,1″, SS10 0,135″, SS16 0,173″, SS20 0,208″ und SS30 0,270″ an ([Quelle](https://www.therhinestoneworld.com/make-custom-rhinestone-tshirts-with-a-vinyl-cutter-and-a-heat-press)), The Transfer Press etwas kleinere: 2,4, 3,3, 4,2 und 5,2 mm für SS6 bis SS20 ([Quelle](https://thetransferpress.oxatis.com/PBCPPlayer.asp?ID=2240523)). PlotStudio beginnt mit 2,5, 3,4, 4,4, 5,3 und 6,9 mm. Die Steine weichen je nach Hersteller ab, deshalb gibt es den Lochtest. Für die Schablonenfolie selbst fanden sich keine Schnittwerte der Cameo, die Vorgabe ist geschätzt.

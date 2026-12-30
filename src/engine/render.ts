@@ -3,10 +3,10 @@ import { pick, type Lang } from '../core/i18n';
 import { existsSync } from 'node:fs';
 import { Resvg } from '@resvg/resvg-js';
 import type { Template } from '../core/labels';
-import type { Doc, Matrix, Pt } from '../core/types';
-import { contoursToPath, matrixScale, unionBox } from '../core/geometry';
+import type { DesignObject, Doc, Matrix, Pt } from '../core/types';
+import { contoursToPath, IDENTITY, matrixScale, unionBox } from '../core/geometry';
 import { fillPaths } from '../core/hatch';
-import { onlyLines } from '../core/shapes';
+import { objectContours, onlyLines } from '../core/shapes';
 import { objectBox } from '../core/commands';
 import { buildPlan, REG, type Printer } from '../core/plan';
 import { DUPLEX } from '../core/cards';
@@ -47,7 +47,8 @@ export function paintSvg(inner: string, box: { x: number; y: number; w: number; 
 /** As on the screen, the first layer of the list lies on top. */
 function objects(doc: Doc, only: (action: string, side?: 'back') => boolean, /** Width of cut lines in mm, for pictures that keep to the scale. Nothing tints the print then. */ line?: number): string {
   const width = (m: Matrix) => (line ? line / matrixScale(m) : 1.6), tint = !line || !doc.layers.some((l) => l.visible && l.action === 'print' && doc.objects.some((o) => o.layerId === l.id));
-  return doc.layers.filter((l) => l.visible && only(l.action, l.side)).reverse().map((l) => doc.objects.filter((o) => o.layerId === l.id).map((o) => {
+  return doc.layers.filter((l) => l.visible && only(l.action, l.side)).reverse().map((l) => doc.objects.filter((o) => o.layerId === l.id).map((x) => {
+    const o: DesignObject = x.stones ? { id: x.id, name: x.name, layerId: x.layerId, type: 'path', matrix: IDENTITY, contours: objectContours(x) } : x;
     const t = `transform="matrix(${o.matrix.join(' ')})"`;
     if (o.type === 'image') return `<image href="${esc(o.image.href)}" width="${o.image.w}" height="${o.image.h}" preserveAspectRatio="none" ${t}/>`;
     const fill = l.action === 'pen' ? fillPaths(o) : [], d = contoursToPath(fill.length && o.fill!.outline === false ? o.contours.filter((c) => !c.closed) : o.contours);

@@ -255,4 +255,12 @@ export const NAMES_FR: Record<string, string> = {
   "Front": "Recto",
   "Sticker paper, cut all the way through": "Papier autocollant, découpé entièrement",
   "Cuts the backing too. Do a test cut first, sticker paper varies in thickness.": "Découpe aussi le support. Faites d’abord un essai, l’épaisseur du papier autocollant varie.",
+  "Rhinestone template film": "Film pour gabarit de strass",
+  "Estimated values, make a test cut first. Load with the backing down.": "Valeurs estimées, faites d’abord une découpe d’essai. Chargez avec le support vers le bas.",
+  "Stones of different objects are too close, so their holes run into each other. Move the objects apart a little.": "Des strass de différents objets sont trop proches et leurs trous se rejoignent. Écartez un peu les objets.",
+  "The holes for the stones are cut into rhinestone template film, not into the material for the shirt. Card will do to try it out.": "Les trous pour les strass se découpent dans un film pour gabarit, pas dans le matériau du t-shirt. Pour essayer, du carton suffit.",
+  "Choose template film": "Choisir le film pour gabarit",
+  "Hole test": "Test de trous",
+  "Glitter": "Glamour",
+  "Rhinestones": "Strass",
 };
