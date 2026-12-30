@@ -34,7 +34,7 @@ const RULES: Rule[] = [
   [/^Layer (\d+)$/, (m) => `Capa ${m[1]}`],
   [/^printed, the piece “(.+?)” does not fit (.+?), because the registration marks need room.*$/s, (m, l) => `Impresa, la pieza “${piece(m[1], l)}” no cabe en esta hoja porque las marcas de registro necesitan espacio. Usa una hoja más grande o medidas más pequeñas.`],
   [/^the piece “(.+?)” needs (.+?) mm, use a larger sheet or .+$/s, (m, l) => `La pieza “${piece(m[1], l)}” necesita ${m[2]} mm. Usa una hoja más grande o medidas más pequeñas.`],
-  [/^“(.+?)” is (\d+) × (\d+) mm and does not fit this sheet, use a larger sheet or less height$/, (m, l) => `“${piece(m[1], l)}” mide ${m[2]} × ${m[3]} mm y no cabe en esta hoja. Usa una hoja más grande o menos alto.`],
+  [/^“(.+?)” is (\d+) × (\d+) mm and does not fit this sheet, use a larger sheet or less height$/, (m, l) => `“${piece(m[1], l)}” mide ${m[2]} × ${m[3]} mm y no cabe en esta hoja. Usa una hoja más grande o menos altura.`],
 
   [/^Printed, the piece “(.+?)” does not fit (.+?), because the registration marks need room\.$/, (m, l) => `Impresa, la pieza “${piece(m[1], l)}” no cabe en ${m[2]} porque las marcas de registro necesitan espacio.`],
   [/^The piece “(.+?)” needs a sheet of (.+?)\. Use a larger sheet or smaller sizes\.$/, (m, l) => `La pieza “${piece(m[1], l)}” necesita una hoja de ${m[2]}. Usa una hoja más grande o medidas más pequeñas.`],

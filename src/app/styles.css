@@ -137,7 +137,7 @@ p:has(+ .licenses) a { color: inherit; text-underline-offset: 3px; }
 
 .panel { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: thin; }
 .panel section { padding: 14px 16px; border-bottom: 1px solid var(--line); display: grid; gap: 10px; }
-.panel section > header { display: flex; align-items: center; justify-content: space-between; min-height: 24px; } .panel h3, dialog h3 { font-size: 14px; font-weight: 680; }
+.panel section > header { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 24px; } .panel h3, dialog h3 { font-size: 14px; font-weight: 680; }
 .panel fieldset { border: 0; margin: 0; padding: 0; min-width: 0; } .panel fieldset:disabled { opacity: .55; }
 .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 10px; align-items: end; } .row3 { display: grid; grid-template-columns: 1fr 1fr 1.25fr; gap: 8px; }
 .num > span:first-child, .field > span { display: block; font-size: 12.5px; color: var(--muted); margin-bottom: 3px; } .num-box { position: relative; display: block; } .num-box i { position: absolute; right: 9px; top: 7px; font-style: normal; font-size: 12.5px; color: var(--muted); pointer-events: none; } .num-box input { padding-right: 30px; }
@@ -201,7 +201,7 @@ dialog.settings { width: min(800px, calc(100vw - 32px)); } dialog.settings .dial
 .field { display: grid; grid-template-columns: 1fr minmax(0, 200px); column-gap: 10px; align-items: center; } .field > span { font-size: 14px; color: var(--ink); margin: 0; }
 .trace { display: grid; grid-template-columns: 1.2fr 1fr; gap: 20px; } .trace-view { background: #fff; border-radius: 10px; border: 1px solid var(--line); display: grid; place-items: center; min-height: 320px; } .trace-view svg { width: 100%; max-height: 420px; } .trace-opts { display: grid; gap: 12px; align-content: start; }
 .radios { display: grid; gap: 4px; } .radios label { display: grid; grid-template-columns: auto 1fr; column-gap: 10px; padding: 7px 10px; border-radius: 9px; cursor: pointer; } .radios label.on { background: var(--mat-soft); } .radios small { grid-column: 2; color: var(--muted); } .radios b { font-weight: 580; }
-@media (max-width: 1000px) { .side { width: 280px; } .modes small { display: none; } .modes button { min-height: 40px; } .machine .slot { font-size: 0; gap: 0; padding: 0; } .machine .slot b { font-size: 11.5px; border-radius: 5px; } }
+@media (max-width: 1000px) { .side { width: 280px; } .panel .btn-row .icon-btn { width: 30px; } .modes small { display: none; } .modes button { min-height: 40px; } .machine .slot { font-size: 0; gap: 0; padding: 0; } .machine .slot b { font-size: 11.5px; border-radius: 5px; } }
 @media (max-width: 760px) { .machine:not(.lost), .machine:not(.lost) small { font-size: 0; } }
 /* Short and only on the way in: what closes is gone at once, and nothing on the mat moves by itself. */
 button { transition: background-color .12s, color .12s, box-shadow .12s, scale .1s; } button:active:not(:disabled) { scale: .97; }

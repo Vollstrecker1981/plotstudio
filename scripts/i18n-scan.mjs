@@ -58,6 +58,23 @@ function readString(src, i) {
 
 const ID = (c) => /[A-Za-z0-9_$]/.test(c);
 
+/** Une barre après un opérateur ouvre une expression régulière. Un guillemet qui s'y trouve n'ouvre pas de chaîne. */
+function regexAt(src, i) {
+  let k = i - 1;
+  while (k >= 0 && /\s/.test(src[k])) k--;
+  return k < 0 || '(,=:[!&|?;{'.includes(src[k]) || (src[k] === '>' && src[k - 1] === '=');
+}
+function regexEnd(src, i) {
+  let inSet = false;
+  for (let j = i + 1; j < src.length && src[j] !== '\n'; j++) {
+    if (src[j] === '\\') j++;
+    else if (src[j] === '[') inSet = true;
+    else if (src[j] === ']') inSet = false;
+    else if (src[j] === '/' && !inSet) return j + 1;
+  }
+  return i + 1;
+}
+
 /** Scan récursif d'un code source (ou de l'expression d'un gabarit). */
 function scanCode(src, start, end, ctx, rel, lineAt) {
   let i = start;
@@ -65,6 +82,7 @@ function scanCode(src, start, end, ctx, rel, lineAt) {
     const c = src[i];
     if (c === '/' && src[i + 1] === '/') { const n = src.indexOf('\n', i); i = n < 0 || n > end ? end : n + 1; continue; }
     if (c === '/' && src[i + 1] === '*') { const n = src.indexOf('*/', i + 2); i = n < 0 ? end : n + 2; continue; }
+    if (c === '/' && regexAt(src, i)) { i = regexEnd(src, i); continue; }
     if (c === "'" || c === '"' || c === '`') {
       const s = readString(src, i);
       if (!s.dynamic && s.value.includes(' / ')) ctx.bilingual.push({ file: rel, line: lineAt(i), raw: s.value });
