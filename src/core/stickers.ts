@@ -65,7 +65,10 @@ export interface StickerLook {
   outline?: Contour[];
   bare?: boolean;
 }
-export interface StickerForm { cut: Contour[]; /** Where the whole picture lies, in mm */ at: Box; /** What is printed of it */ clip?: Contour[]; /** The part of the sheet that the print covers */ print: Box }
+export interface StickerForm { cut: Contour[]; /** Where the whole picture lies, in mm */ at: Box; /** What is printed of it */ clip?: Contour[]; /** The part of the sheet that the print covers */ print: Box; /** Where the picture shows, if it can be moved in there. Not when the cut follows the motif. */ frame?: Box }
+/** Which part of a picture shows. `zoom` 1 is what PlotStudio picks by itself, `x` and `y` move the picture by parts of the frame. */
+export interface StickerView { zoom: number; x: number; y: number }
+export const NO_VIEW: StickerView = { zoom: 1, x: 0, y: 0 }, MAX_ZOOM = 8;
 const wide = (b: Box, d: number): Box => ({ x: b.x - d, y: b.y - d, w: b.w + 2 * d, h: b.h + 2 * d });
 const rounded = (b: Box, radius: number) => transformContours(shapeContours({ kind: 'rect', w: b.w, h: b.h, radius: Math.max(0, Math.min(radius, b.w / 2, b.h / 2)) }), translate(b.x + b.w / 2, b.y + b.h / 2));
 /** One closed line around all parts of a motif. Parts that lie apart are bridged, a sticker is one piece. */
@@ -82,24 +85,34 @@ function around(outline: Contour[], d: number): Contour[] {
   return refit(out.sort((a, b) => polyArea(b) - polyArea(a)).slice(0, 1));
 }
 /** The cut line of a sticker and its picture. `size` is the longest side of the finished sticker, white edge included. */
-export function stickerForm(p: StickerLook, shape: StickerShape, size: number, border: number): StickerForm {
+export function stickerForm(p: StickerLook, shape: StickerShape, size: number, border: number, view: StickerView = NO_VIEW): StickerForm {
   if (!(size >= MIN_STICKER && size <= MAX_STICKER)) throw new Error(`Ein Sticker muss zwischen ${MIN_STICKER} und ${MAX_STICKER} mm groß sein. / a sticker has to measure between ${MIN_STICKER} and ${MAX_STICKER} mm`);
   if (!(border >= 0 && border <= MAX_BORDER && size - 2 * border >= 5)) throw new Error('Der weiße Rand ist zu breit für diese Größe. / the white edge is too wide for this size');
-  const inner = border ? size - 2 * border : size + 2 * INSIDE, d = border || -INSIDE, full: Box = { x: 0, y: 0, w: p.w, h: p.h }, seen = p.outline?.length ? boxOfContours(p.outline) : null;
+  const inner = border ? size - 2 * border : size + 2 * INSIDE, d = border || -INSIDE, seen = p.outline?.length ? boxOfContours(p.outline) : null;
   const placed = (k: number): Box => ({ x: 0, y: 0, w: p.w * k, h: p.h * k }), scaled = (b: Box, k: number): Box => ({ x: b.x * k, y: b.y * k, w: b.w * k, h: b.h * k });
   if (shape === 'contour' && seen && p.outline) {
     const k = inner / Math.max(seen.w, seen.h), cut = around(transformContours(p.outline, [k, 0, 0, k, 0, 0]), d);
     if (cut.length) return { cut, at: placed(k), print: scaled(seen, k) };
   }
-  // Drawings are cropped to what is there, photos are used to their edges.
-  const crop = seen && p.bare ? seen : full;
-  if (shape === 'circle') {
-    const whole = crop !== full, k = inner / (whole ? Math.hypot(crop.w, crop.h) : Math.min(crop.w, crop.h)), b = scaled(crop, k), x = b.x + b.w / 2, y = b.y + b.h / 2;
-    const ring = (r: number) => rounded({ x: x - r, y: y - r, w: 2 * r, h: 2 * r }, r);
-    return { cut: ring(size / 2), at: placed(k), ...(whole ? { print: b } : { clip: ring(inner / 2), print: { x: x - inner / 2, y: y - inner / 2, w: inner, h: inner } }) };
+  const crop = cropOf(p), round = shape === 'circle', whole = round && !!p.bare && !!p.outline?.length, k = baseScale(crop, round, whole, inner);
+  // The frame stays where it is, whatever shows inside. So nothing has to be laid out again while somebody moves the picture.
+  const frame: Box = round ? { x: -inner / 2, y: -inner / 2, w: inner, h: inner } : { x: 0, y: 0, w: crop.w * k, h: crop.h * k }, v = cleanView(p, shape, view), z = k * v.zoom;
+  const at: Box = { x: frame.x + frame.w * (0.5 + v.x) - (crop.x + crop.w / 2) * z, y: frame.y + frame.h * (0.5 + v.y) - (crop.y + crop.h / 2) * z, w: p.w * z, h: p.h * z }, moved = v.zoom !== 1 || v.x !== 0 || v.y !== 0;
+  if (round) {
+    const ring = (r: number) => rounded({ x: -r, y: -r, w: 2 * r, h: 2 * r }, r);
+    return { cut: ring(size / 2), at, frame, ...(whole && !moved ? { print: { x: at.x + crop.x * z, y: at.y + crop.y * z, w: crop.w * z, h: crop.h * z } } : { clip: ring(inner / 2), print: frame }) };
   }
-  const k = inner / Math.max(crop.w, crop.h), print = scaled(crop, k);
-  return { cut: rounded(wide(print, d), CORNER + d), at: placed(k), print, ...(border ? { clip: rounded(print, CORNER) } : {}) };
+  return { cut: rounded(wide(frame, d), CORNER + d), at, frame, print: frame, ...(border || moved ? { clip: rounded(frame, border ? CORNER : 0) } : {}) };
+}
+/** Drawings are cropped to what is there, photos are used to their edges. */
+function cropOf(p: StickerLook): Box { return (p.bare && p.outline?.length && boxOfContours(p.outline)) || { x: 0, y: 0, w: p.w, h: p.h }; }
+/** A drawing lies in the circle as a whole, a photo fills it. */
+const baseScale = (c: Box, round: boolean, whole: boolean, inner: number) => inner / (!round ? Math.max(c.w, c.h) : whole ? Math.hypot(c.w, c.h) : Math.min(c.w, c.h));
+/** Keeps the picture in its frame: a larger one leaves no gap, a smaller one stays inside. A round photo can shrink until all of it shows. */
+export function cleanView(p: StickerLook, shape: StickerShape, v: StickerView): StickerView {
+  const c = cropOf(p), round = shape === 'circle', drawn = !!p.bare && !!p.outline?.length, k = baseScale(c, round, drawn, 1), fw = round ? 1 : c.w * k, fh = round ? 1 : c.h * k;
+  const zoom = Math.max(round && !drawn ? Math.min(c.w, c.h) / Math.hypot(c.w, c.h) : 1, Math.min(MAX_ZOOM, v.zoom)), hold = (at: number, most: number) => Math.max(-most, Math.min(most, at)) || 0;
+  return { zoom, x: hold(v.x, Math.abs((c.w * k * zoom) / fw - 1) / 2), y: hold(v.y, Math.abs((c.h * k * zoom) / fh - 1) / 2) };
 }
 
 export interface StickerPlan { /** Per sheet: which sticker lies where */ sheets: { index: number; m: Matrix }[][] }

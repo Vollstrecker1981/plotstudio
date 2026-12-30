@@ -892,4 +892,5 @@ export const UI_ES: Record<string, string> = {
   "Split into separate motifs": "Separar en motivos individuales",
   "Reading the pictures …": "Leyendo las imágenes…",
   "Some pictures have few pixels for this size and will print a little soft.": "Algunas imágenes tienen pocos píxeles para este tamaño y saldrán algo borrosas.",
+  "Drag the picture inside its sticker. The mouse wheel makes it larger or smaller, a double click resets it.": "Arrastra la imagen dentro de su adhesivo. La rueda del ratón la agranda o la reduce y un doble clic la restablece.",
 };

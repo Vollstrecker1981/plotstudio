@@ -131,6 +131,19 @@ try {
   assert.equal(await page.getByText('Loslassen zum Einfügen').count(), 0);
   await page.getByRole('button', { name: 'gezogen: entfernen' }).click();
   await page.getByText('Sticker: 2, Bögen: 1').waitFor();
+  // A picture in a round sticker is moved and enlarged right there. The line around it stays.
+  await btn('Rund').click();
+  const grip = page.getByRole('group', { name: 'foto: Ausschnitt' }), size = () => page.evaluate(() => { const i = document.querySelector('.sheet-row defs g:first-child image'); return ['x', 'y', 'width'].map((k) => Number(i.getAttribute(k))); });
+  await grip.waitFor(); const [x0, , w0] = await size(), box = await grip.boundingBox();
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2); await page.mouse.wheel(0, -300);
+  await page.waitForFunction((w) => Number(document.querySelector('.sheet-row defs g:first-child image').getAttribute('width')) > w * 1.1, w0);
+  const [x1] = await size(); assert.ok(x1 < x0);
+  await page.mouse.down(); await page.mouse.move(box.x + box.width / 2 + 12, box.y + box.height / 2, { steps: 3 }); await page.mouse.up();
+  await page.waitForFunction((x) => Number(document.querySelector('.sheet-row defs g:first-child image').getAttribute('x')) !== x, x1);
+  await shot('39-sticker-ausschnitt');
+  await grip.focus(); await page.keyboard.press('0');
+  await page.waitForFunction((w) => Math.abs(Number(document.querySelector('.sheet-row defs g:first-child image').getAttribute('width')) - w) < 0.01, w0);
+  await btn('Kontur').click();
   await page.getByRole('button', { name: 'kreis: mehr' }).click();
   await page.getByText('Sticker: 3, Bögen: 1').waitFor();
   assert.equal(await page.locator('.sheet-row use').count(), 3);

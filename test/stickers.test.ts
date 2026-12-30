@@ -86,4 +86,17 @@ describe('stickers', () => {
     expect(two.sure).toBe(false); expect(two.parts).toHaveLength(2);
     expect(motifSheet(cutOut(paint(200, 200, (x, y) => (disc(x, y, 100, 100, 60) ? RED : WHITE)))!.img).parts).toEqual([]);
   });
+  it('shows the part of a picture somebody picks, without moving the cut', () => {
+    const l = look(photo), plain = stickerForm(l, 'circle', 80, 2), near = stickerForm(l, 'circle', 80, 2, { zoom: 2, x: 0.3, y: -0.2 });
+    expect(near.cut).toEqual(plain.cut); expect(near.print).toEqual(plain.print);
+    expect(near.at.w).toBeCloseTo(plain.at.w * 2); expect(near.at.x + near.at.w / 2).toBeCloseTo(0.3 * 76); expect(near.at.y + near.at.h / 2).toBeCloseTo(-0.2 * 76);
+    // No gap opens however far it is pushed, and a round photo shrinks until all of it lies in the circle.
+    const far = stickerForm(l, 'circle', 80, 2, { zoom: 1, x: 9, y: 9 });
+    expect(far.at.x).toBeCloseTo(-38); expect(far.at.y).toBeCloseTo(-38);
+    const small = stickerForm(l, 'circle', 80, 2, { zoom: 0.01, x: 0, y: 0 }); expect(Math.hypot(small.at.w, small.at.h)).toBeCloseTo(76);
+    const square = stickerForm(l, 'rect', 80, 0, { zoom: 0.2, x: 1, y: 1 }); expect(square.at.w).toBeCloseTo(80.8); expect(square.at.x).toBeCloseTo(0);
+    expect(stickerForm(l, 'rect', 80, 0, { zoom: 2, x: 0, y: 0 }).clip).toBeDefined();
+    const drawn = look(paint(200, 200, (x, y) => (disc(x, y, 100, 100, 60) ? RED : WHITE)));
+    expect(stickerForm(drawn, 'contour', 40, 2).frame).toBeUndefined(); expect(stickerForm(l, 'contour', 40, 2).frame).toBeDefined();
+  });
 });

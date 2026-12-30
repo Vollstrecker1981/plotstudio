@@ -1,9 +1,9 @@
-import { useDeferredValue, useEffect, useMemo, useRef, useState, type DragEvent } from 'react';
+import { useDeferredValue, useEffect, useMemo, useRef, useState, type DragEvent, type KeyboardEvent, type PointerEvent } from 'react';
 import { ImagePlus, X } from 'lucide-react';
 import { contoursToPath } from '../core/geometry';
 import { findMaterial } from '../core/materials';
 import { REG } from '../core/plan';
-import { cutOut, MAX_BORDER, MAX_STICKER, MIN_STICKER, planStickers, STICKER_PEEL, STICKER_SINGLE, stickerForm, stickerOutline, type StickerForm, type StickerLook, type StickerPiece, type StickerPlan, type StickerShape } from '../core/stickers';
+import { cleanView, cutOut, MAX_BORDER, MAX_STICKER, MAX_ZOOM, MIN_STICKER, NO_VIEW, planStickers, STICKER_PEEL, STICKER_SINGLE, stickerForm, stickerOutline, type StickerForm, type StickerLook, type StickerPiece, type StickerPlan, type StickerShape, type StickerView } from '../core/stickers';
 import { motifSheet } from '../core/motifsheet';
 import type { Raster } from '../core/trace';
 import { call, pdfPictures, pickLang, say, t, toast } from './api';
@@ -18,7 +18,7 @@ import { Choice, paperSizes, usePaper } from './Paper';
 interface Pic { whole: HTMLCanvasElement; free: HTMLCanvasElement | null; url: string; freeUrl: string; look: StickerLook; name: string }
 /** `parts` are the motifs of a picture that shows several. */
 interface Source { id: number; one: Pic; parts: Pic[]; sure: boolean }
-interface Sticker { id: number; from: Source; pic: Pic; count: number }
+interface Sticker { id: number; from: Source; pic: Pic; count: number; view?: StickerView }
 interface Ready { id: number; pic: Pic; form: StickerForm }
 let ids = 0;
 const SMALL = 700;
@@ -66,7 +66,7 @@ function paint({ pic, form: { at, print, clip } }: Ready): string {
 /** A sticker as in the preview, once for every place it gets */
 const Art = ({ s, id }: { s: Ready; id: string }) => {
   const { at, clip, cut } = s.form;
-  return <g id={id}>{clip && <clipPath id={`${id}-c`}><path d={contoursToPath(clip)} /></clipPath>}<image href={bared(s.pic, clip) ? s.pic.freeUrl : s.pic.url} x={at.x} y={at.y} width={at.w} height={at.h} preserveAspectRatio="none" clipPath={clip ? `url(#${id}-c)` : undefined} /><path d={contoursToPath(cut)} className="sticker-cut" /></g>;
+  return <g id={id}><path d={contoursToPath(cut)} fill="transparent" />{clip && <clipPath id={`${id}-c`}><path d={contoursToPath(clip)} /></clipPath>}<image href={bared(s.pic, clip) ? s.pic.freeUrl : s.pic.url} x={at.x} y={at.y} width={at.w} height={at.h} preserveAspectRatio="none" clipPath={clip ? `url(#${id}-c)` : undefined} /><path d={contoursToPath(cut)} className="sticker-cut" /></g>;
 };
 
 const UNREAD = () => t('Nicht jedes Bild ließ sich lesen. Speichere es als JPG oder PNG.', 'Not every picture could be read. Save it as JPG or PNG.');
@@ -86,8 +86,10 @@ export function StickersDialog() {
   const input = useRef<HTMLInputElement>(null), material = materials[+single];
   useEffect(() => { if (!paperSizes.includes(paper.sheet[0])) paper.printable(); }, [paper.sheet[0]]);
   const close = () => ui.set({ dialog: null }), late = useDeferredValue(list), pics = late.map((s) => s.id).join();
-  const ready = useMemo((): Ready[] | string => { try { return late.map(({ id, pic }) => ({ id, pic, form: stickerForm(pic.look, shape, size, border) })); } catch (e) { return pickLang((e as Error).message); } }, [pics, shape, size, border]);
-  const plan = useMemo((): StickerPlan | string => { if (typeof ready === 'string') return ready; try { return planStickers(ready.map((r) => r.form.cut), fill ? 'fill' : late.map((s) => s.count), paper.size); } catch (e) { return pickLang((e as Error).message); } }, [ready, fill, fill || late.map((s) => s.count).join(), paper.size.w, paper.size.h]);
+  // The cut lines do not depend on what shows inside of them, so moving a picture does not lay out the sheet anew.
+  const cuts = useMemo(() => { try { return late.map(({ pic }) => stickerForm(pic.look, shape, size, border).cut); } catch (e) { return pickLang((e as Error).message); } }, [pics, shape, size, border]);
+  const ready = useMemo((): Ready[] | string => (typeof cuts === 'string' ? cuts : late.map(({ id, pic, view }) => ({ id, pic, form: stickerForm(pic.look, shape, size, border, view) }))), [cuts, late]);
+  const plan = useMemo((): StickerPlan | string => { if (typeof cuts === 'string') return cuts; try { return planStickers(cuts, fill ? 'fill' : late.map((s) => s.count), paper.size); } catch (e) { return pickLang((e as Error).message); } }, [cuts, fill, fill || late.map((s) => s.count).join(), paper.size.w, paper.size.h]);
   const laid = typeof plan === 'string' ? null : plan, problem = wrong || (laid ? '' : plan as string), total = laid?.sheets.reduce((n, s) => n + s.length, 0) ?? 0, square = shape === 'contour' ? list.filter((s) => !s.pic.look.outline?.length).length : 0;
 
   const load = async (files: File[]) => {
@@ -115,6 +117,29 @@ export function StickersDialog() {
     setBusy(false);
   };
 
+  const look = (id: number, change: (v: StickerView) => StickerView) => setList((l) => l.map((s) => (s.id === id ? { ...s, view: cleanView(s.pic.look, shape, change(cleanView(s.pic.look, shape, s.view ?? NO_VIEW))) } : s)));
+  const frameOf = (id: number) => (typeof ready === 'string' ? undefined : ready.find((r) => r.id === id)?.form.frame);
+  /** Where the pointer is, in parts of the frame and measured from its middle. The sticker may lie turned on the sheet. */
+  const spot = (el: SVGGraphicsElement, id: number, e: { clientX: number; clientY: number }): [number, number] => { const f = frameOf(id)!, p = new DOMPoint(e.clientX, e.clientY).matrixTransform(el.getScreenCTM()!.inverse()); return [(p.x - f.x) / f.w - 0.5, (p.y - f.y) / f.h - 0.5]; };
+  const zoomed = (by: number, [x, y]: [number, number] = [0, 0]) => (v: StickerView): StickerView => { const zoom = Math.max(0.1, Math.min(MAX_ZOOM, v.zoom * by)), k = zoom / v.zoom; return { zoom, x: x - (x - v.x) * k, y: y - (y - v.y) * k }; };
+  const held = useRef<{ id: number; from: [number, number]; view: StickerView } | null>(null), row = useRef<HTMLDivElement>(null), wheel = useRef<(e: WheelEvent) => void>(() => {});
+  wheel.current = (e) => { const el = (e.target as Element).closest<SVGGraphicsElement>('use[data-sticker]'), id = Number(el?.dataset.sticker); if (!el || !frameOf(id)) return; e.preventDefault(); look(id, zoomed(Math.exp(-Math.max(-100, Math.min(100, e.deltaMode ? e.deltaY * 33 : e.deltaY)) * 0.0015), spot(el, id, e))); };
+  // React listens to the wheel passively, which would scroll the window along.
+  useEffect(() => { const el = row.current, on = (e: WheelEvent) => wheel.current(e); el?.addEventListener('wheel', on, { passive: false }); return () => el?.removeEventListener('wheel', on); }, [list.length > 0]);
+  const KEYS: Record<string, (v: StickerView) => StickerView> = { ArrowLeft: (v) => ({ ...v, x: v.x - 0.02 }), ArrowRight: (v) => ({ ...v, x: v.x + 0.02 }), ArrowUp: (v) => ({ ...v, y: v.y - 0.02 }), ArrowDown: (v) => ({ ...v, y: v.y + 0.02 }), '+': zoomed(1.1), '-': zoomed(1 / 1.1), '0': () => NO_VIEW };
+  const movable = typeof ready !== 'string' && ready.some((r) => r.form.frame), seenOnce = new Set<number>();
+  /** Every copy can be moved by mouse, one of them also by keyboard */
+  const grip = (r: Ready) => {
+    if (!r.form.frame) return {};
+    const first = !seenOnce.has(r.id); seenOnce.add(r.id);
+    return {
+      'data-sticker': r.id, className: 'grip', onDoubleClick: () => look(r.id, () => NO_VIEW),
+      ...(first ? { tabIndex: 0, role: 'group', 'aria-label': t(`${r.pic.name}: Ausschnitt`, `${r.pic.name}: visible part`), onKeyDown: (e: KeyboardEvent) => { const k = KEYS[e.key]; if (k) { e.preventDefault(); look(r.id, k); } } } : {}),
+      onPointerDown: (e: PointerEvent<SVGUseElement>) => { if (e.button) return; e.currentTarget.setPointerCapture(e.pointerId); held.current = { id: r.id, from: spot(e.currentTarget, r.id, e), view: cleanView(r.pic.look, shape, list.find((s) => s.id === r.id)?.view ?? NO_VIEW) }; },
+      onPointerMove: (e: PointerEvent<SVGUseElement>) => { const h = held.current; if (h?.id !== r.id) return; const [x, y] = spot(e.currentTarget, r.id, e); look(r.id, () => ({ ...h.view, x: h.view.x + x - h.from[0], y: h.view.y + y - h.from[1] })); },
+      onLostPointerCapture: () => { held.current = null; },
+    };
+  };
   const coarse = typeof ready !== 'string' && ready.some((r) => r.pic.whole.width / r.form.at.w < 110 / 25.4), { w, h } = paper.size, i = 10, a = REG.arm;
   return (
     <Dialog tone="wide" title={t('Sticker', 'Stickers')} onClose={close} actions={<>
@@ -126,6 +151,7 @@ export function StickersDialog() {
         <div className="box-form">
           <Choice label={t('Form', 'Shape')} options={[['contour', t('Kontur', 'Outline')], ['rect', t('Eckig', 'Square')], ['circle', t('Rund', 'Round')]]} value={shape} onPick={(v) => setShape(v as StickerShape)} />
           {square > 0 && <p className="note">{square === list.length ? t('Hier ist kein Umriss zu erkennen, deshalb wird eckig geschnitten.', 'There is no outline to be found here, so it is cut square.') : t('Bilder ohne erkennbaren Umriss werden eckig geschnitten.', 'Pictures without a clear outline are cut square.')}</p>}
+          {movable && <p className="note">{t('Zieh das Bild im Sticker zurecht. Mit dem Mausrad wird es größer oder kleiner, ein Doppelklick setzt es zurück.', 'Drag the picture inside its sticker. The mouse wheel makes it larger or smaller, a double click resets it.')}</p>}
           {sheets.length > 0 && <Toggle label={t('In einzelne Motive zerlegen', 'Split into separate motifs')} checked={apartNow} onChange={takeApart} />}
           <div className="row2">
             <Num label={t('Längste Seite', 'Longest side')} value={size} min={MIN_STICKER} max={MAX_STICKER} onChange={(v) => { setWrong(''); setSize(v); }} />
@@ -140,11 +166,11 @@ export function StickersDialog() {
         </div>
         <div className={`box-stage cards stickers${over ? ' over' : ''}`} onDragOver={(e) => { e.preventDefault(); e.stopPropagation(); setOver(true); }} onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOver(false); }} onDrop={drop}>
           {problem && <div className="note warn" role="alert"><p>{problem}</p></div>}
-          {list.length > 0 && <div className="sheet-row" tabIndex={0} role="group" aria-label={t('Vorschau der Bögen', 'Preview of the sheets')}>
+          {list.length > 0 && <div ref={row} className="sheet-row" tabIndex={0} role="group" aria-label={t('Vorschau der Bögen', 'Preview of the sheets')}>
             {typeof ready !== 'string' && <svg width="0" height="0" aria-hidden="true"><defs>{ready.map((r) => <Art key={r.id} s={r} id={`st${r.id}`} />)}</defs></svg>}
             {(laid?.sheets.length ? laid.sheets : [[]]).map((s, n) => <svg key={n} viewBox={`0 0 ${w} ${h}`} role="img" aria-label={t(`Bogen ${n + 1}`, `Sheet ${n + 1}`)}><rect width={w} height={h} className="sheet" />
               <path className="mark" d={`M${i} ${i}h5v5h-5ZM${w - i - a} ${i}H${w - i}V${i + a}M${i} ${h - i - a}V${h - i}H${i + a}`} />
-              {typeof ready !== 'string' && s.map(({ index, m }, k) => ready[index] && <use key={k} href={`#st${ready[index].id}`} transform={`matrix(${m.join(' ')})`} />)}</svg>)}
+              {typeof ready !== 'string' && s.map(({ index, m }, k) => ready[index] && <use key={k} {...grip(ready[index])} href={`#st${ready[index].id}`} transform={`matrix(${m.join(' ')})`} />)}</svg>)}
           </div>}
           <div className={list.length ? 'card-list picks' : 'card-list'}>
             <button type="button" className={list.length ? 'add-card' : 'add-card first'} disabled={busy} onClick={() => input.current!.click()}><ImagePlus />{list.length ? t('Mehr Bilder', 'More pictures') : <><b>{busy ? t('Bilder werden gelesen …', 'Reading the pictures …') : t('Bilder wählen', 'Choose pictures')}</b><small>{t('oder hierher ziehen, jedes Bild wird ein Sticker', 'or drag them here, each picture becomes a sticker')}</small></>}</button>

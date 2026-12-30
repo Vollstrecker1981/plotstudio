@@ -154,4 +154,5 @@ export const TPL_FR: { de: string; en: string; fr: string }[] = [
   { de: "Sticker: ${…}, Bögen: ${…}", en: "Stickers: ${…}, sheets: ${…}", fr: "Autocollants : ${…}, feuilles : ${…}" },
   { de: "Ein Sticker muss zwischen ${…} und ${…} mm groß sein.", en: "a sticker has to measure between ${…} and ${…} mm", fr: "Un autocollant doit mesurer entre ${…} et ${…} mm." },
   { de: "Das passt nicht auf ${…} Bögen. Nimm weniger oder kleinere Sticker.", en: "this does not fit on ${…} sheets, use fewer or smaller stickers", fr: "Cela ne tient pas sur ${…} feuilles. Prenez moins d’autocollants ou réduisez-les." },
+  { de: "${…}: Ausschnitt", en: "${…}: visible part", fr: "${…} : partie visible" },
 ];
