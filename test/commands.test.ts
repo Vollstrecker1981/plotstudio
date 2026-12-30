@@ -216,7 +216,9 @@ describe('preflight', () => {
     ['mirror-off', () => doc({ mirror: true }), true],
     ['mat', () => doc({ materialId: 'cardstock', mat: 'none' }), true],
     ['reg-size', () => doc({ regmarks: true, media: { w: 70, h: 70 } }, rect(31, 31, 4))],
-    ['reg-zone', () => doc({ regmarks: true }, rect(12, 12))],
+    ['reg-zone', () => doc({ regmarks: true }, rect(12, 12)), true],
+    ['reg-zone', () => doc({ regmarks: true, media: { w: 297, h: 210 } }, rect(45, 2, 199, 198)), true],
+    ['reg-zone', () => doc({ regmarks: true, mirror: true, materialId: 'sublimation' }, rect(150, 3, 40, 40)), true],
     ['duplicate', () => doc({}, rect(10, 10), rect(10, 10), rect(10, 10)), true],
     ['overlap', () => doc({}, rect(10, 10), rect(15, 10)), true],
     ['tiny', () => doc({}, rect(10, 10, 1))],
@@ -230,6 +232,13 @@ describe('preflight', () => {
     expect(issue).toBeDefined();
     expect(!!issue!.fix).toBe(!!fixable);
     if (issue!.fix) expect(preflight(apply(d, ...issue!.fix.commands).doc).map((i) => i.id)).not.toContain(id);
+  });
+  it('makes a design fit between the marks, no smaller than needed and with its picture', () => {
+    const l = apply(emptyDoc(), { type: 'job', patch: { regmarks: true, media: { w: 297, h: 210 } } }, { type: 'layer.add', layer: { action: 'print' } });
+    const d = apply(l.doc, { type: 'add', objects: [rect(45, 2, 199, 198), { type: 'image', layerId: l.created[0], matrix: [1, 0, 0, 1, 47, 4], image: { href: 'data:,', w: 195, h: 194 } }] }).doc;
+    const fixed = apply(d, ...preflight(d).find((i) => i.id === 'reg-zone')!.fix!.commands).doc, [cut, pic] = fixed.objects.map((o) => objectBox(o)!);
+    expect(cut.h).toBeCloseTo(189, 1); expect(cut.y).toBeCloseTo(10.5, 1); expect(cut.x).toBeGreaterThan(31); expect(cut.x + cut.w).toBeLessThan(266);
+    expect((pic.x - cut.x) / cut.w).toBeCloseTo(2 / 199, 3); expect(pic.w / cut.w).toBeCloseTo(195 / 199, 3);
   });
   it('a clean document has no errors', () => {
     expect(preflight(doc({}))).toEqual([]);

@@ -425,4 +425,5 @@ export const NAMES_ES: Record<string, string> = {
   "Turn off the marks": "Desactivar las marcas",
   "Print the picture mirrored and at 100 % on sublimation paper. Measure it: it has to be as large as the film.": "Imprime la imagen reflejada y al 100 % en papel de sublimación. Mídela: tiene que ser tan grande como el vinilo.",
   "Cut out the paper with some margin around the picture. Lay it exactly onto the film with the print facing down and fix it with heat tape.": "Recorta el papel dejando un margen alrededor de la imagen. Colócalo exactamente sobre el vinilo con la impresión hacia abajo y fíjalo con cinta térmica.",
+  "The cut comes too close to the edge. With registration marks it has to lie between the marks.": "El corte llega demasiado cerca del borde. Con marcas de registro tiene que quedar entre las marcas.",
 };

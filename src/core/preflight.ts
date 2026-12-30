@@ -1,6 +1,6 @@
 import { hasPrint } from './tiles';
-import type { Doc, Pt } from './types';
-import { boxOfContours, boxOfPts, flatten, insideRings, polyArea, polyLength, translate } from './geometry';
+import type { DesignObject, Doc, Matrix, Pt } from './types';
+import { applyPt, boxOfContours, boxOfPts, flatten, insideRings, polyArea, polyLength, translate } from './geometry';
 import { booleanRings, closedRings, ringsArea } from './boolean';
 import { objectContours, onlyLines } from './shapes';
 import { findMaterial, STONE_FILM, type Material } from './materials';
@@ -113,16 +113,30 @@ export function preflight(doc: Doc, custom: Material[] = [], tool: string | null
     const i = job.regInset, a = REG.arm + 1, W = job.media.w, H = job.media.h;
     if (plan.regmarks.w < 60 || plan.regmarks.h < 60) out.push({ id: 'reg-size', level: 'error', text: { de: 'Das Blatt ist für Passermarken zu klein.', en: 'The sheet is too small for registration marks.' } });
     const zones = [[i, i], [W - i - a, i], [i, H - i - a]];
-    const hit = objs.filter((o) => {
-      const c = boxOfContours(objectContours(o));
-      if (!c) return false;
-      const b = job.mirror ? { ...c, x: W - c.x - c.w } : c;
-      if (b.x < i || b.y < i || b.x + b.w > W - i || b.y + b.h > H - i) return true;
-      const near = zones.filter(([x, y]) => b.x < x + a && b.x + b.w > x && b.y < y + a && b.y + b.h > y);
-      // Only the shape itself counts: a large box may leave the corners free although its rectangle does not.
-      return near.length > 0 && inZones(objectContours(o).map((q) => flatten(q, 0.05).map(([x, y]): Pt => [job.mirror ? W - x : x, y])), objectContours(o).every((q) => q.closed), near, a);
-    });
-    if (hit.length) out.push({ id: 'reg-zone', level: 'error', objects: hit.map((o) => o.id), text: { de: 'Objekte liegen im Bereich der Passermarken. Der Sensor würde sie falsch lesen.', en: 'Objects overlap the registration mark area. The sensor would misread the marks.' } });
+    const lines = (o: DesignObject) => objectContours(o).map((q) => flatten(q, 0.05)), shapes = objs.map((o) => ({ o, l: lines(o), closed: objectContours(o).every((q) => q.closed) }));
+    // Only the shape itself counts: a large box may leave the corners free although its rectangle does not.
+    const onMark = (l: Pt[][], closed: boolean) => {
+      const c = boxOfPts(l), b = c && (job.mirror ? { ...c, x: W - c.x - c.w } : c), near = b ? zones.filter(([x, y]) => b.x < x + a && b.x + b.w > x && b.y < y + a && b.y + b.h > y) : [];
+      return near.length > 0 && inZones(job.mirror ? l.map((q) => q.map(([x, y]): Pt => [W - x, y])) : l, closed, near, a);
+    };
+    const past = (l: Pt[][]) => { const b = boxOfPts(l); return !!b && (b.x < i || b.y < i || b.x + b.w > W - i || b.y + b.h > H - i); };
+    const over = shapes.filter((x) => past(x.l)), hit = over.length ? [] : shapes.filter((x) => onMark(x.l, x.closed));
+    if (over.length || hit.length) {
+      // As large as it can stay and as close to where it is as possible. Printed parts come along.
+      const all = boxOfPts(shapes.flatMap((x) => x.l))!, free = { w: W - 2 * i - 1, h: H - 2 * i - 1 }, most = Math.min(1, free.w / all.w, free.h / all.h), seen = new Set(doc.layers.filter((l) => l.visible).map((l) => l.id));
+      let fix: Issue['fix'];
+      for (let k = most; !fix && k > most * 0.7; k -= 0.02) {
+        const w = all.w * k, h = all.h * k, stay = (at: number, len: number, room: number) => Math.min(i + 0.5 + room - len, Math.max(i + 0.5, at));
+        for (const [x, y] of [[stay(all.x + (all.w - w) / 2, w, free.w), stay(all.y + (all.h - h) / 2, h, free.h)], [(W - w) / 2, (H - h) / 2]]) {
+          const m: Matrix = [k, 0, 0, k, x - all.x * k, y - all.y * k];
+          if (shapes.some((q) => onMark(q.l.map((r) => r.map(([u, v]) => applyPt(m, u, v))), q.closed))) continue;
+          fix = { label: k < 1 ? { de: 'Passend verkleinern', en: 'Shrink to fit' } : { de: 'Motiv verschieben', en: 'Move the design' }, commands: [{ type: 'transform', ids: doc.objects.filter((o) => seen.has(o.layerId)).map((o) => o.id), matrix: m }] };
+          break;
+        }
+      }
+      out.push({ id: 'reg-zone', level: 'error', objects: (over.length ? over : hit).map((x) => x.o.id), fix, text: over.length ? { de: 'Der Schnitt reicht zu nah an den Rand. Mit Passermarken muss er zwischen den Marken liegen.', en: 'The cut comes too close to the edge. With registration marks it has to lie between the marks.' }
+        : { de: 'Objekte liegen im Bereich der Passermarken. Der Sensor würde sie falsch lesen.', en: 'Objects overlap the registration mark area. The sensor would misread the marks.' } });
+    }
   }
 
   // Unwelded overlaps would cut right through the neighbour.

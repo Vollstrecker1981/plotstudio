@@ -271,4 +271,5 @@ export const NAMES_FR: Record<string, string> = {
   "Turn off the marks": "Désactiver les repères",
   "Print the picture mirrored and at 100 % on sublimation paper. Measure it: it has to be as large as the film.": "Imprimez l’image en miroir et à 100 % sur du papier de sublimation. Mesurez-la : elle doit être aussi grande que le flex.",
   "Cut out the paper with some margin around the picture. Lay it exactly onto the film with the print facing down and fix it with heat tape.": "Découpez le papier en laissant une marge autour de l’image. Posez-le exactement sur le flex, impression vers le bas, et fixez-le avec du ruban thermique.",
+  "The cut comes too close to the edge. With registration marks it has to lie between the marks.": "La découpe arrive trop près du bord. Avec les repères, elle doit se trouver entre les repères.",
 };
