@@ -121,6 +121,16 @@ try {
   const drawn = await page.evaluate(() => { const c = document.createElement('canvas'); c.width = c.height = 300; const g = c.getContext('2d'); g.fillStyle = '#c8202f'; g.arc(150, 150, 100, 0, 7); g.fill(); return c.toDataURL().split(',')[1]; });
   const art = page.waitForEvent('filechooser'); await page.locator('.add-card').click(); await (await art).setFiles([{ name: 'kreis.png', mimeType: 'image/png', buffer: Buffer.from(drawn, 'base64') }, { name: 'foto.jpg', mimeType: 'image/jpeg', buffer: Buffer.from(photo, 'base64') }]);
   await page.getByText('Sticker: 2, Bögen: 1').waitFor();
+  // Dragged in over the edge of the window: the field takes the file, and nothing stays behind of the invitation to drop.
+  await page.evaluate((b64) => {
+    const files = new DataTransfer(); files.items.add(new File([Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))], 'gezogen.png', { type: 'image/png' }));
+    const fire = (el, type) => el.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: files })), bar = document.querySelector('.tabs-bar'), field = document.querySelector('.box-stage');
+    fire(bar, 'dragover'); fire(field, 'dragover'); fire(field, 'drop'); fire(bar, 'dragover'); fire(bar, 'drop');
+  }, drawn);
+  await page.getByText('Sticker: 3, Bögen: 1').waitFor();
+  assert.equal(await page.getByText('Loslassen zum Einfügen').count(), 0);
+  await page.getByRole('button', { name: 'gezogen: entfernen' }).click();
+  await page.getByText('Sticker: 2, Bögen: 1').waitFor();
   await page.getByRole('button', { name: 'kreis: mehr' }).click();
   await page.getByText('Sticker: 3, Bögen: 1').waitFor();
   assert.equal(await page.locator('.sheet-row use').count(), 3);

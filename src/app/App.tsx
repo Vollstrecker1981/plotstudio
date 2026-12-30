@@ -92,9 +92,10 @@ export function App() {
   useEffect(() => { if (s.request) ui.set({ home: false }); }, [s.request]);
 
   if (!s.doc) return <main className="boot"><img src="./icon.svg" alt="" width={56} />{s.online ? '' : t('Verbinde mit PlotStudio …', 'Connecting to PlotStudio …')}</main>;
-  const drop = (e: DragEvent) => { e.preventDefault(); setOver(false); void take([...e.dataTransfer.files]); };
+  // A window in front takes files itself. What lands next to its field must not slip into the project behind it.
+  const drop = (e: DragEvent) => { e.preventDefault(); if (!ui.get().dialog) void take([...e.dataTransfer.files]); };
   return (
-    <div className="app" onDragOver={(e) => { e.preventDefault(); if (e.dataTransfer.types.includes('Files')) setOver(true); }} onDragLeave={(e) => { if (!e.relatedTarget) setOver(false); }} onDrop={drop}>
+    <div className="app" onDragOver={(e) => { e.preventDefault(); if (e.dataTransfer.types.includes('Files')) setOver(!ui.get().dialog); }} onDropCapture={() => setOver(false)} onDragLeave={(e) => { if (!e.relatedTarget) setOver(false); }} onDrop={drop}>
       <header className="tabs-bar"><Tabs tools={<ProjectTools />} /><Status /></header>
       {u.home ? <Home onOpen={() => pickFiles(IMPORT)} /> : <div className="work" key={s.tab}>
         <ToolRail />
