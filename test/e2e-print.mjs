@@ -115,7 +115,9 @@ try {
   // After a real cut with own settings PlotStudio offers to keep them. The virtual cutter is passed off as a real one here.
   const real = await browser.newPage({ viewport: { width: 1440, height: 900 }, locale: 'de-DE' });
   await real.route('https://api.github.com/**', (r) => r.fulfill({ json: {} }));
-  await real.routeWebSocket(/\/ws$/, (ws) => { const to = ws.connectToServer(); to.onMessage((m) => ws.send(String(m).replaceAll('"kind":"simulator"', '"kind":"usb"'))); });
+let state, socket;
+  await real.routeWebSocket(/\/ws$/, (ws) => { socket = ws; const to = ws.connectToServer(); to.onMessage((m) => { const text = String(m).replaceAll('"kind":"simulator"', '"kind":"usb"'); if (text.startsWith('{"event":"machine"')) state = JSON.parse(text); ws.send(text); }); });
+  const holds = (tool) => socket.send(JSON.stringify({ ...state, machine: { ...state.machine, tool, tools: [tool, 'empty'], reported: [tool, 'empty'] } }));
   real.setDefaultTimeout(6000);
   await real.goto(url);
   // The menu closes when the new tab arrives, so wait for that first.
@@ -135,6 +137,30 @@ try {
   await real.getByRole('button', { name: 'Ja, merken' }).click();
   await real.getByRole('button', { name: 'Auf Original zurücksetzen' }).waitFor();
   assert.equal(await real.getByRole('slider', { name: /^Kraft/ }).inputValue(), kept);
+
+  // A blade must not draw by accident: PlotStudio asks first, and stops asking once the pen is in.
+  if (await real.getByRole('button', { name: 'Schließen', exact: true }).count()) await real.getByRole('button', { name: 'Schließen', exact: true }).click();
+  await real.getByRole('tab', { name: 'Gestalten' }).click();
+  await real.getByLabel('Aktion der Ebene').first().selectOption('pen');
+  await real.getByRole('tab', { name: 'Fertigen' }).click();
+  const draw = real.getByRole('button', { name: 'Jetzt zeichnen', exact: true }), asks = real.getByRole('dialog', { name: 'Wirklich mit dem Messer zeichnen?' });
+  await draw.click();
+  await asks.waitFor();
+  if (shots) await real.screenshot({ path: join(shots, '27-messer-statt-stift.png') });
+  assert.equal(await asks.getByRole('button', { name: 'Nicht starten' }).evaluate((b) => b === document.activeElement), true, 'the safe answer has the focus');
+  await real.keyboard.press('Enter');
+  await asks.waitFor({ state: 'detached' });
+  assert.equal(state.job.phase, 'idle');
+  await draw.click();
+  await asks.waitFor();
+  holds('pen');
+  await asks.waitFor({ state: 'detached' });
+  assert.equal(state.job.phase, 'idle');
+  holds('autoblade');
+  await draw.click();
+  await asks.getByRole('button', { name: 'Trotzdem starten' }).click();
+  await real.getByRole('button', { name: 'Schließen', exact: true }).waitFor({ timeout: 40000 });
+  assert.equal(state.job.phase, 'done');
   assert.deepEqual(errors, []);
   console.log('e2e print ok');
 } catch (e) {

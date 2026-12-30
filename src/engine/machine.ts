@@ -1,6 +1,6 @@
 import { EventEmitter } from 'node:events';
 import { setTimeout as sleep } from 'node:timers/promises';
-import type { Plan } from '../core/plan';
+import { BLADES, type Plan } from '../core/plan';
 import type { Pt } from '../core/types';
 import { holderOf, type Plotter } from '../core/machines';
 import { Tracker } from '../core/progress';
@@ -16,7 +16,6 @@ export interface MachineState { status: MachineStatus; /** Where the raised tool
 export interface JobState { phase: JobPhase; /** 0..1 of the estimated time */ progress: number; /** Lines that are done, with the part of the current one behind the point */ strokes?: number; label: string; step: number; steps: number; error?: string; startedAt?: number; needs?: 'pen' | 'blade'; /** During a tool change: the holder it goes into, and whether the tool used before has to come out of it */ holder?: 1 | 2; swap?: boolean }
 
 const TOOL_NAMES: Record<string, string> = { 0: 'empty', 1: 'ratchet', 2: 'autoblade', 3: 'deepcut', 4: 'kraft', 5: 'rotary', 7: 'pen', 255: 'error' };
-const BLADES = ['ratchet', 'autoblade', 'deepcut', 'kraft', 'rotary', 'blade'];
 const STATES: Record<string, MachineStatus> = { 0: 'ready', 1: 'moving', 2: 'unloaded', 3: 'paused', 4: 'cancelled' };
 class Cancelled extends Error {}
 

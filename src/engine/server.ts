@@ -155,7 +155,7 @@ export async function startServer(engine: Engine, wanted = DEFAULT_PORT): Promis
       case 'labels.names': return engine.labelNames((p as { items: LabelItem[] }).items);
       case 'import': { const { name, data, options } = p as { name: string; data: string; options?: ImportOptions }; return engine.importFile(name, Buffer.from(data, 'base64'), options); }
       case 'export': return (p as { format: string }).format === 'gpgl' ? engine.gpgl() : exportSvg(engine.doc);
-      case 'cut': { const { kind, at, layer, ids } = p as { kind: CutRequest['kind']; at?: [number, number]; layer?: string; ids?: string[] }; return engine.cut(kind, at, layer, ids); }
+      case 'cut': { const { kind, at, layer, ids, sure } = p as { kind: CutRequest['kind']; at?: [number, number]; layer?: string; ids?: string[]; sure?: boolean }; return engine.cut(kind, at, layer, ids, sure === true); }
       case 'split': return engine.splitDesign(p as Parameters<Engine['splitDesign']>[0]);
       case 'phone.open': return phone.open((p as { lang: Lang }).lang);
       case 'phone.wait': return phone.wait();

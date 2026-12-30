@@ -98,6 +98,7 @@ Ein kleiner Dienst auf dem eigenen Rechner besitzt das Dokument und die Maschine
 - [ ] Zweite Runde: Chinesisch (Mandarin, vereinfachte Schrift). Vorher prüfen, ob die Schriften im Programm, auf der Matte und in der Vorschau die Zeichen darstellen. Hindi, sobald jemand gegenlesen möchte
 - [x] Stickerbogen (0.16): `src/core/stickers.ts`, `src/app/Stickers.tsx`, `create_stickers`. Hintergrund wird entfernt, ein Bild mit vielen Motiven (auch als PDF, etwa aus einer Bild-KI) zerlegt `src/core/motifsheet.ts`, Schnittlinie um das Motiv, eckig oder rund, Anzahl je Bild oder ganzer Bogen. Werte für „ganz durchgeschnitten“ (Tiefe 4, Kraft 20, Tempo 4) sind geschätzt und an der Maschine zu prüfen
 - [x] Platzsparendes Anordnen (0.17) auch ohne Auswahl im Bereich „Gestalten“ und im Kontextmenü
+- [x] Rückfrage vor dem Start (0.17), wenn im Halter für den Stift ein Messer steckt oder umgekehrt, auch beim Start durch eine KI
 - [ ] Bluetooth an der Cameo 4 Pro: klassisch trennt nach etwa 30 Sekunden, auch LE brach beim Schneiden ab (Bericht aus der Community). Erst Betriebssystem, Version und Bericht klären, dann über LE unter Linux entscheiden
 - [ ] Cameo 4 Pro in den READMEs bestätigen, sobald Schneiden und Passermarken per USB mit 0.16 unverändert laufen
 - [ ] Stickerbogen, zweiter Schritt: außen herum zusätzlich ganz durchschneiden, damit ein kleiner Bogen zum Mitgeben entsteht. Größe je Bild, falls es gewünscht wird

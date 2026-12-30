@@ -3,10 +3,10 @@ import type { Box, DesignObject, Doc, Layer, Pt, Scrap, ShapeParams } from '../c
 import type { Tried } from '../core/advice';
 import { movable, selectionBox, units } from '../core/commands';
 import { mul, translate } from '../core/geometry';
-import { isPen, workOf, type Work } from '../core/plan';
+import { isPen, workOf, wrongTool, type Plan, type Work } from '../core/plan';
 import { forRun, runLayers } from '../core/region';
 import type { ProjectInfo } from '../engine/library';
-import { act, app, createStore, t, dispatch, download, toast } from './api';
+import { act, app, plotter, createStore, t, dispatch, download, toast } from './api';
 
 export type Tool = 'select' | 'nodes' | 'text' | 'pen' | ShapeParams['kind'];
 export interface UiState {
@@ -80,6 +80,11 @@ export function nesting(doc: Doc, objs: DesignObject[]) {
   const all = units(objs).length < 2, free = new Set(doc.layers.filter((l) => l.visible && !l.locked).map((l) => l.id));
   const parts = units(all ? doc.objects : objs).filter((part) => part.every((o) => o.type !== 'image' && free.has(o.layerId)));
   return parts.length < 2 ? null : { label: all ? t('Alle anordnen', 'Nest all') : t('Platz sparen', 'Nest'), all, run: () => void dispatch({ type: 'nest', ids: parts.flat().map((o) => o.id), ...ui.get().nest }) };
+}
+/** A real cutter reports a blade where the pen belongs, or the other way round. */
+export function useWrongTool(steps: Plan['steps']) {
+  const { machine: m } = app.use();
+  return m.kind === null || m.kind === 'simulator' ? null : wrongTool(steps, plotter(), m.tools);
 }
 export function pathActions(objs: DesignObject[]) {
   const paths = objs.filter((o) => o.type !== 'image' && o.contours.length > 0);

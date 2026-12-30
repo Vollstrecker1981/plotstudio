@@ -8,7 +8,8 @@ import type { Issue } from '../core/preflight';
 import { newId } from '../core/commands';
 import { UNITS } from '../core/units';
 import { act, app, dispatch, lang, matName, USB_ONLY, pickLang, plotter, say, t, toast, unit } from './api';
-import { select, ui, showTab } from './ui';
+import { select, ui, showTab, useWrongTool } from './ui';
+import { ToolDialog } from './dialogs';
 import { PressLine } from './Shirt';
 import { pressOf } from '../core/press';
 import { Position } from './Position';
@@ -160,6 +161,8 @@ function Elsewhere() {
 function CutBar({ plan, lead, colour, keep }: { plan: Plan; lead: Issue | null; colour: Layer | null; /** Settings that differ from those of the material */ keep: { what: string; name: string; save: () => void } | null }) {
   const { machine: m, job, pausing, config, running, runLayer, runParts, cutLayers, doc, tab, jobTab, anyJob } = app.use(), { sim, playing, parts } = ui.use(), virtual = m.kind === 'simulator';
   const [now, setNow] = useState(Date.now());
+  const wrong = useWrongTool(plan.steps), [asking, setAsking] = useState(false);
+  useEffect(() => { if (!wrong) setAsking(false); }, [wrong]);
   useEffect(() => { if (job.phase !== 'running') return; const i = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(i); }, [job.phase]);
   // Play the simulation at about ten times real speed
   useEffect(() => {
@@ -204,6 +207,7 @@ function CutBar({ plan, lead, colour, keep }: { plan: Plan; lead: Issue | null; 
     );
   }
   const printFirst = doc!.job.regmarks && !parts;
+  const start = (sure = false) => { setAsking(false); ui.set({ sim: null, playing: false, placing: null }); void act('cut', { kind: 'cut', layer: colour?.id, ids: parts ?? undefined, sure }); };
   const why = m.status === 'offline' ? USB_ONLY ? t('Schalte den Plotter ein und verbinde ihn per USB.', 'Turn on the cutter and connect it by USB.') : t('Schalte den Plotter ein und verbinde ihn per USB oder Bluetooth.', 'Turn on the cutter and connect it by USB or Bluetooth.') : m.status === 'no-permission' ? USB_ONLY ? t('Ein anderes Programm benutzt den Plotter. Schließe Silhouette Studio und steck das USB-Kabel neu ein.', 'Another program is using the cutter. Quit Silhouette Studio and replug the USB cable.') : t('Linux verweigert den Zugriff auf den Plotter. Anleitung in den Einstellungen.', 'Linux denies access to the cutter. See settings for help.') : m.status === 'unloaded' ? t('Lege das Material ein und drücke am Plotter auf Laden.', 'Insert the material and press load on the cutter.') : m.status === 'moving' ? t('Der Plotter bewegt sich noch.', 'The cutter is still moving.') : null;
   return (
     <div className="cutbar">
@@ -217,7 +221,8 @@ function CutBar({ plan, lead, colour, keep }: { plan: Plan; lead: Issue | null; 
       {virtual && !why && <p className="note warn">{draws ? t('Virtueller Plotter aktiv: Es wird nichts wirklich gezeichnet.', 'Virtual cutter active: nothing will really be drawn.') : work === 'both' ? t('Virtueller Plotter aktiv: Es wird nichts wirklich gezeichnet oder geschnitten.', 'Virtual cutter active: nothing will really be drawn or cut.') : t('Virtueller Plotter aktiv: Es wird nichts wirklich geschnitten.', 'Virtual cutter active: nothing will really be cut.')} <button type="button" className="link" onClick={() => ui.set({ dialog: 'cutter' })}>{t('Ändern', 'Change')}</button></p>}
       {printFirst && <BackLine />}
       {printFirst && <button type="button" className="step" onClick={() => open('/print')}><Printer />{t('1. Druckbogen drucken', '1. Print the sheet')}</button>}
-      <button type="button" className="go" disabled={lead?.level === 'error' || !!why} onClick={() => { ui.set({ sim: null, playing: false, placing: null }); void act('cut', { kind: 'cut', layer: colour?.id, ids: parts ?? undefined }); }}>{printFirst && '2. '}{parts ? virtual ? t('Teile simulieren', 'Simulate the parts') : draws ? t('Teile zeichnen', 'Draw the parts') : work === 'both' ? t('Teile zeichnen und schneiden', 'Draw and cut the parts') : t('Teile schneiden', 'Cut the parts') : colour ? virtual ? t(`„${colour.name}“ simulieren`, `Simulate “${colour.name}”`) : draws ? t(`„${colour.name}“ zeichnen`, `Draw “${colour.name}”`) : t(`„${colour.name}“ schneiden`, `Cut “${colour.name}”`) : virtual ? draws ? t('Zeichnen simulieren', 'Simulate the drawing') : work === 'both' ? t('Zeichnen und Schneiden simulieren', 'Simulate drawing and cutting') : t('Schnitt simulieren', 'Simulate the cut') : draws ? t('Jetzt zeichnen', 'Draw now') : work === 'both' ? t('Jetzt zeichnen und schneiden', 'Draw and cut now') : t('Jetzt schneiden', 'Cut now')}</button>
+      <button type="button" className="go" disabled={lead?.level === 'error' || !!why} onClick={() => (wrong ? setAsking(true) : start())}>{printFirst && '2. '}{parts ? virtual ? t('Teile simulieren', 'Simulate the parts') : draws ? t('Teile zeichnen', 'Draw the parts') : work === 'both' ? t('Teile zeichnen und schneiden', 'Draw and cut the parts') : t('Teile schneiden', 'Cut the parts') : colour ? virtual ? t(`„${colour.name}“ simulieren`, `Simulate “${colour.name}”`) : draws ? t(`„${colour.name}“ zeichnen`, `Draw “${colour.name}”`) : t(`„${colour.name}“ schneiden`, `Cut “${colour.name}”`) : virtual ? draws ? t('Zeichnen simulieren', 'Simulate the drawing') : work === 'both' ? t('Zeichnen und Schneiden simulieren', 'Simulate drawing and cutting') : t('Schnitt simulieren', 'Simulate the cut') : draws ? t('Jetzt zeichnen', 'Draw now') : work === 'both' ? t('Jetzt zeichnen und schneiden', 'Draw and cut now') : t('Jetzt schneiden', 'Cut now')}</button>
+      {asking && wrong && <ToolDialog needs={wrong} onClose={() => setAsking(false)} onGo={() => start(true)} />}
     </div>
   );
 }

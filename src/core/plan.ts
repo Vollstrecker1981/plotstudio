@@ -5,6 +5,7 @@ import { booleanRings, clipLinesOutside, closedRings, offsetRings } from './bool
 import { objectContours } from './shapes';
 import { fillPaths, nearest } from './hatch';
 import { markPaths, regionInDesign, shapeInDesign, within } from './region';
+import { holderOf, type Plotter } from './machines';
 import { findMaterial, PEN_SETTINGS, type Material } from './materials';
 
 /** True distance between the registration marks */
@@ -37,6 +38,17 @@ export interface Plan {
   regmarks: { inset: number; w: number; h: number } | null;
   stats: { shapes: number; cutLength: number; travel: number; seconds: number };
   bounds: Box | null;
+}
+
+export const BLADES = ['ratchet', 'autoblade', 'deepcut', 'kraft', 'rotary', 'blade'];
+/**
+ * What is missing where the cutter reports the opposite: a blade that would draw, or a pen that would cut.
+ * An empty or unknown holder does not count, some pen holders are not recognised. A tool that is changed during the job comes later.
+ */
+export function wrongTool(steps: Pick<Step, 'kind' | 'settings'>[], machine: Plotter, tools: string[]): Step['kind'] | null {
+  const pen = steps.find((s) => s.kind === 'pen'), knife = steps.find((s) => s.kind === 'blade'), at = (s: Pick<Step, 'settings'>) => holderOf(s.settings, machine);
+  if (pen && BLADES.includes(tools[at(pen) - 1])) return 'pen';
+  return knife && !(pen && at(pen) === at(knife)) && tools[at(knife) - 1] === 'pen' ? 'blade' : null;
 }
 
 export function layerSettings(doc: Doc, layer: Layer, custom: Material[] = []): CutSettings {

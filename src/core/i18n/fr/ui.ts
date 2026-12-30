@@ -886,4 +886,10 @@ export const UI_FR: Record<string, string> = {
   "With names and text": "Avec noms et texte",
   "Your own pictures, or motifs with names": "Vos images, ou des motifs avec un nom",
   "Made of card, with letters or pennants": "En carton, avec des lettres ou des fanions",
+  "There is a blade in the holder for the pen. It does not draw but may cut up your material. Insert the pen and lock it.": "Il y a une lame dans le porte-outil du stylo. Elle ne dessine pas et peut découper votre matériau. Insérez le stylo et verrouillez-le.",
+  "There is a pen in the holder for the blade. It does not cut and may break. Insert the blade and lock it.": "Il y a un stylo dans le porte-outil de la lame. Il ne découpe pas et peut se casser. Insérez la lame et verrouillez-la.",
+  "Really draw with the blade?": "Vraiment dessiner avec la lame ?",
+  "Really cut with the pen?": "Vraiment découper avec le stylo ?",
+  "Start anyway": "Démarrer quand même",
+  "This window closes as soon as the cutter detects the right tool.": "Cette fenêtre se ferme dès que le traceur reconnaît le bon outil.",
 };

@@ -52,6 +52,29 @@ describe('engine', () => {
     e.setConfig({ custom: [] });
     expect(findMaterial('vinyl-gloss', e.config.custom).settings).toEqual(usual);
   });
+  it('does not draw with a blade or cut with a pen unless the person says so', async () => {
+    const sim = Object.assign(new Simulator(0.001), { kind: 'usb' as never }), e = new Engine({ restore: false, machine: new Machine(async () => sim) });
+    e.dispatch(rect());
+    e.dispatch({ type: 'align', ids: e.doc.objects.map((o) => o.id), edge: 'center', to: 'media' });
+    const layer = e.doc.layers[0].id, reports = async (tools: string) => { sim.tools = tools; await e.machine.poll(); };
+    await reports('7,0');
+    expect(() => e.cut()).toThrow(/pen in the holder for the blade/);
+    e.dispatch({ type: 'layer.update', id: layer, patch: { action: 'pen' } });
+    await reports('2,0');
+    expect(() => e.cut()).toThrow(/blade in the holder for the pen/);
+    expect(e.machine.busy).toBe(false);
+    // Assistants that may cut without asking are stopped as well.
+    e.setConfig({ aiCut: 'allow' });
+    await expect(e.requestCut('cut', 'KI')).rejects.toThrow(/blade in the holder for the pen/);
+    e.setConfig({ aiCut: 'ask' });
+    for (const start of [() => e.cut('cut', undefined, undefined, undefined, true), async () => { await reports('7,0'); e.cut(); }, async () => { await reports('0,0'); e.cut(); }]) {
+      await start();
+      expect(e.machine.busy).toBe(true);
+      await until(() => e.machine.job.phase === 'done');
+      e.machine.dismiss();
+    }
+    await e.close();
+  });
   it('splits a large design into tabs and keeps the original', () => {
     const e = offline();
     e.dispatch(rect(100, 40));

@@ -13,7 +13,7 @@ import { findMaterial } from '../core/materials';
 import { LANGS, isLang, pick, tr, type Lang } from '../core/i18n';
 import { applyCommand, emptyDoc, newId, CommandError, type Command, type NewObject } from '../core/commands';
 import { boxOfContours, boxOfPts, contoursToPath, mul, polyToContour, transformContours, translate, unionBox } from '../core/geometry';
-import { buildPlan, buildTestPlan, regSize, shiftPlan, type Printer, type TestCell, type TestKind } from '../core/plan';
+import { buildPlan, buildTestPlan, regSize, shiftPlan, type Printer, type TestCell, type TestKind, wrongTool } from '../core/plan';
 import { forRun, region, regionInDesign, runLayers, within } from '../core/region';
 import { buildBox, FOLD_DASH, type BoxPrint, type BoxSpec } from '../core/boxes';
 import { isInk, patternSvg, type PatternId } from '../core/pattern';
@@ -679,12 +679,14 @@ export class Engine extends EventEmitter {
   gpgl() { return planToGpgl(shiftPlan(this.plan(), this.config.offset), this.search, this.plotter); }
 
   /** Starts in the background; progress arrives through the machine state. */
-  cut(kind: CutRequest['kind'] = 'cut', at?: Pt, layer?: string, ids?: string[]) {
+  cut(kind: CutRequest['kind'] = 'cut', at?: Pt, layer?: string, ids?: string[], /** The person has been asked about a blade in place of the pen */ sure = false) {
     if (kind === 'cut') {
       this.runDoc(layer, ids);
       const stop = this.check(layer, ids).find((i) => i.level === 'error');
       if (stop) throw new CommandError(`${stop.text.de} / ${stop.text.en}`);
-      this.launch(this.plan(layer, ids), kind, layer, ids);
+      const plan = this.plan(layer, ids), { kind: link, tools } = this.machine.state, wrong = sure || link === 'simulator' ? null : wrongTool(plan.steps, this.plotter, tools);
+      if (wrong) throw new CommandError(wrong === 'pen' ? 'Im Halter für den Stift steckt ein Messer. Setz erst den Stift ein. / there is a blade in the holder for the pen, insert the pen first' : 'Im Halter für das Messer steckt ein Stift. Setz erst das Messer ein. / there is a pen in the holder for the blade, insert the blade first');
+      this.launch(plan, kind, layer, ids);
       return;
     }
     const misfit = new CommandError('Der Test passt an dieser Stelle nicht auf das Material. Wähle eine andere Stelle. / the test does not fit on the material here, choose another spot');
@@ -742,7 +744,8 @@ export class Engine extends EventEmitter {
       // The person approved what was on screen, not whatever was changed since.
       if (revision !== this.revision) throw new Error('Der Entwurf wurde nach der Anfrage geändert / the design changed after the request');
     }
-    this.cut(kind, at, layer, ids);
+    // The window that asked has pointed out a wrong tool, too.
+    this.cut(kind, at, layer, ids, this.config.aiCut === 'ask');
     return 'started';
   }
   answerRequest(id: string, ok: boolean) { if (this.request?.id === id) this.answer?.(ok); }

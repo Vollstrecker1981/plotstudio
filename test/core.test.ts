@@ -4,7 +4,8 @@ import { preflight } from '../src/core/preflight';
 import { describe, expect, it } from 'vitest';
 import { fitContour, flatten, parsePath, polyArea, polyLength, polyToContour, simplify, insideRings } from '../src/core/geometry';
 import { booleanOp, booleanRings, offsetContours, ringsArea, weldNonZero } from '../src/core/boolean';
-import { buildPlan, buildTestPlan, dash, orderPaths, weedPaths } from '../src/core/plan';
+import { findPlotter } from '../src/core/machines';
+import { buildPlan, buildTestPlan, dash, orderPaths, weedPaths, wrongTool } from '../src/core/plan';
 import { nest } from '../src/core/nest';
 import type { Contour, DesignObject, Doc, JobSetup, Layer, Pt } from '../src/core/types';
 
@@ -244,6 +245,25 @@ describe('test cut help', () => {
         expect(++n).toBeLessThan(25);
       }
     }
+  });
+  it('knows a blade in place of the pen and a pen in place of the blade', () => {
+    const step = (kind: 'pen' | 'blade', tool: 1 | 2 = 1) => ({ kind, settings: { ...buildPlan(doc([obj('a', 'c', rectD(20, 20, 30, 30))])).steps[0].settings, tool } });
+    const two = findPlotter('cameo4')!, one = findPlotter('portrait3')!;
+    expect([one.holders, two.holders]).toEqual([1, 2]);
+    const ask = (steps: ReturnType<typeof step>[], tools: string[], m = two) => wrongTool(steps, m, tools);
+    expect(ask([step('pen')], ['autoblade', 'empty'])).toBe('pen');
+    expect(ask([step('pen')], ['blade', 'empty'])).toBe('pen');
+    for (const t of ['pen', 'empty', 'unknown', 'error']) expect(ask([step('pen')], [t, 'empty'])).toBe(null);
+    expect(ask([step('pen')], [])).toBe(null);
+    expect(ask([step('pen', 2)], ['autoblade', 'pen'])).toBe(null);
+    expect(ask([step('pen', 2)], ['pen', 'kraft'])).toBe('pen');
+    expect(ask([step('pen', 2)], ['autoblade'], one)).toBe('pen');
+    expect(ask([step('blade')], ['pen', 'empty'])).toBe('blade');
+    expect(ask([step('blade')], ['autoblade', 'pen'])).toBe(null);
+    // Same holder: the pen comes first, the machine stops for the blade later.
+    expect(ask([step('pen'), step('blade')], ['pen', 'empty'])).toBe(null);
+    expect(ask([step('pen'), step('blade')], ['autoblade', 'empty'])).toBe('pen');
+    expect(ask([step('pen', 2), step('blade')], ['pen', 'pen'])).toBe('blade');
   });
   it('warns about an empty holder and explains the ratchet blade', () => {
     const o = obj('a', 'c', rectD(20, 20, 30, 30)), ids = (tool: string | null) => preflight(doc([o]), [], tool).map((i) => i.id);

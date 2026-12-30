@@ -4,7 +4,9 @@ import { trace, type TraceOptions, type Raster } from '../core/trace';
 import { contoursToPath } from '../core/geometry';
 import type { CutRequest } from '../engine/engine';
 import { act, app, importFile, t, toast } from './api';
-import { select, ui, workIn } from './ui';
+import { buildPlan } from '../core/plan';
+import { forRun } from '../core/region';
+import { select, ui, useWrongTool, workIn } from './ui';
 import { Dialog, Num, Slider, Toggle } from './controls';
 
 const close = () => ui.set({ dialog: null });
@@ -56,12 +58,29 @@ export function ImportDialog({ file, width: real }: { file: File; width?: number
   );
 }
 
+/** What happens with the wrong tool, for everything that asks before a start */
+function WrongTool({ needs }: { needs: 'pen' | 'blade' }) {
+  return <p className="note warn">{needs === 'pen' ? t('Im Halter für den Stift steckt ein Messer. Es zeichnet nicht, sondern kann das Material zerschneiden. Setz den Stift ein und verriegle ihn.', 'There is a blade in the holder for the pen. It does not draw but may cut up your material. Insert the pen and lock it.')
+    : t('Im Halter für das Messer steckt ein Stift. Er schneidet nicht und kann dabei kaputtgehen. Setz das Messer ein und verriegle es.', 'There is a pen in the holder for the blade. It does not cut and may break. Insert the blade and lock it.')}</p>;
+}
+/** Asked before a start with the wrong tool. The safe answer comes first and has the focus. */
+export function ToolDialog({ needs, onClose, onGo }: { needs: 'pen' | 'blade'; onClose: () => void; onGo: () => void }) {
+  return (
+    <Dialog tone="cut" title={needs === 'pen' ? t('Wirklich mit dem Messer zeichnen?', 'Really draw with the blade?') : t('Wirklich mit dem Stift schneiden?', 'Really cut with the pen?')} onClose={onClose} actions={<><button type="button" className="primary" onClick={onClose}>{t('Nicht starten', 'Do not start')}</button><button type="button" className="danger" onClick={onGo}>{t('Trotzdem starten', 'Start anyway')}</button></>}>
+      <WrongTool needs={needs} />
+      <p>{t('Sobald der Plotter das richtige Werkzeug erkennt, schließt sich dieses Fenster.', 'This window closes as soon as the cutter detects the right tool.')}</p>
+    </Dialog>
+  );
+}
+
 export function RequestDialog({ request }: { request: CutRequest }) {
   const { doc, machine } = app.use(), answer = (ok: boolean) => void act('answer', { id: request.id, ok });
   const work = request.kind === 'cut' && doc ? workIn(doc, request.layer, request.ids) : 'cut', layer = doc?.layers.find((l) => l.id === request.layer)?.name;
+  const { config } = app.use(), steps = useMemo(() => (doc && request.kind === 'cut' ? buildPlan(forRun(doc, request.layer, request.ids), config?.custom).steps : []), [doc, request, config?.custom]), wrong = useWrongTool(steps);
   const [wants, no, yes] = { cut: [t('schneiden', 'cut'), t('Nicht schneiden', 'Do not cut'), t('Schneiden', 'Cut')], pen: [t('zeichnen', 'draw'), t('Nicht zeichnen', 'Do not draw'), t('Zeichnen', 'Draw')], both: [t('zeichnen und schneiden', 'draw and cut'), t('Nicht starten', 'Do not start'), t('Zeichnen und schneiden', 'Draw and cut')] }[work];
   return (
-    <Dialog tone="cut" title={request.kind === 'cut' ? t(`„${request.by}“ möchte jetzt ${wants}`, `“${request.by}” wants to ${wants} now`) : t(`„${request.by}“ möchte einen Testschnitt machen`, `“${request.by}” wants to make a test cut`)} onClose={() => answer(false)} actions={<><button type="button" onClick={() => answer(false)}>{no}</button><button type="button" className="go" onClick={() => answer(true)}>{yes}</button></>}>
+    <Dialog tone="cut" title={request.kind === 'cut' ? t(`„${request.by}“ möchte jetzt ${wants}`, `“${request.by}” wants to ${wants} now`) : t(`„${request.by}“ möchte einen Testschnitt machen`, `“${request.by}” wants to make a test cut`)} onClose={() => answer(false)} actions={<><button type="button" onClick={() => answer(false)}>{no}</button><button type="button" className="go" onClick={() => answer(true)}>{wrong ? t('Trotzdem starten', 'Start anyway') : yes}</button></>}>
+      {wrong && <WrongTool needs={wrong} />}
       {request.kind !== 'cut' && <p>{t(`Der Test beginnt ${((request.at?.[0] ?? 5) / 10).toLocaleString('de')} cm von links und ${((request.at?.[1] ?? 5) / 10).toLocaleString('de')} cm von oben und braucht ${{ test: '1 × 1', matrix: '5,2 × 3,8', fine: '3,8 × 2,4', position: '1 × 1' }[request.kind]} cm.`, `The test starts ${(request.at?.[0] ?? 5) / 10} cm from the left and ${(request.at?.[1] ?? 5) / 10} cm from the top and needs ${{ test: '1 × 1', matrix: '5.2 × 3.8', fine: '3.8 × 2.4', position: '1 × 1' }[request.kind]} cm.`)}</p>}
       {request.ids && <p>{t(`Nur ${request.ids.length} von ${doc?.objects.length} Objekten sind dabei.`, `Only ${request.ids.length} of ${doc?.objects.length} objects are included.`)}</p>}
       {request.layer && <p>{work === 'pen' ? t(`Gezeichnet wird nur „${layer}“. Setz dafür den passenden Stift ein.`, `Only “${layer}” will be drawn. Insert the matching pen.`) : t(`Geschnitten wird nur „${layer}“. Lege dafür das passende Material ein.`, `Only “${layer}” will be cut. Load the matching material.`)}</p>}

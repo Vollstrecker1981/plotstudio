@@ -894,4 +894,10 @@ export const UI_ES: Record<string, string> = {
   "With names and text": "Con nombres y texto",
   "Your own pictures, or motifs with names": "Tus imágenes o motivos con nombres",
   "Made of card, with letters or pennants": "De cartulina, con letras o banderines",
+  "There is a blade in the holder for the pen. It does not draw but may cut up your material. Insert the pen and lock it.": "Hay una cuchilla en el portaherramientas del bolígrafo. No dibuja y puede cortar el material. Coloca el bolígrafo y asegúralo.",
+  "There is a pen in the holder for the blade. It does not cut and may break. Insert the blade and lock it.": "Hay un bolígrafo en el portaherramientas de la cuchilla. No corta y puede romperse. Coloca la cuchilla y asegúrala.",
+  "Really draw with the blade?": "¿Seguro que quieres dibujar con la cuchilla?",
+  "Really cut with the pen?": "¿Seguro que quieres cortar con el bolígrafo?",
+  "Start anyway": "Empezar de todos modos",
+  "This window closes as soon as the cutter detects the right tool.": "Esta ventana se cierra en cuanto la máquina detecta la herramienta correcta.",
 };

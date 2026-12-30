@@ -103,4 +103,6 @@ export const MSG_FR: Record<string, string> = {
   "choose pictures for the stickers first": "Choisissez d’abord des images pour les autocollants.",
   "there is no picture in this PDF, use “Open file” for drawings": "Ce PDF ne contient aucune image. Pour un dessin, passez par « Ouvrir un fichier ».",
   "The cutter searched for the registration marks but sent no answer. Turn it off and on again, reconnect it and try once more.": "Le traceur a cherché les repères d’alignement, mais n’a envoyé aucune réponse. Éteignez-le puis rallumez-le, reconnectez-le et réessayez.",
+  "there is a blade in the holder for the pen, insert the pen first": "Il y a une lame dans le porte-outil du stylo, insérez d’abord le stylo",
+  "there is a pen in the holder for the blade, insert the blade first": "Il y a un stylo dans le porte-outil de la lame, insérez d’abord la lame",
 };
