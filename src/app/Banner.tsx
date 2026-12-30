@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { BANNER_FONTS, BANNER_HEIGHT, BANNERS, holeOf, MAX_LETTERS, PENNANTS, type BannerKind, type BannerPicture, type BannerSpec, type BannerTemplate, type Hang, type PennantShape } from '../core/banner';
 import { FILMS, lineColor } from '../core/films';
 import { call, pickLang, say, t, toast } from './api';
@@ -49,7 +49,7 @@ const HANGS: Record<Hang, string> = { holes: 'M4 8H36V30H4ZM9 12a2 2 0 1 0 .01 0
 const HangPic = ({ id }: { id: Hang }) => <><svg viewBox="0 0 40 32" aria-hidden="true"><path d={HANGS[id]} fillRule="evenodd" />{id === 'tab' && <path d="M9 8H31" className="fold" />}</svg>{id === 'holes' ? t('Löcher', 'Holes') : t('Lasche', 'Flap')}</>;
 const SHAPES: Record<PennantShape, string> = { triangle: 'M4 4H36L20 30Z', swallow: 'M8 3H32V30L20 23L8 30Z', square: 'M8 3H32V30H8Z', round: 'M8 3H32V18A12 12 0 0 1 8 18Z' };
 
-export function BannerDialog({ top }: { top: ReactNode }) {
+export function BannerDialog() {
   const paper = usePaper(), [q, setQ] = useState<BannerSpec>(() => specOf(BANNERS[0], START)), [from, setFrom] = useState(BANNERS[0].id), [pic, setPic] = useState<{ p: BannerPicture; height: number; hang: Hang } | null>(null), [wrong, setWrong] = useState(''), [busy, setBusy] = useState(false), [samples, setSamples] = useState<Record<string, BannerPicture>>({});
   const set = (p: Partial<BannerSpec>) => setQ({ ...q, ...p }), close = () => ui.set({ dialog: null }), plain = q.kind === 'pennants' && !q.text.trim(), auto = holeOf({ height: q.height }), key = JSON.stringify([q, paper.size]);
   useEffect(() => { let live = true; for (const b of BANNERS) void call<BannerPicture>('banner.picture', { banner: { ...specOf(b, START), text: say(b.text).slice(0, 5), count: 3 }, sheet: { w: 297, h: 420 } }).then((p) => { if (live) setSamples((s) => ({ ...s, [b.id]: p })); }, () => {}); return () => { live = false; }; }, []);
@@ -70,11 +70,11 @@ export function BannerDialog({ top }: { top: ReactNode }) {
   };
   const n = pic?.p.sheets.length ?? 0, long = pic ? (pic.p.length / 1000).toFixed(2).replace('.', t(',', '.')) : '', used = [...new Set(pic?.p.sheets.map((s) => s.color))];
   return (
-    <Dialog tone="wide" title={t('Etiketten, Schilder und Girlanden', 'Labels, signs and banners')} onClose={close} actions={<>
+    <Dialog tone="wide" title={t('Girlanden', 'Banners')} onClose={close} actions={<>
       <p className="note">{!wrong && pic && (n === 1 ? t(`Ein Bogen, aufgehängt ${long} m lang`, `One sheet, ${long} m long when hung`) : t(`${n} Bögen, aufgehängt ${long} m lang`, `${n} sheets, ${long} m long when hung`))}</p>
       <button type="button" onClick={close}>{t('Abbrechen', 'Cancel')}</button>
       <button type="button" className="primary" disabled={!!wrong || !pic || busy} onClick={() => void create()}>{t('Girlande anlegen', 'Create banner')}</button></>}>
-      <div className="banner-top">{top}<p className="note">{t('Idee:', 'Idea:')} <a href="https://snip-and-string.com/" target="_blank" rel="noreferrer">Snip &amp; String</a></p></div>
+      <div className="banner-top"><p className="note">{t('Idee:', 'Idea:')} <a href="https://snip-and-string.com/" target="_blank" rel="noreferrer">Snip &amp; String</a></p></div>
       <div className="box-kinds six" role="group" aria-label={t('Anlass', 'Occasion')}>{BANNERS.map((b) => <button type="button" key={b.id} aria-pressed={from === b.id} onClick={() => { setFrom(b.id); setQ(specOf(b, q)); }}>{samples[b.id] ? <BannerView items={samples[b.id].items} height={100} hang="holes" small /> : <svg aria-hidden="true" />}<span>{say(b.name)}</span></button>)}</div>
       <div className="box">
         <div className="box-form">

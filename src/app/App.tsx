@@ -30,7 +30,8 @@ import { PhotoDialog } from './Photo';
 import { QrDialog } from './Qr';
 import { MotifDialog } from './Motifs';
 import { PressDialog, ShirtDialog, TeeDialog } from './Shirt';
-import { FillDialog, LabelsDialog } from './Labels';
+import { BannerDialog } from './Banner';
+import { FillDialog } from './Labels';
 import { IconBtn, Menu } from './controls';
 
 const isPixel = (f: File) => /\.(png|jpe?g)$/i.test(f.name) || /^image\/(png|jpeg)$/.test(f.type);
@@ -112,7 +113,7 @@ export function App() {
       <div className="toasts" role="status">{list.map((x) => <p key={x.id} className={x.kind}>{x.text}</p>)}</div>
       {(u.dialog === 'settings' || u.dialog === 'cutter' || u.dialog === 'calibrate' || u.dialog === 'backside') && <SettingsDialog start={({ settings: 'general', cutter: 'machine', calibrate: 'calibrate', backside: 'calibrate' } as const)[u.dialog]} />}
       {u.dialog === 'qr' && <QrDialog />}
-      {u.dialog === 'labels' && <LabelsDialog />}
+      {u.dialog === 'banner' && <BannerDialog />}
       {u.dialog === 'box' && <BoxDialog />}
       {u.dialog === 'update' && <UpdateDialog />}
       {u.dialog === 'puzzle' && <PuzzleDialog />}

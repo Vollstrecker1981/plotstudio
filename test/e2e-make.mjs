@@ -27,8 +27,7 @@ try {
   await page.locator('.canvas').waitFor();
 
   // A banner from a template, with a text of one's own. The source of the idea is named right there.
-  await start(/^Etiketten, Schilder und Girlanden/);
-  await btn('Girlanden').click();
+  await start(/^Girlanden/);
   assert.equal(await page.getByRole('link', { name: 'Snip & String' }).getAttribute('href'), 'https://snip-and-string.com/');
   await page.locator('.box-stage .banner-view').waitFor();
   await page.getByLabel('Text', { exact: true }).fill('Mia wird 5');
@@ -118,6 +117,7 @@ try {
   await page.locator('.tabs-bar button').first().click();
   await page.locator('.makers').getByRole('button', { name: /^Sticker/ }).click();
   assert.equal(await btn('Sticker anlegen').isDisabled(), true);
+  await btn('Mit Namen und Text').click(); await page.locator('.motifs').waitFor(); await btn('Eigene Bilder').click();
   const drawn = await page.evaluate(() => { const c = document.createElement('canvas'); c.width = c.height = 300; const g = c.getContext('2d'); g.fillStyle = '#c8202f'; g.arc(150, 150, 100, 0, 7); g.fill(); return c.toDataURL().split(',')[1]; });
   const art = page.waitForEvent('filechooser'); await page.locator('.add-card').click(); await (await art).setFiles([{ name: 'kreis.png', mimeType: 'image/png', buffer: Buffer.from(drawn, 'base64') }, { name: 'foto.jpg', mimeType: 'image/jpeg', buffer: Buffer.from(photo, 'base64') }]);
   await page.getByText('Sticker: 2, Bögen: 1').waitFor();

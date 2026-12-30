@@ -5,7 +5,6 @@ import { countLabels, findTemplate, MAX_NAMES, nameTexts, parseNames, TEMPLATES,
 import { act, call, lang, pickLang, say, t, toast } from './api';
 import { ui } from './ui';
 import { Dialog, Num } from './controls';
-import { BannerDialog } from './Banner';
 
 type Topic = Template['group'];
 export const Motif = ({ m, name, colour }: { m: Template; name: string; colour: boolean }) => (
@@ -45,14 +44,9 @@ const KEY = 'labels.colour', remembered = () => { try { return localStorage.getI
 /** Around Christmas its motifs come first. */
 const seasonal = (): Topic => (new Date().getMonth() >= 10 ? 'xmas' : 'plain');
 
-/** Labels or a banner. Both are made of card and belong to parties, so they share one entry. */
-export function LabelsDialog() {
-  const [part, setPart] = useState('labels'), top = <div className="chips sections" role="group" aria-label={t('Was möchtest du machen?', 'What would you like to make?')}>{[['labels', t('Etiketten', 'Labels')], ['banner', t('Girlanden', 'Banners')]].map(([k, n]) => <button type="button" key={k} className={k === part ? 'on' : ''} aria-pressed={k === part} onClick={() => setPart(k)}>{n}</button>)}</div>;
-  return part === 'banner' ? <BannerDialog top={top} /> : <LabelMaker top={top} />;
-}
 /** Motif labels: names on the left, motifs on the right, and what each name gets below. */
-function LabelMaker({ top }: { top: ReactNode }) {
-  const [text, setText] = useState(''), [motifs, setMotifs] = useState<string[]>([]), [size, setSize] = useState(50), [own, setOwn] = useState<Record<number, string>>({}), [wrong, setWrong] = useState(''), [counts, setCounts] = useState<Record<string, number>>({}), [line2, setLine2] = useState(''), [topic, setTopic] = useState<Topic>(seasonal), [colour, setColour] = useState(remembered);
+export function LabelMaker({ top, text, setText }: { top: ReactNode; text: string; setText: (v: string) => void }) {
+  const [motifs, setMotifs] = useState<string[]>([]), [size, setSize] = useState(50), [own, setOwn] = useState<Record<number, string>>({}), [wrong, setWrong] = useState(''), [counts, setCounts] = useState<Record<string, number>>({}), [line2, setLine2] = useState(''), [topic, setTopic] = useState<Topic>(seasonal), [colour, setColour] = useState(remembered);
   const names = useMemo(() => parseNames(text), [text]), first = names[0] ?? t('Text', 'Text'), vinyl = findTemplate(motifs[0] ?? '')?.group === 'vinyl';
   // The amount belongs to the name and stays when the list above it changes.
   const keys = names.map((n, i) => `${n}|${names.slice(0, i).filter((x) => x === n).length}`);
@@ -70,7 +64,7 @@ function LabelMaker({ top }: { top: ReactNode }) {
   const close = () => ui.set({ dialog: null });
   const paint = (on: boolean) => { setColour(on); try { localStorage.setItem(KEY, on ? '1' : '0'); } catch { /* only not remembered */ } };
   return (
-    <Dialog tone="wide" title={t('Etiketten, Schilder und Girlanden', 'Labels, signs and banners')} onClose={close} actions={<>
+    <Dialog tone="wide" title={t('Sticker und Etiketten', 'Stickers and labels')} onClose={close} actions={<>
       <p className="note">{!names.length ? t('Trag zuerst ein, was draufstehen soll.', 'First enter what they should say.') : !items.length ? t('Wähle ein Motiv oder mehrere.', 'Pick one or more motifs.') : total > MAX_NAMES ? t(`Höchstens ${MAX_NAMES} Stück auf einmal.`, `At most ${MAX_NAMES} labels at once.`) : vinyl ? t('Wird direkt aus Folie geschnitten.', 'Cut straight from vinyl.') : colour ? t('Zum Drucken in Farbe und Ausschneiden.', 'To print in colour and cut.') : t('Zum Drucken und Ausschneiden, auch mit einem Schwarz-Weiß-Drucker.', 'To print and cut, a black and white printer is fine.')}</p>
       <button type="button" onClick={close}>{t('Abbrechen', 'Cancel')}</button>
       <button type="button" className="primary" disabled={!items.length || total > MAX_NAMES} onClick={() => void finish({ items, size, colour: colour && !vinyl }).then(setWrong)}>{(total || names.length) > 1 ? t(`${total || names.length} Stück anlegen`, `Create ${total || names.length} labels`) : t('Anlegen', 'Create')}</button></>}>

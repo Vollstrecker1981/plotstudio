@@ -321,7 +321,6 @@ dialog.wide { width: min(1040px, calc(100vw - 40px)); max-width: none; } dialog.
 .box-stage .box-sheets { align-items: center; } .box-sheets > span { color: var(--mat-ink); } .box-sheets figure { margin: 0; display: grid; gap: 4px; justify-items: center; } .box-sheets figcaption { color: var(--mat-ink); font-size: 12px; }
 .note.tip { display: flex; align-items: center; gap: 12px; padding: 9px 12px; border-radius: 10px; background: var(--panel); color: var(--ink); max-width: none; }
 /* On the start page a banner hangs above the labels. */
-.on-mat.stacked { flex-direction: column; gap: 8px; padding: 14px 18px; } .on-mat.stacked > .banner-view { flex: 0 0 62px; height: 62px; } .on-mat.stacked > span { flex: 1; min-height: 0; width: 100%; display: flex; justify-content: center; gap: 14px; }
 /* A banner hangs on a wall and does not lie on the mat. */
 .box-stage.banner { background: #edf0ec; } .box-stage.banner > .note:not(.warn, .tip), .box-stage.banner .box-sheets > span { color: #16211f; } .banner-view .string { stroke: #8a6a4a; } .on-mat .banner-view .string { stroke: #e9e2d2; } .box-stage .banner-view .card { filter: drop-shadow(0 1px 1.5px rgb(0 0 0 / .28)); } .box-stage.banner .box-sheets rect { stroke: #cdd5d1; }
 .pics.three svg { width: 60px; height: 34px; } .makers > button { align-content: start; }
@@ -354,3 +353,4 @@ dialog.wide { width: min(1040px, calc(100vw - 40px)); max-width: none; } dialog.
 .card-list.picks { flex-direction: column; flex-wrap: nowrap; align-items: center; align-self: stretch; gap: 14px; max-height: 446px; overflow-y: auto; padding: 10px 0 6px; } .stickers .face { width: 84px; height: 84px; border-radius: 6px; } .stickers .face img { padding: 5px; } .picks .add-card { width: 104px; min-height: 74px; flex: none; }
 @media (max-height: 760px) { .sheet-row > svg:not([width]) { height: 350px; } .card-list.picks { max-height: 356px; } }
 .grip { cursor: grab; touch-action: none; } .grip:active { cursor: grabbing; } .grip:hover, .grip:focus-visible { outline: none; --edge: var(--sel); } .sheet-row .sticker-cut { stroke: var(--edge, #d6006d); }
+.on-mat .tags { display: grid; gap: 10px; height: 100%; flex: 0 0 34%; grid-template-rows: 1fr 1fr; } .on-mat .tags svg { width: 100%; min-height: 0; }

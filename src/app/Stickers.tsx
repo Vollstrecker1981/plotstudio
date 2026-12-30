@@ -1,4 +1,4 @@
-import { useDeferredValue, useEffect, useMemo, useRef, useState, type DragEvent, type KeyboardEvent, type PointerEvent } from 'react';
+import { useDeferredValue, useEffect, useMemo, useRef, useState, type Dispatch, type DragEvent, type KeyboardEvent, type PointerEvent, type ReactNode, type SetStateAction } from 'react';
 import { ImagePlus, X } from 'lucide-react';
 import { contoursToPath } from '../core/geometry';
 import { findMaterial } from '../core/materials';
@@ -11,7 +11,7 @@ import { isPdf } from './Pdf';
 import { ui } from './ui';
 import { byName } from './Cards';
 import { Dialog, Num, Toggle } from './controls';
-import { Amount } from './Labels';
+import { Amount, LabelMaker } from './Labels';
 import { Choice, paperSizes, usePaper } from './Paper';
 
 /** The whole picture and, if there is a background, the picture without it. `look` is measured on the small one. */
@@ -80,8 +80,14 @@ const SAMPLE: [d: string, fill: string, x: number, y: number, turn: number][] = 
 ];
 export const StickerSample = () => <svg viewBox="-3 -3 114 82" className="sticker-sample" aria-hidden="true"><rect width="108" height="76" rx="2" />{SAMPLE.map(([d, fill, x, y, turn], i) => <g key={i} transform={`translate(${x} ${y}) rotate(${turn})`}><path d={d} className="edge" /><path d={d} className="paper" /><path d={d} fill={fill} /></g>)}</svg>;
 
+/** Both are printed first and then cut: pictures of one's own, or ready motifs with a name. What was entered stays when somebody looks at the other one. */
 export function StickersDialog() {
-  const paper = usePaper(), [list, setList] = useState<Sticker[]>([]), [shape, setShape] = useState<StickerShape>('contour'), [size, setSize] = useState(50), [border, setBorder] = useState(2), [fill, setFill] = useState(false), [apart, setApart] = useState<boolean | null>(null);
+  const [part, setPart] = useState('own'), [list, setList] = useState<Sticker[]>([]), [text, setText] = useState('');
+  const top = <div className="chips sections" role="group" aria-label={t('Was möchtest du machen?', 'What would you like to make?')}>{[['own', t('Eigene Bilder', 'Your own pictures')], ['names', t('Mit Namen und Text', 'With names and text')]].map(([k, n]) => <button type="button" key={k} className={k === part ? 'on' : ''} aria-pressed={k === part} onClick={() => setPart(k)}>{n}</button>)}</div>;
+  return part === 'names' ? <LabelMaker top={top} text={text} setText={setText} /> : <StickerMaker top={top} list={list} setList={setList} />;
+}
+function StickerMaker({ top, list, setList }: { top: ReactNode; list: Sticker[]; setList: Dispatch<SetStateAction<Sticker[]>> }) {
+  const paper = usePaper(), [shape, setShape] = useState<StickerShape>('contour'), [size, setSize] = useState(50), [border, setBorder] = useState(2), [fill, setFill] = useState(false), [apart, setApart] = useState<boolean | null>(null);
   const [single, setSingle] = useState(false), [materials, setMaterials] = useState([STICKER_PEEL[0], STICKER_SINGLE[0]]), [wrong, setWrong] = useState(''), [busy, setBusy] = useState(false), [over, setOver] = useState(false);
   const input = useRef<HTMLInputElement>(null), material = materials[+single];
   useEffect(() => { if (!paperSizes.includes(paper.sheet[0])) paper.printable(); }, [paper.sheet[0]]);
@@ -142,11 +148,12 @@ export function StickersDialog() {
   };
   const coarse = typeof ready !== 'string' && ready.some((r) => r.pic.whole.width / r.form.at.w < 110 / 25.4), { w, h } = paper.size, i = 10, a = REG.arm;
   return (
-    <Dialog tone="wide" title={t('Sticker', 'Stickers')} onClose={close} actions={<>
+    <Dialog tone="wide" title={t('Sticker und Etiketten', 'Stickers and labels')} onClose={close} actions={<>
       <p className="note">{!list.length ? t('Wähle zuerst Bilder für die Sticker.', 'Choose pictures for the stickers first.') : laid ? t(`Sticker: ${total}, Bögen: ${laid.sheets.length}`, `Stickers: ${total}, sheets: ${laid.sheets.length}`) : ''}</p>
       <button type="button" onClick={close}>{t('Abbrechen', 'Cancel')}</button>
       <button type="button" className="primary" disabled={!list.length || !laid || busy} onClick={() => void create()}>{t('Sticker anlegen', 'Create stickers')}</button></>}>
       <input ref={input} type="file" hidden multiple accept="image/jpeg,image/png,image/webp,application/pdf" onChange={(e) => { const f = [...(e.target.files ?? [])]; e.target.value = ''; if (f.length) void load(f); }} />
+      {top}
       <div className="box">
         <div className="box-form">
           <Choice label={t('Form', 'Shape')} options={[['contour', t('Kontur', 'Outline')], ['rect', t('Eckig', 'Square')], ['circle', t('Rund', 'Round')]]} value={shape} onPick={(v) => setShape(v as StickerShape)} />

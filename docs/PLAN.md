@@ -98,7 +98,7 @@ Ein kleiner Dienst auf dem eigenen Rechner besitzt das Dokument und die Maschine
 - [ ] Zweite Runde: Chinesisch (Mandarin, vereinfachte Schrift). Vorher prüfen, ob die Schriften im Programm, auf der Matte und in der Vorschau die Zeichen darstellen. Hindi, sobald jemand gegenlesen möchte
 - [x] Stickerbogen (0.16): `src/core/stickers.ts`, `src/app/Stickers.tsx`, `create_stickers`. Hintergrund wird entfernt, ein Bild mit vielen Motiven (auch als PDF, etwa aus einer Bild-KI) zerlegt `src/core/motifsheet.ts`, Schnittlinie um das Motiv, eckig oder rund, Anzahl je Bild oder ganzer Bogen. Werte für „ganz durchgeschnitten“ (Tiefe 4, Kraft 20, Tempo 4) sind geschätzt und an der Maschine zu prüfen
 - [ ] Stickerbogen, zweiter Schritt: außen herum zusätzlich ganz durchschneiden, damit ein kleiner Bogen zum Mitgeben entsteht. Größe je Bild, falls es gewünscht wird
-- [x] Startseite (0.16): sechs Kacheln, Puzzles und Karten haben jetzt je eine eigene
+- [x] Startseite (0.16): sechs Kacheln: Sticker und Etiketten zusammen, Girlanden, Puzzles und Karten haben je eine eigene
 - [ ] Druckbogen als PDF speichern (0.15), in Originalgröße und beidseitig, für den Copyshop
 - [ ] Mehrere Drucker mit eigener Kalibrierung und eigenem Versatz der Rückseite (0.15)
 - [ ] Kartenvorlagen mit Name, Bild, Text und Werten, auch aus einer Liste, einige in Schwarz-Weiß

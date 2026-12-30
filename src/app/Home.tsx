@@ -22,7 +22,7 @@ const day = (ms: number) => {
   return at.toLocaleDateString(lang(), { day: 'numeric', month: 'long', ...(at.getFullYear() === now.getFullYear() ? {} : { year: 'numeric' }) });
 };
 
-const shown = (): LabelItem[] => [{ template: 'etikett-kirsche', name: t('Kirsche', 'Cherry') }, { template: 'katze', name: 'Minka' }, { template: 'hund', name: 'Bello' }];
+const shown = (): LabelItem[] => [{ template: 'etikett-kirsche', name: t('Kirsche', 'Cherry') }, { template: 'katze', name: 'Minka' }];
 /** Three cards in a fan, one shows its back */
 const CardSample = () => <svg viewBox="-46 -56 92 78" className="fan" aria-hidden="true">{[-20, 0, 20].map((a, i) => <g key={a} transform={`rotate(${a} 0 60)`}><rect x="-22" y="-52" width="44" height="62" rx="4" className="cut" />{i < 2 ? <svg x="-20" y="-50" width="40" height="58" viewBox="0 0 40 58"><g dangerouslySetInnerHTML={{ __html: patternSvg('dots', '#2b6ca8', 20, 29, 36) }} /></svg> : <path d="M0 -8C-14 -19 -13 -32 -6 -32Q-1 -32 0 -26Q1 -32 6 -32C13 -32 14 -19 0 -8Z" fill="#d4202f" />}</g>)}</svg>;
 const SHOWN_BOX: BoxSpec = { kind: 'gable', w: 85, d: 45, h: 60, paper: 0.3, window: 'heart' };
@@ -37,12 +37,12 @@ function Makers() {
         <b>{t('T-Shirts', 'T-shirts')}</b><small>{t('Vorlagen, Motive, Namen und Nummern', 'Templates, motifs, names and numbers')}</small>
       </button>
       <button type="button" onClick={() => ui.set({ dialog: 'stickers' })}>
-        <span className="on-mat"><StickerSample /></span>
-        <b>{t('Sticker', 'Stickers')}</b><small>{t('Bögen aus eigenen Bildern, zum Drucken und Schneiden', 'Sheets of your own pictures, to print and cut')}</small>
+        <span className="on-mat"><StickerSample /><span className="tags">{shown().map((i, n) => <Motif key={i.template} m={findTemplate(i.template)!} name={names[n] ?? ''} colour />)}</span></span>
+        <b>{t('Sticker und Etiketten', 'Stickers and labels')}</b><small>{t('Eigene Bilder oder Motive mit Namen', 'Your own pictures, or motifs with names')}</small>
       </button>
-      <button type="button" onClick={() => ui.set({ dialog: 'labels' })}>
-        <span className="on-mat stacked"><BannerSample /><span>{shown().map((i, n) => <Motif key={i.template} m={findTemplate(i.template)!} name={names[n] ?? ''} colour />)}</span></span>
-        <b>{t('Etiketten, Schilder und Girlanden', 'Labels, signs and banners')}</b><small>{t('Für Gläser, Geschenke und Feste', 'For jars, gifts and parties')}</small>
+      <button type="button" onClick={() => ui.set({ dialog: 'banner' })}>
+        <span className="on-mat"><BannerSample /></span>
+        <b>{t('Girlanden', 'Banners')}</b><small>{t('Aus Karton, mit Buchstaben oder Wimpeln', 'Made of card, with letters or pennants')}</small>
       </button>
       <button type="button" onClick={() => ui.set({ dialog: 'box' })}>
         <span className="on-mat"><svg viewBox={`-2 -2 ${net.w + 4} ${net.h + 4}`} className="net" aria-hidden="true"><path d={net.cut} className="cut" /><path d={net.folds} className="fold" /></svg><BoxDrawing spec={SHOWN_BOX} /></span>

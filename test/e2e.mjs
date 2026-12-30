@@ -680,7 +680,8 @@ try {
   await shot('9-dunkel');
   // Labels: a list of names becomes a printable sheet, and the name on a label can still be changed.
   await page.getByRole('button', { name: 'Startseite', exact: true }).click();
-  await page.getByRole('button', { name: /^Etiketten, Schilder und Girlanden/ }).click();
+  await page.getByRole('button', { name: /^Sticker und Etiketten/ }).click();
+  await page.getByRole('button', { name: 'Mit Namen und Text' }).click();
   await page.getByLabel('Texte, einer pro Zeile').fill('Karen\nPaul\nOma Jutta');
   await btn('Weihnachten').click();
   await btn('Schlagzeug').click();
