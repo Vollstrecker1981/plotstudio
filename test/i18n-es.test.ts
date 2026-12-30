@@ -15,6 +15,7 @@ import { TPL_ES } from '../src/core/i18n/es/tpl';
 import { UI_ES } from '../src/core/i18n/es/ui';
 import { MATS } from '../src/core/machines';
 import { MATERIALS } from '../src/core/materials';
+import { searchMotifs, type MotifData } from '../src/core/motifs';
 import { preflight } from '../src/core/preflight';
 import { pressSteps } from '../src/core/press';
 import { TEES, teeSpec } from '../src/core/tees';
@@ -54,6 +55,16 @@ describe('Spanish', () => {
       // Sentences the engine puts together are covered one by one below.
       .filter((x) => !x.de.includes('${') && !x.en.includes('${') && !hasText('es', x.de, x.en));
     expect(missing.map((x) => `${x.file}:${x.line}  ${x.en}`)).toEqual([]);
+  });
+
+  it('sees the texts behind a regular expression with a quote', () => {
+    expect(inv.t.filter((x) => x.file === 'src/app/News.tsx').map((x) => x.en)).toContain('Later');
+  });
+
+  it('finds motifs by their Spanish name', () => {
+    const list = [{ id: 'dog', de: 'Hund', en: 'Dog', k: '', g: 'animals', d: '' }, { id: 'star', de: 'Stern', en: 'Star', k: '', g: 'shapes', d: '' }] as unknown as MotifData[];
+    expect(searchMotifs(list, pick('es', list[0]).toLowerCase(), null, 'es').map((m) => m.id)).toEqual(['dog']);
+    expect(searchMotifs(list, 'dog', null, 'es').map((m) => m.id)).toEqual(['dog']);
   });
 
   it('does not take a fixed text for a sentence with values', () => {

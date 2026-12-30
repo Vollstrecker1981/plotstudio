@@ -22,7 +22,7 @@ export function searchMotifs(list: MotifData[], query: string, group?: MotifGrou
   const words = plain(query).split(/\s+/).filter(Boolean), inGroup = group ? list.filter((m) => m.g === group) : list;
   if (!words.length) return inGroup;
   const rank = (m: MotifData) => {
-    const names = plain(`${m.de} ${m.en}`), all = `${names} ${plain(m.k)}`;
+    const names = plain(`${m.de} ${m.en} ${lang ? pick(lang, m) : ''}`), all = `${names} ${plain(m.k)}`;
     let r = 0;
     for (const w of words) { if (!all.includes(w)) return 0; r += [plain(m.de), plain(m.en)].includes(w) ? 9 : names.split(/[^a-z0-9]+/).includes(w) ? 4 : names.includes(w) ? 3 : all.split(/[^a-z0-9]+/).includes(w) ? 2 : 1; }
     // Hits in the other language are welcome, but later: "Hund" is not a hundred.

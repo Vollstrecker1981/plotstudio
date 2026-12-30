@@ -17,7 +17,7 @@ const outcomes = (through: boolean): [Outcome, () => string, () => string][] => 
   ['deep', () => t('Zu tief', 'Too deep'), () => (through ? t('Matte ist deutlich angeschnitten', 'Mat is clearly cut into') : t('Träger ist angeritzt', 'Backing is scored'))],
 ];
 /** Changed values in words, e.g. "Kraft 12, Tempo 5" */
-export const words = (c: Partial<CutSettings>) => [c.force && `${t('Kraft', 'Force')} ${c.force}`, c.speed && `${t('Tempo', 'Speed')} ${c.speed}`, c.depth !== undefined && c.depth !== null && `${t('Tiefe', 'Depth')} ${c.depth}`, c.passes && `${c.passes} ${t('Durchgänge', 'passes')}`].filter(Boolean).join(', ');
+export const words = (c: Partial<CutSettings>) => [c.force && `${t('Kraft', 'Force')} ${c.force}`, c.speed && `${t('Tempo', 'Speed')} ${c.speed}`, c.depth !== undefined && c.depth !== null && `${t('Tiefe', 'Depth')} ${c.depth}`, c.passes && `${c.passes} ${c.passes === 1 ? t('Durchgang', 'pass') : t('Durchgänge', 'passes')}`].filter(Boolean).join(', ');
 
 /** The next figure goes beside the last one, or into a new row at the right edge. */
 export function nextSpot([x, y]: Pt): Pt {
