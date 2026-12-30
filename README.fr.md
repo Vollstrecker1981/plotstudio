@@ -15,7 +15,7 @@ Premier démarrage : [Linux](#installer) · [Mac](#mac-nouveau) · [Windows](#wi
 
 ![Création](docs/img/en/design.jpg)
 
-> **Version 0.17.** Jusqu’à 0.1.6, le programme s’appelait « Klinge ». Éprouvé sur une vraie Cameo 4 : découpe par USB et Bluetooth, tests de découpe, dessin au stylo, plusieurs couleurs, chutes, autocollants imprimés avec repères d’alignement, pause et annulation, et pilotage par un assistant IA. Pas encore confirmés sur cette machine : les fonctions t-shirt avec du vrai flex et une presse, la sublimation, les boîtes imprimées, les guirlandes, les puzzles, les cartes, le passage du stylo à la lame et le pliage des boîtes dans du vrai carton. Faites un test de découpe sur une chute à chaque nouveau matériau et restez à côté de la machine. Les retours sont très bienvenus.
+> **Version 0.18.** Jusqu’à 0.1.6, le programme s’appelait « Klinge ». Éprouvé sur une vraie Cameo 4 : découpe par USB et Bluetooth, tests de découpe, dessin au stylo, plusieurs couleurs, chutes, autocollants imprimés avec repères d’alignement, pause et annulation, et pilotage par un assistant IA. Pas encore confirmés sur cette machine : les fonctions t-shirt avec du vrai flex et une presse, la sublimation, les boîtes imprimées, les guirlandes, les puzzles, les cartes, les gabarits pour strass, le passage du stylo à la lame et le pliage des boîtes dans du vrai carton. Faites un test de découpe sur une chute à chaque nouveau matériau et restez à côté de la machine. Les retours sont très bienvenus.
 
 ## Ce que PlotStudio sait faire
 
@@ -54,6 +54,8 @@ Premier démarrage : [Linux](#installer) · [Mac](#mac-nouveau) · [Windows](#wi
 ![Guirlandes](docs/img/en/banner.jpg)
 
 ![Puzzles](docs/img/en/puzzle.jpg)
+
+![Strass](docs/img/en/stones.jpg)
 
 ![Cartes](docs/img/en/cards.jpg)
 
