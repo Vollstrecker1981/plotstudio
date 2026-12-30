@@ -12,7 +12,7 @@ const ROOT = join(import.meta.dirname, '..');
 function files(dir) {
   const out = [];
   for (const e of readdirSync(dir)) {
-    const p = join(dir, e);
+    const p = join(dir, e).replaceAll('\\', '/'); // Windows sépare avec \
     if (statSync(p).isDirectory()) out.push(...files(p));
     else if (/\.(ts|tsx)$/.test(e) && !e.endsWith('.d.ts') && !p.includes('/src/core/i18n/')) out.push(p);
   }
