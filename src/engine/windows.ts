@@ -20,6 +20,8 @@ const load = async () => {
     cancel: k.func('int __stdcall CancelIoEx(intptr_t h, void *overlapped)'),
     lastError: k.func('uint32_t __stdcall GetLastError()'),
     listSize: c.func('uint32_t __stdcall CM_Get_Device_Interface_List_SizeW(void *len, void *guid, void *device, uint32_t flags)'),
+    locate: c.func('uint32_t __stdcall CM_Locate_DevNodeW(void *node, str16 id, uint32_t flags)'),
+    property: c.func('uint32_t __stdcall CM_Get_DevNode_Registry_PropertyW(uint32_t node, uint32_t what, void *type, void *out, void *len, uint32_t flags)'),
     list: c.func('uint32_t __stdcall CM_Get_Device_Interface_ListW(void *guid, void *device, void *out, uint32_t len, uint32_t flags)'),
   };
 };
@@ -47,6 +49,16 @@ export function idsOf(path: string): [number, number] | null {
   const m = /vid_([0-9a-f]{4})&pid_([0-9a-f]{4})/i.exec(path);
   return m && [parseInt(m[1], 16), parseInt(m[2], 16)];
 }
+/** The driver Windows uses for a device from interfaces(), such as "usbprint". null if it has none. */
+export async function driverOf(path: string): Promise<string | null> {
+  const w = await win(), node = Buffer.alloc(4), out = Buffer.alloc(512), len = Buffer.alloc(4), SERVICE = 5;
+  // \\?\usb#vid_0b4d&pid_1137#serial#{interface} belongs to the device usb\vid_0b4d&pid_1137\serial
+  if (w.locate(node, path.replace(/^\\\\[?.]\\/, '').replace(/#\{[^}]*\}.*$/, '').replaceAll('#', '\\'), 0) !== 0) return null;
+  len.writeUInt32LE(out.length);
+  return w.property(node.readUInt32LE(0), SERVICE, null, out, len, 0) === 0 ? out.toString('utf16le', 0, len.readUInt32LE(0)).split('\0')[0] || null : null;
+}
+/** Drivers people install with Zadig for other cutting programs */
+const EXCHANGED = /^(winusb|libusb)/i;
 const cutters = (l: string[]) => l.filter((p) => VENDORS.includes(idsOf(p)?.[0] ?? -1));
 let seen: string[] = [];
 /** For the report: cutters on the USB bus and whether the printer driver has them. Only model numbers. */
@@ -108,17 +120,22 @@ export class WindowsFile {
   async close() { if (this.h === -1) return; this.w.close(this.h); if (!this.broken) this.w.close(this.event); this.h = -1; }
 }
 
-/** null: no cutter there. 'other': one is there, but the printer driver does not have it. */
-export async function findPrinter(list: (id: string) => Promise<string[]> = interfaces): Promise<Transport | null | 'other'> {
+/** null: no cutter there. `exchanged`: one is there, but the printer driver does not have it. It is the name of the other driver, or null if Windows has not set the cutter up. */
+export async function findPrinter(list: (id: string) => Promise<string[]> = interfaces, driver = driverOf): Promise<Transport | null | { exchanged: string | null }> {
   const printers = cutters(await list(PRINTERS)), all = cutters(await list(USB));
   const say = (p: string) => idsOf(p)!.map((n) => n.toString(16).padStart(4, '0')).join(':');
   const known = new Set(printers.map(say));
-  seen = [...known].map((x) => `${x} (printer driver)`).concat([...new Set(all.map(say))].filter((x) => !known.has(x)).map((x) => `${x} (another driver)`));
+  const others = new Map<string, string | null>();
+  for (const p of all) if (!known.has(say(p))) others.set(say(p), await driver(p).catch(() => null));
+  seen = [...known].map((x) => `${x} (printer driver)`).concat([...others].map(([x, d]) => `${x} (${d ? `driver ${d}` : 'no driver'})`));
   const path = printers.find((p) => plotterByUsb(...idsOf(p)!));
   if (!path) {
     const old = [...printers, ...all].map((p) => oldModel(...idsOf(p)!)).find(Boolean);
     if (old) throw new Error(`Die Silhouette ${old} wird noch nicht unterstützt / the Silhouette ${old} is not supported yet`);
-    return all.some((p) => plotterByUsb(...idsOf(p)!)) ? 'other' : null;
+    const other = all.find((p) => plotterByUsb(...idsOf(p)!));
+    if (!other) return null;
+    const name = others.get(say(other)) ?? null;
+    return { exchanged: name && EXCHANGED.test(name) ? name : null };
   }
   const plotter = plotterByUsb(...idsOf(path)!)!, f = await WindowsFile.open(path);
   return { kind: 'lp', model: `Silhouette ${plotter.name}`, plotter, write: (d) => f.write(d), read: (ms) => f.read(ms), close: () => f.close() };

@@ -96,7 +96,7 @@ La aplicación se compila y se inicia automáticamente en Macs reales, y **ya se
 
 Descarga `PlotStudio-…-windows.exe` y ábrelo. No está firmado, así que Windows muestra un aviso: haz clic en **Más información** y luego en **Ejecutar de todas formas**.
 
-La aplicación se instala y se inicia automáticamente en un Windows real, pero **nadie ha informado todavía de un corte desde Windows**. Conecta la máquina por USB; el Bluetooth aún no funciona allí. No tienes que cambiar ningún controlador, pero antes cierra Silhouette Studio. Empieza con un solo cuadrado de prueba en un sobrante y [cuéntanos cómo te fue](https://github.com/Vollstrecker1981/plotstudio/issues).
+La aplicación se instala y se inicia automáticamente en un Windows real, pero **nadie ha informado todavía de un corte desde Windows**. Conecta la máquina por USB; el Bluetooth aún no funciona allí. No tienes que cambiar ningún controlador, pero antes cierra Silhouette Studio. Si has cambiado el controlador con Zadig para otro programa, PlotStudio lo detecta y te explica cómo volver al normal. Empieza con un solo cuadrado de prueba en un sobrante y [cuéntanos cómo te fue](https://github.com/Vollstrecker1981/plotstudio/issues).
 
 ### Actualizaciones
 

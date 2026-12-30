@@ -117,4 +117,5 @@ export const MSG_ES: Record<string, string> = {
   "The cutter searched for the registration marks but sent no answer. Turn it off and on again, reconnect it and try once more.": "La máquina ha buscado las marcas de registro, pero no ha enviado ninguna respuesta. Apágala y vuelve a encenderla, conéctala de nuevo e inténtalo otra vez.",
   "there is a blade in the holder for the pen, insert the pen first": "Hay una cuchilla en el portaherramientas del bolígrafo; coloca primero el bolígrafo",
   "there is a pen in the holder for the blade, insert the blade first": "Hay un bolígrafo en el portaherramientas de la cuchilla; coloca primero la cuchilla",
+  "the cutter has another driver on Windows": "La máquina tiene otro controlador en Windows",
 };

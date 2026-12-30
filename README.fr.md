@@ -96,7 +96,7 @@ L’application est compilée et lancée automatiquement sur de vrais Mac, et **
 
 Prenez `PlotStudio-…-windows.exe` et ouvrez-le. Il n’est pas signé, Windows affiche donc un avertissement : cliquez sur **Informations complémentaires**, puis sur **Exécuter quand même**.
 
-L’application est installée et lancée automatiquement sur un vrai Windows, mais **personne n’a encore signalé de découpe depuis Windows**. Branchez le traceur en USB, le Bluetooth n’y fonctionne pas pour l’instant. Aucun pilote à changer, mais fermez d’abord Silhouette Studio. Commencez par un seul carré de test sur une chute et [dites-nous ce que cela a donné](https://github.com/Vollstrecker1981/plotstudio/issues).
+L’application est installée et lancée automatiquement sur un vrai Windows, mais **personne n’a encore signalé de découpe depuis Windows**. Branchez le traceur en USB, le Bluetooth n’y fonctionne pas pour l’instant. Aucun pilote à changer, mais fermez d’abord Silhouette Studio. Si vous avez remplacé le pilote avec Zadig pour un autre programme, PlotStudio le remarque et explique comment le remettre. Commencez par un seul carré de test sur une chute et [dites-nous ce que cela a donné](https://github.com/Vollstrecker1981/plotstudio/issues).
 
 ### Mises à jour
 

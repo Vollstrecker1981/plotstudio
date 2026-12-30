@@ -900,4 +900,12 @@ export const UI_ES: Record<string, string> = {
   "Really cut with the pen?": "¿Seguro que quieres cortar con el bolígrafo?",
   "Start anyway": "Empezar de todos modos",
   "This window closes as soon as the cutter detects the right tool.": "Esta ventana se cierra en cuanto la máquina detecta la herramienta correcta.",
+  "The cutter has another driver on Windows. The settings show how to change it back.": "La máquina tiene otro controlador en Windows. En los ajustes se explica cómo volver al normal.",
+  "Cutter has the wrong driver": "La máquina tiene un controlador equivocado",
+  "To change it back you need administrator rights:": "Así vuelves al normal. Necesitas permisos de administrador.",
+  "Right-click the Windows start button and open Device Manager.": "Haz clic derecho en el botón Inicio de Windows y abre el Administrador de dispositivos.",
+  "Right-click it and choose “Update driver”, then “Browse my computer for drivers” and “Let me pick from a list of available drivers on my computer”.": "Haz clic derecho en ella y elige «Actualizar controlador», luego «Buscar controladores en mi equipo» y «Elegir en una lista de controladores disponibles en mi equipo».",
+  "Choose “USB Printing Support” and click “Next”.": "Elige «Compatibilidad con impresoras USB» (USB Printing Support) y haz clic en «Siguiente».",
+  "Unplug the USB cable and plug it in again.": "Desconecta el cable USB y vuelve a conectarlo.",
+  "Silhouette Studio works with this driver too. The other program may need its own one again.": "Silhouette Studio también funciona con este controlador. Puede que el otro programa vuelva a necesitar el suyo.",
 };

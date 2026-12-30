@@ -96,7 +96,7 @@ The app is built and started on real Macs automatically, and **a first job has b
 
 Take `PlotStudio-…-windows.exe` and open it. It is not signed, so Windows shows a warning: click **More info**, then **Run anyway**.
 
-The app is installed and started on a real Windows automatically, but **nobody has reported a cut from Windows yet**. Connect the cutter by USB, Bluetooth does not work there so far. You do not have to change any drivers, but close Silhouette Studio first. Begin with a single test square on scrap and [tell us how it went](https://github.com/Vollstrecker1981/plotstudio/issues).
+The app is installed and started on a real Windows automatically, but **nobody has reported a cut from Windows yet**. Connect the cutter by USB, Bluetooth does not work there so far. You do not have to change any drivers, but close Silhouette Studio first. If you have exchanged the driver with Zadig for another program, PlotStudio notices it and shows how to change it back. Begin with a single test square on scrap and [tell us how it went](https://github.com/Vollstrecker1981/plotstudio/issues).
 
 ### Updates
 

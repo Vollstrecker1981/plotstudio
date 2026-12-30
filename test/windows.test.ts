@@ -1,8 +1,8 @@
 import { createServer, type Server, type Socket } from 'node:net';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { errorOf, findPrinter, idsOf, interfaces, seenOnUsb, WindowsFile } from '../src/engine/windows';
+import { driverOf, errorOf, findPrinter, idsOf, interfaces, seenOnUsb, WindowsFile } from '../src/engine/windows';
 import { registryFonts } from '../src/engine/fonts';
-import { Simulator } from '../src/engine/transport';
+import { DriverError, Simulator } from '../src/engine/transport';
 import { Machine } from '../src/engine/machine';
 import { applyCommand, emptyDoc } from '../src/core/commands';
 import { buildPlan } from '../src/core/plan';
@@ -13,7 +13,20 @@ const lists = (printers: string[], usb: string[]) => async (id: string) => (id.s
 describe('finding a cutter on Windows', () => {
   it('reads the numbers of the device out of its name', () => { expect(idsOf(CAMEO4)).toEqual([0x0b4d, 0x1137]); expect(idsOf('\\\\?\\usb#vid_0B4D&pid_1137&mi_00#x')).toEqual([0x0b4d, 0x1137]); expect(idsOf('\\\\?\\hid#x')).toBeNull(); });
   it('takes no other printer for a cutter', async () => { expect(await findPrinter(lists([OTHER], [bus(OTHER)]))).toBeNull(); expect(seenOnUsb()).toEqual([]); });
-  it('notices a cutter that has another driver, and says so without a serial number', async () => { expect(await findPrinter(lists([], [bus(CAMEO4)]))).toBe('other'); expect(seenOnUsb()).toEqual(['0b4d:1137 (another driver)']); });
+  it('notices a cutter that has another driver, and says so without a serial number', async () => {
+    for (const [driver, exchanged] of [['WinUSB', 'WinUSB'], ['libusbK', 'libusbK'], ['libusb0', 'libusb0'], ['usbprint', null], [null, null]] as const) {
+      expect(await findPrinter(lists([], [bus(CAMEO4)]), async () => driver)).toEqual({ exchanged });
+      expect(seenOnUsb()).toEqual([`0b4d:1137 (${driver ? `driver ${driver}` : 'no driver'})`]);
+    }
+  });
+  it('keeps going when Windows does not name the driver', async () => { expect(await findPrinter(lists([], [bus(CAMEO4)]), async () => { throw new Error('no'); })).toEqual({ exchanged: null }); });
+  it('tells the window about the driver until the cutter is back', async () => {
+    let wrong = true;
+    const m = new Machine(async () => { if (wrong) throw new DriverError('a / b', 'libusbK'); return new Simulator(0.01); }, 1e6);
+    await m.poll(); expect(m.state).toMatchObject({ status: 'offline', driver: 'libusbK' });
+    wrong = false; await m.poll(); expect(m.state.status).toBe('ready'); expect(m.state.driver).toBeUndefined();
+    await m.stop();
+  });
   it('reads fonts from the registry', () => {
     expect(registryFonts('\r\nHKEY_LOCAL_MACHINE\\SOFTWARE\\...\\Fonts\r\n    Arial (TrueType)    REG_SZ    arial.ttf\r\n    Arial Black (TrueType)    REG_SZ    ariblk.ttf\r\n    Cambria & Cambria Math (TrueType)    REG_SZ    cambria.ttc\r\n    My Font (TrueType)    REG_SZ    C:\\Users\\x y\\My Font.otf\r\n')).toEqual([['Arial', 'arial.ttf'], ['Arial Black', 'ariblk.ttf'], ['My Font', 'C:\\Users\\x y\\My Font.otf']]);
   });
@@ -39,6 +52,7 @@ describe.runIf(process.platform === 'win32')('talking through Windows', () => {
 
   it('keeps the error number of Windows', async () => { expect(await errorOf('C:\\no\\such\\file')).toBe(3); expect(await errorOf(process.execPath)).toBe(0); });
   it('lists devices', async () => { expect((await interfaces('53F56307-B6BF-11D0-94F2-00A0C91EFB8B')).join()).toMatch(/^\\\\\?\\/); expect(await findPrinter()).toBeNull(); });
+  it('names the driver of a device', async () => { const [disk] = await interfaces('53F56307-B6BF-11D0-94F2-00A0C91EFB8B'); expect((await driverOf(disk))?.toLowerCase()).toBe('disk'); expect(await driverOf('\\\\?\\usb#vid_0b4d&pid_ffff#none#{a5dcbf10-6530-11d2-901f-00c04fb951ed}')).toBeNull(); });
   it('asks and gets answers, and a question without an answer ends in time', async () => {
     const f = await WindowsFile.open(name);
     await f.write('FG\x03'); expect(await f.read(2000)).toMatch(/CAMEO 4/);

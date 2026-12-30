@@ -96,7 +96,7 @@ Die App wird automatisch auf echten Macs gebaut und gestartet, und **ein erster 
 
 Nimm `PlotStudio-…-windows.exe` und öffne sie. Sie ist nicht signiert, deshalb warnt Windows: Klick auf **Weitere Informationen** und dann auf **Trotzdem ausführen**.
 
-Die App wird automatisch auf einem echten Windows installiert und gestartet, aber **noch niemand hat einen Schnitt unter Windows gemeldet**. Verbinde den Plotter per USB, Bluetooth geht dort bisher nicht. Du musst keinen Treiber tauschen, nur Silhouette Studio vorher schließen. Beginne mit einem Kästchen auf einem Reststück und [sag uns, wie es lief](https://github.com/Vollstrecker1981/plotstudio/issues).
+Die App wird automatisch auf einem echten Windows installiert und gestartet, aber **noch niemand hat einen Schnitt unter Windows gemeldet**. Verbinde den Plotter per USB, Bluetooth geht dort bisher nicht. Du musst keinen Treiber tauschen, nur Silhouette Studio vorher schließen. Hast du den Treiber für ein anderes Programm mit Zadig getauscht, merkt PlotStudio das und zeigt, wie du ihn zurückstellst. Beginne mit einem Kästchen auf einem Reststück und [sag uns, wie es lief](https://github.com/Vollstrecker1981/plotstudio/issues).
 
 ### Neue Versionen
 

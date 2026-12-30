@@ -5,14 +5,14 @@ import type { Pt } from '../core/types';
 import { holderOf, type Plotter } from '../core/machines';
 import { Flow, Pace, Tracker } from '../core/progress';
 import { cutLength, encode, homeCommands, inCurve, INIT, packing, pathCommands, REG_FOUND, regmarkCommands, setupCommands, STATUS, toolCommands, TOOLS, VERSION } from '../core/gpgl';
-import { findDevice, PermissionError, Simulator, type Transport } from './transport';
+import { findDevice, DriverError, PermissionError, Simulator, type Transport } from './transport';
 
 export type MachineStatus = 'offline' | 'no-permission' | 'ready' | 'moving' | 'unloaded' | 'paused' | 'cancelled';
 export type JobPhase = 'idle' | 'registering' | 'running' | 'paused' | 'toolchange' | 'done' | 'cancelled' | 'error';
 /** What the person says is in a holder the machine cannot read, such as a printed pen holder. Holds as long as the machine keeps reporting the same. */
 export interface Choice { as: 'pen' | 'blade'; reported: string }
 export type Choices = [Choice | null, Choice | null];
-export interface MachineState { status: MachineStatus; /** Where the raised tool is, in mm from the zero of the machine, which cannot be asked. Known only while PlotStudio moves it corner by corner. */ head?: Pt; model: string; kind: Transport['kind'] | null; version: string; /** In holder 1 */ tool: string | null; /** In each holder, the left one first. Empty while the machine does not tell */ tools: string[]; /** What the machine itself reports, `tools` also knows what the person has chosen */ reported: string[]; /** Id of the model, see core/machines */ plotter: string | null; problem?: string }
+export interface MachineState { status: MachineStatus; /** Where the raised tool is, in mm from the zero of the machine, which cannot be asked. Known only while PlotStudio moves it corner by corner. */ head?: Pt; model: string; kind: Transport['kind'] | null; version: string; /** In holder 1 */ tool: string | null; /** In each holder, the left one first. Empty while the machine does not tell */ tools: string[]; /** What the machine itself reports, `tools` also knows what the person has chosen */ reported: string[]; /** Id of the model, see core/machines */ plotter: string | null; problem?: string; /** Windows: the exchanged driver that keeps PlotStudio from the cutter */ driver?: string }
 export interface JobState { phase: JobPhase; /** 0..1 of the estimated time */ progress: number; /** Lines that are done, with the part of the current one behind the point */ strokes?: number; label: string; step: number; steps: number; error?: string; startedAt?: number; needs?: 'pen' | 'blade'; /** During a tool change: the holder it goes into, and whether the tool used before has to come out of it */ holder?: 1 | 2; swap?: boolean }
 
 /** How long before the end of a packet the next one is sent, in ms. A pause takes that much longer to begin. */
@@ -72,6 +72,7 @@ export class Machine extends EventEmitter {
 
   private setState(p: Partial<MachineState>) {
     const next = { ...this.state, ...p };
+    if (!p.driver && (p.kind || 'problem' in p)) delete next.driver;
     // Without a mat or a connection nobody knows where the tool is.
     if (next.status !== 'ready' && next.status !== 'moving') delete next.head;
     if (JSON.stringify(next) !== JSON.stringify(this.state)) { this.state = next; this.emit('change'); }
@@ -95,7 +96,7 @@ export class Machine extends EventEmitter {
       this.setState({ status: await this.status() });
     } catch (e) {
       await this.drop();
-      this.setState(e instanceof PermissionError ? { status: 'no-permission', model: e.message, kind: null, tool: null, tools: [], reported: [] } : { status: 'offline', kind: null, tool: null, tools: [], reported: [], problem: String((e as Error).message ?? e) });
+      this.setState(e instanceof PermissionError ? { status: 'no-permission', model: e.message, kind: null, tool: null, tools: [], reported: [] } : { status: 'offline', kind: null, tool: null, tools: [], reported: [], problem: String((e as Error).message ?? e), driver: e instanceof DriverError ? e.driver : undefined });
     } finally { this.polling = false; }
   }
   /** Replies may arrive glued together, then only the last complete one counts, or in pieces, then the rest follows at once. */
