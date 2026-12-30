@@ -905,4 +905,6 @@ export const UI_ES: Record<string, string> = {
   "Test the hole size": "Probar los agujeros",
   "Which hole fits?": "¿Qué agujero sirve?",
   "PlotStudio does not set more stones than this. Use larger stones or a smaller shape.": "PlotStudio no coloca más piedras que estas. Usa piedras más grandes o una forma más pequeña.",
+  "Remove the background": "Quitar el fondo",
+  "The plain colour around the motif is not printed": "El color liso alrededor del motivo no se imprime",
 };

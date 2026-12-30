@@ -83,8 +83,21 @@ try {
   await page.getByLabel('Weißer Rand').waitFor();
   await page.waitForTimeout(300);
   await shot('22-aufkleber');
+  assert.equal(await page.getByText('Hintergrund entfernen').count(), 0, 'white paper needs no choice');
   await btn('Einfügen').click();
   await until(n + 2);
+  // A coloured background can go, or stay.
+  const dark = await paint('nacht.png', 500, 400, `g.fillStyle='#060407';g.fillRect(0,0,500,400);g.fillStyle='#e0852f';g.beginPath();g.ellipse(250,230,170,120,0,0,7);g.fill();`), alpha = [];
+  for (const bare of [true, false]) {
+    await choose(() => page.getByRole('navigation').getByRole('button', { name: 'Motiv importieren' }).click(), dark);
+    await page.getByText('Drucken und schneiden').click();
+    await page.getByText('Hintergrund entfernen').waitFor();
+    if (!bare) await page.getByText('Hintergrund entfernen').click();
+    const before = await objects(); await btn('Einfügen').click(); await until(before + 2);
+    alpha.push(await page.evaluate(async () => { const l = [...document.querySelectorAll('.canvas image')], im = new Image(); im.src = l.at(-1).getAttribute('href'); await im.decode(); const c = document.createElement('canvas'), g = c.getContext('2d'); c.width = im.width; c.height = im.height; g.drawImage(im, 0, 0); return g.getImageData(1, 1, 1, 1).data[3]; }));
+    await page.keyboard.press('Control+z'); await until(before);
+  }
+  assert.deepEqual(alpha, [0, 255]);
   await page.getByRole('tab', { name: 'Fertigen' }).click();
   await page.getByLabel('Material', { exact: true }).selectOption('sublimation');
   await page.getByText('Der Druck ist schon gespiegelt.').waitFor();

@@ -8,33 +8,36 @@ import { buildPlan } from '../core/plan';
 import { forRun } from '../core/region';
 import { select, ui, useWrongTool, workIn } from './ui';
 import { Dialog, Num, Slider, Toggle } from './controls';
+import { dots, onCanvas, scaled } from './raster';
+import { cutOut } from '../core/stickers';
 
 const close = () => ui.set({ dialog: null });
 
 /** Live tracing preview on a reduced copy; the engine traces the original afterwards. */
 export function ImportDialog({ file, width: real }: { file: File; width?: number }) {
-  const [img, setImg] = useState<{ r: Raster; url: string; ratio: number; scale: number } | null>(null);
+  const [img, setImg] = useState<{ r: Raster; url: string; ratio: number; scale: number; /** The picture without its coloured background, if it has one */ free?: { r: Raster; url: string; whole: HTMLCanvasElement } } | null>(null), [bare, setBare] = useState(true);
   const [mode, setMode] = useState<TraceOptions['mode'] | 'print'>('silhouette'), [threshold, setThreshold] = useState<number | null>(null);
   const [colors, setColors] = useState(4), [smooth, setSmooth] = useState(1), [invert, setInvert] = useState(false), [width, setWidth] = useState(real ? Math.max(5, Math.min(600, Math.round(real * 10) / 10)) : 80), [border, setBorder] = useState(2), [line, setLine] = useState(true), [busy, setBusy] = useState(false);
   useEffect(() => {
     const url = URL.createObjectURL(file), im = new Image();
     im.onload = () => {
-      const k = Math.min(1, 480 / Math.max(im.width, im.height)), c = document.createElement('canvas');
-      c.width = Math.max(1, Math.round(im.width * k)); c.height = Math.max(1, Math.round(im.height * k));
-      const g = c.getContext('2d')!;
-      g.drawImage(im, 0, 0, c.width, c.height);
-      setImg({ r: g.getImageData(0, 0, c.width, c.height), url, ratio: im.height / im.width, scale: k });
+      const whole = scaled(im, 3000), small = scaled(whole, 480), found = cutOut(dots(whole));
+      // White paper is not printed anyway, so there is nothing to choose.
+      const clean = found && !found.bare ? onCanvas(found.img) : null, view = clean && scaled(clean, 480);
+      setImg({ r: dots(small), url, ratio: im.height / im.width, scale: small.width / im.width, ...(clean && { free: { r: dots(view!), url: view!.toDataURL('image/png'), whole: clean } }) });
     };
     im.onerror = () => { toast(t('Das Bild lässt sich nicht lesen.', 'The image cannot be read.'), 'error'); close(); };
     im.src = url;
     return () => URL.revokeObjectURL(url);
   }, [file]);
+  const free = mode === 'print' && bare ? img?.free : undefined;
   const opts = { mode: mode === 'print' ? 'outline' as const : mode, colors, smooth, invert, ...(threshold !== null ? { threshold } : {}) };
-  const result = useMemo(() => (img && (mode !== 'print' || line) ? trace(img.r, { ...opts, smooth: smooth * img.scale, despeckle: 12 * img.scale ** 2, width: 100 }) : []), [img, mode, line, threshold, colors, smooth, invert]);
+  const result = useMemo(() => (img && (mode !== 'print' || line) ? trace((free ?? img).r, { ...opts, smooth: smooth * img.scale, despeckle: 12 * img.scale ** 2, width: 100 }) : []), [img, free, mode, line, threshold, colors, smooth, invert]);
   const nodes = result.reduce((s, x) => s + x.contours.length, 0);
   const add = async () => {
     setBusy(true);
-    const ids = await importFile(file, mode === 'print' ? { asImage: true, width, ...(line ? { border, trace: opts } : {}) } : { trace: opts, width });
+    const png = free && await new Promise<Blob | null>((ok) => free.whole.toBlob(ok, 'image/png'));
+    const ids = await importFile(png ? new File([png], file.name.replace(/\.[^.]+$/, '') + '.png') : file, mode === 'print' ? { asImage: true, width, ...(line ? { border, trace: opts } : {}) } : { trace: opts, width });
     setBusy(false);
     if (ids.length) { ui.set({ dialog: null, mode: 'design', tool: 'select' }); select(ids); }
   };
@@ -42,13 +45,14 @@ export function ImportDialog({ file, width: real }: { file: File; width?: number
     <Dialog title={t('Bild einfügen', 'Add image')} onClose={close} actions={<><button type="button" onClick={close}>{t('Abbrechen', 'Cancel')}</button><button type="button" className="primary" disabled={busy || (mode !== 'print' && !nodes)} onClick={() => void add()}>{busy ? t('Einen Moment …', 'One moment …') : t('Einfügen', 'Add')}</button></>}>
       <div className="trace">
         <div className="trace-view">
-          {img && <svg viewBox={`-2 -2 104 ${100 * img.ratio + 4}`}><image href={img.url} width={100} height={100 * img.ratio} opacity={mode === 'print' ? 1 : 0.25} />{result.map((r, i) => <path key={i} d={contoursToPath(mode === 'print' && border > 0 ? offsetContours(r.contours, (border * 100) / width, 'round', true) : r.contours)} fill={mode === 'colors' ? r.color : 'var(--cut)'} fillOpacity={mode === 'colors' ? 0.85 : 0.2} fillRule="evenodd" stroke={mode === 'colors' ? 'none' : 'var(--cut)'} strokeWidth={1.5} vectorEffect="non-scaling-stroke" />)}</svg>}
+          {img && <svg viewBox={`-2 -2 104 ${100 * img.ratio + 4}`}><image href={(free ?? img).url} width={100} height={100 * img.ratio} opacity={mode === 'print' ? 1 : 0.25} />{result.map((r, i) => <path key={i} d={contoursToPath(mode === 'print' && border > 0 ? offsetContours(r.contours, (border * 100) / width, 'round', true) : r.contours)} fill={mode === 'colors' ? r.color : 'var(--cut)'} fillOpacity={mode === 'colors' ? 0.85 : 0.2} fillRule="evenodd" stroke={mode === 'colors' ? 'none' : 'var(--cut)'} strokeWidth={1.5} vectorEffect="non-scaling-stroke" />)}</svg>}
         </div>
         <div className="trace-opts">
           <div className="radios" role="radiogroup">{([['silhouette', t('Form', 'Shape'), t('Dunkle Flächen mit Löchern', 'Dark areas including holes')], ['outline', t('Außenkontur', 'Outer edge'), t('Nur der Umriss, gut für Sticker', 'Just the silhouette, good for stickers')], ['colors', t('Nach Farben', 'By colour'), t('Eine Ebene je Farbe', 'One layer per colour')], ['print', t('Drucken und schneiden', 'Print and cut'), t('Bedruckte Aufkleber und Sublimation', 'Printed stickers and sublimation')]] as const).map(([k, n, h]) => <label key={k} className={mode === k ? 'on' : ''}><input type="radio" name="mode" checked={mode === k} onChange={() => setMode(k)} /><b>{n}</b><small>{h}</small></label>)}</div>
           {(mode === 'silhouette' || mode === 'outline') && <><Slider label={t('Helligkeitsschwelle', 'Threshold')} min={1} max={254} value={threshold ?? 128} onChange={setThreshold} /><Toggle label={t('Umkehren', 'Invert')} checked={invert} onChange={setInvert} /></>}
           {mode === 'colors' && <Slider label={t('Anzahl Farben (mit Hintergrund)', 'Number of colours (incl. background)')} min={2} max={8} value={colors} onChange={setColors} />}
           {mode !== 'print' && <Slider label={t('Glätten', 'Smoothing')} min={0} max={5} value={smooth} onChange={setSmooth} />}
+          {mode === 'print' && img?.free && <Toggle label={t('Hintergrund entfernen', 'Remove the background')} hint={t('Die einfarbige Fläche um das Motiv wird nicht gedruckt', 'The plain colour around the motif is not printed')} checked={bare} onChange={setBare} />}
           {mode === 'print' && <><Toggle label={t('Schnittlinie um das Bild', 'Cut line around the picture')} hint={t('PlotStudio schaltet dazu die Passermarken ein', 'PlotStudio turns on the registration marks for this')} checked={line} onChange={setLine} />{line && <><Num label={t('Weißer Rand', 'White border')} value={border} min={0} max={50} step={0.5} onChange={setBorder} />{!nodes && <p className="note">{t('Kein freier Hintergrund erkannt. Geschnitten wird am Bildrand.', 'No clear background found. The cut follows the edge of the picture.')}</p>}</>}</>}
           <Num label={t('Breite', 'Width')} value={width} min={5} max={600} onChange={setWidth} />
           {mode !== 'print' && <p className="note">{nodes ? nodes === 1 ? t('1 Kontur', '1 outline') : t(`${nodes} Konturen`, `${nodes} outlines`) : t('Keine Kontur gefunden. Verschiebe die Schwelle.', 'No outline found. Move the threshold.')}</p>}

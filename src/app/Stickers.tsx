@@ -3,6 +3,7 @@ import { ImagePlus, X } from 'lucide-react';
 import { contoursToPath } from '../core/geometry';
 import { findMaterial } from '../core/materials';
 import { REG } from '../core/plan';
+import { canvas, dots, onCanvas, scaled } from './raster';
 import { cleanView, cutOut, MAX_BORDER, MAX_STICKER, MAX_ZOOM, MIN_STICKER, NO_VIEW, planStickers, STICKER_PEEL, STICKER_SINGLE, stickerForm, stickerOutline, type StickerForm, type StickerLook, type StickerPiece, type StickerPlan, type StickerShape, type StickerView } from '../core/stickers';
 import { motifSheet } from '../core/motifsheet';
 import type { Raster } from '../core/trace';
@@ -23,11 +24,6 @@ interface Ready { id: number; pic: Pic; form: StickerForm }
 let ids = 0;
 const SMALL = 700;
 
-const canvas = (w: number, h: number) => { const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w)); c.height = Math.max(1, Math.round(h)); return c; };
-const scaled = (from: CanvasImageSource & { width: number; height: number }, most: number) => { const k = Math.min(1, most / Math.max(from.width, from.height)), c = canvas(from.width * k, from.height * k), g = c.getContext('2d')!; g.imageSmoothingQuality = 'high'; g.drawImage(from, 0, 0, c.width, c.height); return c; };
-const dots = (c: HTMLCanvasElement) => c.getContext('2d')!.getImageData(0, 0, c.width, c.height);
-
-const onCanvas = (r: Raster) => { const c = canvas(r.width, r.height); c.getContext('2d')!.putImageData(new ImageData(new Uint8ClampedArray(r.data), r.width, r.height), 0, 0); return c; };
 function picOf(whole: HTMLCanvasElement, free: HTMLCanvasElement | null, bare: boolean, name: string): Pic {
   const small = scaled(free ?? whole, SMALL), outline = free ? stickerOutline(dots(small)) : undefined;
   return { whole, free, name, look: { w: small.width, h: small.height, outline, bare }, url: free ? scaled(whole, 320).toDataURL('image/png') : scaled(whole, 320).toDataURL('image/jpeg', 0.85), freeUrl: scaled(small, 320).toDataURL('image/png') };

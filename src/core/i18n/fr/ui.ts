@@ -897,4 +897,6 @@ export const UI_FR: Record<string, string> = {
   "Test the hole size": "Tester la taille des trous",
   "Which hole fits?": "Quel trou convient ?",
   "PlotStudio does not set more stones than this. Use larger stones or a smaller shape.": "PlotStudio ne pose pas plus de strass que cela. Prenez des strass plus grands ou une forme plus petite.",
+  "Remove the background": "Supprimer l’arrière-plan",
+  "The plain colour around the motif is not printed": "L’aplat de couleur autour du motif n’est pas imprimé",
 };
