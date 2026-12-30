@@ -62,6 +62,10 @@ Primer inicio: [Linux](#instalar) · [Mac](#mac-nuevo) · [Windows](#windows-ver
 
 ![Cortar](docs/img/en/cut.jpg)
 
+![Dibujo con bolígrafo de un edificio en esquina](docs/img/pen-drawing.jpg)
+
+*Dibujado con bolígrafo en una Cameo 4, desde una Mac con Intel por Bluetooth. Dibujo y foto: Muted-Ad-6499 en Reddit, con su permiso.*
+
 ## Instalar
 
 Los archivos están [al principio de esta página](#descargar). Para Mac y Windows, mira [más abajo](#mac-nuevo). En Linux, usa la AppImage si no sabes cuál elegir.
