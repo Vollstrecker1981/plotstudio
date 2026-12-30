@@ -62,6 +62,10 @@ Erster Start: [Linux](#installieren) · [Mac](#mac-neu) · [Windows](#windows-te
 
 ![Schneiden](docs/img/de/cut.jpg)
 
+![Stiftzeichnung eines Eckhauses](docs/img/pen-drawing.jpg)
+
+*Mit dem Stift auf einer Cameo 4 gezeichnet, von einem Intel-Mac über Bluetooth. Zeichnung und Foto: Muted-Ad-6499 auf Reddit, gezeigt mit Erlaubnis.*
+
 ## Installieren
 
 Die Dateien stehen [oben auf dieser Seite](#herunterladen). Zu Mac und Windows geht es [weiter unten](#mac-neu). Unter Linux nimm im Zweifel das AppImage.

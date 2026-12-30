@@ -62,6 +62,10 @@ First start: [Linux](#install) · [Mac](#mac-new) · [Windows](#windows-test-ver
 
 ![Cutting](docs/img/en/cut.jpg)
 
+![Pen drawing of a corner building](docs/img/pen-drawing.jpg)
+
+*Drawn with a pen on a Cameo 4, from an Intel Mac over Bluetooth. Artwork and photo: Muted-Ad-6499 on Reddit, shown with permission.*
+
 ## Install
 
 The files are [at the top of this page](#download). For Mac and Windows see [below](#mac-new). On Linux, take the AppImage if you are not sure.

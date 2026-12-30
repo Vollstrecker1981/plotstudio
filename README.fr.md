@@ -62,6 +62,10 @@ Premier démarrage : [Linux](#installer) · [Mac](#mac-nouveau) · [Windows](#wi
 
 ![Découpe](docs/img/en/cut.jpg)
 
+![Dessin au stylo d’un immeuble d’angle](docs/img/pen-drawing.jpg)
+
+*Dessiné au stylo sur une Cameo 4, depuis un Mac Intel par Bluetooth. Dessin et photo : Muted-Ad-6499 sur Reddit, avec autorisation.*
+
 ## Installer
 
 Les fichiers se trouvent [en haut de cette page](#télécharger). Pour Mac et Windows, voir [plus bas](#mac-nouveau). Sous Linux, prenez l’AppImage en cas de doute.
