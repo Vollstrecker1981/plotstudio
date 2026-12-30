@@ -3,7 +3,6 @@ import type { Doc, Pt } from './types';
 import { boxOfContours, boxOfPts, flatten, insideRings, polyArea, polyLength, translate } from './geometry';
 import { booleanRings, closedRings, ringsArea } from './boolean';
 import { objectContours, onlyLines } from './shapes';
-import { crowded } from './stones';
 import { findMaterial, STONE_FILM, type Material } from './materials';
 import { buildPlan, isPen, layerSettings, REG, shiftPlan, type Printer } from './plan';
 import { canUse, DEFAULT_PLOTTER, fitSheet, holderOf, MATS, matLabel, reach, sheetLimit, sheetMost, SMALL_MAT, type Plotter } from './machines';
@@ -112,7 +111,9 @@ export function preflight(doc: Doc, custom: Material[] = [], tool: string | null
     if (plan.regmarks.w < 60 || plan.regmarks.h < 60) out.push({ id: 'reg-size', level: 'error', text: { de: 'Das Blatt ist für Passermarken zu klein.', en: 'The sheet is too small for registration marks.' } });
     const zones = [[i, i], [W - i - a, i], [i, H - i - a]];
     const hit = objs.filter((o) => {
-      const c = boxOfContours(objectContours(o))!, b = job.mirror ? { ...c, x: W - c.x - c.w } : c;
+      const c = boxOfContours(objectContours(o));
+      if (!c) return false;
+      const b = job.mirror ? { ...c, x: W - c.x - c.w } : c;
       if (b.x < i || b.y < i || b.x + b.w > W - i || b.y + b.h > H - i) return true;
       const near = zones.filter(([x, y]) => b.x < x + a && b.x + b.w > x && b.y < y + a && b.y + b.h > y);
       // Only the shape itself counts: a large box may leave the corners free although its rectangle does not.
@@ -140,10 +141,11 @@ export function preflight(doc: Doc, custom: Material[] = [], tool: string | null
   if (over.size) out.push({ id: 'overlap', level: 'warning', objects: [...over], text: { de: 'Objekte überschneiden sich. Das Messer schneidet dort quer durch das Nachbarmotiv.', en: 'Objects overlap. The blade will cut straight through the neighbouring shape.' }, fix: { label: { de: 'Verschmelzen', en: 'Weld' }, // One weld per layer, so that nothing changes colour.
     commands: [...active.keys()].map((id) => cut.filter((o) => o.layerId === id && over.has(o.id)).map((o) => o.id)).filter((ids) => ids.length).map((ids): Command => ({ type: 'boolean', op: 'union', ids })) } });
 
-  // Within one object the stones keep their distance by themselves.
-  const near = crowded(set);
-  if (near.length) out.push({ id: 'stones-near', level: 'warning', objects: near, text: { de: 'Steine verschiedener Objekte liegen zu dicht beieinander, ihre Löcher gehen ineinander über. Schieb die Objekte etwas auseinander.', en: 'Stones of different objects are too close, so their holes run into each other. Move the objects apart a little.' } });
-  if (set.length && job.materialId !== STONE_FILM && (mat.mirrored || mat.group === 'vinyl')) out.push({ id: 'stones-film', level: 'info', text: { de: 'Die Löcher für die Steine schneidest du in Schablonenfolie für Strass, nicht in das Material für das Shirt. Zum Ausprobieren geht auch Karton.', en: 'The holes for the stones are cut into rhinestone template film, not into the material for the shirt. Card will do to try it out.' }, fix: { label: { de: 'Schablonenfolie wählen', en: 'Choose template film' }, commands: [{ type: 'job', patch: { materialId: STONE_FILM, mirror: false, overrides: undefined } }] } });
+  // A template is nothing but holes. It is made on its own, whatever else belongs to the design.
+  const film = { label: { de: 'Schablone vorbereiten', en: 'Get the template ready' }, commands: [{ type: 'template' } as Command] };
+  if (objs.some((o) => o.stones && drawn.has(o.layerId))) out.push({ id: 'stones-pen', level: 'warning', text: { de: 'Der Stift zeichnet die Löcher für die Steine nur auf. PlotStudio kann alles für die Schablone einstellen: Schablonenfolie, und geschnitten werden nur die Löcher.', en: 'The pen only draws the holes for the stones. PlotStudio can set everything up for the template: template film, and only the holes get cut.' }, fix: film });
+  else if (set.length && job.materialId !== STONE_FILM && (mat.mirrored || mat.group === 'vinyl')) out.push({ id: 'stones-film', level: 'info', text: { de: 'Die Löcher für die Steine schneidest du in Schablonenfolie für Strass, nicht in das Material für das Shirt. Zum Ausprobieren geht auch Karton.', en: 'The holes for the stones are cut into rhinestone template film, not into the material for the shirt. Card will do to try it out.' }, fix: film });
+  else if (set.length && plain.length && job.materialId === STONE_FILM) out.push({ id: 'stones-only', level: 'warning', text: { de: 'Außer den Löchern werden noch andere Linien in die Schablonenfolie geschnitten.', en: 'Other lines will be cut into the template film along with the holes.' }, fix: { ...film, label: { de: 'Nur die Löcher schneiden', en: 'Cut only the holes' } } });
 
   const tiny = geo.filter((g) => closedRings(g.cs, 0.05).some((r, _, all) => {
     const b = boxOfPts([r])!;

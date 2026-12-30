@@ -3,7 +3,8 @@ import type { Box, Contour, DesignObject, Doc, JobSetup, Layer, Matrix, PenFill,
 import { boxOfPts, applyPt, boxOfContours, contoursToPath, flatten, IDENTITY, insideRings, matrixScale, mul, polyLength, rotateAbout, translate, unionBox } from './geometry';
 import { booleanOp, offsetContours, type BooleanOp } from './boolean';
 import { objectContours, onlyLines, ownContours, shapeContours } from './shapes';
-import { cleanStones, type Stones } from './stones';
+import { STONE_FILM } from './materials';
+import { cleanStones, settle, type Stones } from './stones';
 import { nest } from './nest';
 import { guideLine } from './text-path';
 import { cleanFill, sheetAngle } from './hatch';
@@ -21,6 +22,8 @@ export type Command =
   | { type: 'fill'; ids: string[]; fill: Partial<PenFill> | null }
   /** Set with rhinestones; null = the outline again */
   | { type: 'stones'; ids: string[]; stones: Partial<Stones> | null }
+  /** Get ready to cut the holes for the stones and nothing else: they go into template film, all the rest is hidden. */
+  | { type: 'template'; name?: string }
   /** Draw with the pen from now on. The layer turns into a pen layer, unless something else on it is still to be cut. */
   | { type: 'draw'; ids: string[]; name?: string }
   | { type: 'transform'; ids: string[]; matrix: Matrix }
@@ -108,6 +111,10 @@ function combineContours(op: BooleanOp, objects: DesignObject[]): Contour[] {
 }
 
 export function applyCommand(doc: Doc, cmd: Command, ctx: CommandContext): CommandResult {
+  const r = change(doc, cmd, ctx);
+  return r.doc.objects === doc.objects && r.doc.layers === doc.layers ? r : { ...r, doc: settle(r.doc) };
+}
+function change(doc: Doc, cmd: Command, ctx: CommandContext): CommandResult {
   const created: string[] = [];
   let objects = doc.objects;
   const pick = (ids: string[], min = 1) => {
@@ -347,6 +354,23 @@ export function applyCommand(doc: Doc, cmd: Command, ctx: CommandContext): Comma
       const rest = doc.layers.filter((x) => x !== l);
       rest.splice(Math.max(0, Math.min(rest.length, cmd.index)), 0, l);
       return done({ layers: rest });
+    }
+    case 'template': {
+      const layers: Layer[] = [];
+      for (const l of doc.layers) {
+        const here = objects.filter((o) => o.layerId === l.id), set = new Set(here.filter((o) => o.stones));
+        const cut = (x: Layer): Layer => (x.action === 'cut' ? x : { ...x, action: 'cut', settings: undefined });
+        if (!l.visible || !here.length) layers.push(l);
+        else if (set.size === here.length) layers.push(cut(l));
+        else {
+          layers.push({ ...l, visible: false });
+          if (!set.size) continue;
+          const own: Layer = { ...cut(l), id: newId('l'), name: cmd.name ?? 'Strass', color: LAYER_COLORS.find((c) => ![...doc.layers, ...layers].some((x) => x.color === c)) ?? LAYER_COLORS[0] };
+          layers.push(own);
+          objects = objects.map((o) => (set.has(o) ? { ...o, layerId: own.id } : o));
+        }
+      }
+      return done({ layers, job: { ...doc.job, materialId: STONE_FILM, mirror: false, overrides: undefined } });
     }
     case 'job': {
       const job = { ...doc.job, ...cmd.patch };

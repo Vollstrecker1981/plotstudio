@@ -3,6 +3,7 @@ import { applyCommand, emptyDoc, selectionBox, type Command } from '../src/core/
 import { boxOfContours, insideRings, parsePath, rotateAbout, scaleAbout, transformContours } from '../src/core/geometry';
 import { closedRings } from '../src/core/boolean';
 import { buildPlan } from '../src/core/plan';
+import { allMaterials } from '../src/core/materials';
 import { preflight } from '../src/core/preflight';
 import { objectContours, ownContours, shapeContours } from '../src/core/shapes';
 import { cleanStones, countStones, layStones, middle, stonePoints, STONES } from '../src/core/stones';
@@ -91,10 +92,29 @@ describe('rhinestones', () => {
     expect(performance.now() - t).toBeLessThan(8000);
   });
 
-  it('warns about crowded neighbours and about the wrong film, but not about mirroring', () => {
+  it('leaves out stones where a neighbour has one already, and brings them back', () => {
+    const one = place({ kind: 'ellipse', w: 40, h: 40 }), all = (d: Doc) => d.objects.flatMap(stonePoints);
+    const alone = stonePoints(run(emptyDoc(), one).objects[0]).length, d = run(emptyDoc(), one, place({ kind: 'ellipse', w: 40, h: 40 }, 125)), [a, b] = d.objects;
+    expect(stonePoints(a)).toHaveLength(alone); expect(stonePoints(b).length).toBeLessThan(alone); expect(near(all(d))).toBeGreaterThan(3.4 + 0.3);
+    expect(stonePoints(run(d, { type: 'transform', ids: [b.id], matrix: [1, 0, 0, 1, 50, 0] }).objects[1])).toHaveLength(alone);
+    expect(stonePoints(run(d, { type: 'delete', ids: [a.id] }).objects[0])).toHaveLength(alone);
+    // One exactly on top of the other: nothing is left of it, and nothing breaks.
+    const same = run(emptyDoc(), one, one); expect(all(same)).toHaveLength(alone); expect(buildPlan(same).steps[0].paths).toHaveLength(alone);
+    expect(preflight(run(same, { type: 'job', patch: { regmarks: true } })).map((i) => i.id)).not.toContain('empty');
+  });
+  it('makes a template out of a drawing for the pen', () => {
+    const line = (y: number): Command => ({ type: 'add', objects: [{ type: 'path', contours: parsePath(`M20 ${y}H120`) }] });
+    let d = run(emptyDoc(), line(30), line(60), { type: 'job', patch: { materialId: allMaterials().find((m) => m.settings.bladeOffset === 0)!.id } });
+    d = run(d, { type: 'stones', ids: [d.objects[0].id], stones: {} });
+    const hint = preflight(d).find((i) => i.id === 'stones-pen')!, out = run(d, ...hint.fix!.commands), n = stonePoints(d.objects[0]).length;
+    expect(out.job.materialId).toBe('rhinestone-film'); expect(out.layers.map((l) => l.visible)).toEqual([false, true]);
+    expect(buildPlan(out).steps.map((s) => [s.kind, s.paths.length])).toEqual([['blade', n]]);
+    expect(preflight(out).filter((i) => i.id.startsWith('stones'))).toEqual([]);
+    expect(run(d, { type: 'job', patch: { materialId: 'rhinestone-film' } })).toSatisfy((x: Doc) => preflight(x).some((i) => i.id === 'stones-only'));
+  });
+  it('warns about the wrong film, but not about mirroring', () => {
     const has = (d: Doc) => preflight(d).map((i) => i.id), two = run(emptyDoc(), place({ kind: 'ellipse', w: 40, h: 40 }), place({ kind: 'ellipse', w: 40, h: 40 }, 138));
-    expect(has(two)).toContain('stones-near'); expect(has(two)).not.toContain('overlap');
-    expect(has(run(emptyDoc(), place({ kind: 'ellipse', w: 40, h: 40 }), place({ kind: 'ellipse', w: 40, h: 40 }, 160)))).not.toContain('stones-near');
+    expect(has(two)).not.toContain('overlap');
     const htv = run(two, { type: 'job', patch: { materialId: 'htv-smooth' } }), hint = preflight(htv).find((i) => i.id === 'stones-film')!;
     expect(has(htv)).not.toContain('mirror');
     expect(has(run(htv, ...hint.fix!.commands))).not.toContain('stones-film');

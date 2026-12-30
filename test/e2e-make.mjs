@@ -67,6 +67,10 @@ try {
   await page.getByRole('tab', { name: 'Fertigen' }).click(); await shot('31-lochtest'); await btn('2,6 mm').click();
   await page.locator('.canvas .stones').waitFor(); await page.getByRole('tab', { name: 'Gestalten' }).click();
   await page.locator('.canvas .stone-guide').click(); assert.equal(await page.getByLabel('Lochgröße').inputValue(), '2,6');
+  // They are there for a drawing with the pen, too, and one click makes a template of it.
+  await page.getByRole('tab', { name: 'Fertigen' }).click(); await page.locator('.panel.cut select').first().selectOption({ label: 'Nur zeichnen (Stift)' });
+  await page.getByRole('tab', { name: 'Gestalten' }).click(); await page.getByText('Ausmalen', { exact: true }).waitFor(); await page.getByText('Strasssteine', { exact: true }).waitFor();
+  await page.getByRole('tab', { name: 'Fertigen' }).click(); await btn('Schablone vorbereiten').click(); await page.waitForFunction(() => document.querySelector('.panel.cut select').selectedOptions[0].textContent.startsWith('Schablonenfolie'));
   await ready();
 
   // A puzzle in the shape of a motif

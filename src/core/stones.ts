@@ -12,6 +12,8 @@ export interface Stones {
   gap: number;
   /** rings = filled along the outline, rows = filled in straight rows, center = one row in the middle, edge = one row on the outline. Lines that are not closed always carry one row. */
   layout: (typeof STONE_LAYOUTS)[number];
+  /** Places left empty because a stone of another object is there. `settle` keeps this up to date. */
+  skip?: number[];
 }
 /** The usual sizes. The holes are starting values from tables for template film; stones and film differ, so there is a sheet to try them. */
 export const STONES = [
@@ -40,15 +42,22 @@ export const circle = ([x, y]: Pt, r: number): Contour => {
 };
 
 const made = new Map<string, Pt[]>();
-/** The centres of the stones on the sheet. Stretching an object sets them anew, so that the holes keep their size. */
+/** The centres of the stones on the sheet, without those that a neighbour leaves no room for */
 export function stonePoints(o: DesignObject): Pt[] {
+  const l = allPoints(o), skip = o.stones?.skip;
+  if (!skip?.length) return l;
+  const s = new Set(skip);
+  return l.filter((_, i) => !s.has(i));
+}
+/** Stretching an object sets them anew, so that the holes keep their size. */
+function allPoints(o: DesignObject): Pt[] {
   if (!o.stones || o.type === 'image') return [];
   // Turning takes the stones along instead of setting them anew. The place does not matter either.
   const s = cleanStones(o.stones), [a, b, c, d, x, y] = o.matrix, deg = matrixAngle(o.matrix), back = mul(rotateAbout(-deg, 0, 0), [a, b, c, d, 0, 0]), key = `${JSON.stringify(s)} ${back.map((v) => v.toFixed(6)).join(' ')} ${contoursToPath(o.contours)}`;
   let l = made.get(key);
   if (l) made.delete(key); else l = layStones(transformContours(o.contours, back), s);
   made.set(key, l);
-  if (made.size > 100) made.delete(made.keys().next().value!);
+  if (made.size > 3000) made.delete(made.keys().next().value!);
   const m: Matrix = rotateAbout(deg, 0, 0);
   return l.map(([u, v]): Pt => [m[0] * u + m[2] * v + x, m[1] * u + m[3] * v + y]);
 }
@@ -60,17 +69,26 @@ export function stoneHoles(o: DesignObject): Contour[] {
   return l;
 }
 
-/** Objects with stones that come too close to those of another one */
-export function crowded(objs: DesignObject[]): string[] {
-  const all = objs.flatMap((o) => { const r = cleanStones(o.stones!).hole / 2; return stonePoints(o).map((p) => ({ id: o.id, p, r })); }), out = new Set<string>();
-  const wide = 2 * Math.max(0, ...all.map((s) => s.r)) + 0.2, cells = new Map<string, typeof all>();
-  for (const s of all) {
-    const i = Math.floor(s.p[0] / wide), j = Math.floor(s.p[1] / wide);
-    for (let u = i - 1; u <= i + 1; u++) for (let v = j - 1; v <= j + 1; v++) for (const t of cells.get(`${u} ${v}`) ?? []) if (t.id !== s.id && far(s.p, t.p) < s.r + t.r + 0.15) { out.add(s.id); out.add(t.id); }
-    const k = `${i} ${j}`, l = cells.get(k);
-    if (l) l.push(s); else cells.set(k, [s]);
-  }
-  return [...out];
+/** Where objects meet, the earlier one keeps its stones and the later one leaves out those that would not fit. Moved away, it has them all again. */
+export function settle(doc: Doc): Doc {
+  const shown = new Set(doc.layers.filter((l) => l.visible).map((l) => l.id)), l = doc.objects.filter((o) => o.stones && o.type !== 'image' && shown.has(o.layerId));
+  if (!l.length) return doc;
+  const wide = Math.max(...l.map((o) => { const s = cleanStones(o.stones!); return s.hole + s.gap; })), cells = new Map<string, { p: Pt; r: number; gap: number; i: number }[]>(), out = new Map<string, number[]>();
+  l.forEach((o, i) => {
+    const s = cleanStones(o.stones!), r = s.hole / 2, all = allPoints(o), kept: [string, { p: Pt; r: number; gap: number; i: number }][] = [];
+    let skip: number[] = [];
+    all.forEach((p, k) => {
+      const x = Math.floor(p[0] / wide), y = Math.floor(p[1] / wide);
+      for (let u = x - 1; u <= x + 1; u++) for (let v = y - 1; v <= y + 1; v++) if (cells.get(`${u} ${v}`)?.some((q) => q.i !== i && far(p, q.p) < r + q.r + 0.65 * Math.min(s.gap, q.gap))) { skip.push(k); return; }
+      kept.push([`${x} ${y}`, { p, r, gap: s.gap, i }]);
+    });
+    // A few stones left of a whole line, say the inner one of a double frame, would only look like a mistake.
+    if (all.length > 5 && kept.length < 0.2 * all.length) skip = all.map((_, k) => k);
+    else for (const [at, it] of kept) { const c = cells.get(at); if (c) c.push(it); else cells.set(at, [it]); }
+    if (skip.join() !== (o.stones!.skip ?? []).join()) out.set(o.id, skip);
+  });
+  if (!out.size) return doc;
+  return { ...doc, objects: doc.objects.map((o) => { const skip = out.get(o.id); if (!skip) return o; const { skip: _, ...stones } = o.stones!; return { ...o, stones: skip.length ? { ...stones, skip } : stones }; }) };
 }
 export interface StoneCount { size: string; layerId: string; count: number }
 /** How many stones of which size a design needs. The colour of the layer stands for the colour of the stones. */

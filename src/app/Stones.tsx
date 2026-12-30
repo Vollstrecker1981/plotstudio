@@ -2,7 +2,6 @@ import { useMemo } from 'react';
 import { Gem, Target } from 'lucide-react';
 import type { DesignObject, Doc } from '../core/types';
 import { boxOfContours, contoursToPath } from '../core/geometry';
-import { isPen } from '../core/plan';
 import { shapeContours } from '../core/shapes';
 import { circle, cleanStones, countStones, findStone, layStones, MAX_STONES, stonePoints, STONES, type Stones } from '../core/stones';
 import { act, app, dispatch, lang, len, t, toast } from './api';
@@ -22,8 +21,8 @@ export async function newStones() {
 
 /** Rhinestones on what is selected. The outline stays editable, so there is nothing to take apart or to start over. */
 export function StoneSection({ objs }: { objs: DesignObject[] }) {
-  const { doc, config } = app.use(), cuts = new Set(doc!.layers.filter((l) => l.action === 'cut' && !isPen(doc!, l, config?.custom)).map((l) => l.id));
-  const l = objs.filter((o) => o.type !== 'image' && o.contours.length && (o.stones || cuts.has(o.layerId))), set = l.filter((o) => o.stones), count = useMemo(() => set.reduce((n, o) => n + stonePoints(o).length, 0), [objs]);
+  const { doc, config } = app.use(), prints = new Set(doc!.layers.filter((l) => l.action === 'print').map((l) => l.id));
+  const l = objs.filter((o) => o.type !== 'image' && o.contours.length && !prints.has(o.layerId)), set = l.filter((o) => o.stones), count = useMemo(() => set.reduce((n, o) => n + stonePoints(o).length, 0), [objs]);
   if (!l.length) return null;
   const ids = l.map((o) => o.id), holes = config?.stoneHoles, s = set[0]?.stones && cleanStones(set[0].stones), put = (stones: Partial<Stones> | null) => void dispatch({ type: 'stones', ids, stones });
   const kinds: [Stones['layout'], string, string][] = [
@@ -35,7 +34,7 @@ export function StoneSection({ objs }: { objs: DesignObject[] }) {
   const test = async () => { if (await act('stones.test', { size: s!.size, hole: s!.hole })) ui.set({ home: false }); };
   return (
     <section className="stone-set">
-      <Toggle label={t('Strasssteine', 'Rhinestones')} hint={s ? undefined : t('Setzt Steine auf die Form und schneidet dafür eine Schablone', 'Sets stones on the shape and cuts a template for them')} checked={!!s} onChange={(on) => put(on ? cleanStones(l.every((o) => o.type === 'text') ? { layout: 'center' } : {}, holes) : null)} />
+      <Toggle label={t('Strasssteine', 'Rhinestones')} hint={s ? undefined : t('Setzt Steine auf die Form und schneidet dafür eine Schablone', 'Sets stones on the shape and cuts a template for them')} checked={!!s} onChange={(on) => put(on ? cleanStones(l.every((o) => o.type === 'text') ? { layout: 'center' } : l.some((o) => o.type !== 'text' && !o.contours.some((c) => c.closed)) ? { layout: 'edge' } : {}, holes) : null)} />
       {s && <>
         <p className="stone-count" role="status"><Gem /><b>{count === 1 ? t('1 Stein', '1 stone') : t(`${amount(count)} Steine`, `${amount(count)} stones`)}</b><span>{findStone(s.size).name}, {len(findStone(s.size).d)}</span></p>
         {count >= MAX_STONES && <p className="note warn">{t('Mehr Steine setzt PlotStudio nicht. Nimm größere Steine oder eine kleinere Form.', 'PlotStudio does not set more stones than this. Use larger stones or a smaller shape.')}</p>}

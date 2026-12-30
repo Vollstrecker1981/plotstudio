@@ -479,7 +479,7 @@ export class Engine extends EventEmitter {
     let doc = this.doc;
     const created: string[] = [], notes: Text[] = [];
     for (const c of Array.isArray(cmds) ? cmds : [cmds]) {
-      const r = applyCommand(doc, c.type === 'draw' && !c.name ? { ...c, name: this.word('Stift') } : c, { layoutText: this.fonts.layout });
+      const r = applyCommand(doc, c.type === 'draw' && !c.name ? { ...c, name: this.word('Stift') } : c.type === 'template' ? { ...c, name: this.word('Strass') } : c, { layoutText: this.fonts.layout });
       doc = r.doc; created.push(...r.created);
       if (r.note) notes.push(r.note);
     }
