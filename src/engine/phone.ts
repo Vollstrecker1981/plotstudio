@@ -1,7 +1,8 @@
 import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { networkInterfaces } from 'node:os';
-import { tr, type Lang } from '../core/i18n';
+import { isLang, type Lang } from '../core/i18n';
+import { message, type MsgId } from '../core/i18n/message';
 
 /** Fixed, so that somebody with a firewall needs to allow it only once */
 export const PHONE_PORT = 4748;
@@ -14,23 +15,26 @@ export function lanAddresses(all = networkInterfaces()): string[] {
     .flatMap(([, l]) => (l ?? []).filter((x) => x.family === 'IPv4' && !x.internal && !x.address.startsWith('169.254.')).map((x) => x.address));
 }
 
-const page = (lang: Lang) => {
-  const t = (a: string, b: string) => tr(lang, a, b);
-  return `<!doctype html><html lang="${lang}"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>PlotStudio</title><style>
+/** Texts come from files that many people edit, so nothing in them may act as code. */
+const html = (s: string) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`), js = (s: string) => JSON.stringify(s).replace(/</g, '\\u003c');
+type PhoneText = Extract<MsgId, `phone.${string}`>;
+export const phonePage = (lang: Lang, text: (id: PhoneText) => string = (id) => message(lang, id)) => {
+  const h = (id: PhoneText) => html(text(id)), j = (id: PhoneText) => js(text(id));
+  return `<!doctype html><html lang="${isLang(lang) ? lang : 'en'}"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>PlotStudio</title><style>
 body{margin:0;min-height:100vh;box-sizing:border-box;padding:28px 22px;background:#2f6b5e;color:#fff;font:18px/1.45 system-ui,sans-serif;display:flex;flex-direction:column;gap:18px;justify-content:center;text-align:center}
 h1{font-size:26px;line-height:1.2;margin:0;text-wrap:balance}p{margin:0;text-wrap:balance}label{background:#fff;color:#16211f;border-radius:14px;padding:20px;font-size:20px;font-weight:650}input{position:absolute;opacity:0;width:1px;height:1px}label:focus-within{outline:4px solid #9fd8ff}
 svg{width:min(56vw,230px);margin:0 auto}[hidden]{display:none}</style>
-<h1 id="h">${t('Matte fotografieren', 'Photograph the mat')}</h1>
+<h1 id="h">${h('phone.title')}</h1>
 <svg id="s" viewBox="0 0 100 100" fill="none" stroke="#fff" stroke-width="2" aria-hidden="true"><rect x="14" y="14" width="72" height="72" rx="3" opacity=".6"/><path d="M4 18V4h14M82 4h14v14M96 82v14H82M18 96H4V82" stroke-width="4"/><path d="M34 40l26-6 8 24-30 8z" fill="#fff" fill-opacity=".35"/></svg>
-<p id="p">${t('Halte das Handy gerade über die Matte. Alle vier Ecken des Gitters müssen im Bild sein.', 'Hold the phone straight above the mat. All four corners of the grid have to be in the picture.')}</p>
-<label id="l">${t('Kamera öffnen', 'Open the camera')}<input id="f" type="file" accept="image/*" capture="environment"></label>
+<p id="p">${h('phone.hint')}</p>
+<label id="l">${h('phone.camera')}<input id="f" type="file" accept="image/*" capture="environment"></label>
 <script>
 const $=(i)=>document.getElementById(i),say=(h,p,b)=>{$('h').textContent=h;$('p').textContent=p;$('l').hidden=$('s').hidden=!b};
-$('f').onchange=async()=>{const f=$('f').files[0];if(!f)return;say(${JSON.stringify(t('Einen Moment …', 'One moment …'))},${JSON.stringify(t('Das Foto wird übertragen.', 'The photo is being sent.'))},false);
+$('f').onchange=async()=>{const f=$('f').files[0];if(!f)return;say(${j('phone.wait')},${j('phone.sending')},false);
 try{const u=URL.createObjectURL(f),i=new Image();i.src=u;await i.decode();const k=Math.min(1,3000/Math.max(i.naturalWidth,i.naturalHeight)),c=document.createElement('canvas');c.width=Math.round(i.naturalWidth*k);c.height=Math.round(i.naturalHeight*k);c.getContext('2d').drawImage(i,0,0,c.width,c.height);
 const b=await new Promise((r)=>c.toBlob(r,'image/jpeg',.9)),r=await fetch(location.pathname,{method:'POST',headers:{'content-type':'image/jpeg'},body:b});if(!r.ok)throw 0;
-say(${JSON.stringify(t('Angekommen', 'Received'))},${JSON.stringify(t('Schau auf den Computer, dort geht es weiter. Diese Seite kannst du schließen.', 'Look at the computer to go on. You can close this page.'))},false)}
-catch(e){$('f').value='';say(${JSON.stringify(t('Das hat nicht geklappt', 'That did not work'))},${JSON.stringify(t('Versuch es noch einmal. Hilft das nicht, öffne am Computer einen neuen Code.', 'Try again. If that does not help, open a new code on the computer.'))},true)}};
+say(${j('phone.received')},${j('phone.goOn')},false)}
+catch(e){$('f').value='';say(${j('phone.failed')},${j('phone.retry')},true)}};
 </script></html>`;
 };
 
@@ -83,7 +87,7 @@ export class PhoneDoor {
     if (req.method === 'GET') {
       res.setHeader('content-security-policy', "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src blob:; connect-src 'self'; form-action 'none'; frame-ancestors 'none'");
       res.setHeader('content-type', 'text/html; charset=utf-8');
-      res.end(page(lang));
+      res.end(phonePage(lang));
       return;
     }
     if (req.method !== 'POST') { res.writeHead(405).end(); return; }

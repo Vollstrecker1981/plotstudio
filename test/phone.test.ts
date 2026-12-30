@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { lanAddresses, PhoneDoor } from '../src/engine/phone';
+import { lanAddresses, PhoneDoor, phonePage } from '../src/engine/phone';
 
 const jpg = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff]), Buffer.alloc(400, 7)]);
 const doors: PhoneDoor[] = [];
@@ -36,6 +36,13 @@ describe('photo from the phone', () => {
     d.close();
     expect(await second).toBeNull();
     expect(await gone(b.urls[0])).toBe('closed');
+  });
+  it('shows a translation as text, whatever is in it', () => {
+    const page = phonePage('de', () => '</script><img src=x onerror="alert(1)"> & Co');
+    expect(page.match(/<\/script>/g)).toHaveLength(1); // the one of the page itself
+    expect(page).not.toContain('<img');
+    expect(page).toContain('<h1 id="h">&#60;/script&#62;&#60;img src=x onerror=&#34;alert(1)&#34;&#62; &#38; Co</h1>');
+    expect(phonePage('"><b>' as 'de')).toContain('<html lang="en">');
   });
   it('offers addresses of the home network only', () => {
     const v4 = (address: string, internal = false) => ({ address, internal, family: 'IPv4' as const, netmask: '', mac: '', cidr: null });

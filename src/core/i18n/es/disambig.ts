@@ -7,8 +7,6 @@ export const DISAMBIG: Record<string, string> = {
   "Hülle\u0000Sleeve": "Funda",
   "Korb\u0000Basket": "Canasta",
   "Körbchen\u0000Basket": "Canastita",
-  "Nach links\u0000Left": "Hacia la izquierda",
-  "Nach rechts\u0000Right": "Hacia la derecha",
   "schneiden\u0000cut": "cortar",
   "Links\u0000Left": "Izquierda",
   "Linksbündig\u0000Left": "Alinear a la izquierda",
