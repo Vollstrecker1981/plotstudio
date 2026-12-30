@@ -1,12 +1,11 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useId, useMemo, useState, type ReactNode } from 'react';
 import { Shirt as ShirtIcon } from 'lucide-react';
 import type { Doc, MatKind, ShirtPlace, ShirtSetup } from '../core/types';
-import { contoursToPath, scaleAbout, translate } from '../core/geometry';
-import { objectContours } from '../core/shapes';
+import { scaleAbout, translate } from '../core/geometry';
 import { fullMats, MATS, sheetLimit } from '../core/machines';
 import { findMaterial } from '../core/materials';
 import { FILMS, isDark, nearestFilm, SHIRT_COLORS } from '../core/films';
-import { DEFAULT_SHIRT, findShirt, isBack, PLACES, pressBox, pressed, SHIRTS, shirtShape, shirtSpot, usualTop, usualWidth, wearers, withSize, type Wearer } from '../core/shirt';
+import { DEFAULT_SHIRT, findShirt, isBack, onShirt, PLACES, pressBox, SHIRTS, shirtShape, shirtSpot, usualTop, usualWidth, wearers, withSize, type Film, type Wearer } from '../core/shirt';
 import { findTee, TEE_FIELDS, TEE_FONTS, TEES, teeSpec, type Role, type TeePicture, type TeeSpec } from '../core/tees';
 import { parsePlayers, type Player } from '../core/team';
 import { cleanPress, pressFilms, pressOf, pressSteps, type Press } from '../core/press';
@@ -15,7 +14,12 @@ import { ui } from './ui';
 import { Dialog, Num, Swatches, Toggle } from './controls';
 import { MotifPic, MotifPicker, useMotifs } from './Motifs';
 
-export interface Films { films: { color: string; d: string }[]; w: number; h: number }
+export interface Films { films: Film[]; w: number; h: number }
+function FilmView({ f }: { f: Film }) {
+  const id = useId(), style = f.ink ? { mixBlendMode: 'multiply' as const } : undefined, im = f.image;
+  if (!im) return <path d={f.d} fill={f.color} fillRule="evenodd" style={style} />;
+  return <g clipPath={im.clip ? `url(#${id})` : undefined} style={style}>{im.clip && <clipPath id={id}><path d={im.clip} clipRule="evenodd" /></clipPath>}<image href={im.href} width={im.w} height={im.h} preserveAspectRatio="none" transform={`matrix(${im.matrix.join(' ')})`} /></g>;
+}
 /** A shirt with the design on it, everything in true proportion. `close` shows only the upper part. */
 export function ShirtView({ size, place, color, art, top, close, label, children }: { size: string; place: ShirtPlace; color: string; art: Films | null; top?: number; close?: boolean; label?: string; children?: ReactNode }) {
   const z = findShirt(size) ?? findShirt(DEFAULT_SHIRT)!, s = useMemo(() => shirtShape(z, isBack(place)), [z, place]), at = art && shirtSpot(z, place, art, top), line = isDark(color) ? 'rgb(255 255 255 / .28)' : 'rgb(0 0 0 / .22)';
@@ -25,7 +29,7 @@ export function ShirtView({ size, place, color, art, top, close, label, children
       {s.inside && <><path d={s.inside} fill={color} /><path d={s.inside} fill="rgb(0 0 0 / .28)" /></>}
       <path d={s.outline} fill={color} stroke="rgb(0 0 0 / .3)" strokeWidth={z.w / 260} />
       <path d={s.band + s.seams + s.hem} fill="none" stroke={line} strokeWidth={z.w / 260} />
-      {art && at && <g transform={`translate(${at.x} ${at.y}) rotate(${at.angle}) translate(${-art.w / 2} ${-art.h / 2})`}>{[...art.films].reverse().map((f, i) => <path key={i} d={f.d} fill={f.color} fillRule="evenodd" />)}{children}</g>}
+      {art && at && <g transform={`translate(${at.x} ${at.y}) rotate(${at.angle}) translate(${-art.w / 2} ${-art.h / 2})`}>{[...art.films].reverse().map((f, i) => <FilmView key={i} f={f} />)}{children}</g>}
     </svg>
   );
 }
@@ -179,12 +183,11 @@ function Team({ onReady, onWrong, onDone }: { onReady: (v: { go: () => void; n: 
 
 /** The open design as it will lie on the shirt */
 function useDesign(doc: Doc, who?: Wearer): (Films & { x: number; y: number }) | null {
+  const sublimation = doc.job.materialId === 'sublimation';
   return useMemo(() => {
-    const mine = who && new Set(who.objects), here = pressed(doc).filter((o) => !mine || mine.has(o)), b = pressBox(here);
-    if (!b) return null;
-    const films = doc.layers.filter((l) => l.visible).map((l) => ({ color: l.color, d: contoursToPath(here.filter((o) => o.layerId === l.id).flatMap((o) => objectContours(o).map((c) => ({ closed: c.closed, nodes: c.nodes.map((n) => ({ x: n.x - b.x, y: n.y - b.y, ...(n.hi ? { hi: [n.hi[0] - b.x, n.hi[1] - b.y] as [number, number] } : {}), ...(n.ho ? { ho: [n.ho[0] - b.x, n.ho[1] - b.y] as [number, number] } : {}) })) })))) })).filter((f) => f.d);
-    return { films, ...b };
-  }, [doc.objects, doc.layers, who]);
+    const mine = who && new Set(who.objects), on = new Set(doc.layers.filter((l) => l.visible && l.side !== 'back').map((l) => l.id));
+    return onShirt(doc, doc.objects.filter((o) => on.has(o.layerId) && (!mine || mine.has(o))), sublimation);
+  }, [doc.objects, doc.layers, who, sublimation]);
 }
 const useWearers = (doc: Doc) => useMemo(() => wearers(doc), [doc.objects]);
 const shirtOf = (doc: Doc): ShirtSetup => doc.job.shirt ?? { size: DEFAULT_SHIRT, place: 'chest', color: SHIRT_COLORS[0].hex };
@@ -223,6 +226,7 @@ export function ShirtDialog() {
             <Swatches free list={SHIRT_COLORS} value={s.color} label={t('Farbe des Shirts', 'Shirt colour')} onPick={(color) => set({ color })} />
             <Sizes value={s.size} onPick={setSize} />
           </Part>
+          {doc.job.materialId === 'sublimation' && isDark(s.color) && <p className="note warn">{t('Auf dunklem Stoff ist Sublimation kaum zu sehen. Dafür gibt es sublimierbare Flexfolie in Weiß, die zuerst aufs Shirt kommt.', 'Sublimation hardly shows on dark fabric. For that there is white film for sublimation, which goes onto the shirt first.')}</p>}
           <Part title={t('Stelle', 'Place')}>
             <Places value={s.place} onPick={(place) => set({ place, top: undefined })} />
             {s.place !== 'sleeve' && <Num label={t('Abstand vom Kragen', 'Distance from the collar')} value={s.top ?? usualTop(z, s.place)} digits={0} step={5} min={0} max={600} onChange={(top) => set({ top })} />}

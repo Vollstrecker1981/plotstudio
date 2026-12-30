@@ -419,4 +419,10 @@ export const NAMES_ES: Record<string, string> = {
   "Cut only the holes": "Cortar solo los agujeros",
   "The pen only draws the holes for the stones. PlotStudio can set everything up for the template: template film, and only the holes get cut.": "El bolígrafo solo dibuja los agujeros para las piedras. PlotStudio puede ajustarlo todo para la plantilla: lámina para plantillas, y solo se cortan los agujeros.",
   "Other lines will be cut into the template film along with the holes.": "Además de los agujeros se cortarán otras líneas en la lámina para plantillas.",
+  "Heat transfer, for sublimation": "Vinilo textil para sublimación",
+  "Estimated values, make a test cut first. Load with the carrier side down. The film goes onto the shirt first, then the print on top.": "Valores estimados, haz primero un corte de prueba. Carga con el soporte hacia abajo. Primero va el vinilo en la camiseta y después la impresión encima.",
+  "Registration marks are on, but nothing is printed on this film. The cutter would search for them in vain.": "Las marcas de registro están activadas, pero en este vinilo no hay nada impreso. La máquina las buscaría en vano.",
+  "Turn off the marks": "Desactivar las marcas",
+  "Print the picture mirrored and at 100 % on sublimation paper. Measure it: it has to be as large as the film.": "Imprime la imagen reflejada y al 100 % en papel de sublimación. Mídela: tiene que ser tan grande como el vinilo.",
+  "Cut out the paper with some margin around the picture. Lay it exactly onto the film with the print facing down and fix it with heat tape.": "Recorta el papel dejando un margen alrededor de la imagen. Colócalo exactamente sobre el vinilo con la impresión hacia abajo y fíjalo con cinta térmica.",
 };

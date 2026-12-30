@@ -105,6 +105,9 @@ export function preflight(doc: Doc, custom: Material[] = [], tool: string | null
   }
   if (blade && mat.needsMat && job.mat === 'none') out.push({ id: 'mat', level: 'warning', text: { de: 'Dieses Material braucht eine Schneidematte, ohne sie schneidet das Messer in den Plotter.', en: 'This material needs a cutting mat. Without it the blade cuts into the cutter itself.' }, fix: { label: { de: `Matte ${MATS[usual].name} verwenden`, en: `Use the ${MATS[usual].name} mat` }, commands: [{ type: 'job', patch: { mat: usual } }] } });
 
+  // Film for pressing is blank. The cutter would search in vain for marks that are printed on other sheets.
+  if (blade && plan.regmarks && mat.group === 'htv' && mat.id !== 'sublimation') out.push({ id: 'marks-film', level: 'warning', text: { de: 'Passermarken sind an, aber auf dieser Folie ist nichts gedruckt. Der Plotter würde sie vergeblich suchen.', en: 'Registration marks are on, but nothing is printed on this film. The cutter would search for them in vain.' }, fix: { label: { de: 'Passermarken ausschalten', en: 'Turn off the marks' }, commands: [{ type: 'job', patch: { regmarks: false } }] } });
+
   if (plan.regmarks) {
     if (Math.min(job.media.w, job.media.h) > 297 || Math.max(job.media.w, job.media.h) > 420) out.push({ id: 'reg-paper', level: 'warning', text: { de: 'Das Blatt ist größer als A3. Ein normaler Drucker verkleinert es, und die Passermarken liegen dann falsch.', en: 'The sheet is larger than A3. A normal printer shrinks it, which puts the registration marks in the wrong place.' }, fix: { label: { de: 'Blattgröße A4 verwenden', en: 'Use an A4 sheet' }, commands: [{ type: 'job', patch: { media: { w: 210, h: 297 } } }] } });
     const i = job.regInset, a = REG.arm + 1, W = job.media.w, H = job.media.h;

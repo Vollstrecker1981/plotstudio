@@ -20,6 +20,8 @@ const s = (depth: number, force: number, speed: number, passes = 1): CutSettings
 
 /** The template that holds the stones until they stick to the transfer film */
 export const STONE_FILM = 'rhinestone-film';
+/** White film that takes the ink from sublimation paper: it is cut and pressed first, the print comes on top. */
+export const INK_FILM = 'htv-sublimation';
 /**
  * Starting points for the Cameo 4 AutoBlade, gathered from vendor tables (see docs/RECHERCHE.md).
  * Brands and blade wear vary, which is why the app always offers a test cut.
@@ -35,6 +37,7 @@ export const MATERIALS: Material[] = [
   { id: 'htv-smooth', group: 'htv', name: { de: 'Flexfolie glatt', en: 'Heat transfer, smooth' }, mirrored: true, settings: s(3, 6, 8), tip: { de: 'Mit der glänzenden Trägerseite nach unten einlegen.', en: 'Load with the shiny carrier side down.' } },
   { id: 'htv-glitter', group: 'htv', name: { de: 'Flexfolie Glitzer', en: 'Heat transfer, glitter' }, mirrored: true, settings: s(4, 11, 8), tip: { de: 'Mit der Trägerseite nach unten einlegen.', en: 'Load with the carrier side down.' } },
   { id: 'htv-flock', group: 'htv', name: { de: 'Flockfolie', en: 'Heat transfer, flocked' }, mirrored: true, settings: s(4, 18, 4), tip: { de: 'Mit der Trägerseite nach unten einlegen.', en: 'Load with the carrier side down.' } },
+  { id: INK_FILM, group: 'htv', name: { de: 'Flexfolie, sublimierbar', en: 'Heat transfer, for sublimation' }, mirrored: true, settings: s(4, 9, 6), tip: { de: 'Geschätzte Startwerte, mach zuerst einen Testschnitt. Mit der Trägerseite nach unten einlegen. Zuerst kommt die Folie aufs Shirt, danach der Druck darauf.', en: 'Estimated values, make a test cut first. Load with the carrier side down. The film goes onto the shirt first, then the print on top.' } },
   { id: 'vinyl-printable', group: 'vinyl', name: { de: 'Bedruckbare Vinylfolie', en: 'Printable vinyl' }, settings: s(2, 12, 5), tip: { de: 'Den Druck erst ganz trocknen lassen. Dann mit Passermarken schneiden.', en: 'Let the print dry completely, then cut with registration marks.' } },
   { id: 'sublimation', group: 'htv', name: { de: 'Sublimationspapier/-folie, bedruckt', en: 'Sublimation paper or film, printed' }, mirrored: true, needsMat: true, settings: s(2, 8, 5), tip: { de: 'PlotStudio spiegelt Druck und Schnitt gemeinsam. Schalte das Spiegeln im Druckertreiber aus. Mit der bedruckten Seite nach oben einlegen.', en: 'PlotStudio mirrors print and cut together. Turn mirroring off in the printer driver. Load with the printed side up.' } },
   { id: 'paper-copy', group: 'paper', name: { de: 'Druckerpapier 80 g', en: 'Copy paper 80 gsm' }, needsMat: true, settings: s(2, 5, 8) },

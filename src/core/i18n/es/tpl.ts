@@ -116,4 +116,5 @@ export const TPL_ES: { de: string; en: string; es: string }[] = [
   { de: "${…} Steine", en: "${…} stones", es: "${…} piedras" },
   { de: "${…} bekommt ab jetzt Löcher mit ${…}.", en: "${…} now gets holes of ${…}.", es: "${…} lleva ahora agujeros de ${…}." },
   { de: "Schneide den Bogen und leg in jede Spalte Steine der Größe ${…}. Gut ist das Loch, in das der Stein leicht fällt, ohne darin zu kippen.", en: "Cut the sheet and put stones of size ${…} into each column. The right hole is the one that the stone drops into easily without tilting.", es: "Corta la hoja y pon piedras ${…} en cada columna. El agujero correcto es aquel en el que la piedra entra fácilmente sin inclinarse." },
+  { de: "Leg Backpapier darüber, presse ${…} Sekunden bei ${…} °C und zieh das Papier sofort ab. Es gilt, was der Hersteller der Folie angibt.", en: "Cover it with baking paper, press for ${…} seconds at ${…} °C and peel the paper right away. What the maker of the film says counts.", es: "Cubre con papel de horno, presiona ${…} segundos a ${…} °C y retira el papel enseguida. Vale lo que indique el fabricante del vinilo." },
 ];

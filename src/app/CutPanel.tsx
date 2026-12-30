@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { CircleAlert, Info, Pause, Play, Printer, Shirt, Square, Trash2, TriangleAlert, X } from 'lucide-react';
 import type { CutSettings, Layer, MatKind } from '../core/types';
 import { canUse, MATS, mediaFor } from '../core/machines';
-import { allMaterials, builtIn, findMaterial, MATERIALS, type Material } from '../core/materials';
+import { INK_FILM, allMaterials, builtIn, findMaterial, MATERIALS, type Material } from '../core/materials';
 import { hasBack, layerSettings, measuredOn, workOf, type Plan, type Work } from '../core/plan';
 import type { Issue } from '../core/preflight';
 import { newId } from '../core/commands';
@@ -51,7 +51,9 @@ export function CutPanel({ plan, issues, colour }: { plan: Plan; issues: Issue[]
   const machine = plotter(), cur: CutSettings = { ...mat.settings, ...job.overrides }, pen = cur.bladeOffset === 0, own = changes(cur, mat.settings), changed = Object.keys(own).length > 0;
   const setJob = (patch: Partial<typeof job>) => void dispatch({ type: 'job', patch });
   const over = (p: Partial<CutSettings>) => setJob({ overrides: { ...job.overrides, ...p } });
-  const pickMaterial = (id: string) => { const m = findMaterial(id, custom); setJob({ materialId: id, overrides: undefined, mirror: !!m.mirrored, ...(m.needsMat && job.mat === 'none' ? { mat: machine.mats[0] } : {}) }); };
+  // Film for sublimation is blank, the marks are only on printed sheets.
+  const prints = s.doc!.objects.some((o) => s.doc!.layers.some((l) => l.id === o.layerId && l.visible && l.action === 'print'));
+  const pickMaterial = (id: string) => { const m = findMaterial(id, custom); setJob({ materialId: id, overrides: undefined, mirror: !!m.mirrored, ...(id === INK_FILM ? { regmarks: false } : job.materialId === INK_FILM && prints ? { regmarks: true } : {}), ...(m.needsMat && job.mat === 'none' ? { mat: machine.mats[0] } : {}) }); };
   const all = allMaterials(custom), kept = custom.some((m) => m.id === mat.id && builtIn(m.id)), busy = !['idle', 'done', 'cancelled', 'error'].includes(s.job.phase);
   // The most important remark stands right above the button, where nobody can miss it.
   const lead = issues.find((i) => i.level === 'error') ?? issues.find((i) => i.level === 'warning') ?? null, rest = issues.filter((i) => i !== lead), { parts, scrapping } = ui.use();
@@ -208,7 +210,7 @@ function CutBar({ plan, lead, colour, keep }: { plan: Plan; lead: Issue | null; 
       </div>
     );
   }
-  const printFirst = doc!.job.regmarks && !parts;
+  const printFirst = doc!.job.regmarks && !parts, inkLast = !printFirst && !parts && doc!.job.materialId === INK_FILM && doc!.objects.some((o) => doc!.layers.some((l) => l.id === o.layerId && l.visible && l.action === 'print'));
   const start = (sure = false) => { setAsking(false); ui.set({ sim: null, playing: false, placing: null }); void act('cut', { kind: 'cut', layer: colour?.id, ids: parts ?? undefined, sure }); };
   const why = m.status === 'offline' ? m.driver ? t('Der Plotter hat unter Windows einen anderen Treiber. In den Einstellungen steht, wie du ihn zurückstellst.', 'The cutter has another driver on Windows. The settings show how to change it back.') : USB_ONLY ? t('Schalte den Plotter ein und verbinde ihn per USB.', 'Turn on the cutter and connect it by USB.') : t('Schalte den Plotter ein und verbinde ihn per USB oder Bluetooth.', 'Turn on the cutter and connect it by USB or Bluetooth.') : m.status === 'no-permission' ? USB_ONLY ? t('Ein anderes Programm benutzt den Plotter. Schließe Silhouette Studio und steck das USB-Kabel neu ein.', 'Another program is using the cutter. Quit Silhouette Studio and replug the USB cable.') : t('Linux verweigert den Zugriff auf den Plotter. Anleitung in den Einstellungen.', 'Linux denies access to the cutter. See settings for help.') : m.status === 'unloaded' ? t('Lege das Material ein und drücke am Plotter auf Laden.', 'Insert the material and press load on the cutter.') : m.status === 'moving' ? t('Der Plotter bewegt sich noch.', 'The cutter is still moving.') : null;
   return (
@@ -223,7 +225,8 @@ function CutBar({ plan, lead, colour, keep }: { plan: Plan; lead: Issue | null; 
       {virtual && !why && <p className="note warn">{draws ? t('Virtueller Plotter aktiv: Es wird nichts wirklich gezeichnet.', 'Virtual cutter active: nothing will really be drawn.') : work === 'both' ? t('Virtueller Plotter aktiv: Es wird nichts wirklich gezeichnet oder geschnitten.', 'Virtual cutter active: nothing will really be drawn or cut.') : t('Virtueller Plotter aktiv: Es wird nichts wirklich geschnitten.', 'Virtual cutter active: nothing will really be cut.')} <button type="button" className="link" onClick={() => ui.set({ dialog: 'cutter' })}>{t('Ändern', 'Change')}</button></p>}
       {printFirst && <BackLine />}
       {printFirst && <button type="button" className="step" onClick={() => open('/print')}><Printer />{t('1. Druckbogen drucken', '1. Print the sheet')}</button>}
-      <button type="button" className="go" disabled={lead?.level === 'error' || !!why} onClick={() => (wrong ? setAsking(true) : start())}>{printFirst && '2. '}{parts ? virtual ? t('Teile simulieren', 'Simulate the parts') : draws ? t('Teile zeichnen', 'Draw the parts') : work === 'both' ? t('Teile zeichnen und schneiden', 'Draw and cut the parts') : t('Teile schneiden', 'Cut the parts') : colour ? virtual ? t(`„${colour.name}“ simulieren`, `Simulate “${colour.name}”`) : draws ? t(`„${colour.name}“ zeichnen`, `Draw “${colour.name}”`) : t(`„${colour.name}“ schneiden`, `Cut “${colour.name}”`) : virtual ? draws ? t('Zeichnen simulieren', 'Simulate the drawing') : work === 'both' ? t('Zeichnen und Schneiden simulieren', 'Simulate drawing and cutting') : t('Schnitt simulieren', 'Simulate the cut') : draws ? t('Jetzt zeichnen', 'Draw now') : work === 'both' ? t('Jetzt zeichnen und schneiden', 'Draw and cut now') : t('Jetzt schneiden', 'Cut now')}</button>
+      <button type="button" className="go" disabled={lead?.level === 'error' || !!why} onClick={() => (wrong ? setAsking(true) : start())}>{printFirst ? '2. ' : inkLast && '1. '}{parts ? virtual ? t('Teile simulieren', 'Simulate the parts') : draws ? t('Teile zeichnen', 'Draw the parts') : work === 'both' ? t('Teile zeichnen und schneiden', 'Draw and cut the parts') : t('Teile schneiden', 'Cut the parts') : colour ? virtual ? t(`„${colour.name}“ simulieren`, `Simulate “${colour.name}”`) : draws ? t(`„${colour.name}“ zeichnen`, `Draw “${colour.name}”`) : t(`„${colour.name}“ schneiden`, `Cut “${colour.name}”`) : virtual ? draws ? t('Zeichnen simulieren', 'Simulate the drawing') : work === 'both' ? t('Zeichnen und Schneiden simulieren', 'Simulate drawing and cutting') : t('Schnitt simulieren', 'Simulate the cut') : draws ? t('Jetzt zeichnen', 'Draw now') : work === 'both' ? t('Jetzt zeichnen und schneiden', 'Draw and cut now') : t('Jetzt schneiden', 'Cut now')}</button>
+      {inkLast && <button type="button" className="step" onClick={() => open('/print')}><Printer />{t('2. Übertragungspapier drucken', '2. Print the transfer paper')}</button>}
       {asking && wrong && <ToolDialog needs={wrong} onClose={() => setAsking(false)} onGo={() => start(true)} />}
     </div>
   );

@@ -101,6 +101,16 @@ try {
   await page.getByRole('tab', { name: 'Fertigen' }).click();
   await page.getByLabel('Material', { exact: true }).selectOption('sublimation');
   await page.getByText('Der Druck ist schon gespiegelt.').waitFor();
+  // White film for sublimation is cut first and without marks, the picture shows on the shirt.
+  await page.getByLabel('Material', { exact: true }).selectOption('htv-sublimation');
+  await btn('2. Übertragungspapier drucken').waitFor(); await btn('1. Schnitt simulieren').waitFor();
+  await page.getByRole('tab', { name: 'Gestalten' }).click(); await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: /^Vorschau auf dem Shirt/ }).click();
+  await page.locator('.tee-view .shirt image').first().waitFor(); await shot('22-shirt');
+  await btn('Fertig').click();
+  await page.getByRole('tab', { name: 'Fertigen' }).click();
+  await page.getByLabel('Material', { exact: true }).selectOption('sublimation');
+  await page.getByText('Der Druck ist schon gespiegelt.').waitFor();
   // A printer that shrinks the page: measured once in the settings, every cut follows
   await btn('Drucker kalibrieren').click();
   await btn('Messblatt drucken (A4)').waitFor();

@@ -1,5 +1,5 @@
 import type { Doc, Layer } from './types';
-import type { Material } from './materials';
+import { INK_FILM, type Material } from './materials';
 
 /** `peel`: how warm the carrier is when it comes off */
 export interface Press { temp: number; time: number; peel: 'hot' | 'warm' | 'cold' }
@@ -20,7 +20,7 @@ export function pressSteps(material: Material, p: Press, films: Layer[], marks: 
     { text: { de: 'Leg das Papier mit dem Druck nach unten auf, kleb es mit Hitzeklebeband fest und leg Backpapier darüber.', en: 'Lay the paper on with the print facing down, fix it with heat tape and cover it with baking paper.' } },
     { text: { de: `Presse ${p.time} Sekunden bei ${p.temp} °C und zieh das Papier sofort ab.`, en: `Press for ${p.time} seconds at ${p.temp} °C and peel the paper right away.` } },
   ];
-  const order = [...films].reverse(), last = order.length - 1, tack = Math.max(3, Math.round(p.time / 4)), out: PressStep[] = [
+  const ink = material.id === INK_FILM, order = [...films].reverse(), last = order.length - 1, tack = Math.max(3, Math.round(p.time / 4)), out: PressStep[] = [
     { text: { de: 'Entferne alles, was nicht auf das Shirt soll. Das Motiv bleibt spiegelverkehrt auf der Trägerfolie.', en: 'Weed everything that should not go onto the shirt. The design stays on the carrier, mirrored.' } },
     { text: { de: 'Presse das Shirt 5 Sekunden leer vor, damit Feuchtigkeit und Falten verschwinden.', en: 'Press the empty shirt for 5 seconds to remove moisture and creases.' } },
   ];
@@ -33,7 +33,12 @@ export function pressSteps(material: Material, p: Press, films: Layer[], marks: 
     const cover = i === 1 ? { de: ' und Backpapier darauf, das schützt die Farben, die schon halten', en: ' with baking paper on top, which protects the colours that already hold' } : i ? { de: ', Backpapier darauf', en: ', baking paper on top' } : { de: '', en: '' };
     out.push({ film, text: { de: `${on.de}${cover.de}. ${time} Sekunden bei ${p.temp} °C pressen${why.de}.`, en: `${on.en}${cover.en}. Press for ${time} seconds at ${p.temp} °C${why.en}.` } });
   });
-  out.push({ text: { de: 'Leg Backpapier auf und presse zum Schluss noch einmal 5 Sekunden.', en: 'Cover with baking paper and press once more for 5 seconds.' } });
+  if (ink) {
+    const { temp, time } = PRESS.sublimation;
+    out.push({ text: { de: 'Druck das Bild gespiegelt und mit 100 % auf Sublimationspapier. Miss nach: Es muss so groß sein wie die Folie.', en: 'Print the picture mirrored and at 100 % on sublimation paper. Measure it: it has to be as large as the film.' } });
+    out.push({ text: { de: 'Schneide das Papier rundherum etwas größer aus. Leg es mit dem Druck nach unten genau auf die Folie und kleb es mit Hitzeklebeband fest.', en: 'Cut out the paper with some margin around the picture. Lay it exactly onto the film with the print facing down and fix it with heat tape.' } });
+    out.push({ text: { de: `Leg Backpapier darüber, presse ${time} Sekunden bei ${temp} °C und zieh das Papier sofort ab. Es gilt, was der Hersteller der Folie angibt.`, en: `Cover it with baking paper, press for ${time} seconds at ${temp} °C and peel the paper right away. What the maker of the film says counts.` } });
+  } else out.push({ text: { de: 'Leg Backpapier auf und presse zum Schluss noch einmal 5 Sekunden.', en: 'Cover with baking paper and press once more for 5 seconds.' } });
   out.push({ text: { de: 'Wasch das Shirt frühestens nach 24 Stunden, auf links und bei höchstens 40 °C.', en: 'Wait 24 hours before washing, inside out and at no more than 40 °C.' } });
   return out;
 }

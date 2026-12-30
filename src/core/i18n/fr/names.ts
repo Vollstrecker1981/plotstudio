@@ -265,4 +265,10 @@ export const NAMES_FR: Record<string, string> = {
   "Cut only the holes": "Découper seulement les trous",
   "The pen only draws the holes for the stones. PlotStudio can set everything up for the template: template film, and only the holes get cut.": "Le stylo ne fait que dessiner les trous pour les strass. PlotStudio peut tout régler pour le gabarit : film pour gabarit, et seuls les trous sont découpés.",
   "Other lines will be cut into the template film along with the holes.": "D’autres lignes seront découpées dans le film pour gabarit en plus des trous.",
+  "Heat transfer, for sublimation": "Flex pour sublimation",
+  "Estimated values, make a test cut first. Load with the carrier side down. The film goes onto the shirt first, then the print on top.": "Valeurs estimées, faites d’abord une découpe d’essai. Chargez avec le support vers le bas. Le flex va d’abord sur le t-shirt, puis l’impression par-dessus.",
+  "Registration marks are on, but nothing is printed on this film. The cutter would search for them in vain.": "Les repères d’alignement sont activés, mais rien n’est imprimé sur ce flex. Le traceur les chercherait en vain.",
+  "Turn off the marks": "Désactiver les repères",
+  "Print the picture mirrored and at 100 % on sublimation paper. Measure it: it has to be as large as the film.": "Imprimez l’image en miroir et à 100 % sur du papier de sublimation. Mesurez-la : elle doit être aussi grande que le flex.",
+  "Cut out the paper with some margin around the picture. Lay it exactly onto the film with the print facing down and fix it with heat tape.": "Découpez le papier en laissant une marge autour de l’image. Posez-le exactement sur le flex, impression vers le bas, et fixez-le avec du ruban thermique.",
 };

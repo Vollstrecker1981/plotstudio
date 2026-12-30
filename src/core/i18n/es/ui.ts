@@ -907,4 +907,6 @@ export const UI_ES: Record<string, string> = {
   "PlotStudio does not set more stones than this. Use larger stones or a smaller shape.": "PlotStudio no coloca más piedras que estas. Usa piedras más grandes o una forma más pequeña.",
   "Remove the background": "Quitar el fondo",
   "The plain colour around the motif is not printed": "El color liso alrededor del motivo no se imprime",
+  "2. Print the transfer paper": "2. Imprimir el papel de transferencia",
+  "Sublimation hardly shows on dark fabric. For that there is white film for sublimation, which goes onto the shirt first.": "La sublimación casi no se ve en telas oscuras. Para eso existe vinilo textil blanco para sublimación, que va primero en la camiseta.",
 };

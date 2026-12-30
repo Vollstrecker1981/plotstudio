@@ -125,4 +125,5 @@ export const TPL_FR: { de: string; en: string; fr: string }[] = [
   { de: "${…} Steine", en: "${…} stones", fr: "${…} strass" },
   { de: "${…} bekommt ab jetzt Löcher mit ${…}.", en: "${…} now gets holes of ${…}.", fr: "${…} a maintenant des trous de ${…}." },
   { de: "Schneide den Bogen und leg in jede Spalte Steine der Größe ${…}. Gut ist das Loch, in das der Stein leicht fällt, ohne darin zu kippen.", en: "Cut the sheet and put stones of size ${…} into each column. The right hole is the one that the stone drops into easily without tilting.", fr: "Découpez la feuille et placez des strass ${…} dans chaque colonne. Le bon trou est celui où le strass tombe facilement sans basculer." },
+  { de: "Leg Backpapier darüber, presse ${…} Sekunden bei ${…} °C und zieh das Papier sofort ab. Es gilt, was der Hersteller der Folie angibt.", en: "Cover it with baking paper, press for ${…} seconds at ${…} °C and peel the paper right away. What the maker of the film says counts.", fr: "Couvrez de papier cuisson, pressez ${…} secondes à ${…} °C et retirez aussitôt le papier. Les indications du fabricant du flex priment." },
 ];

@@ -1,5 +1,5 @@
-import type { Box, DesignObject, Doc, ShirtPlace } from './types';
-import { boxOfContours, unionBox } from './geometry';
+import type { Box, DesignObject, Doc, Matrix, Pt, ShirtPlace } from './types';
+import { applyPt, boxOfContours, boxOfPts, contoursToPath, mul, transformContours, translate, unionBox } from './geometry';
 import { objectContours } from './shapes';
 
 /** Typical measures of a T-shirt lying flat, in mm: width under the arms and length from the collar seam */
@@ -53,6 +53,40 @@ export function shirtSpot(z: ShirtSize, place: ShirtPlace, d: { w: number; h: nu
 export function pressed(doc: Doc): DesignObject[] {
   const on = new Set(doc.layers.filter((l) => l.visible).map((l) => l.id));
   return doc.objects.filter((o) => on.has(o.layerId) && o.type !== 'image');
+}
+/** What is seen on the shirt, the top one first. `d` or `image`, in mm from the corner of the design. */
+export interface Film { color: string; d: string; /** Ink that only darkens what lies under it */ ink?: boolean; image?: { href: string; w: number; h: number; matrix: Matrix; /** Cut out along this line */ clip?: string } }
+/**
+ * The design on the shirt with everything that is printed. Sublimation ink colours the fabric itself, on film for it the colours lie
+ * on white. The paper is never seen, so a cut line only shows where the picture ends.
+ */
+export function onShirt(doc: Doc, here: DesignObject[], sublimation: boolean): { films: Film[]; x: number; y: number; w: number; h: number } | null {
+  const layers = doc.layers.filter((l) => l.visible), kind = new Map(layers.map((l) => [l.id, l.action])), solid = here.filter((o) => o.type !== 'image'), lines = solid.filter((o) => kind.get(o.layerId) !== 'print');
+  const corners = (o: DesignObject & { type: 'image' }) => ([[0, 0], [o.image.w, 0], [o.image.w, o.image.h], [0, o.image.h]] as Pt[]).map(([x, y]) => applyPt(o.matrix, x, y));
+  const edge = new Map<string, DesignObject[]>(), rim = new Set<string>();
+  for (const o of here) if (o.type === 'image' && kind.get(o.layerId) === 'print') {
+    const b = boxOfPts([corners(o)])!, x = b.x + b.w / 2, y = b.y + b.h / 2, own = lines.filter((l) => l.groupId && l.groupId === o.groupId);
+    const around = own.length ? own : lines.filter((l) => { const c = boxOfContours(objectContours(l)); return c && c.x < x && c.x + c.w > x && c.y < y && c.y + c.h > y && c.w > b.w / 3; });
+    edge.set(o.id, around); for (const l of around) rim.add(l.id);
+  }
+  const printed = edge.size > 0 || solid.some((o) => kind.get(o.layerId) === 'print'), shown = (o: DesignObject) => o.type === 'image' ? edge.has(o.id) : !(sublimation && printed && kind.get(o.layerId) !== 'print');
+  const seen = here.filter(shown), box = unionBox(seen.map((o) => (o.type !== 'image' ? boxOfContours(objectContours(o)) : boxOfContours(edge.get(o.id)!.flatMap(objectContours)) ?? boxOfPts([corners(o)]))));
+  if (!box) return null;
+  const move: Matrix = translate(-box.x, -box.y), path = (l: DesignObject[]) => contoursToPath(transformContours(l.flatMap(objectContours), move)), prints: Film[] = [], films: Film[] = [];
+  for (const l of layers) {
+    const on = seen.filter((o) => o.layerId === l.id);
+    if (l.action === 'print') {
+      for (const o of [...on].reverse()) {
+        if (o.type === 'image') prints.push({ color: '#ffffff', d: '', ink: true, image: { ...o.image, matrix: mul(move, o.matrix), ...(edge.get(o.id)!.length ? { clip: path(edge.get(o.id)!) } : {}) } });
+        else prints.push({ color: l.color, d: path([o]), ink: sublimation });
+      }
+    } else {
+      const white = on.filter((o) => rim.has(o.id)), rest = on.filter((o) => !rim.has(o.id));
+      if (rest.length) films.push({ color: l.color, d: path(rest) });
+      if (white.length) films.push({ color: '#ffffff', d: path(white) });
+    }
+  }
+  return { films: [...prints, ...films].filter((f) => f.d || f.image), ...box };
 }
 export const pressBox = (l: DesignObject[]): Box | null => unionBox(l.map((o) => boxOfContours(objectContours(o))));
 /** Names of the parts of a jersey end with the size they are made for, "Emma (XS)". That is how a sheet knows its shirts, also when it was made earlier or something was copied. */
