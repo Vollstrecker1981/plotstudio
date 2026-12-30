@@ -126,10 +126,16 @@ export async function dispatch(...cmds: Command[]): Promise<string[]> {
 }
 /** Larger ones would break the connection to the engine. */
 const MAX_FILE = 70e6;
-export async function sendFile(file: File, options?: ImportOptions): Promise<ImportAnswer> {
+async function base64(file: File): Promise<string> {
   if (file.size > MAX_FILE) throw new Error('Diese Datei ist zu groß. Möglich sind bis zu 70 MB. / This file is too large. Up to 70 MB are possible.');
   const url = await new Promise<string>((ok, fail) => { const r = new FileReader(); r.onload = () => ok(r.result as string); r.onerror = () => fail(r.error); r.readAsDataURL(file); });
-  const r = await call<ImportAnswer>('import', { name: file.name, data: url.slice(url.indexOf(',') + 1), options });
+  return url.slice(url.indexOf(',') + 1);
+}
+/** The pictures in a PDF, one per page */
+export const pdfPictures = async (file: File) => call<string[]>('pdf.pictures', { data: await base64(file) });
+export async function sendFile(file: File, options?: ImportOptions): Promise<ImportAnswer> {
+  const data = await base64(file);
+  const r = await call<ImportAnswer>('import', { name: file.name, data, options });
   const say: Record<string, string> = {
     text: t('Ein Teil des Textes in der Datei wurde übersprungen. Wandle ihn vorher in Pfade um (Inkscape: Pfad, Objekt in Pfad umwandeln).', 'Some of the text in the file was skipped. Convert it to paths first (Inkscape: Path, Object to Path).'),
     font: t('Eine Schrift aus der Datei fehlt auf diesem Computer. PlotStudio hat eine ähnliche genommen, prüfe die Texte.', 'A font of the file is missing on this computer. PlotStudio took a similar one, check the texts.'),

@@ -113,4 +113,5 @@ export const MSG_ES: Record<string, string> = {
   "a sticker is too large for the sheet, because the registration marks need room too": "Un adhesivo es demasiado grande para la hoja, porque las marcas de registro también necesitan sitio.",
   "not all pictures fit on one sheet, make the stickers smaller or set the amounts yourself": "No caben todas las imágenes en una hoja. Haz los adhesivos más pequeños o elige tú las cantidades.",
   "choose pictures for the stickers first": "Primero elige imágenes para los adhesivos.",
+  "there is no picture in this PDF, use “Open file” for drawings": "Este PDF no contiene ninguna imagen. Para dibujos, usa “Abrir un archivo”.",
 };

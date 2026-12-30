@@ -101,4 +101,5 @@ export const MSG_FR: Record<string, string> = {
   "a sticker is too large for the sheet, because the registration marks need room too": "Un autocollant est trop grand pour la feuille, car les repères ont aussi besoin de place.",
   "not all pictures fit on one sheet, make the stickers smaller or set the amounts yourself": "Toutes les images ne tiennent pas sur une feuille. Réduisez les autocollants ou choisissez vous-même les quantités.",
   "choose pictures for the stickers first": "Choisissez d’abord des images pour les autocollants.",
+  "there is no picture in this PDF, use “Open file” for drawings": "Ce PDF ne contient aucune image. Pour un dessin, passez par « Ouvrir un fichier ».",
 };

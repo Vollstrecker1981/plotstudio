@@ -881,4 +881,7 @@ export const UI_FR: Record<string, string> = {
   "Cuts the top layer only. The stickers stay on their backing.": "Découpe seulement la couche du dessus. Les autocollants restent sur leur support.",
   "Preview of the sheets": "Aperçu des feuilles",
   "or drag them here, each picture becomes a sticker": "ou glissez-les ici, chaque image devient un autocollant",
+  "Split into separate motifs": "Séparer en motifs individuels",
+  "Reading the pictures …": "Lecture des images…",
+  "Some pictures have few pixels for this size and will print a little soft.": "Certaines images ont peu de pixels pour cette taille et seront imprimées un peu floues.",
 };

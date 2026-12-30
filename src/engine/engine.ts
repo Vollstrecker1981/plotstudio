@@ -18,6 +18,7 @@ import { forRun, region, regionInDesign, runLayers, within } from '../core/regio
 import { buildBox, FOLD_DASH, type BoxPrint, type BoxSpec } from '../core/boxes';
 import { isInk, patternSvg, type PatternId } from '../core/pattern';
 import { BANNER_FONTS, bannerDocs, bannerPicture, bannerSheets, planBanner, type BannerSpec } from '../core/banner';
+import { motifSheet } from '../core/motifsheet';
 import { cutOut, planStickers, stickerDocs, stickerForm, stickerOutline, type StickerPiece, type StickerShape } from '../core/stickers';
 import { cardDocs, pictureTiles, planCards, printBox, type CardFit, type CardSize } from '../core/cards';
 import { fillBox, planPuzzle, puzzleDocs, type PuzzleSpec } from '../core/puzzle';
@@ -29,7 +30,7 @@ import type { Material } from '../core/materials';
 import { importSvg, type ImportedItem, type ImportResult } from '../core/svg-import';
 import { importDxf } from '../core/dxf-import';
 import { importStudio } from '../core/studio-import';
-import { readPdf, type PdfPage } from './pdf';
+import { readPdf, readPdfPictures, type PdfPage } from './pdf';
 import { trace, type TraceOptions, type Raster } from '../core/trace';
 import { FontLibrary } from './fonts';
 import { paintMotif, paintSvg } from './render';
@@ -210,17 +211,26 @@ export class Engine extends EventEmitter {
     const sheets = this.openSheets(cardDocs(card, faces, plan, job, String(q.title).slice(0, 150), this.lang));
     return { sheets, mat: job.mat, cards: faces.length, perSheet: plan.places.length };
   }
-  /** A picture from this computer as a sticker: freed from its background, with its cut line. `size` is the longest side in mm. */
-  readSticker(path: string, shape: StickerShape, size: number, border: number): StickerPiece {
-    const { href, w, h } = this.readPhoto(path), data = Buffer.from(href.slice(href.indexOf(',') + 1), 'base64'), img = /^data:image\/png/.test(href) ? PNG.sync.read(data) : jpeg.decode(data, { useTArray: true, maxMemoryUsageInMB: 1024 });
-    const found = cutOut(img), name = path.replace(/^.*[\\/]/, '').replace(/\.\w+$/, '');
-    try {
-      const f = stickerForm({ w, h, bare: found?.bare, outline: found ? stickerOutline(found.img) : undefined }, shape, size, border);
-      let from = href;
-      if (found && !f.clip) { const png = new PNG({ width: w, height: h }); png.data = Buffer.from(found.img.data); from = `data:image/png;base64,${PNG.sync.write(png).toString('base64')}`; }
-      const clip = f.clip ? ['<clipPath id="c"><path d="' + contoursToPath(f.clip) + '"/></clipPath>', ' clip-path="url(#c)"'] : ['', ''];
-      return { href: paintSvg(`${clip[0]}<g${clip[1]}><image href="${from}" x="${f.at.x}" y="${f.at.y}" width="${f.at.w}" height="${f.at.h}"/></g>`, f.print), print: f.print, cut: f.cut, name };
-    } catch (e) { throw new CommandError((e as Error).message); }
+  /**
+   * Pictures from this computer as stickers: freed from their background, each with its cut line. `size` is the longest side in mm.
+   * A picture with several motifs gives several stickers, if it clearly is a sheet of them or if `apart` says so.
+   */
+  async readStickers(path: string, shape: StickerShape, size: number, border: number, apart?: boolean): Promise<StickerPiece[]> {
+    const pdf = /\.pdf$/i.test(path) ? await readPdfPictures(readFileSync(path)) : null, name = path.replace(/^.*[\\/]/, '').replace(/\.\w+$/, ''), out: StickerPiece[] = [];
+    const png = (r: Raster) => { const p = new PNG({ width: r.width, height: r.height }); p.data = Buffer.from(r.data); return `data:image/png;base64,${PNG.sync.write(p).toString('base64')}`; };
+    for (const page of pdf ?? [null]) {
+      const photo = page ? null : this.readPhoto(path), bytes = page ?? Buffer.from(photo!.href.slice(photo!.href.indexOf(',') + 1), 'base64'), img: Raster = !photo || /^data:image\/png/.test(photo.href) ? PNG.sync.read(bytes) : jpeg.decode(bytes, { useTArray: true, maxMemoryUsageInMB: 1024 });
+      const found = cutOut(img), sheet = found && motifSheet(found.img), parts = sheet && (apart ?? sheet.sure) ? sheet.parts : [];
+      for (const free of parts.length ? parts : [sheet?.clean ?? null]) {
+        const look = free ?? img;
+        try {
+          const f = stickerForm({ w: look.width, h: look.height, bare: found?.bare || parts.length > 0, outline: free ? stickerOutline(free) : undefined }, shape, size, border), all = f.clip && !parts.length && !found?.bare ? img : look;
+          const clip = f.clip ? ['<clipPath id="c"><path d="' + contoursToPath(f.clip) + '"/></clipPath>', ' clip-path="url(#c)"'] : ['', ''];
+          out.push({ href: paintSvg(`${clip[0]}<g${clip[1]}><image href="${all === img && photo ? photo.href : png(all)}" x="${f.at.x}" y="${f.at.y}" width="${f.at.w}" height="${f.at.h}"/></g>`, f.print), print: f.print, cut: f.cut, name: parts.length ? `${name} ${out.length + 1}` : name });
+        } catch (e) { throw new CommandError((e as Error).message); }
+      }
+    }
+    return out;
   }
   /** Stickers to print and cut, several to a sheet. The pieces come ready painted, with their cut lines. */
   createStickers(q: { stickers: StickerPiece[]; /** One sheet, as full as it gets. The amounts do not count then. */ fill?: boolean; sheet: { w: number; h: number }; material?: string; title: string }) {

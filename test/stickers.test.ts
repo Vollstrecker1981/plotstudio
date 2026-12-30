@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { emptyDoc } from '../src/core/commands';
 import { boxOfContours, flatten, insideRings, polyArea } from '../src/core/geometry';
+import { motifSheet } from '../src/core/motifsheet';
 import { nest } from '../src/core/nest';
 import { REG } from '../src/core/plan';
 import { preflight } from '../src/core/preflight';
@@ -70,5 +71,19 @@ describe('stickers', () => {
     expect(r.placed.map((p) => p.index)).toEqual([0, 1, 0, 1, 0, 1, 0, 1, 0]);
     expect(r.placed.every((p) => p.dx >= 49.5)).toBe(true);
     expect(polyArea(sq)).toBe(100);
+  });
+  it('takes a sheet with printed cut lines apart, sparks stay with their motif', () => {
+    const at = [[100, 100], [300, 100], [100, 300], [300, 300]], hit = (x: number, y: number) => at.findIndex(([cx, cy]) => disc(x, y, cx, cy, 50)), dashes = (x: number, y: number) => at.some(([cx, cy]) => Math.abs(Math.hypot(x - cx, y - cy) - 72) < 1.2 && Math.floor(Math.atan2(y - cy, x - cx) * 12) % 2 === 0);
+    const img = paint(400, 400, (x, y) => (hit(x, y) >= 0 ? [200, 40 + 50 * hit(x, y), 30, 255] : disc(x, y, 162, 100, 5) ? [240, 200, 20, 255] : dashes(x, y) ? [150, 150, 155, 255] : WHITE));
+    const m = motifSheet(cutOut(img)!.img);
+    expect(m.sure).toBe(true); expect(m.parts).toHaveLength(4);
+    // In reading order, the first one with its spark, and none with a dash
+    expect(m.parts.map((p) => p.data[(Math.round(p.height / 2) * p.width + 50) * 4 + 1])).toEqual([40, 90, 140, 190]);
+    expect(m.parts[0].width).toBeGreaterThan(115); expect(m.parts[1].width).toBeLessThan(110);
+    expect(m.clean.data[(100 * 400 + 173) * 4 + 3] + m.clean.data[(28 * 400 + 100) * 4 + 3]).toBe(0);
+    // Two spots may well belong together, so that is only an offer.
+    const two = motifSheet(cutOut(paint(300, 200, (x, y) => (disc(x, y, 80, 100, 40) || disc(x, y, 220, 100, 40) ? RED : WHITE)))!.img);
+    expect(two.sure).toBe(false); expect(two.parts).toHaveLength(2);
+    expect(motifSheet(cutOut(paint(200, 200, (x, y) => (disc(x, y, 100, 100, 60) ? RED : WHITE)))!.img).parts).toEqual([]);
   });
 });

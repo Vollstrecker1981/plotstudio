@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { readPdf, type PdfResult } from '../src/engine/pdf';
+import { readPdf, readPdfPictures, type PdfResult } from '../src/engine/pdf';
 import { boxOfContours, unionBox } from '../src/core/geometry';
 import type { ImportResult } from '../src/core/svg-import';
 import { Engine } from '../src/engine/engine';
@@ -164,4 +164,12 @@ describe.concurrent('PDF: pages, pictures and trouble', () => {
     await expect(late).rejects.toThrow('gewechselt');
     await e.close();
   }, 30000);
+});
+
+describe('pictures of a PDF', () => {
+  it('come without the writing around them, and a PDF without any says so', async () => {
+    const s = scanPage(), pics = await readPdfPictures(makePdf([s.page, { content: `${rect(10, 10, 10, 10)} f` }], s.objects));
+    expect(pics).toHaveLength(1); expect(PNG.sync.read(pics[0]).width).toBeGreaterThan(10);
+    await expect(readPdfPictures(makePdf([{ content: `${rect(10, 10, 10, 10)} f` }]))).rejects.toThrow(/there is no picture in this PDF/);
+  });
 });

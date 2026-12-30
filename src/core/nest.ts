@@ -1,5 +1,5 @@
 import type { Box, Pt } from './types';
-import { boxOfPts, insideRings, polyArea } from './geometry';
+import { boxOfPts, polyArea } from './geometry';
 import { offsetRings } from './boolean';
 
 export interface Placement { index: number; dx: number; dy: number; angle: number }
@@ -39,7 +39,16 @@ export function nest(parts: Pt[][][], sheet: { w: number; h: number }, spacing: 
       const b = boxOfPts(grown);
       if (!b) return [];
       const w = Math.ceil(b.w / res), h = Math.ceil(b.h / res), mw = Math.ceil(w / 32), rows = new Int32Array(mw * h);
-      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (insideRings(b.x + (x + 0.5) * res, b.y + (y + 0.5) * res, grown)) rows[y * mw + (x >> 5)] |= 1 << (x & 31);
+      // Row by row: between every second pair of crossings lies the part.
+      const cross: number[][] = Array.from({ length: h }, () => []);
+      for (const r of grown) for (let i = 0, j = r.length - 1; i < r.length; j = i++) {
+        const [xi, yi] = r[i], [xj, yj] = r[j], lo = Math.max(0, Math.floor((Math.min(yi, yj) - b.y) / res - 0.5)), hi = Math.min(h - 1, Math.ceil((Math.max(yi, yj) - b.y) / res - 0.5));
+        for (let y = lo; y <= hi; y++) { const at = b.y + (y + 0.5) * res; if (yi > at !== yj > at) cross[y].push(((xj - xi) * (at - yi)) / (yj - yi) + xi); }
+      }
+      cross.forEach((c, y) => {
+        c.sort((p, q) => p - q);
+        for (let k = 0; k + 1 < c.length; k += 2) for (let x = Math.max(0, Math.ceil((c[k] - b.x) / res - 0.5)); x < w && b.x + (x + 0.5) * res < c[k + 1]; x++) rows[y * mw + (x >> 5)] |= 1 << (x & 31);
+      });
       return { w, h, rows, minX: b.x, minY: b.y, angle, from: { x: 0, y: 0 } };
     });
     if (!hit) cache.set(key, base);

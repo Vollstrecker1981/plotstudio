@@ -9,10 +9,10 @@ import type { Matrix } from '../core/types';
 import type { PdfJob, PdfMessage, PdfPage } from './pdf';
 
 /** Looking through a long document ends after this time; the other pages are offered without a preview. */
-const LOOK_MS = 12000, MM = 25.4 / 72;
+const LOOK_MS = 12000, MM = 25.4 / 72, PICTURE_PAGES = 12;
 (globalThis as Record<string, unknown>).pdfjsWorker = reader;
 
-const { data, page: wanted, files } = workerData as PdfJob;
+const { data, page: wanted, pictures, files } = workerData as PdfJob;
 const send = (m: PdfMessage) => parentPort!.postMessage(m);
 const png = (r: { width: number; height: number; data: Uint8Array }) => { const p = new PNG({ width: r.width, height: r.height }); p.data = Buffer.from(r.data.buffer); return PNG.sync.write(p); };
 
@@ -36,6 +36,9 @@ async function main() {
   const finish = (c: PageContent) => {
     if (c.items.length) { const { items, width, height, warnings } = c; send({ type: 'lines', result: { items: items.map(({ contours, color, name }) => ({ contours, color, name })), width, height, warnings } }); return; }
     if (!c.pictures.length) { send({ type: 'empty', missing: c.warnings.includes('text') ? 'text' : c.warnings.includes('image') ? 'image' : undefined }); return; }
+    picture(c);
+  };
+  const picture = (c: PageContent) => {
     const box = unionBox(c.pictures.map((p) => p.box))!;
     // As sharp as the scan itself, up to what the tracing can handle quickly
     const fine = Math.max(...c.pictures.map((p) => Math.sqrt((p.bitmap.width * p.bitmap.height) / Math.abs(p.matrix[0] * p.matrix[3] - p.matrix[1] * p.matrix[2]))));
@@ -43,6 +46,10 @@ async function main() {
   };
 
   const total = doc.numPages;
+  if (pictures) {
+    for (let n = 1; n <= Math.min(total, PICTURE_PAGES); n++) { const c = await read(n); if (c.pictures.length) picture(c); }
+    send({ type: 'pictures' }); return;
+  }
   if (wanted !== undefined && !(wanted >= 1 && wanted <= total)) { send({ type: 'range', total }); return; }
   if (wanted || total === 1) { finish(await read(wanted ?? 1)); return; }
   send({ type: 'total', total });

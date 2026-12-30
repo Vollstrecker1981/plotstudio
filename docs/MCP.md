@@ -36,7 +36,7 @@ Aus dem Quellcode: `"command": "node", "args": ["/pfad/zu/plotstudio/dist/engine
 | `create_box` | Schachtel zum Falten und Kleben nach Innenmaßen, auf Wunsch mit Muster und Namen bedruckt (`print`), ein neues Projekt je Bogen |
 | `create_banner` | Girlande aus Buchstaben oder Wimpeln zum Aufhängen, ein neues Projekt je Bogen, nach Farben sortiert |
 | `create_puzzle` | Puzzle als Rechteck, Kreis, Herz oder Motiv, auf Wunsch mit Foto (`photo`), Rahmen oder zweiter Lage, ein neues Projekt je Bogen |
-| `create_stickers` | Stickerbogen aus eigenen Bildern: Schnittlinie um jedes Motiv (oder eckig, rund), weißer Rand, platzsparend angeordnet mit Passermarken, auf Wunsch ein ganzer Bogen (`fill`). Zum Abziehen oder einzeln je nach `material`, ein neues Projekt je Bogen |
+| `create_stickers` | Stickerbogen aus eigenen Bildern: Schnittlinie um jedes Motiv (oder eckig, rund), weißer Rand, platzsparend angeordnet mit Passermarken, auf Wunsch ein ganzer Bogen (`fill`). Zeigt ein Bild oder eine PDF mehrere Motive, wird jedes ein Sticker (`apart`), aufgedruckte Strichellinien verschwinden. Zum Abziehen oder einzeln je nach `material`, ein neues Projekt je Bogen |
 | `create_cards` | Karten aus eigenen Bildern (im Seitenverhältnis der Karte, ohne Beschnitt, der entsteht von selbst) mit Druckbogen und Passermarken, auf Wunsch mit Rückseite (`back` je Karte oder für alle, oder `backPattern`), ein neues Projekt je Bogen |
 | `split_design` | Großes Motiv auf mehrere Bögen teilen, je Bogen ein neues Projekt |
 | `edit_objects`, `edit_text`, `delete_objects` | Ändern und löschen. `penFill` malt eine Fläche mit dem Stift aus |

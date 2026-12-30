@@ -889,4 +889,7 @@ export const UI_ES: Record<string, string> = {
   "Cuts the top layer only. The stickers stay on their backing.": "Corta solo la capa superior. Los adhesivos se quedan en su soporte.",
   "Preview of the sheets": "Vista previa de las hojas",
   "or drag them here, each picture becomes a sticker": "o arrástralas aquí, cada imagen será un adhesivo",
+  "Split into separate motifs": "Separar en motivos individuales",
+  "Reading the pictures …": "Leyendo las imágenes…",
+  "Some pictures have few pixels for this size and will print a little soft.": "Algunas imágenes tienen pocos píxeles para este tamaño y saldrán algo borrosas.",
 };
