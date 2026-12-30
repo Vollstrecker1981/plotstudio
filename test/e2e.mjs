@@ -173,7 +173,8 @@ try {
   await page.waitForTimeout(150);
   assert.equal(await page.locator('.snap').count(), 0);
   await snapping();
-  await page.mouse.move(tip[0] + 4, tip[1] + 4);
+  // The setting may arrive after the first move, so keep moving like a hand does.
+  for (let i = 0; i < 40 && !await page.locator('.snap.node').count(); i++) { await page.mouse.move(tip[0] + 4 + i % 2, tip[1] + 4); await page.waitForTimeout(50); }
   await page.locator('.snap.node').waitFor();
   await page.keyboard.press('Escape');
   await page.keyboard.press('Control+z'); await page.keyboard.press('Control+z');
