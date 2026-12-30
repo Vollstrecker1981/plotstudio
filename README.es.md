@@ -22,7 +22,7 @@ Primer inicio: [Linux](#instalar) · [Mac](#mac-nuevo) · [Windows](#windows-ver
 | | |
 |---|---|
 | **Proyectos** | Página de inicio con vistas previas y varios proyectos en pestañas, cada uno con su propio historial para deshacer. Todo se guarda solo |
-| **Diseño** | Texto con todas las fuentes instaladas (las letras cursivas se sueldan solas, texto en arco, en onda, en círculo o sobre cualquier línea), formas, pluma, edición de puntos, puntos que se ajustan a los trayectos cercanos, soldar, restar, contornos desplazados, alineación y guías magnéticas. Arrastra hacia la derecha para seleccionar lo que queda entero dentro, o hacia la izquierda para todo lo que toques. Unidades en mm, cm o pulgadas, y la base de corte en tu color |
+| **Diseño** | Texto con todas las fuentes instaladas (las letras manuscritas se sueldan solas, texto en arco, en onda, en círculo o sobre cualquier línea), formas, pluma, edición de puntos, puntos que se ajustan a los trayectos cercanos, soldar, restar, contornos desplazados, alineación y guías magnéticas. Arrastra hacia la derecha para seleccionar lo que queda entero dentro, o hacia la izquierda para todo lo que toques. Unidades en mm, cm o pulgadas, y la base de corte en tu color |
 | **Camisetas** | Dieciocho plantillas, de la despedida de soltera al club de fútbol: cambia el texto, el motivo y los colores y mira el diseño en tamaño real sobre la camiseta. Los nombres y números de todo un equipo salen de una lista, también en vinilo en rollo sin base de corte. Los vinilos superpuestos se pueden recortar para que la camiseta quede suave, y unas instrucciones te guían al prensar |
 | **Motivos** | Unos 1450 motivos que se buscan en inglés y en alemán, en uno o varios colores. También puedes usarlos en cosas que vendas |
 | **Etiquetas y carteles** | Escribe una lista, elige los motivos y recibe una hoja para imprimir y cortar, en color o para impresoras en blanco y negro. 94 motivos, desde una etiqueta sencilla con agujero hasta etiquetas para frascos, botellas, macetas y huertos, cada una en la cantidad que quieras. O llena un proyecto propio a partir de una lista |
@@ -33,7 +33,7 @@ Primer inicio: [Linux](#instalar) · [Mac](#mac-nuevo) · [Windows](#windows-ver
 | **Plantillas para pintar** | Los puentes sujetan el interior de la a, la e y la o, con un solo interruptor |
 | **Importar** | SVG, DXF, PDF, PNG, JPG y proyectos de Silhouette Studio (`.studio3`, excepto los protegidos), con sus pliegues discontinuos, sus agujeros y sus líneas que no se cortan. El texto de un SVG sigue siendo texto que puedes editar. Un PDF conserva su tamaño real, y si tiene varias páginas eliges una. Las imágenes se vectorizan como forma, como borde exterior o con una capa por color de vinilo |
 | **Varios colores** | Corta color por color, con cruces de alineación iguales en cada vinilo para superponerlos con exactitud |
-| **Ahorrar material** | Muestra dónde está el sobrante: dibújalo sobre la base de corte, deja que la máquina vaya a sus esquinas con la cuchilla levantada o fotografía la base con el teléfono: escanea un código QR y la imagen llega a PlotStudio, que encuentra los sobrantes, también los torcidos. Además hay cuadrículas, llenado de la hoja y acomodo según la forma real, con la separación que elijas. Una hoja puede ser un poco más grande que la base de corte |
+| **Ahorrar material** | Muestra dónde está el sobrante: dibújalo sobre la base de corte, deja que la máquina vaya a sus esquinas con la cuchilla levantada o fotografía la base con el teléfono: escanea un código QR y la imagen llega a PlotStudio, que encuentra los sobrantes, también los torcidos. Además hay cuadrículas, llenado de la hoja y las piezas se acomodan según su forma real, con la separación que elijas. Una hoja puede ser un poco más grande que la base de corte |
 | **Cortar** | 18 materiales con valores iniciales, puedes guardar los valores que funcionan y crear materiales propios, marco de depilado y cortes de ayuda, perforación, varias pasadas, marcas de registro para imprimir y cortar |
 | **Diseños grandes** | Los vinilos de pared y rótulos más anchos que la base de corte se dividen en varias hojas, con las uniones en los espacios vacíos cuando es posible |
 | **Escribir y dibujar** | Con un bolígrafo en la máquina: siete fuentes de una sola línea para tarjetas y sobres, y formas coloreadas con líneas, líneas cruzadas o anillos. Dibujar y cortar van en un mismo trabajo |
@@ -77,13 +77,13 @@ Usa el `.dmg` con `apple-silicon` para una Mac con chip M, o `intel` para una m�
 
 **PlotStudio no está firmado ni revisado por Apple**, porque para eso hace falta una cuenta de desarrollador de pago. Por eso tu Mac rechaza el primer inicio. Para permitirlo una vez:
 
-1. Inicia PlotStudio y cierra el aviso con **Listo**, no con “Trasladar a la papelera”.
-2. Abre **Ajustes del Sistema, Privacidad y seguridad** y baja por la página.
+1. Inicia PlotStudio y cierra el aviso con **Listo**, no con “Trasladar al basurero”.
+2. Abre **Configuración del Sistema, Privacidad y seguridad** y baja por la página.
 3. Haz clic en **Abrir igualmente** junto a PlotStudio y confirma.
 
 Hazlo solo con un archivo de [esta página](../../releases). Todo el código fuente es abierto, así que también puedes compilar la aplicación tú.
 
-La aplicación se compila y se inicia automáticamente en Macs reales, y **ya se dibujó y cortó un primer trabajo desde una Mac**: por Bluetooth, en una Cameo 5 Alpha real. Otra persona también dibujó con bolígrafo en una Cameo 4 desde una Mac con Intel y macOS 13 (Ventura), por Bluetooth. El USB en Mac y otros modelos todavía no están confirmados. Conecta la máquina por USB o, como novedad, por Bluetooth: abre los ajustes, **Buscar la máquina**, y permite el acceso cuando macOS lo pida. No hay que vincular nada en Ajustes del Sistema. Antes cierra Silhouette Studio, y luego [cuéntanos cómo te fue](https://github.com/Vollstrecker1981/plotstudio/issues).
+La aplicación se compila y se inicia automáticamente en Macs reales, y **ya se dibujó y cortó un primer trabajo desde una Mac**: por Bluetooth, en una Cameo 5 Alpha real. Otra persona también dibujó con bolígrafo en una Cameo 4 desde una Mac con Intel y macOS 13 (Ventura), por Bluetooth. El USB en Mac y otros modelos todavía no están confirmados. Conecta la máquina por USB o, como novedad, por Bluetooth: abre los ajustes, **Buscar la máquina**, y permite el acceso cuando macOS lo pida. No hay que vincular nada en Configuración del Sistema. Antes cierra Silhouette Studio, y luego [cuéntanos cómo te fue](https://github.com/Vollstrecker1981/plotstudio/issues).
 
 ### Windows (versión de prueba)
 
@@ -113,8 +113,8 @@ PlotStudio se abre entonces en tu navegador. `npm run app` inicia la ventana de 
 
 ## Tu primer adhesivo en cinco pasos
 
-1. Escribe un texto (pulsa `T`) o arrastra un archivo a la ventana.
-2. Cambia a **Fabricar** arriba a la derecha y elige tu material.
+1. Escribe un texto (presiona `T`) o arrastra un archivo a la ventana.
+2. Cambia a **Hacer** arriba a la derecha y elige tu material.
 3. Si aparece un aviso sobre el botón, arréglalo con un clic.
 4. Pon el material en la base de corte y carga la base en la máquina.
 5. Haz un **corte de prueba** y luego corta.

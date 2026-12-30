@@ -24,7 +24,6 @@ export const DISAMBIG: Record<string, string> = {
   "Ärmel\u0000Sleeve": "Manga",
   "Zeichenfeder\u0000Pen": "Pluma",
   "Anzahl\u0000Number": "Cantidad",
-  "Druck\u0000Print": "Tinta",
   "Eckig\u0000Square": "Cuadrada",
   "Erst\u0000Coffee": "Primero",
   "Kaffee\u0000first": "café",

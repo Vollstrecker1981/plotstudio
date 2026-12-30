@@ -431,9 +431,9 @@ export class Engine extends EventEmitter {
   /** Generated layer names in the language of the person. „Rand Weiß“ is said word by word, but only if every word is ours: people name layers too. */
   private word = (de: string) => {
     if (this.lang === 'de') return de;
-    const parts = de.split(' '), en = parts.map((w) => WORDS[w] ?? w).join(' ');
-    if (!WORDS[de] && parts.every((w) => WORDS[w] || /^\d+$/.test(w))) return parts.map((w) => (WORDS[w] ? tr(this.lang, w, WORDS[w]) : w)).join(' ');
-    return tr(this.lang, de, WORDS[de] ?? en);
+    const ours = (w: string) => Object.hasOwn(WORDS, w), parts = de.split(' ');
+    if (ours(de)) return tr(this.lang, de, WORDS[de]);
+    return parts.every((w) => ours(w) || /^\d+$/.test(w)) ? parts.map((w) => (ours(w) ? tr(this.lang, w, WORDS[w]) : w)).join(' ') : de;
   };
   /** What the window shows when the settings follow the system. Only the window knows that. */
   private shown: Lang = 'de';

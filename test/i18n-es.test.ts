@@ -25,7 +25,7 @@ const out = join(mkdtempSync(join(tmpdir(), 'i18n-es-')), 'inventory.json');
 execFileSync(process.execPath, ['scripts/i18n-scan.mjs', '--json', out], { stdio: 'ignore' });
 const inv = JSON.parse(readFileSync(out, 'utf8')) as Record<'t' | 'tTpl' | 'sayCalls' | 'langObjs', Entry[]> & { bilingual: { raw: string }[] };
 
-const WORDS_ES: Record<string, string> = { ...UI_ES, ...NAMES_ES, ...MSG_ES };
+const WORDS_ES: Record<string, string> = { ...NAMES_ES, ...MSG_ES, ...UI_ES };
 const exact = (x: { de: string; en: string }) => x.en in WORDS_ES || `${x.de}\0${x.en}` in DISAMBIG;
 const es = (en: string) => tr('es', '', en);
 /** The holes of a sentence, filled with a number */
@@ -93,6 +93,32 @@ describe('Spanish', () => {
     expect(pick('es', { de: 'Motiv', en: 'Design' })).toBe('Diseño');
     expect(trMsg('es', 'Ebene nicht gefunden / layer not found')).toBe('No se encontró la capa');
     expect(trMsg('es', 'USB: keine Antwort der Maschine / device does not respond')).toBe('USB: la máquina no responde');
+  });
+
+  it('knows every sentence with values of the check before cutting, in French too', () => {
+    // Taken from the code itself, so that a sentence somebody rewords there is missed here.
+    const code = readFileSync('src/core/preflight.ts', 'utf8'), said: string[] = [];
+    const words: Record<string, string> = { 'machine.name': 'Cameo 4', 'side.en': 'left ', 'holder.en': 'into the right holder' };
+    /** A template and all its variants. Values become a number. */
+    const variants = (s: string): string[] => {
+      const at = s.indexOf('${');
+      if (at < 0) return [s];
+      let end = at + 2;
+      for (let depth = 1; depth; end++) depth += s[end] === '{' ? 1 : s[end] === '}' ? -1 : 0;
+      const hole = s.slice(at + 2, end - 1), pick = /\? (?:'([^']*)'|`(.*)`) : (?:'([^']*)'|`(.*)`)$/s.exec(hole);
+      const to = pick ? [pick[1] ?? pick[2], pick[3] ?? pick[4]].flatMap(variants) : [hole.startsWith('matLabel') ? '12 × 12″' : words[hole] ?? '12'];
+      return to.flatMap((x) => variants(s.slice(end)).map((rest) => s.slice(0, at) + x + rest));
+    };
+    for (const m of code.matchAll(/\ben: `/g)) {
+      let end = m.index + 5;
+      for (let depth = 0; depth || code[end] !== '`'; end++) depth += code.startsWith('${', end) ? 1 : code[end] === '}' ? -1 : 0;
+      said.push(...variants(code.slice(m.index + 5, end)));
+    }
+    const heads = ['The cut is not entirely on the leftover piece.', 'The alignment crosses are off the mat.', 'The alignment crosses are off the material.'];
+    for (const h of heads) expect(code).toContain(`'${h}'`);
+    const whole = said.flatMap((s) => (s.startsWith(' ') ? heads.map((h) => h + s) : [s])).concat(heads.map((h) => `${h} It does not fit the shape of the piece, not even turned.`));
+    expect(whole.length).toBeGreaterThan(20);
+    for (const lang of ['es', 'fr'] as const) expect(whole.filter((s) => !hasText(lang, '', s) || /\b(the|at most|with|its|there)\b/i.test(tr(lang, '', s)))).toEqual([]);
   });
 
   it('puts the sentences of the check before cutting together', () => {

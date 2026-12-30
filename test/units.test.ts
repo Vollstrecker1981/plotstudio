@@ -20,6 +20,7 @@ describe('units', () => {
     // Both ends of a range are converted, in every language.
     expect(inUnit('de 5 a 10 cm, entre 15 y 280 mm', 'mm', 'es')).toBe('de 50 a 100 mm, entre 15 y 280 mm');
     expect(inUnit('de 5 à 10 cm, entre 15 et 280 mm', 'cm', 'fr')).toBe('de 5 à 10 cm, entre 1,5 et 28 cm');
+    expect(inUnit('entre 2 et 40\u00a0cm', 'mm', 'fr')).toBe('entre 20 et 400\u00a0mm');
     expect(inUnit('A4 y 10 mm', 'cm', 'es')).toBe('A4 y 1 cm');
     expect(inUnit('„3 à 10 cm“', 'mm', 'de')).toBe('„3 à 100 mm“');
     expect(inUnit('20 mm/s', 'in', 'en')).toBe('0.79 in/s');

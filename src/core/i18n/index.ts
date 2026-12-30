@@ -83,7 +83,7 @@ function matchTemplate(table: Table, text: string): string | null {
 
 /** La traduction dans les tables, ou null si le texte y manque. */
 function find(lang: Translated, de: string, en: string): string | null {
-  const table: Table | undefined = TABLES[lang];
+  const table = Object.hasOwn(TABLES, lang) && TABLES[lang];
   if (!table) return null; // a language this version does not know, from the settings of a newer one
   return table.disambig[de + '\u0000' + en] ?? table.words[en] ?? table.words[plain(en)] ?? matchTemplate(table, en);
 }

@@ -54,10 +54,11 @@ const RULES: Rule[] = [
   [/^(\d+) shirts need (\S+) m of film( .+)?$/, (m) => `${shirts(m[1])} ${m[1] === '1' ? 'necesita' : 'necesitan'} ${m[2]} m de vinilo${m[3] ?? ''}`],
   [/^(\d+) shirts( on this sheet)?$/, (m) => `${shirts(m[1])}${m[2] ? ' en esta hoja' : ''}`],
   [/^DXF contains no supported entities(?: (\(.+\)))?$/, (m) => `En este archivo DXF no hay nada que cortar${m[1] ? ` ${m[1]}` : ''}`],
+  [/^this PDF has only (\d+) pages$/, (m) => `Este PDF solo tiene ${m[1]} ${m[1] === '1' ? 'página' : 'páginas'}.`],
   [/^Bluetooth connection lost$/, () => 'Se perdió la conexión Bluetooth'],
 
   // Revisión previa: lugar en el sobrante y en el material
-  [/^(The cut is not entirely on the leftover piece\.|The alignment crosses are off the material\.)( .+)$/, (m, l) => `${l(m[1]) ?? m[1]}${piece(m[2], l)}`],
+  [/^(The cut is not entirely on the leftover piece\.|The alignment crosses are off the (?:mat|material)\.)( .+)$/, (m, l) => `${l(m[1]) ?? m[1]}${piece(m[2], l)}`],
   [/^ The design needs (.+?) × (.+?) cm( with its crosses)?, there are only (.+?) × (.+?) cm\.$/, (m) => ` El diseño necesita ${num(m[1])} × ${num(m[2])} cm${m[3] ? ' con sus cruces' : ''} y solo hay ${num(m[4])} × ${num(m[5])} cm.`],
   [/^One object extends past the material\.$/, () => 'Un objeto sobresale del material.'],
   [/^(\d+) objects extend past the material\.$/, (m) => `${m[1]} objetos sobresalen del material.`],
@@ -66,15 +67,15 @@ const RULES: Rule[] = [
   // Revisión previa: base de corte y máquina
   [/^The (.+?) mat does not fit the (.+?)\.$/, (m) => `La base de corte de ${num(m[1])} no cabe en la ${m[2]}.`],
   [/^Use the (.+?) mat$/, (m) => `Usar la base de corte de ${num(m[1])}`],
-  [/^The material is larger than (the machine width|the mat) \((.+?) × (.+?) mm\)\.$/, (m) => `El material es más grande que ${m[1] === 'the mat' ? 'la base de corte' : 'el ancho de la máquina'} (${num(m[2])} × ${num(m[3])} mm).`],
+  [/^The material is (larger than the machine width|too large for the mat) \(at most (.+?) × (.+?) mm\)\.$/, (m) => `El material ${m[1].endsWith('mat') ? 'es demasiado grande para la base de corte' : 'supera el ancho de la máquina'} (como máximo ${num(m[2])} × ${num(m[3])} mm).`],
   [/^The material sticks out (.+?) mm past the grid of the mat on the right\. This strip stays empty, the design has to lie on the mat\. Check that the material clears the pinch rollers, or lay it down upright\.$/, (m) => `El material sobresale ${num(m[1])} mm por la derecha de la cuadrícula de la base de corte. Esa franja queda vacía, el diseño tiene que estar sobre la base. Revisa que el material pase sin rozar los rodillos de presión, o colócalo en vertical.`],
   [/^The cut is too close to the edge\. The (.+?) cuts up to (.+?) mm wide\.$/, (m) => `El corte está demasiado cerca del borde. La ${m[1]} corta hasta ${num(m[2])} mm de ancho.`],
   [/^(\d+) object\(s\) are exact duplicates and would be cut twice\.$/, (m) => `${objects(m[1])} ${m[1] === '1' ? 'es un duplicado exacto y se cortaría' : 'son duplicados exactos y se cortarían'} dos veces.`],
   [/^Layer “(.+?)”: force must be 1–33, speed 1–(\d+) and depth 0–10\.$/, (m) => `Capa “${m[1]}”: la fuerza debe estar entre 1 y 33, la velocidad entre 1 y ${m[2]} y la profundidad entre 0 y 10.`],
   [/^The cutter reports that no blade is inserted\. Push it all the way into the (left |right |)holder and lock it\.$/, (m) => `La máquina avisa que no hay ninguna cuchilla colocada. Métela hasta el fondo en el portaherramientas${SIDE[m[1]]} y asegúrala.`],
   [/^Put the pen (into .+?) and lock it\. Thin pens need a pen adapter for this\.$/, (m) => `Coloca el bolígrafo ${PEN[m[1]] ?? 'en el portaherramientas'} y asegúralo. Los bolígrafos finos necesitan un adaptador.`],
-  [/^The design has (\d+) colours, which would all be cut from the same material\. For different materials, cut one colour at a time\.$/, (m) => `El diseño tiene ${m[1]} colores y todos se cortarían del mismo material. Para usar materiales distintos, corta color por color.`],
-  [/^There are (\d+) layers to draw in different colours\. They are all drawn with the same pen\. To change pens, draw one colour at a time\.$/, (m) => `Hay ${m[1]} capas para dibujar en colores distintos. Todas se dibujan con el mismo bolígrafo. Para cambiar de bolígrafo, dibuja color por color.`],
+  [/^The design has (\d+) colours, which would all be cut from the same material\. For different materials, cut one layer at a time\.$/, (m) => `El diseño tiene ${m[1]} colores y todos se cortarían del mismo material. Para usar materiales distintos, corta capa por capa.`],
+  [/^There are (\d+) layers to draw in different colours\. They are all drawn with the same pen\. To change pens, draw one layer at a time\.$/, (m) => `Hay ${m[1]} capas para dibujar en colores distintos. Todas se dibujan con el mismo bolígrafo. Para cambiar de bolígrafo, dibuja capa por capa.`],
 
   // Consejos después del corte de prueba
   [/^There is no step left between force (\d+) and (\d+)\. Cutting more slowly gives a cleaner cut at the same force\.$/, (m) => `Ya no queda ningún paso entre la fuerza ${m[1]} y la ${m[2]}. Con la misma fuerza, un corte más lento queda más limpio.`],

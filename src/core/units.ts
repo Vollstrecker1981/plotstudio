@@ -21,10 +21,10 @@ export const lengths = (mm: number[], unit: Unit, lang: Lang, by = ' × ') => `$
 
 const NUMBER = String.raw`\d+(?:[.,]\d+)?`;
 // A text without a translation is in English, so its words always count.
-const LENGTHS = Object.fromEntries(LANGS.map((l) => [l, new RegExp(String.raw`(?<![\p{L}\d.,])(${NUMBER}(?: (?:${['×', ...WRITTEN[l].between, ...WRITTEN.en.between].join('|')}) ${NUMBER})*) (mm|cm)(?![\p{L}\d])`, 'gu')])) as Record<Lang, RegExp>;
+const LENGTHS = Object.fromEntries(LANGS.map((l) => [l, new RegExp(String.raw`(?<![\p{L}\d.,])(${NUMBER}(?: (?:${['×', ...WRITTEN[l].between, ...WRITTEN.en.between].join('|')}) ${NUMBER})*)([ \u00a0])(mm|cm)(?![\p{L}\d])`, 'gu')])) as Record<Lang, RegExp>;
 /** Turns the metric lengths in a sentence into the unit wanted. Texts already in that unit stay as they are written. */
-export const inUnit = (s: string, unit: Unit, lang: Lang) => (!/\d (mm|cm)/.test(s) ? s : s.replace(LENGTHS[lang], (all, list: string, from: 'mm' | 'cm') => (from === unit ? all
-  : `${list.replace(new RegExp(NUMBER, 'g'), (n) => { const v = (Number(n.replace(',', '.')) * UNITS[from].mm) / UNITS[unit].mm; return text(v, v < 0.1 ? 3 : 2, lang); })} ${UNITS[unit][lang]}`)));
+export const inUnit = (s: string, unit: Unit, lang: Lang) => (!/\d[ \u00a0](mm|cm)/.test(s) ? s : s.replace(LENGTHS[lang], (all, list: string, space: string, from: 'mm' | 'cm') => (from === unit ? all
+  : `${list.replace(new RegExp(NUMBER, 'g'), (n) => { const v = (Number(n.replace(',', '.')) * UNITS[from].mm) / UNITS[unit].mm; return text(v, v < 0.1 ? 3 : 2, lang); })}${space}${UNITS[unit][lang]}`)));
 
 /** A unit typed behind the number wins over the one that is set: [number as text, millimetres of its unit] */
 export function typedUnit(s: string, unit: Unit): [string, number] {
