@@ -1,8 +1,8 @@
 /**
  * Traductions de PlotStudio — allemand (langue d'origine), anglais, français, espagnol.
  *
- * L'allemand et l'anglais restent dans le code, comme avant (`t(de, en)` dans l'interface,
- * messages « de / en » du moteur). Les autres langues vivent dans des tables à part (`fr/`, `es/`),
+ * L'allemand et l'anglais restent dans le code, comme avant (`t(de, en)` dans l'interface),
+ * sauf les textes déjà passés dans `locales/`. Les autres langues vivent dans des tables à part (`fr/`, `es/`),
  * indexées par le texte anglais : aucune ligne de l'amont n'est touchée, un rebase sur l'upstream
  * ne produit pas de conflit. Un texte anglais absent de la table reste en anglais (repli), jamais vide.
  *
@@ -93,13 +93,6 @@ export function tr(lang: Lang, de: string, en: string): string {
   if (lang === 'de') return de;
   if (lang === 'en') return en;
   return find(lang, de, en) ?? en;
-}
-
-/** Un message du moteur, écrit « deutsch / english » (voir `pickLang` de l'interface). */
-export function trMsg(lang: Lang, msg: string): string {
-  const p = msg.split(' / ');
-  if (p.length === 2) return tr(lang, p[0], p[1]);
-  return !isLang(lang) || lang === 'de' || lang === 'en' ? msg : (matchTemplate(TABLES[lang], msg) ?? msg);
 }
 
 /** Un nom en deux langues tel que les données les portent : `{ de: 'Rot', en: 'Red' }`. */

@@ -94,10 +94,11 @@ export const written = (file) => po.compile(file, { foldLength: 0 }).toString().
 export function compile({ source, langs }) {
   const str = JSON.stringify, text = (l) => (l.length > 1 ? `[${l.map((x) => str(x)).join(', ')}]` : str(l[0]));
   const table = (l) => `{\n${l.map(([id, t]) => `    ${str(id)}: ${text(t)},\n`).join('')}  }`;
-  const args = [...source].map(([id, e]) => { const h = holes(e.msgid_plural ?? e.msgid); return `  ${str(id)}: ${h.length ? `{ ${h.map((x) => `${x}: ${e.msgid_plural && x === 'n' ? 'number' : 'string | number'}`).join('; ')} }` : 'null'};\n`; });
+  const args = [...source].map(([id, e]) => { const h = holes(e.msgid_plural ?? e.msgid); return `  ${str(id)}: ${h.length ? `{ ${h.map((x) => `${x}: ${e.msgid_plural && x === 'n' ? 'number' : 'Value'}`).join('; ')} }` : 'null'};\n`; });
   const tables = [['en', table([...source].map(([id, e]) => [id, e.msgid_plural ? [e.msgid, e.msgid_plural] : [e.msgid]]))], ...Object.entries(langs).map(([l, x]) => [l, table([...x.texts])])];
   return `// Made by scripts/i18n.mjs from locales/. Do not edit, the next build overwrites it.
 import type { Lang } from './index';
+import type { Value } from './message';
 
 /** Every ID with the values its text needs */
 export interface MsgArgs {

@@ -5,7 +5,7 @@ import { cutPuzzle, fillBox, planPuzzle, sheetPaths, type NoseKind, type PuzzleP
 import { boxOfPts, contoursToPath, polyToContour, transformContours } from '../core/geometry';
 import { motifOutline, type MotifData } from '../core/motifs';
 import type { Pt } from '../core/types';
-import { call, pickLang, say, t, toast } from './api';
+import { call, explain, say, t, toast } from './api';
 import { ui } from './ui';
 import { Dialog, Num, Toggle } from './controls';
 import { MotifPicker } from './Motifs';
@@ -44,7 +44,7 @@ const SIZES: Record<PuzzleShape, { w: number; h: number }> = { rect: { w: 180, h
 export function PuzzleDialog() {
   const paper = usePaper(), [q, setQ] = useState<PuzzleSpec>({ shape: 'rect', ...SIZES.rect, count: 24, nose: 'classic', seed: 3 }), [motif, setMotif] = useState<MotifData | null>(null), [photo, setPhoto] = useState<Photo | null>(null), [view, setView] = useState<'edit' | 'motif'>('edit'), [wrong, setWrong] = useState(''), [busy, setBusy] = useState(false), file = useRef<HTMLInputElement>(null);
   const set = (p: Partial<PuzzleSpec>) => { setWrong(''); setQ({ ...q, ...p }); }, close = () => ui.set({ dialog: null }), printed = !!photo;
-  const result = useMemo((): PuzzlePlan | string => { try { return planPuzzle(q, paper.size, printed); } catch (e) { return pickLang((e as Error).message); } }, [JSON.stringify(q), paper.size.w, paper.size.h, printed]);
+  const result = useMemo((): PuzzlePlan | string => { try { return planPuzzle(q, paper.size, printed); } catch (e) { return explain(e); } }, [JSON.stringify(q), paper.size.w, paper.size.h, printed]);
   const whole = useMemo(() => { try { const c = cutPuzzle(q); return { edge: ringPath(c.outline), lines: linePath(c.lines.map((l) => l.line)), box: boxOfPts(c.outline)! }; } catch { return null; } }, [q.shape, q.d, q.w, q.h, q.count, q.nose, q.seed]);
   const plan = typeof result === 'string' ? null : result, problem = wrong || (plan ? '' : result as string), at = photo && whole && fillBox(whole.box, { w: photo.img.width, h: photo.img.height });
   const load = (f: File) => {
@@ -71,7 +71,7 @@ export function PuzzleDialog() {
       ui.set({ dialog: null, home: false, mode: 'design' });
       if (photo) toast(t('Unter „Fertigen“ druckst du zuerst den Bogen und schneidest ihn dann.', 'Under “Make” you first print the sheet and then cut it.'));
       else if (r.sheets > 1) toast(t(`${r.sheets} Bögen, jeder in einem eigenen Tab`, `${r.sheets} sheets, each in a tab of its own`));
-    } catch (e) { setWrong(pickLang((e as Error).message)); }
+    } catch (e) { setWrong(explain(e)); }
     setBusy(false);
   };
   if (view === 'motif') return (

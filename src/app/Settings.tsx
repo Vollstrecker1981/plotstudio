@@ -2,11 +2,11 @@ import { LANGS, LANG_NAMES } from '../core/i18n';
 import { DRAFTS } from '../core/i18n/message';
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { Cable, Crosshair, Palette, SlidersHorizontal, Sparkles } from 'lucide-react';
-import { leAddress, NEEDS_PAIRING, type BluetoothDevice } from '../core/bluetooth';
+import { leAddress, type BluetoothDevice } from '../core/bluetooth';
 import { PLOTTERS } from '../core/machines';
 import type { Config } from '../engine/engine';
 import { VERSION } from '../version';
-import { act, app, MAC, msg, pickLang, plotter, t, toast, USB_ONLY, WIN } from './api';
+import { act, app, MAC, msg, plotter, say, t, toast, USB_ONLY, WIN } from './api';
 import { Calibrate } from './Calibrate';
 import { Card, Dialog, Swatches, Toggle } from './controls';
 import { Slots } from './MachineCard';
@@ -56,11 +56,11 @@ export function SettingsDialog({ start }: { start: SettingsTab }) {
 }
 
 function Cutter({ config, report }: { config: Config; report: () => void }) {
-  const { machine } = app.use(), refused = !machine.kind && !!machine.problem?.startsWith(NEEDS_PAIRING);
+  const { machine } = app.use(), refused = !machine.kind && machine.problem?.msg?.id === 'bluetooth.pair';
   const udev = `echo 'SUBSYSTEM=="usb", ATTR{idVendor}=="0b4d|3844", TAG+="uaccess", MODE="0660", GROUP="lp"' | sudo tee /etc/udev/rules.d/70-plotstudio.rules && sudo udevadm control --reload && sudo udevadm trigger`;
   return <>
     <Card title={t('Dein Plotter', 'Your cutter')}>
-      {machine.kind ? <Connected /> : machine.driver ? <OtherDriver name={machine.driver} /> : <p className="note">{USB_ONLY ? t('Kein Plotter gefunden. Ist er eingeschaltet und per USB verbunden?', 'No cutter found. Is it on and connected by USB?') : t('Kein Plotter gefunden. Ist er eingeschaltet und per USB oder Bluetooth verbunden?', 'No cutter found. Is it on and connected by USB or Bluetooth?')}{machine.problem && !refused ? ` (${pickLang(machine.problem)})` : ''}</p>}
+      {machine.kind ? <Connected /> : machine.driver ? <OtherDriver name={machine.driver} /> : <p className="note">{USB_ONLY ? t('Kein Plotter gefunden. Ist er eingeschaltet und per USB verbunden?', 'No cutter found. Is it on and connected by USB?') : t('Kein Plotter gefunden. Ist er eingeschaltet und per USB oder Bluetooth verbunden?', 'No cutter found. Is it on and connected by USB or Bluetooth?')}{machine.problem && !refused ? ` (${say(machine.problem)})` : ''}</p>}
       {!MAC && !WIN && machine.status !== 'ready' && <details open={machine.status === 'no-permission'}><summary>{t('Zugriff unter Linux einrichten', 'Set up access on Linux')}</summary><p className="note">{t('Führe das einmal im Terminal aus und stecke danach das USB-Kabel neu ein:', 'Run this once in a terminal, then replug the USB cable:')}</p><button type="button" className="code" onClick={() => copy(udev)}>{udev}</button></details>}
       {(!machine.kind || machine.kind === 'simulator') && <label className="field"><span>{t('Modell', 'Model')}</span><select value={plotter().id} onChange={(e) => set({ plotter: e.target.value })}>{PLOTTERS.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}</select></label>}
       {!plotter().tested && <p className="note warn">{t(`Auf der ${plotter().name} ist PlotStudio noch nicht erprobt. Mach den ersten Schnitt mit einem Rest und bleib dabei. `, `PlotStudio has not been tried on a ${plotter().name} yet. Make the first cut on a leftover piece and stay with it. `)}<button type="button" className="link" onClick={report}>{t('Sag uns, ob es klappt', 'Tell us whether it works')}</button></p>}
@@ -107,7 +107,7 @@ function Bluetooth({ config, refused }: { config: Config; refused: boolean }) {
   const search = () => { setCutters('searching'); void act<BluetoothDevice[]>('bluetooth.list').then((l) => setCutters(l ?? null)); };
   if (USB_ONLY) return <p className="note">{t('Unter Windows verbindet sich PlotStudio bisher nur per USB. Silhouette Studio darf dabei nicht laufen.', 'On Windows PlotStudio connects by USB only so far. Silhouette Studio must not be running.')}</p>;
   if (config.bluetooth) return <>
-    <p className="note">{t(`Ohne USB-Kabel verbindet sich PlotStudio mit „${config.bluetooth.name}“.`, `Without a USB cable PlotStudio connects to “${config.bluetooth.name}”.`)}{machine.problem && !machine.kind && !refused ? ` ${pickLang(machine.problem)}` : ''}</p>
+    <p className="note">{t(`Ohne USB-Kabel verbindet sich PlotStudio mit „${config.bluetooth.name}“.`, `Without a USB cable PlotStudio connects to “${config.bluetooth.name}”.`)}{machine.problem && !machine.kind && !refused ? ` ${say(machine.problem)}` : ''}</p>
     {refused && <PairClassic address={config.bluetooth.address} />}
     <button type="button" onClick={() => set({ bluetooth: null })}>{t('Bluetooth nicht mehr verwenden', 'Stop using Bluetooth')}</button>
   </>;

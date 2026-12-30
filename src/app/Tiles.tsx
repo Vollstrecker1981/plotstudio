@@ -4,7 +4,7 @@ import { fullMats, MATS, reach, sheetLimit } from '../core/machines';
 import { objectContours } from '../core/shapes';
 import { hasPrint, MAX_TILES, planTiles, shown } from '../core/tiles';
 import type { MatKind } from '../core/types';
-import { app, call, matName, pickLang, plotter, t, toast } from './api';
+import { app, call, matName, explain, plotter, t, toast } from './api';
 import { ui } from './ui';
 import { Dialog, Num } from './controls';
 
@@ -24,7 +24,7 @@ export function SplitDialog() {
       const r = await call<{ sheets: number }>('split', { width, overlap, ...(mat === 'as-is' ? {} : { sheet }) });
       ui.set({ dialog: null, home: false, mode: 'design' });
       toast(t(`${r.sheets} Bögen, jeder in einem eigenen Tab. Das Original bleibt, wie es ist.`, `${r.sheets} sheets, each in a tab of its own. The original stays as it is.`));
-    } catch (e) { setWrong(pickLang((e as Error).message)); setBusy(false); }
+    } catch (e) { setWrong(explain(e)); setBusy(false); }
   };
   const size = plan && Math.max(plan.w, plan.h) / 100, pad = size ? size * 3 : 0;
   const hint = print ? t('Gedrucktes lässt sich nicht teilen, nur Schnitte und Linien.', 'Printed designs cannot be split, only cuts and lines.')

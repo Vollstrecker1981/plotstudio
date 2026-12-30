@@ -3,6 +3,7 @@ import type { ImportedItem, ImportResult } from './svg-import';
 import { flatten, polyLength, segments, polyToContour, transformContours } from './geometry';
 import { dash } from './plan';
 import { shapeContours } from './shapes';
+import { problem } from './i18n/message';
 
 /**
  * Outlines from Silhouette Studio documents (.studio3 and the older .studio).
@@ -14,7 +15,7 @@ import { shapeContours } from './shapes';
  */
 const MAGIC = 13, HEADER = 0x400, SIZES = 0x10, MAX_BYTES = 64 << 20, MAX_SHAPES = 20000, MAX_NODES = 2_000_000, MAX_PIECES = 5000, MAX_BENDS = 2500, FAR = 1e5;
 
-const tooMany = () => new Error('Die Datei enthält zu viele Konturen / too many outlines');
+const tooMany = () => problem('studio.tooMany');
 interface Style {
   line: string | null; fill: string | null;
   /** False only if the style says so; what is not understood gets cut */
@@ -58,18 +59,18 @@ function dashed(c: Contour, pattern: number[], take: (n: number) => void): Conto
 export function importStudio(b: Uint8Array): ImportResult {
   const v = new DataView(b.buffer, b.byteOffset, b.byteLength);
   const word = (at: number, n: number) => String.fromCharCode(...b.subarray(at, at + n));
-  const damaged = () => new Error('Diese Silhouette-Studio-Datei ist beschädigt / damaged Silhouette Studio file');
+  const damaged = () => problem('studio.broken');
   const magic = word(0, MAGIC);
-  if (!/^silhouette\d\d;$/.test(magic)) throw new Error('Das ist keine Datei aus Silhouette Studio / not a Silhouette Studio file');
-  if (!/0[45];$/.test(magic)) throw new Error('Diese Version von Silhouette Studio wird nicht unterstützt. Speichere die Datei dort als SVG. / this Silhouette Studio version is not supported');
-  if (b.length > MAX_BYTES) throw new Error('Die Datei ist zu groß / file too large');
+  if (!/^silhouette\d\d;$/.test(magic)) throw problem('studio.notStudio');
+  if (!/0[45];$/.test(magic)) throw problem('studio.version');
+  if (b.length > MAX_BYTES) throw problem('import.tooLarge');
   let d = 0, end = b.length, pictures = false;
   if (magic[11] === '5' && b[MAGIC] !== 1) {
     if (b.length < HEADER) throw damaged();
     const size = Number(v.getBigUint64(SIZES, true));
     if (!size || HEADER + size > b.length) throw damaged();
     d = HEADER; end = HEADER + size;
-    if (word(d, MAGIC) !== magic || b[d + MAGIC] !== 1) throw new Error('Dieses Motiv ist geschützt, zum Beispiel ein Kauf aus dem Design Store. Es lässt sich nur in Silhouette Studio öffnen. / this design is protected, for example a store purchase');
+    if (word(d, MAGIC) !== magic || b[d + MAGIC] !== 1) throw problem('studio.protected');
     pictures = Number(v.getBigUint64(SIZES + 8, true)) > 17;
   }
   /** End of the block that starts here, or 0 */

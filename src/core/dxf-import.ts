@@ -1,6 +1,7 @@
 import type { Contour, Matrix, PathNode, Pt } from './types';
 import { IDENTITY, applyPt, arcToCubics, boxOfContours, closeContour, fitContour, matrixScale, mul, polyToContour, rotateAbout, transformContours, translate } from './geometry';
 import type { ImportResult, ImportedItem } from './svg-import';
+import { problem } from './i18n/message';
 
 const MAX_DEPTH = 10, MAX_ENTITIES = 100000, MAX_SAMPLES = 400000, JOIN = 0.01;
 const UNIT_MM: Record<number, number> = { 1: 25.4, 2: 304.8, 4: 1, 5: 10, 6: 1000 };
@@ -151,12 +152,12 @@ function spline(e: Entity, m: Matrix, budget: { samples: number }): Contour | nu
 export interface Raw { contour: Contour; color: string; name: string }
 
 function parsePairs(source: string): Pair[] {
-  if (source.startsWith('AutoCAD Binary DXF') || source.includes('\0')) throw new Error('Binäres DXF geht nicht, bitte als ASCII-DXF speichern / Binary DXF is not supported, please save as ASCII DXF');
+  if (source.startsWith('AutoCAD Binary DXF') || source.includes('\0')) throw problem('import.dxfBinary');
   const lines = source.replace(/^\uFEFF/, '').split(/\r\n|\r|\n/);
   const out: Pair[] = [];
   for (let i = 0; i + 1 < lines.length; i += 2) {
     const code = lines[i].trim();
-    if (!/^\d+$/.test(code)) throw new Error(`Diese DXF-Datei ist beschädigt / Invalid DXF: bad group code in line ${i + 1}`);
+    if (!/^\d+$/.test(code)) throw problem('import.dxfBroken', { line: i + 1 });
     out.push([Number(code), lines[i + 1].trim()]);
   }
   return out;
@@ -337,7 +338,7 @@ export function importDxf(source: string): ImportResult {
 
   const joined = chain(raw);
   const box = boxOfContours(joined.map((r) => r.contour));
-  if (!box) throw new Error(`In dieser DXF-Datei gibt es nichts zu schneiden / DXF contains no supported entities${warnings.size ? ` (${[...warnings].join(', ')})` : ''}`);
+  if (!box) throw warnings.size ? problem('import.dxfSkipped', { what: [...warnings].join(', ') }) : problem('import.dxfNothing');
   const shift = translate(-box.x, -box.y);
   const items: ImportedItem[] = joined.map((r) => ({ contours: transformContours([r.contour], shift), color: r.color, name: r.name }));
   return { items, width: box.w, height: box.h, warnings: [...warnings] };

@@ -25,6 +25,7 @@ import { MAT_KINDS, matSize } from '../core/machines';
 import { nameTexts, TEMPLATES, TOPICS, type Template } from '../core/labels';
 import type { ShirtPlace } from '../core/types';
 import { searchMotifs } from '../core/motifs';
+import { both, type Text } from '../core/i18n/message';
 import { PLACES, SHIRTS } from '../core/shirt';
 import { findTee, TEE_FIELDS, TEE_FONTS, TEES, teeSpec } from '../core/tees';
 import { exportSvg } from '../core/svg-export';
@@ -40,6 +41,8 @@ For a T-shirt start with create_tshirt. Heat transfer film (htv-*) must be mirro
 Several projects can be open as tabs. All tools work on the one the person is looking at; use the projects tool to list, open or start one.
 start_cut and test_cut move a real blade. The person confirms them in the app; never retry after a refusal.`;
 
+/** What went wrong as one text with German and English, without the parts for the window */
+const plain = <T extends { problem?: Text; error?: Text }>(o: T) => ({ ...o, ...(o.problem && { problem: both(o.problem) }), ...(o.error && { error: both(o.error) }) });
 const round = (n: number) => Math.round(n * 100) / 100;
 const ids = z.array(z.string()).min(1).describe('Object ids; members of a group may be addressed by the group id');
 const settings = z.object({ force: z.number().min(1).max(33), speed: z.number().min(1).max(30), passes: z.number().int().min(1).max(10), depth: z.number().int().min(0).max(10).nullable(), bladeOffset: z.number().min(0).max(2), overcut: z.number().min(0).max(5) }).partial();
@@ -75,7 +78,7 @@ export function createMcpServer(engine: Engine): McpServer {
   };
   const run = (c: Command | Command[]) => {
     const r = engine.dispatch(c);
-    return text({ ok: true, created: r.created.length ? show(r.created) : undefined, createdCount: r.created.length || undefined, notes: r.notes.length ? r.notes : undefined });
+    return text({ ok: true, created: r.created.length ? show(r.created) : undefined, createdCount: r.created.length || undefined, notes: r.notes.length ? r.notes.map(both) : undefined });
   };
   /** Project this assistant last looked at. Without it, a change of tab would send its work into the wrong project. */
   let seen: string | null = null;
@@ -113,7 +116,7 @@ export function createMcpServer(engine: Engine): McpServer {
       name: doc.name, job: doc.job, mat: matSize(doc.job.mat, engine.plotter), cutter: { name: engine.plotter.name, widthMm: engine.plotter.width, mats: [...engine.plotter.mats, 'none'], maxSpeed: engine.plotter.maxSpeed, testedWithPlotStudio: !!engine.plotter.tested },
       layers: doc.layers.map((l) => ({ ...l, effectiveSettings: l.action === 'print' ? undefined : layerSettings(doc, l, config.custom) })),
       objectCount: doc.objects.length, objects: doc.objects.slice(0, 200).map(describe),
-      machine: { ...machine.state, job: machine.job.phase },
+      machine: { ...plain(machine.state), job: machine.job.phase },
     });
   }, RO);
 
@@ -316,9 +319,9 @@ export function createMcpServer(engine: Engine): McpServer {
     return text({ current: cur, advice: a.text.en, change: a.change });
   }, RO);
   tool('start_cut', 'Cut the design on the real machine. The person confirms in the app. Run check_job first. In a colour by colour job (set_job separate) pass the layer id: one run per colour, and the person changes the vinyl in between.', { layer: z.string().optional(), objects: z.array(z.string()).min(1).optional().describe('Cut only these objects, for example to repeat a part that went wrong') }, ({ layer, objects }) => cut('cut', undefined, layer, objects), { destructiveHint: true });
-  tool('machine_status', 'Machine state, inserted tool and job progress.', {}, () => text({ machine: engine.machine.state, job: engine.machine.job, testCells: engine.testCells, finishedLayers: engine.cutLayers }), RO);
+  tool('machine_status', 'Machine state, inserted tool and job progress.', {}, () => text({ machine: plain(engine.machine.state), job: plain(engine.machine.job), testCells: engine.testCells, finishedLayers: engine.cutLayers }), RO);
   tool('report', 'Plain text with facts for a bug report or a compatibility note: version, system, cutter, firmware, connection, settings, last problems. Contains no names. Show it to the person before posting it anywhere.', {}, () => text(engine.report()));
-  tool('control_job', 'Pause or cancel the running job. Resuming is left to the person at the machine.', { action: z.enum(['pause', 'cancel']) }, async ({ action }) => { if (action === 'pause') engine.machine.pause(); else await engine.machine.cancel(); return text({ ok: true, job: engine.machine.job }); }, { destructiveHint: true });
+  tool('control_job', 'Pause or cancel the running job. Resuming is left to the person at the machine.', { action: z.enum(['pause', 'cancel']) }, async ({ action }) => { if (action === 'pause') engine.machine.pause(); else await engine.machine.cancel(); return text({ ok: true, job: plain(engine.machine.job) }); }, { destructiveHint: true });
 
   tool('projects', 'Projects are kept automatically. list shows all of them, open brings one to the front, new starts an empty one in a new tab with the same material. discard removes a project that a create_ tool has just made (see created in its answer), for example to make it again with other values; it cannot be undone and only works while nobody has changed the project. Other projects are deleted by the person on the start page.', { action: z.enum(['list', 'open', 'new', 'discard']), id: z.string().optional(), name: z.string().max(200).optional() }, ({ action, id, name }) => {
     if (action === 'open') { if (!id) throw new Error('id is missing, see list'); engine.openProject(id); }

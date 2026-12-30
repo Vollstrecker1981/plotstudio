@@ -6,14 +6,15 @@ import { holderOf, type Plotter } from '../core/machines';
 import { Flow, Pace, Tracker } from '../core/progress';
 import { cutLength, encode, homeCommands, inCurve, INIT, packing, pathCommands, REG_FOUND, regmarkCommands, setupCommands, STATUS, toolCommands, TOOLS, VERSION } from '../core/gpgl';
 import { findDevice, DriverError, PermissionError, Simulator, type Transport } from './transport';
+import { problem, textOf, type Text } from '../core/i18n/message';
 
 export type MachineStatus = 'offline' | 'no-permission' | 'ready' | 'moving' | 'unloaded' | 'paused' | 'cancelled';
 export type JobPhase = 'idle' | 'registering' | 'running' | 'paused' | 'toolchange' | 'done' | 'cancelled' | 'error';
 /** What the person says is in a holder the machine cannot read, such as a printed pen holder. Holds as long as the machine keeps reporting the same. */
 export interface Choice { as: 'pen' | 'blade'; reported: string }
 export type Choices = [Choice | null, Choice | null];
-export interface MachineState { status: MachineStatus; /** Where the raised tool is, in mm from the zero of the machine, which cannot be asked. Known only while PlotStudio moves it corner by corner. */ head?: Pt; model: string; kind: Transport['kind'] | null; version: string; /** In holder 1 */ tool: string | null; /** In each holder, the left one first. Empty while the machine does not tell */ tools: string[]; /** What the machine itself reports, `tools` also knows what the person has chosen */ reported: string[]; /** Id of the model, see core/machines */ plotter: string | null; problem?: string; /** Windows: the exchanged driver that keeps PlotStudio from the cutter */ driver?: string }
-export interface JobState { phase: JobPhase; /** 0..1 of the estimated time */ progress: number; /** Lines that are done, with the part of the current one behind the point */ strokes?: number; label: string; step: number; steps: number; error?: string; startedAt?: number; needs?: 'pen' | 'blade'; /** During a tool change: the holder it goes into, and whether the tool used before has to come out of it */ holder?: 1 | 2; swap?: boolean }
+export interface MachineState { status: MachineStatus; /** Where the raised tool is, in mm from the zero of the machine, which cannot be asked. Known only while PlotStudio moves it corner by corner. */ head?: Pt; model: string; kind: Transport['kind'] | null; version: string; /** In holder 1 */ tool: string | null; /** In each holder, the left one first. Empty while the machine does not tell */ tools: string[]; /** What the machine itself reports, `tools` also knows what the person has chosen */ reported: string[]; /** Id of the model, see core/machines */ plotter: string | null; problem?: Text; /** Windows: the exchanged driver that keeps PlotStudio from the cutter */ driver?: string }
+export interface JobState { phase: JobPhase; /** 0..1 of the estimated time */ progress: number; /** Lines that are done, with the part of the current one behind the point */ strokes?: number; label: string; step: number; steps: number; error?: Text; startedAt?: number; needs?: 'pen' | 'blade'; /** During a tool change: the holder it goes into, and whether the tool used before has to come out of it */ holder?: 1 | 2; swap?: boolean }
 
 /** How long before the end of a packet the next one is sent, in ms. A pause takes that much longer to begin. */
 const LEAD = 900;
@@ -48,9 +49,9 @@ export class Machine extends EventEmitter {
   choices: Choices = [null, null];
   /** null: believe the machine again */
   choose(holder: 1 | 2, as: Choice['as'] | null) {
-    if (this.busy) throw new Error('Während des Schneidens nicht möglich / not possible while cutting');
+    if (this.busy) throw problem('cutter.busy');
     const reported = this.state.reported[holder - 1];
-    if (reported === undefined) throw new Error('Der Plotter meldet diesen Halter nicht / the cutter does not report this holder');
+    if (reported === undefined) throw problem('cutter.noHolder');
     this.choices = this.choices.map((c, i) => (i === holder - 1 ? as && { as, reported } : c)) as Choices;
     this.showTools(this.state.reported);
   }
@@ -63,7 +64,7 @@ export class Machine extends EventEmitter {
 
   /** Switches between real hardware and the simulator. */
   async setSource(connect: () => Promise<Transport | null>) {
-    if (this.busy) throw new Error('Während des Schneidens nicht möglich / not possible while cutting');
+    if (this.busy) throw problem('cutter.busy');
     this.connect = connect;
     await this.drop();
     this.setState({ status: 'offline', model: '', kind: null, version: '', tool: null, tools: [], reported: [], plotter: null });
@@ -96,12 +97,12 @@ export class Machine extends EventEmitter {
       this.setState({ status: await this.status() });
     } catch (e) {
       await this.drop();
-      this.setState(e instanceof PermissionError ? { status: 'no-permission', model: e.message, kind: null, tool: null, tools: [], reported: [] } : { status: 'offline', kind: null, tool: null, tools: [], reported: [], problem: String((e as Error).message ?? e), driver: e instanceof DriverError ? e.driver : undefined });
+      this.setState(e instanceof PermissionError ? { status: 'no-permission', model: e.message, kind: null, tool: null, tools: [], reported: [] } : { status: 'offline', kind: null, tool: null, tools: [], reported: [], problem: textOf(e), driver: e instanceof DriverError ? e.driver : undefined });
     } finally { this.polling = false; }
   }
   /** Replies may arrive glued together, then only the last complete one counts, or in pieces, then the rest follows at once. */
   private async ask(q: string, ms = 2000): Promise<string | null> {
-    if (!this.link) throw new Error('Keine Verbindung zur Maschine / not connected');
+    if (!this.link) throw problem('cutter.notConnected');
     await this.link.write(q);
     let r = await this.link.read(ms);
     for (let i = 0; r && !r.endsWith('\x03') && i < 5; i++) r += (await this.link.read(100)) ?? '';
@@ -109,7 +110,7 @@ export class Machine extends EventEmitter {
   }
   private async status(): Promise<MachineStatus> {
     for (let i = 0; i < 3; i++) { const r = await this.ask(STATUS); if (r !== null && STATES[r.trim()]) return STATES[r.trim()]; }
-    throw new Error('Maschine antwortet nicht / machine does not respond');
+    throw problem('cutter.silent');
   }
   private async readTool() {
     // The Cameo 3 does not know this question and would leave it unanswered.
@@ -123,9 +124,9 @@ export class Machine extends EventEmitter {
   /** Has the connection to itself, between two status polls and never during a job. */
   private async alone(work: (link: Transport) => Promise<void>) {
     while (this.polling) await sleep(10);
-    if (this.busy) throw new Error('Es läuft bereits ein Auftrag / a job is already running');
+    if (this.busy) throw problem('cut.running');
     const { link } = this;
-    if (!link) throw new Error('Keine Maschine verbunden / no machine connected');
+    if (!link) throw problem('cutter.none');
     this.polling = true;
     try { await work(link); } catch (e) { this.setState({ head: undefined }); throw e; } finally { this.polling = false; }
   }
@@ -135,9 +136,9 @@ export class Machine extends EventEmitter {
       const s = await this.status();
       this.setState({ status: s });
       if (s === 'ready' || (fresh && s === 'cancelled')) return;
-      if (s !== 'moving') throw new Error('Die Maschine hat angehalten. Fang noch einmal beim Nullpunkt an. / the cutter stopped, start again from zero');
+      if (s !== 'moving') throw problem('locate.stopped');
     }
-    throw new Error('Maschine antwortet nicht / machine does not respond');
+    throw problem('cutter.silent');
   }
   /** Takes the raised tool to the zero of the mat. Every position is counted from there. */
   home(mat: Plan['mat']) {
@@ -152,7 +153,7 @@ export class Machine extends EventEmitter {
   }
   /** Moves the raised tool. A newer target replaces one that still waits, so that nothing piles up. */
   async moveTo(p: Pt) {
-    if (!this.state.head) throw new Error('Fahr zuerst zum Nullpunkt / go to zero first');
+    if (!this.state.head) throw problem('locate.zeroFirst');
     this.target = p;
     if (this.driving) return;
     this.driving = true;
@@ -176,9 +177,9 @@ export class Machine extends EventEmitter {
   }
 
   async run(plan: Plan, search = { x: 0, y: 0 }): Promise<void> {
-    if (this.busy) throw new Error('Es läuft bereits ein Auftrag / a job is already running');
-    if (!this.link) throw new Error('Keine Maschine verbunden / no machine connected');
-    if (!plan.steps.length) throw new Error('Nichts zu schneiden / nothing to cut');
+    if (this.busy) throw problem('cut.running');
+    if (!this.link) throw problem('cutter.none');
+    if (!plan.steps.length) throw problem('cut.nothing');
     this.wantCancel = this.wantPause = false;
     this.setJob({ phase: plan.regmarks ? 'registering' : 'running', progress: 0, strokes: 0, label: '', step: 0, steps: plan.steps.length, error: undefined, needs: undefined, holder: undefined, swap: undefined, startedAt: Date.now() });
     this.target = null;
@@ -186,7 +187,7 @@ export class Machine extends EventEmitter {
     this.setState({ head: undefined });
     const link = this.link;
     try {
-      if (!link) throw new Error('Keine Verbindung zur Maschine / not connected');
+      if (!link) throw problem('cutter.notConnected');
       await link.write(INIT);
       await this.ready(true);
       await this.readTool();
@@ -197,10 +198,10 @@ export class Machine extends EventEmitter {
         for (let i = 0; i < 5 && (await link.read(50)) !== null; i++);
         await link.write(encode(regmarkCommands(plan.regmarks, search)));
         const found = await this.searched(link);
-        if (found === null) throw new Error('Der Plotter hat nach den Passermarken gesucht, aber keine Antwort geschickt. Schalte ihn aus und wieder ein, verbinde ihn neu und versuch es noch einmal. / The cutter searched for the registration marks but sent no answer. Turn it off and on again, reconnect it and try once more.');
+        if (found === null) throw problem('marks.noAnswer');
         if (found !== REG_FOUND) {
           const code = found.replace(/\x03/g, '').trim();
-          throw new Error(`Passermarken nicht gefunden (Antwort der Maschine: ${code}). Miss den Abstand der gedruckten Marken nach, prüfe Lage auf der Matte und Licht, oder verschiebe die Suche. / Registration marks not found (machine replied: ${code}). Measure the distance between the printed marks, check position on the mat and lighting, or shift the search.`);
+          throw problem('marks.notFound', { code });
         }
         origin = [plan.regmarks.inset, plan.regmarks.inset];
         this.setJob({ phase: 'running' });
@@ -277,7 +278,7 @@ export class Machine extends EventEmitter {
       const cancelled = e instanceof Cancelled;
       // Flush the plotter's buffer and lift the tool before anything else.
       await link?.write(INIT + encode(homeCommands())).catch(() => {});
-      this.setJob({ phase: cancelled ? 'cancelled' : 'error', error: cancelled ? undefined : (e as Error).message, needs: undefined, holder: undefined, swap: undefined });
+      this.setJob({ phase: cancelled ? 'cancelled' : 'error', error: cancelled ? undefined : textOf(e), needs: undefined, holder: undefined, swap: undefined });
       if (!cancelled) { await this.drop(); throw e; }
     }
   }

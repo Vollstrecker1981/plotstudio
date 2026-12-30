@@ -7,6 +7,7 @@ import { nearestFilm } from './films';
 import { filmJob, filmLayer } from './tees';
 import { MARK } from './region';
 import type { Material } from './materials';
+import { problem } from './i18n/message';
 
 export interface Player { name: string; number: string; size: string }
 export const MAX_PLAYERS = 60;
@@ -74,7 +75,7 @@ export function teamDocs(q: TeamSpec, layout: Layout, job: JobSetup, on: JobSetu
   const films = q.border ? 2 : 1, fresh = emptyDoc(title), setup = { ...filmJob(job, fresh.job, films, mat, custom), ...(roll ? { media: { w: roll.w, h: roll.l } } : {}) }, edge = 5, cross = films > 1 ? MARK.size + MARK.gap : 0;
   const room = { w: setup.media.w - 2 * edge - 2 * cross, h: setup.media.h - 2 * edge - 2 * cross };
   const blocks = q.players.map((p) => playerBlock(q, p, layout, room)).filter((b) => b !== null);
-  if (!blocks.length) throw new Error('Trag zuerst Namen oder Nummern ein / enter names or numbers first');
+  if (!blocks.length) throw problem('team.empty');
   const sheets: { b: Block; x: number; y: number }[][] = [];
   // Rows; a later one that fits beside something is put there, which saves film.
   let rows: { x: number; y: number; h: number }[] = [];

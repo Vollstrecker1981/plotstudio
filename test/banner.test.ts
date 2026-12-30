@@ -75,6 +75,7 @@ describe('banner', () => {
   it('explains what does not work and advises capitals', () => {
     expect(() => plan({ text: ' ' })).toThrow('Text'); expect(() => plan({ height: 900 })).toThrow('Höhe');
     expect(() => plan({ font: 'Bebas Neue', height: 30, hole: 12, edge: 8 })).toThrow('kein Platz für ein Loch');
+    expect(() => plan({ font: 'Bebas Neue', height: 30, hole: 12, edge: 8 })).toThrow(/Bei „[^“”„]+“ ist.*in “[^“”„]+”/);
     expect(() => bannerSheets(plan({ height: 280, text: 'W' }), { w: 150, h: 150 })).toThrow('passt nicht');
     expect(plan({ text: 'Hallo', font: 'Bebas Neue' }).notes).toHaveLength(0); expect(plan({ text: 'Hallo', font: 'Alfa Slab One' }).notes).toHaveLength(1); expect(plan({ text: 'HALLO' }).notes).toHaveLength(0);
   });

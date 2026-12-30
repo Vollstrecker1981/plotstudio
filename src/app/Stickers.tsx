@@ -6,7 +6,7 @@ import { REG } from '../core/plan';
 import { cleanView, cutOut, MAX_BORDER, MAX_STICKER, MAX_ZOOM, MIN_STICKER, NO_VIEW, planStickers, STICKER_PEEL, STICKER_SINGLE, stickerForm, stickerOutline, type StickerForm, type StickerLook, type StickerPiece, type StickerPlan, type StickerShape, type StickerView } from '../core/stickers';
 import { motifSheet } from '../core/motifsheet';
 import type { Raster } from '../core/trace';
-import { call, pdfPictures, pickLang, say, t, toast } from './api';
+import { call, pdfPictures, explain, say, t, toast } from './api';
 import { isPdf } from './Pdf';
 import { ui } from './ui';
 import { byName } from './Cards';
@@ -93,9 +93,9 @@ function StickerMaker({ top, list, setList }: { top: ReactNode; list: Sticker[];
   useEffect(() => { if (!paperSizes.includes(paper.sheet[0])) paper.printable(); }, [paper.sheet[0]]);
   const close = () => ui.set({ dialog: null }), late = useDeferredValue(list), pics = late.map((s) => s.id).join();
   // The cut lines do not depend on what shows inside of them, so moving a picture does not lay out the sheet anew.
-  const cuts = useMemo(() => { try { return late.map(({ pic }) => stickerForm(pic.look, shape, size, border).cut); } catch (e) { return pickLang((e as Error).message); } }, [pics, shape, size, border]);
+  const cuts = useMemo(() => { try { return late.map(({ pic }) => stickerForm(pic.look, shape, size, border).cut); } catch (e) { return explain(e); } }, [pics, shape, size, border]);
   const ready = useMemo((): Ready[] | string => (typeof cuts === 'string' ? cuts : late.map(({ id, pic, view }) => ({ id, pic, form: stickerForm(pic.look, shape, size, border, view) }))), [cuts, late]);
-  const plan = useMemo((): StickerPlan | string => { if (typeof cuts === 'string') return cuts; try { return planStickers(cuts, fill ? 'fill' : late.map((s) => s.count), paper.size); } catch (e) { return pickLang((e as Error).message); } }, [cuts, fill, fill || late.map((s) => s.count).join(), paper.size.w, paper.size.h]);
+  const plan = useMemo((): StickerPlan | string => { if (typeof cuts === 'string') return cuts; try { return planStickers(cuts, fill ? 'fill' : late.map((s) => s.count), paper.size); } catch (e) { return explain(e); } }, [cuts, fill, fill || late.map((s) => s.count).join(), paper.size.w, paper.size.h]);
   const laid = typeof plan === 'string' ? null : plan, problem = wrong || (laid ? '' : plan as string), total = laid?.sheets.reduce((n, s) => n + s.length, 0) ?? 0, square = shape === 'contour' ? list.filter((s) => !s.pic.look.outline?.length).length : 0;
 
   const load = async (files: File[]) => {
@@ -103,7 +103,7 @@ function StickerMaker({ top, list, setList }: { top: ReactNode; list: Sticker[];
     let trouble = good.length < files.length ? UNREAD() : '';
     setBusy(true);
     // One after the other, otherwise many large photos would fill the memory at once.
-    for (const f of good) try { const s = await readFile(f); if (s.length) found.push(...s); else trouble = UNREAD(); } catch (e) { trouble = pickLang((e as Error).message); }
+    for (const f of good) try { const s = await readFile(f); if (s.length) found.push(...s); else trouble = UNREAD(); } catch (e) { trouble = explain(e); }
     setBusy(false); setWrong(trouble);
     setList((l) => [...l, ...found.flatMap((s) => split(s, apart ?? s.sure))]);
   };
@@ -119,7 +119,7 @@ function StickerMaker({ top, list, setList }: { top: ReactNode; list: Sticker[];
       const r = await call<{ sheets: number }>('stickers', { stickers, fill, sheet: paper.size, material, title: 'Sticker' });
       ui.set({ dialog: null, home: false, mode: 'design' });
       toast(r.sheets > 1 ? t(`${r.sheets} Bögen, jeder in einem eigenen Tab`, `${r.sheets} sheets, each in a tab of its own`) : t('Unter „Fertigen“ druckst du zuerst den Bogen und schneidest ihn dann.', 'Under “Make” you first print the sheet and then cut it.'));
-    } catch (e) { setWrong(pickLang((e as Error).message)); }
+    } catch (e) { setWrong(explain(e)); }
     setBusy(false);
   };
 

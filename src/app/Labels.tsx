@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { Doc } from '../core/types';
 import type { ProjectInfo } from '../engine/library';
 import { countLabels, findTemplate, MAX_NAMES, nameTexts, parseNames, TEMPLATES, TOPICS, type Template } from '../core/labels';
-import { act, call, lang, pickLang, say, t, toast } from './api';
+import { act, call, lang, explain, say, t, toast } from './api';
 import { ui } from './ui';
 import { Dialog, Num } from './controls';
 
@@ -21,7 +21,7 @@ const Names = ({ value, onChange }: { value: string; onChange: (v: string) => vo
 /** Resolves with the reason if it did not work; a toast would stay hidden behind the dialog. */
 const finish = async (q: Record<string, unknown>): Promise<string> => {
   let r: { sheets: number; labels: number };
-  try { r = await call('labels', { ...q, title: t('Etiketten', 'Labels') }); } catch (e) { return pickLang((e as Error).message); }
+  try { r = await call('labels', { ...q, title: t('Etiketten', 'Labels') }); } catch (e) { return explain(e); }
   ui.set({ dialog: null, home: false, mode: 'design' });
   if (r.sheets > 1) toast(t(`${r.labels} Stück auf ${r.sheets} Bögen, jeder in einem eigenen Tab`, `${r.labels} labels on ${r.sheets} sheets, each in a tab of its own`));
   return '';

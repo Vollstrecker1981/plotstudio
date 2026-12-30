@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { findMaterial } from '../src/core/materials';
 import { pressSteps } from '../src/core/press';
 import type { Layer } from '../src/core/types';
-import { count, hasFrench, pick, tr, trMsg } from '../src/core/i18n';
+import { count, hasFrench, pick, tr } from '../src/core/i18n';
 
 /**
  * La table française est indexée sur le texte anglais du code. Si l'upstream reformule une
@@ -36,8 +36,6 @@ describe('i18n français', () => {
     // un texte inconnu retombe sur l'anglais, jamais sur du vide
     expect(tr('fr', 'Unbekannt', 'Something new')).toBe('Something new');
     expect(pick('fr', { de: 'Rot', en: 'Red' })).toBe('Rouge');
-    expect(trMsg('fr', 'Ebene nicht gefunden / layer not found')).toBe('Calque introuvable');
-    expect(trMsg('de', 'Ebene nicht gefunden / layer not found')).toBe('Ebene nicht gefunden');
   });
 
   it('homonymes anglais départagés par l’allemand', () => {
@@ -52,8 +50,6 @@ describe('i18n français', () => {
     expect(tr('fr', 'Version ${…} ist da', 'Version ${…} is out').replace('${…}', '0.11')).toBe('La version 0.11 est disponible');
     expect(tr('fr', '2 Bögen, jeder in einem eigenen Tab', '2 sheets, each in a tab of its own')).toBe('2 feuilles, chacune dans son propre onglet');
     // phrases composées à l'exécution par le moteur
-    expect(tr('fr', '', 'One object extends past the material.')).toBe('Un objet dépasse du matériau.');
-    expect(tr('fr', '', '3 objects extend past the material.')).toBe('3 objets dépassent du matériau.');
     expect(tr('fr', '', 'The cutter reports that no blade is inserted. Push it all the way into the left holder and lock it.')).toContain('porte-lame de gauche');
     expect(tr('fr', '', 'Lay “Motiv” on with the carrier facing up. Press for 4 seconds at 155 °C. Let the carrier cool until it is lukewarm, then peel it. Short is enough, the full time comes at the end.')).toBe(
       'Posez « Motiv », film support vers le haut. Appuyez 4 secondes à 155 °C. Laissez le film support tiédir, puis retirez-le. Un temps court suffit, le temps complet vient à la fin.',
@@ -90,7 +86,6 @@ describe('i18n français', () => {
   it('tables complètes (le français est bien livré, pas un squelette)', () => {
     expect(count.ui).toBeGreaterThan(600);
     expect(count.names).toBeGreaterThan(200);
-    expect(count.messages).toBeGreaterThan(70);
     expect(count.tpl).toBeGreaterThanOrEqual(inv.tTpl.length + inv.sayCalls.length);
     expect(count.disambig).toBeGreaterThan(5);
   });

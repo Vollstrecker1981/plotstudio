@@ -1,4 +1,5 @@
 import type { BluetoothDevice } from '../core/bluetooth';
+import { problem } from '../core/i18n/message';
 
 /**
  * Bluetooth LE to a Cameo, for the Mac, where classic Bluetooth is out of reach. The service, its characteristics and
@@ -23,9 +24,9 @@ export interface Radio {
   on(event: string, f: (x: never) => void): unknown; removeListener(event: string, f: (x: never) => void): unknown;
 }
 
-export const NOT_ALLOWED = 'macOS erlaubt PlotStudio kein Bluetooth. Schalte es unter Systemeinstellungen, Datenschutz & Sicherheit, Bluetooth ein. / macOS does not let PlotStudio use Bluetooth. Turn it on under System Settings, Privacy & Security, Bluetooth.';
+export const notAllowed = () => problem('bluetooth.notAllowed');
 /** A connected cutter stops announcing itself, so a search cannot see it. */
-export const TAKEN = 'Silhouette Studio ist noch offen und hält den Plotter fest. Beende es ganz (⌘Q), warte, bis die Bluetooth-Taste am Plotter nicht mehr durchgehend leuchtet, und versuch es noch einmal. / Silhouette Studio is still open and holds the cutter. Quit it completely (⌘Q), wait until the Bluetooth button on the cutter is no longer lit steadily, and try again.';
+const inUse = () => problem('bluetooth.taken');
 const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
 /** The very first time macOS asks the person, and the state stays unknown until they answer. */
@@ -33,9 +34,9 @@ async function powered(radio: Radio, ms: number) {
   for (const end = Date.now() + ms; ; await wait(50)) {
     const s = radio.state;
     if (s === 'poweredOn') return;
-    if (s === 'unauthorized') throw new Error(NOT_ALLOWED);
-    if (s === 'poweredOff') throw new Error('Bluetooth ist an diesem Computer ausgeschaltet / Bluetooth is turned off on this computer');
-    if (s === 'unsupported' || Date.now() > end) throw new Error('Bluetooth ist auf diesem Computer nicht bereit / Bluetooth is not ready on this computer');
+    if (s === 'unauthorized') throw notAllowed();
+    if (s === 'poweredOff') throw problem('bluetooth.off');
+    if (s === 'unsupported' || Date.now() > end) throw problem('bluetooth.notReady');
   }
 }
 /** Cutters nearby, by name. Stops early once `enough` is satisfied. */
@@ -54,7 +55,7 @@ async function scan(radio: Radio, ms: number, enough: (p: Peripheral) => boolean
 export async function nearby(radio: Radio, ms = 8000, taken = async () => false): Promise<BluetoothDevice[]> {
   await powered(radio, 60000);
   const found = [...(await scan(radio, ms, () => false)).values()];
-  if (!found.length && await taken()) throw new Error(TAKEN);
+  if (!found.length && await taken()) throw inUse();
   return found.map((p) => ({ address: p.id, name: p.advertisement.localName!.trim() }));
 }
 
@@ -62,12 +63,12 @@ export interface Link { write(data: Buffer): Promise<void>; close(): Promise<voi
 export async function connect(radio: Radio, id: string, reply: (d: Buffer) => void, lost: () => void, { search = 10000, settle = 1000, taken = async () => false } = {}): Promise<Link> {
   await powered(radio, 60000);
   const p = (await scan(radio, search, (x) => x.id === id)).get(id);
-  if (!p) throw new Error(await taken() ? TAKEN : 'Der Plotter ist über Bluetooth nicht zu finden. Ist er eingeschaltet und mit keinem anderen Programm oder Handy verbunden? / The cutter cannot be found over Bluetooth. Is it on, and not connected to another program or phone?');
+  if (!p) throw await taken() ? inUse() : problem('bluetooth.notFound');
   await p.connectAsync();
   p.once('disconnect', lost);
   const { characteristics } = await p.discoverSomeServicesAndCharacteristicsAsync([SERVICE], [CONTROL, READ, WRITE]);
   const [control, read, write] = [CONTROL, READ, WRITE].map((u) => characteristics.find((c) => c.uuid.replaceAll('-', '').toLowerCase() === u));
-  if (!control || !read || !write) throw new Error('Dieses Gerät lässt sich nicht als Plotter ansprechen / this device does not talk like a cutter');
+  if (!control || !read || !write) throw problem('bluetooth.notCutter');
   // A long reply comes in pieces, and half of one would be taken for the whole. Each ends with \x03.
   let part = Buffer.alloc(0), open = false;
   read.on('data', (d) => {

@@ -2,7 +2,7 @@ import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { networkInterfaces } from 'node:os';
 import { isLang, type Lang } from '../core/i18n';
-import { message, type MsgId } from '../core/i18n/message';
+import { message, problem, type MsgId } from '../core/i18n/message';
 
 /** Fixed, so that somebody with a firewall needs to allow it only once */
 export const PHONE_PORT = 4748;
@@ -56,7 +56,7 @@ export class PhoneDoor {
   async open(lang: Lang): Promise<{ urls: string[]; port: number }> {
     this.close();
     const hosts = this.addresses();
-    if (!hosts.length) throw new Error('Dieser Rechner ist in keinem Netzwerk. Verbinde ihn mit demselben WLAN wie dein Handy. / this computer is not in a network, connect it to the same Wi-Fi as your phone');
+    if (!hosts.length) throw problem('phone.noNetwork');
     const secret = randomBytes(16).toString('hex'), want = Buffer.from(`/${secret}`);
     const http = createServer((req, res) => { this.handle(http, req, res, want, lang).catch(() => { if (!res.headersSent) res.writeHead(500); res.end(); }); });
     http.requestTimeout = 60_000;
@@ -64,7 +64,7 @@ export class PhoneDoor {
     this.http = http;
     this.photo = new Promise((r) => { this.done = r; });
     const port = await listen(http, this.port);
-    if (this.http !== http) { http.close(); throw new Error('Abgebrochen / cancelled'); }
+    if (this.http !== http) { http.close(); throw problem('phone.cancelled'); }
     this.timer = setTimeout(() => this.close(), OPEN_FOR);
     this.timer.unref?.();
     return { urls: hosts.map((h) => `http://${h}:${port}/${secret}`), port };

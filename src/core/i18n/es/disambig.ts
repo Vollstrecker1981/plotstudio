@@ -1,7 +1,6 @@
 /** Una palabra inglesa con dos sentidos: `tr()` mira primero aquí (clave = alemán + \0 + inglés). */
 export const DISAMBIG: Record<string, string> = {
   "Abgebrochen\u0000cancelled": "Cancelado",
-  "Bluetooth: keine Antwort der Maschine\u0000device does not respond": "Bluetooth: la máquina no responde",
   "Dunkelblau\u0000Navy": "Azul oscuro",
   "Gestalten\u0000Design": "Diseñar",
   "Hülle\u0000Sleeve": "Funda",
@@ -14,7 +13,6 @@ export const DISAMBIG: Record<string, string> = {
   "Motiv\u0000Design": "Diseño",
   "Rücken\u0000Back": "Espalda",
   "Rückseite\u0000Back": "Reverso",
-  "USB: keine Antwort der Maschine\u0000device does not respond": "USB: la máquina no responde",
   "Zeichnet\u0000Drawing": "Dibujando",
   "Zurück\u0000Back": "Atrás",
   "etwa\u0000about": "aprox.",

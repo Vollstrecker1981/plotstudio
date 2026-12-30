@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type DragEvent } from 'react';
 import { ImagePlus, X } from 'lucide-react';
 import { CARD_SIZES, MAX_CARD, MIN_CARD, pictureTiles, planCards, printBox, type CardFit, type CardPlan, type CardSize } from '../core/cards';
 import { INKS, patternSvg, PATTERNS, type PatternId } from '../core/pattern';
-import { call, pickLang, say, t, toast } from './api';
+import { call, explain, say, t, toast } from './api';
 import { ui } from './ui';
 import { Swatch } from './Box';
 import { Dialog, Num } from './controls';
@@ -48,7 +48,7 @@ export function CardsDialog() {
   useEffect(() => { if (!paperSizes.includes(paper.sheet[0])) paper.printable(); }, [paper.sheet[0]]);
   const close = () => ui.set({ dialog: null }), total = cards.reduce((n, c) => n + c.count, 0), each = CARD_SIZES.find((s) => s.id === kind)?.copies ?? 1;
   let plan: CardPlan | null = null, problem = wrong;
-  try { plan = planCards(size, total, paper.size); } catch (e) { problem ||= pickLang((e as Error).message); }
+  try { plan = planCards(size, total, paper.size); } catch (e) { problem ||= explain(e); }
   const missing = mode === 'each' ? cards.filter((c) => !c.back).length : 0;
 
   const load = async (files: File[]) => {
@@ -80,7 +80,7 @@ export function CardsDialog() {
       });
       ui.set({ dialog: null, home: false, mode: 'design' });
       toast(r.sheets > 1 ? t(`${r.sheets} Bögen, jeder in einem eigenen Tab`, `${r.sheets} sheets, each in a tab of its own`) : t('Unter „Fertigen“ druckst du zuerst den Bogen und schneidest ihn dann.', 'Under “Make” you first print the sheet and then cut it.'));
-    } catch (e) { setWrong(pickLang((e as Error).message)); }
+    } catch (e) { setWrong(explain(e)); }
     setBusy(false);
   };
 

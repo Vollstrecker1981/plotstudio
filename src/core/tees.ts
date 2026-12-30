@@ -10,6 +10,7 @@ import { nearestFilm } from './films';
 import { tr, type Lang } from './i18n';
 import { MARK, placeOnMaterial, shrinkOntoMaterial } from './region';
 import { DEFAULT_SHIRT, findShirt, SHIRTS, usualWidth } from './shirt';
+import { problem } from './i18n/message';
 
 export type TeeLayout = 'arch' | 'badge' | 'college' | 'sun' | 'stack' | 'heart' | 'sign' | 'birthday' | 'solo';
 /** Parts that get a film each: the motif in one colour (or its own colours, m0 to m2), writing, second writing, area */
@@ -180,9 +181,9 @@ const GAP = 1.3;
 /** The finished design, `width` mm wide with its upper left corner at 0 / 0. Parts of the same colour share a film. */
 export function buildTee(spec: TeeSpec, layout: Layout, motifs: (id: string) => MotifData | undefined): Built {
   const tee = findTee(spec.template);
-  if (!tee) throw new Error(`Vorlage „${spec.template}“ gibt es nicht / no such template`);
+  if (!tee) throw problem('make.noTemplate', { name: spec.template });
   const parts = draw(spec, tee, layout, motifs), box = unionBox(parts.map(boxAt));
-  if (!box || !(box.w > 0)) throw new Error('Das Shirt ist noch leer. Schreib etwas oder wähle ein Motiv. / the shirt is still empty, enter a text or pick a motif');
+  if (!box || !(box.w > 0)) throw problem('shirt.empty');
   const z = findShirt(spec.size ?? '') ?? SHIRTS.find((x) => x.id === DEFAULT_SHIRT)!, m = motifs(spec.motif ?? tee.motif ?? ''), width = spec.width ?? Math.min(usualWidth(z, spec.place ?? tee.place ?? 'chest'), (usualWidth(z, spec.place ?? tee.place ?? 'chest') * 1.1 * box.w) / box.h), k = Math.max(5, width) / box.w;
   const own = spec.colourful && m?.s ? motifFilms(m).map((f) => f.color) : [], set = { ...tee.colors, ...spec.colors };
   const colorOf = (r: Role) => (set[r] ?? (r[0] === 'm' && r !== 'motif' ? own[Number(r[1])] : r === 'second' ? set.text : undefined) ?? tee.colors.text ?? K).toLowerCase();

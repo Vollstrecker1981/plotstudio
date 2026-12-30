@@ -1,7 +1,7 @@
 # Traducción de PlotStudio al español
 
-El alemán y el inglés están en el código: `t('Deutsch', 'English')` en la interfaz, mensajes
-`deutsch / english` en el motor y objetos `{ de, en }` en los datos. El español está aparte, en
+El alemán y el inglés están en el código: `t('Deutsch', 'English')` en la interfaz y objetos
+`{ de, en }` en los datos. Los errores del motor ya están en `locales/es.po`. El resto está en
 `src/core/i18n/es/`, con el texto inglés como clave. Un texto sin traducción aparece en inglés.
 
 Es un solo español neutro para todos los países, con base latinoamericana, que trata de **tú**.
@@ -10,7 +10,7 @@ Es un solo español neutro para todos los países, con base latinoamericana, que
 |---|---|
 | `ui.ts` | interfaz y página del teléfono |
 | `names.ts` | materiales, colores, plantillas, cajas, consejos |
-| `messages.ts` | mensajes del motor (la clave es la parte inglesa) |
+| `messages.ts` | algunos textos del motor |
 | `tpl.ts` | frases con huecos: `${…}` marca un valor |
 | `composed.ts` | frases que el código arma al ejecutar |
 | `disambig.ts` | palabras inglesas con dos sentidos, separadas por el alemán (`Zurück/Back`, `Rücken/Back`) |

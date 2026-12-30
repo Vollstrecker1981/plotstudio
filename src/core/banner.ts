@@ -6,6 +6,7 @@ import { DEFAULT_TEXT, emptyDoc, newId } from './commands';
 import { FOLD_COLOR, layoutPieces, type Piece, type Placed } from './boxes';
 import { nearestFilm } from './films';
 import { pick, tr, type Lang } from './i18n';
+import { problem } from './i18n/message';
 
 export type BannerKind = 'letters' | 'pennants';
 export type Hang = 'holes' | 'tab';
@@ -78,12 +79,12 @@ export interface BannerPlan { items: BannerItem[]; /** Length of the banner in m
 
 export function planBanner(q: BannerSpec, layout: Layout): BannerPlan {
   const H = q.height, { hole, edge } = holeOf(q), r = hole / 2, flap = tabOf(H), notes: Text[] = [], colors = q.colors.length ? q.colors : ['#d4202f'];
-  if (!(H >= BANNER_HEIGHT.min && H <= BANNER_HEIGHT.max)) throw new Error(`Die Höhe muss zwischen ${BANNER_HEIGHT.min} und ${BANNER_HEIGHT.max} mm liegen / the height has to be between ${BANNER_HEIGHT.min} and ${BANNER_HEIGHT.max} mm`);
+  if (!(H >= BANNER_HEIGHT.min && H <= BANNER_HEIGHT.max)) throw problem('banner.height', { min: BANNER_HEIGHT.min, max: BANNER_HEIGHT.max });
   const text = [...q.text.replace(/[❤♡💗]/gu, '♥').replace(/[☆⭐]/gu, '★').replace(/\uFE0F/g, '').replace(/\s+/g, ' ').trim()], plain = q.kind === 'pennants' && !text.length;
-  if (!text.length && !plain) throw new Error('Trag zuerst einen Text ein / enter a text first');
-  if (text.length > MAX_LETTERS || (plain && !(q.count >= 1 && q.count <= MAX_LETTERS))) throw new Error(`Höchstens ${MAX_LETTERS} auf einmal / at most ${MAX_LETTERS} at once`);
+  if (!text.length && !plain) throw problem('banner.noText');
+  if (text.length > MAX_LETTERS || (plain && !(q.count >= 1 && q.count <= MAX_LETTERS))) throw problem('banner.tooMany', { max: MAX_LETTERS });
   const cap = boxOfContours(layout({ ...DEFAULT_TEXT, font: q.font, size: 100, text: 'H' }));
-  if (!cap) throw new Error('Mit dieser Schrift geht es nicht / this font does not work');
+  if (!cap) throw problem('banner.font');
   /** Outline of a letter with the top of the capitals at 0 and their feet at `h` */
   const glyph = (ch: string, h: number): Pt[][] | null => {
     if (ch === '♥' || ch === '★') { const cs = ch === '♥' ? shapeContours({ kind: 'heart', w: h * 0.95, h: h * 0.86 }) : shapeContours({ kind: 'star', points: 5, r: h * 0.54, inner: 0.5 }), b = boxOfContours(cs)!; return closedRings(transformContours(cs, translate(-b.x, (h - b.h) / 2 - b.y)), 0.01); }
@@ -135,7 +136,7 @@ export function planBanner(q: BannerSpec, layout: Layout): BannerPlan {
         if (!l.at) { let best = -1; for (let y = z.y + 0.05; y <= Math.min(z.y + z.h, top + 0.2 * H); y += 0.5) { const v = wide(l, y); if (v > best + 0.5) { best = v; l.at = { y, two: v > 2.2 * hole }; } } }
       }
       const thin = real.filter((l) => !l.at).map((l) => l.ch);
-      if (thin.length) throw new Error(`Bei „${[...new Set(thin)].join('“, „')}“ ist kein Platz für ein Loch. Nimm größere Buchstaben, ein kleineres Loch, eine dickere Schrift oder die Lasche. / there is no room for a hole in “${[...new Set(thin)].join('”, “')}”, use larger letters, a smaller hole, a bolder font or the flap`);
+      if (thin.length) throw problem('banner.noHole', { letters: [...new Set(thin)].join(', ') });
       // The same height for as many as possible: then the letters stand in line.
       const line = Math.max(0, ...real.filter((l) => l.at!.y < 0.24 * H).map((l) => l.at!.y));
       for (const l of real) { const v = wide(l, line); if (l.at!.two ? v >= 0.8 * want(l) : v >= 0) l.at!.y = line; }
@@ -166,7 +167,7 @@ export function planBanner(q: BannerSpec, layout: Layout): BannerPlan {
     x -= 0.1 * H;
   }
   if (missing.length) notes.push({ de: `„${[...new Set(missing)].join(' ')}“ gibt es in dieser Schrift nicht.`, en: `This font has no “${[...new Set(missing)].join(' ')}”.` });
-  if (!items.length) throw new Error('In dieser Schrift fehlen diese Zeichen / this font lacks these characters');
+  if (!items.length) throw problem('banner.noGlyphs');
   return { items, length: Math.max(0, x), hole, edge, notes };
 }
 /** Pennant with its upper edge at 0, height and width in good proportion */
@@ -190,7 +191,7 @@ export function bannerSheets(plan: BannerPlan, sheet: { w: number; h: number }):
   for (const i of plan.items) if (i.ink) add(i.ink.color, i.ch, i.ink.rings, []);
   return [...by].flatMap(([color, list]) => {
     const r = layoutPieces(list, sheet);
-    if (!Array.isArray(r)) throw new Error(`„${r.name.de}“ ist ${Math.ceil(r.w)} × ${Math.ceil(r.h)} mm groß und passt nicht auf dieses Blatt. Nimm ein größeres Blatt oder weniger Höhe. / “${r.name.en}” is ${Math.ceil(r.w)} × ${Math.ceil(r.h)} mm and does not fit this sheet, use a larger sheet or less height`);
+    if (!Array.isArray(r)) throw problem('banner.tooLarge', { name: r.name, w: Math.ceil(r.w), h: Math.ceil(r.h) });
     return r.map((l) => ({ color, list: l }));
   });
 }

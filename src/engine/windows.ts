@@ -1,6 +1,7 @@
 import { setTimeout as sleep } from 'node:timers/promises';
 import { oldModel, plotterByUsb, VENDORS } from '../core/machines';
 import type { Transport } from './transport';
+import { problem } from '../core/i18n/message';
 
 /**
  * Windows treats the cutter as a printer and gives it to its own driver, usbprint.sys. That driver can be opened
@@ -78,12 +79,12 @@ export class WindowsFile {
     const w = await win(), h = Number(w.open(path, 0xc0000000, 3, null, 3, 0x40000000, 0));
     if (h !== -1) return new WindowsFile(w, h);
     const e = w.lastError();
-    if (e === 5 || e === 32) throw new Error('Ein anderes Programm benutzt den Plotter gerade. Schließ Silhouette Studio und warte kurz. / Another program is using the cutter. Close Silhouette Studio and wait a moment.');
-    throw new Error(`Windows öffnet den Plotter nicht (Fehler ${e}) / Windows does not open the cutter (error ${e})`);
+    if (e === 5 || e === 32) throw problem('usb.inUse');
+    throw problem('usb.noOpen', { code: e });
   }
   /** One read or write that ends after `ms` at the latest; gives the number of bytes. */
   private async move(way: 'read' | 'write', len: number, ms: number): Promise<number> {
-    if (this.broken) throw new Error('Die Verbindung zum Plotter hängt. Zieh das USB-Kabel ab und steck es wieder ein. / The connection to the cutter is stuck. Unplug the USB cable and plug it in again.');
+    if (this.broken) throw problem('usb.stuck');
     const { w, h, ov } = this, done = this.ov.subarray(64, 68);
     ov.fill(0, 0, 128); ov.writeBigInt64LE(BigInt(this.event), 24);
     const ok = w[way](h, this.data, len, null, ov), e = ok ? 0 : w.lastError();
@@ -98,12 +99,12 @@ export class WindowsFile {
     if (why === ABORTED) return done.readUInt32LE(0);
     throw this.lost(why);
   }
-  private lost(e: number) { return new Error(`Verbindung zum Plotter verloren (Windows-Fehler ${e}) / lost the connection to the cutter (Windows error ${e})`); }
+  private lost(e: number) { return problem('usb.lost', { code: e }); }
   async write(data: string, ms = 30000) {
     const b = Buffer.from(data, 'latin1');
     for (let o = 0; o < b.length;) {
       const n = b.copy(this.data, 0, o, o + 4096), sent = await this.move('write', n, ms);
-      if (!sent) throw new Error('USB: keine Antwort der Maschine / device does not respond');
+      if (!sent) throw problem('usb.silent');
       o += sent;
     }
   }
@@ -131,7 +132,7 @@ export async function findPrinter(list: (id: string) => Promise<string[]> = inte
   const path = printers.find((p) => plotterByUsb(...idsOf(p)!));
   if (!path) {
     const old = [...printers, ...all].map((p) => oldModel(...idsOf(p)!)).find(Boolean);
-    if (old) throw new Error(`Die Silhouette ${old} wird noch nicht unterstützt / the Silhouette ${old} is not supported yet`);
+    if (old) throw problem('cutter.tooOld', { model: old });
     const other = all.find((p) => plotterByUsb(...idsOf(p)!));
     if (!other) return null;
     const name = others.get(say(other)) ?? null;

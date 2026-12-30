@@ -12,7 +12,7 @@ import type { JobSetup, Doc, MatKind, Matrix, Pt, ShirtSetup, TextParams } from 
 import { findMaterial, STONE_FILM } from '../core/materials';
 import { cleanStones, findStone, STONES } from '../core/stones';
 import { LANGS, isLang, pick, tr, type Lang } from '../core/i18n';
-import { applyCommand, DEFAULT_TEXT, emptyDoc, newId, CommandError, type Command, type NewObject } from '../core/commands';
+import { applyCommand, DEFAULT_TEXT, emptyDoc, newId, type Command, type NewObject } from '../core/commands';
 import { boxOfContours, boxOfPts, contoursToPath, mul, polyToContour, transformContours, translate, unionBox } from '../core/geometry';
 import { buildPlan, buildTestPlan, regSize, shiftPlan, type Printer, type TestCell, type TestKind, wrongTool } from '../core/plan';
 import { forRun, region, regionInDesign, runLayers, within } from '../core/region';
@@ -47,6 +47,7 @@ import { filmJob, roomFor, teeDoc, teePicture, type TeeSpec } from '../core/tees
 import { MAX_PLAYERS, playerPicture, teamDocs, type Roll, type TeamSpec } from '../core/team';
 
 import type { Choice, Choices } from './machine';
+import { both, Problem, problem, type Text } from '../core/i18n/message';
 export interface Config {
   custom: Material[];
   simulator: boolean;
@@ -144,28 +145,27 @@ export class Engine extends EventEmitter {
   private paperJob(q: { sheet: { w: number; h: number }; material?: string }): JobSetup {
     const { mat: now } = this.doc.job, all = this.plotter.mats, holds = (m: MatKind) => { const s = sheetLimit(m, this.plotter); return q.sheet.w <= s.w + 0.01 && q.sheet.h <= s.h + 0.01; };
     const mat = [now, ...all].find((m) => m !== 'none' && all.includes(m) && holds(m));
-    if (!mat) throw new CommandError(`Dieses Blatt passt auf keine Matte der ${this.plotter.name} / this sheet does not fit any mat of the ${this.plotter.name}`);
+    if (!mat) throw problem('sheet.noMat', { cutter: this.plotter.name });
     return { ...emptyDoc().job, materialId: findMaterial(q.material ?? 'cardstock', this.config.custom).id, mat, media: { w: q.sheet.w, h: q.sheet.h }, perforation: FOLD_DASH };
   }
   /** The parts of a folded box, one project per sheet */
   createBox(q: { box: BoxSpec; sheet: { w: number; h: number }; material?: string; title: string; print?: BoxPrint }) {
     const print = q.print && (q.print.pattern || q.print.name?.trim()) ? q.print : undefined;
-    if (print && !isInk(print.color)) throw new CommandError('Ungültige Farbe / invalid colour');
+    if (print && !isInk(print.color)) throw problem('edit.colour');
     const job = this.paperJob(q);
-    let docs: Doc[];
-    try { docs = buildBox(q.box, job, String(q.title).slice(0, 180), this.lang, print && { ...print, layout: this.fonts.layout, paint: paintSvg }); } catch (e) { throw new CommandError((e as Error).message); }
+    const docs = buildBox(q.box, job, String(q.title).slice(0, 180), this.lang, print && { ...print, layout: this.fonts.layout, paint: paintSvg });
     return { sheets: this.openSheets(docs), mat: job.mat };
   }
   /** Letters or pennants for a string, one project per sheet of card */
   createBanner(q: { banner: BannerSpec; sheet: { w: number; h: number }; material?: string; title: string }) {
     const job = this.paperJob(q), banner = cleanBanner(q.banner);
     let docs: Doc[], plan;
-    try { plan = planBanner(banner, this.fonts.layout); docs = bannerDocs(bannerSheets(plan, q.sheet), job, String(q.title).slice(0, 150), this.lang); } catch (e) { throw new CommandError((e as Error).message); }
-    if (docs.length > MAX_TEAM_SHEETS) throw new CommandError(`Das wären ${docs.length} Bögen. Nimm ein größeres Blatt, weniger Höhe oder weniger Text. / that would be ${docs.length} sheets, use a larger sheet, less height or less text`);
+    plan = planBanner(banner, this.fonts.layout); docs = bannerDocs(bannerSheets(plan, q.sheet), job, String(q.title).slice(0, 150), this.lang);
+    if (docs.length > MAX_TEAM_SHEETS) throw problem('banner.tooManySheets', { n: docs.length });
     return { sheets: this.openSheets(docs), mat: job.mat, length: Math.round(plan.length), hole: plan.hole, notes: plan.notes.map((n) => pick(this.lang, n)) };
   }
   bannerPicture(q: { banner: BannerSpec; sheet: { w: number; h: number } }) {
-    try { const plan = planBanner(cleanBanner(q.banner), this.fonts.layout); return bannerPicture(plan, bannerSheets(plan, q.sheet)); } catch (e) { throw new CommandError((e as Error).message); }
+    const plan = planBanner(cleanBanner(q.banner), this.fonts.layout); return bannerPicture(plan, bannerSheets(plan, q.sheet));
   }
   /** A project that starts with a word in stones, ready to be typed over */
   newStones(q: { text?: string } = {}) {
@@ -201,24 +201,22 @@ export class Engine extends EventEmitter {
   /** A picture from this computer with its size in pixels */
   readPhoto(path: string) {
     const ext = /\.(png|jpe?g)$/i.exec(path)?.[1].toLowerCase();
-    if (!ext) throw new CommandError('Nur PNG und JPG / only PNG and JPG');
-    if (statSync(path).size > 40e6) throw new CommandError('Das Bild ist größer als 40 MB / the image is larger than 40 MB');
+    if (!ext) throw problem('import.pictureType');
+    if (statSync(path).size > 40e6) throw problem('import.pictureLarge');
     const data = readFileSync(path), img = ext === 'png' ? PNG.sync.read(data) : jpeg.decode(data, { useTArray: true, maxMemoryUsageInMB: 1024 });
     return { href: `data:image/${ext === 'png' ? 'png' : 'jpeg'};base64,${data.toString('base64')}`, w: img.width, h: img.height };
   }
   /** A jigsaw puzzle, one project per sheet. `pictures` are ready cut to size, `photo` is a whole picture as a data URL. */
   createPuzzle(q: { puzzle: PuzzleSpec; sheet: { w: number; h: number }; material?: string; title: string; pictures?: string[]; photo?: { href: string; w: number; h: number } }) {
     const job = this.paperJob(q), { photo } = q, given = q.pictures?.length ? q.pictures : undefined, printed = !!photo || !!given;
-    if (given?.some((p) => !/^data:image\/(png|jpeg);base64,/.test(p))) throw new CommandError('Das Bild lässt sich nicht lesen. / the image cannot be read');
-    try {
-      const plan = planPuzzle(q.puzzle, q.sheet, printed, job.regInset), at = photo && fillBox(plan.size, photo);
-      const pictures = given ?? (photo && at ? plan.sheets.filter((s) => s.kind === 'puzzle').map((s) => {
-        const clip = contoursToPath(s.cover!.map((r) => polyToContour(r, true)));
-        return paintSvg(`<clipPath id="c"><path d="${clip}"/></clipPath><image clip-path="url(#c)" href="${photo.href}" x="${at.x}" y="${at.y}" width="${at.w}" height="${at.h}"/>`, boxOfPts(s.cover!)!);
-      }) : []);
-      const sheets = this.openSheets(puzzleDocs(plan, job, String(q.title).slice(0, 150), pictures, this.lang));
-      return { sheets, mat: job.mat, pieces: plan.count, columns: plan.cols, rows: plan.rows, piece: { w: Math.round(plan.cell.w), h: Math.round(plan.cell.h) } };
-    } catch (e) { throw new CommandError((e as Error).message); }
+    if (given?.some((p) => !/^data:image\/(png|jpeg);base64,/.test(p))) throw problem('import.pictureBroken');
+    const plan = planPuzzle(q.puzzle, q.sheet, printed, job.regInset), at = photo && fillBox(plan.size, photo);
+    const pictures = given ?? (photo && at ? plan.sheets.filter((s) => s.kind === 'puzzle').map((s) => {
+      const clip = contoursToPath(s.cover!.map((r) => polyToContour(r, true)));
+      return paintSvg(`<clipPath id="c"><path d="${clip}"/></clipPath><image clip-path="url(#c)" href="${photo.href}" x="${at.x}" y="${at.y}" width="${at.w}" height="${at.h}"/>`, boxOfPts(s.cover!)!);
+    }) : []);
+    const sheets = this.openSheets(puzzleDocs(plan, job, String(q.title).slice(0, 150), pictures, this.lang));
+    return { sheets, mat: job.mat, pieces: plan.count, columns: plan.cols, rows: plan.rows, piece: { w: Math.round(plan.cell.w), h: Math.round(plan.cell.h) } };
   }
   /**
    * Cards with pictures on one or both sides, several to a sheet. `painted` faces come ready from the window, just over the edge of the card;
@@ -226,15 +224,14 @@ export class Engine extends EventEmitter {
    */
   createCards(q: { card: CardSize; cards: { front: string | Picture; back?: string | Picture; count?: number; name?: string }[]; back?: string | Picture | { pattern: PatternId; color: string }; fit?: CardFit; sheet: { w: number; h: number }; material?: string; title: string }) {
     const job = this.paperJob(q), card = { w: Number(q.card.w), h: Number(q.card.h), radius: Number(q.card.radius) || 0 }, box = printBox(card), done = new Map<unknown, string>();
-    if (!q.cards?.length) throw new CommandError('Wähle zuerst Bilder für die Karten. / choose pictures for the cards first');
+    if (!q.cards?.length) throw problem('card.noPictures');
     const counts = q.cards.map((c) => Math.round(Number(c.count ?? 1)));
-    if (!counts.every((n) => n >= 1 && n <= 500)) throw new CommandError('Ungültige Anzahl / invalid amount');
-    let plan;
-    try { plan = planCards(card, counts.reduce((a, b) => a + b, 0), q.sheet, job.regInset); } catch (e) { throw new CommandError((e as Error).message); }
+    if (!counts.every((n) => n >= 1 && n <= 500)) throw problem('sheet.amount');
+    const plan = planCards(card, counts.reduce((a, b) => a + b, 0), q.sheet, job.regInset);
     const paint = (p: string | Picture | { pattern: PatternId; color: string }): string => {
       const known = done.get(p);
       if (known) return known;
-      if (typeof p === 'string') { if (!/^data:image\/(png|jpeg);base64,/.test(p)) throw new CommandError('Das Bild lässt sich nicht lesen. / the image cannot be read'); return p; }
+      if (typeof p === 'string') { if (!/^data:image\/(png|jpeg);base64,/.test(p)) throw problem('import.pictureBroken'); return p; }
       const art = 'pattern' in p ? patternSvg(p.pattern, isInk(p.color) ? p.color : '#222222', card.w / 2, card.h / 2, Math.hypot(box.w, box.h) / 2)
         : `<rect x="${box.x}" y="${box.y}" width="${box.w}" height="${box.h}" fill="#fff"/>${pictureTiles(card, p, q.fit ?? 'fill').map((t) => `<image href="${p.href}" x="${t.box.x}" y="${t.box.y}" width="${t.box.w}" height="${t.box.h}" transform="matrix(${t.m.join(' ')})"/>`).join('')}`;
       const url = paintSvg(art, box);
@@ -257,11 +254,9 @@ export class Engine extends EventEmitter {
       const found = cutOut(img), sheet = found && motifSheet(found.img), parts = sheet && (apart ?? sheet.sure) ? sheet.parts : [];
       for (const free of parts.length ? parts : [sheet?.clean ?? null]) {
         const look = free ?? img;
-        try {
-          const f = stickerForm({ w: look.width, h: look.height, bare: found?.bare || parts.length > 0, outline: free ? stickerOutline(free) : undefined }, shape, size, border), all = f.clip && !parts.length && !found?.bare ? img : look;
-          const clip = f.clip ? ['<clipPath id="c"><path d="' + contoursToPath(f.clip) + '"/></clipPath>', ' clip-path="url(#c)"'] : ['', ''];
-          out.push({ href: paintSvg(`${clip[0]}<g${clip[1]}><image href="${all === img && photo ? photo.href : png(all)}" x="${f.at.x}" y="${f.at.y}" width="${f.at.w}" height="${f.at.h}"/></g>`, f.print), print: f.print, cut: f.cut, name: parts.length ? `${name} ${out.length + 1}` : name });
-        } catch (e) { throw new CommandError((e as Error).message); }
+        const f = stickerForm({ w: look.width, h: look.height, bare: found?.bare || parts.length > 0, outline: free ? stickerOutline(free) : undefined }, shape, size, border), all = f.clip && !parts.length && !found?.bare ? img : look;
+        const clip = f.clip ? ['<clipPath id="c"><path d="' + contoursToPath(f.clip) + '"/></clipPath>', ' clip-path="url(#c)"'] : ['', ''];
+        out.push({ href: paintSvg(`${clip[0]}<g${clip[1]}><image href="${all === img && photo ? photo.href : png(all)}" x="${f.at.x}" y="${f.at.y}" width="${f.at.w}" height="${f.at.h}"/></g>`, f.print), print: f.print, cut: f.cut, name: parts.length ? `${name} ${out.length + 1}` : name });
       }
     }
     return out;
@@ -269,25 +264,23 @@ export class Engine extends EventEmitter {
   /** Stickers to print and cut, several to a sheet. The pieces come ready painted, with their cut lines. */
   createStickers(q: { stickers: StickerPiece[]; /** One sheet, as full as it gets. The amounts do not count then. */ fill?: boolean; sheet: { w: number; h: number }; material?: string; title: string }) {
     const job = this.paperJob({ ...q, material: q.material ?? 'sticker-paper' });
-    if (!Array.isArray(q.stickers) || !q.stickers.length) throw new CommandError('Wähle zuerst Bilder für die Sticker. / choose pictures for the stickers first');
+    if (!Array.isArray(q.stickers) || !q.stickers.length) throw problem('sticker.noPictures');
     const counts = q.stickers.map((s) => Math.round(Number(s.count ?? 1)));
-    if (!counts.every((n) => n >= 1 && n <= 500)) throw new CommandError('Ungültige Anzahl / invalid amount');
-    if (!q.stickers.every((s) => /^data:image\/(png|jpeg);base64,/.test(s.href) && [s.print?.x, s.print?.y, s.print?.w, s.print?.h].every(Number.isFinite) && s.print.w > 0 && s.print.h > 0)) throw new CommandError('Das Bild lässt sich nicht lesen. / the image cannot be read');
-    if (!q.stickers.every((s) => Array.isArray(s.cut) && s.cut.length && s.cut.every((c) => c.closed && c.nodes.length > 1 && c.nodes.every((n) => Number.isFinite(n.x) && Number.isFinite(n.y))))) throw new CommandError('Keine Konturen gefunden / no outlines found');
-    try {
-      const plan = planStickers(q.stickers.map((s) => s.cut), q.fill ? 'fill' : counts, q.sheet, job.regInset), made = q.stickers.map((_, i) => plan.sheets.flat().filter((x) => x.index === i).length);
-      const sheets = this.openSheets(stickerDocs(q.stickers.map((s) => ({ ...s, name: s.name?.slice(0, 80) })), plan, job, String(q.title).slice(0, 150), this.lang));
-      return { sheets, mat: job.mat, stickers: made.reduce((a, b) => a + b, 0), each: made };
-    } catch (e) { throw new CommandError((e as Error).message); }
+    if (!counts.every((n) => n >= 1 && n <= 500)) throw problem('sheet.amount');
+    if (!q.stickers.every((s) => /^data:image\/(png|jpeg);base64,/.test(s.href) && [s.print?.x, s.print?.y, s.print?.w, s.print?.h].every(Number.isFinite) && s.print.w > 0 && s.print.h > 0)) throw problem('import.pictureBroken');
+    if (!q.stickers.every((s) => Array.isArray(s.cut) && s.cut.length && s.cut.every((c) => c.closed && c.nodes.length > 1 && c.nodes.every((n) => Number.isFinite(n.x) && Number.isFinite(n.y))))) throw problem('import.noOutlines');
+    const plan = planStickers(q.stickers.map((s) => s.cut), q.fill ? 'fill' : counts, q.sheet, job.regInset), made = q.stickers.map((_, i) => plan.sheets.flat().filter((x) => x.index === i).length);
+    const sheets = this.openSheets(stickerDocs(q.stickers.map((s) => ({ ...s, name: s.name?.slice(0, 80) })), plan, job, String(q.title).slice(0, 150), this.lang));
+    return { sheets, mat: job.mat, stickers: made.reduce((a, b) => a + b, 0), each: made };
   }
   /** Spreads a design that is larger than the sheet over several, each in a tab of its own. The original stays as it is. */
   splitDesign(q: { width?: number; overlap?: number; sheet?: Pick<JobSetup, 'mat' | 'media'> }) {
     const doc = q.sheet ? applyCommand(this.doc, { type: 'job', patch: { mat: q.sheet.mat, media: q.sheet.media, scrap: null } }, { layoutText: this.fonts.layout }).doc : this.doc;
-    if (hasPrint(this.doc)) throw new CommandError('Gedrucktes lässt sich nicht auf mehrere Bögen teilen, nur Schnitte und Linien / printed designs cannot be split, only cuts and lines');
-    if (q.width !== undefined && !(q.width >= 20 && q.width <= 5000)) throw new CommandError('Die Breite muss zwischen 20 und 5000 mm liegen / the width has to be between 20 and 5000 mm');
+    if (hasPrint(this.doc)) throw problem('split.printed');
+    if (q.width !== undefined && !(q.width >= 20 && q.width <= 5000)) throw problem('split.width');
     const plan = planTiles(doc, q.width, Math.max(0, Math.min(50, q.overlap ?? 10)), reach(doc.job.mat, this.plotter));
-    if (!plan) throw new CommandError('Es gibt nichts zu teilen, oder das Blatt ist zu klein / there is nothing to split, or the sheet is too small');
-    if (plan.tiles.length > MAX_TILES) throw new CommandError(`Das wären ${plan.tiles.length} Bögen. Nimm ein längeres Blatt oder mach das Motiv kleiner. / that would be ${plan.tiles.length} sheets, use a longer sheet or a smaller design`);
+    if (!plan) throw problem('split.nothing');
+    if (plan.tiles.length > MAX_TILES) throw problem('split.tooMany', { n: plan.tiles.length });
     const docs = buildTiles(doc, plan);
     return { sheets: this.openSheets(docs), rows: plan.ys.length + 1, cols: plan.xs.length + 1, turned: plan.turned };
   }
@@ -302,7 +295,7 @@ export class Engine extends EventEmitter {
   /** Puts a motif into the open design, in one colour onto the given layer or with a layer for each of its films */
   addMotif(q: { id: string; colourful?: boolean; width?: number; layerId?: string }) {
     const m = this.motif(q.id);
-    if (!m) throw new CommandError('Motiv nicht gefunden / motif not found');
+    if (!m) throw problem('edit.noMotif');
     const { media } = this.doc.job, films = q.colourful && m.s ? motifFilms(m) : null, all = films ? films.flatMap((f) => f.contours) : motifOutline(m), b = boxOfContours(all)!;
     const k = Math.max(5, Math.min(q.width ?? Math.min(80, media.w * 0.4), 2000)) / b.w, matrix: Matrix = [k, 0, 0, k, media.w / 2 - (b.x + b.w / 2) * k, media.h / 2 - (b.y + b.h / 2) * k], name = pick(this.lang, m);
     if (!films) return this.dispatch({ type: 'add', objects: [{ type: 'path', name, layerId: q.layerId, contours: all, matrix } as NewObject] }).created;
@@ -317,12 +310,10 @@ export class Engine extends EventEmitter {
   private filmMat = () => { const now = this.doc.job.mat; return now === 'none' ? this.plotter.mats[0] : now; };
   /** Outlines of a shirt design for the preview, and how wide this cutter can make it */
   teePicture(q: TeeSpec) {
-    try { const p = teePicture(cleanTee(q), this.fonts.layout, this.motif); return { ...p, films: p.films.map((f) => ({ ...f, name: this.word(f.name) })), max: roomFor({ ...this.doc.job, mat: this.filmMat() }, p.h / p.w, p.films.length) }; }
-    catch (e) { throw new CommandError((e as Error).message); }
+    const p = teePicture(cleanTee(q), this.fonts.layout, this.motif); return { ...p, films: p.films.map((f) => ({ ...f, name: this.word(f.name) })), max: roomFor({ ...this.doc.job, mat: this.filmMat() }, p.h / p.w, p.films.length) };
   }
   createTee(q: TeeSpec & { title: string }) {
-    let doc: Doc;
-    try { doc = teeDoc(cleanTee(q), this.fonts.layout, this.motif, this.doc.job, this.filmMat(), String(q.title).slice(0, 180), this.config.custom); } catch (e) { throw new CommandError((e as Error).message); }
+    const doc = teeDoc(cleanTee(q), this.fonts.layout, this.motif, this.doc.job, this.filmMat(), String(q.title).slice(0, 180), this.config.custom);
     this.openSheets([doc]);
     return { films: doc.layers.map((l) => ({ name: this.word(l.name), color: l.color })) };
   }
@@ -333,12 +324,11 @@ export class Engine extends EventEmitter {
   }
   teamPictures(q: TeamSpec) { return q.players.slice(0, 12).map((p) => playerPicture(q, p, this.fonts.layout)); }
   createTeam(q: TeamSpec & { title: string; mat?: MatKind; roll?: Roll }) {
-    if (!(q.height >= 20 && q.height <= 400)) throw new CommandError('Die Höhe muss zwischen 2 und 40 cm liegen / the height has to be between 2 and 40 cm');
+    if (!(q.height >= 20 && q.height <= 400)) throw problem('team.height');
     const most = sheetLimit('none', this.plotter), roll = q.roll && { w: q.roll.w, l: q.roll.l };
-    if (roll && !(roll.w >= 50 && roll.w <= most.w + 0.01 && roll.l >= 100 && roll.l <= most.h)) throw new CommandError(`Die Folie darf 5 bis ${Math.floor(most.w) / 10} cm breit und 10 bis ${most.h / 10} cm lang sein / the film may be 5 to ${Math.floor(most.w) / 10} cm wide and 10 to ${most.h / 10} cm long`);
-    let docs: Doc[];
-    try { docs = teamDocs({ ...q, players: q.players.slice(0, MAX_PLAYERS) }, this.fonts.layout, this.doc.job, roll ? roll : q.mat && q.mat !== 'none' && this.plotter.mats.includes(q.mat) ? q.mat : this.filmMat(), String(q.title).slice(0, 150), this.config.custom); } catch (e) { throw new CommandError((e as Error).message); }
-    if (docs.length > MAX_TEAM_SHEETS) throw new CommandError(`Das wären ${docs.length} Bögen. Teile die Liste auf oder mach die Nummern kleiner. / that would be ${docs.length} sheets, split the list or use smaller numbers`);
+    if (roll && !(roll.w >= 50 && roll.w <= most.w + 0.01 && roll.l >= 100 && roll.l <= most.h)) throw problem('team.film', { w: Math.floor(most.w) / 10, l: most.h / 10 });
+    const docs = teamDocs({ ...q, players: q.players.slice(0, MAX_PLAYERS) }, this.fonts.layout, this.doc.job, roll ? roll : q.mat && q.mat !== 'none' && this.plotter.mats.includes(q.mat) ? q.mat : this.filmMat(), String(q.title).slice(0, 150), this.config.custom);
+    if (docs.length > MAX_TEAM_SHEETS) throw problem('team.tooManySheets', { n: docs.length });
     return { sheets: this.openSheets(docs), players: q.players.length, ...(roll ? { film: docs.reduce((s, d) => s + d.job.media.h, 0) } : {}) };
   }
   /** Opens one tab per sheet and shows the first one */
@@ -349,7 +339,7 @@ export class Engine extends EventEmitter {
   claimSheets(): string[] { for (const x of this.lastSheets) this.byAssistant.set(x.id, x.doc); return this.lastSheets.map((x) => x.id); }
   discard(id: string) {
     const x = this.open.find((y) => y.id === id);
-    if (!x || this.byAssistant.get(id) !== x.doc) throw new CommandError('Nur unveränderte, noch offene Projekte, die ein Assistent selbst angelegt hat. Alles andere löscht der Mensch auf der Startseite. / only unchanged projects that an assistant created itself and that are still open; everything else is deleted by the person on the start page');
+    if (!x || this.byAssistant.get(id) !== x.doc) throw problem('project.notYours');
     this.deleteProject(id);
     this.byAssistant.delete(id);
   }
@@ -378,7 +368,8 @@ export class Engine extends EventEmitter {
     this.machine.on('change', () => {
       // Kept over a restart, and dropped as soon as the cutter reads something else.
       if (JSON.stringify(this.machine.choices) !== JSON.stringify(this.config.holders)) { this.config = { ...this.config, holders: this.machine.choices }; writeJson(CONFIG_DIR, 'config.json', this.config); }
-      this.note(this.machine.job.error ?? this.machine.state.problem ?? '');
+      const wrong = this.machine.job.error ?? this.machine.state.problem;
+      this.note(wrong ? both(wrong) : '');
       // The program works for the cutter that is really there, also after it has been unplugged.
       const { plotter, kind } = this.machine.state;
       if (plotter && kind !== 'simulator' && plotter !== this.config.plotter) this.setConfig({ plotter });
@@ -443,7 +434,7 @@ export class Engine extends EventEmitter {
     this.forget(id);
     const x = this.open[i], rest = this.open.filter((y) => y !== x);
     this.flush();
-    if (x.dirty && !this.blank(x)) throw new Error('Das Projekt ließ sich nicht speichern und bleibt deshalb offen. Ist der Datenträger voll? / the project could not be saved and stays open, is the disk full?');
+    if (x.dirty && !this.blank(x)) throw problem('project.notSaved');
     this.open = rest;
     if (x !== this.cur) { this.flush(); this.emit('doc'); return false; }
     this.activate(rest[Math.min(i, rest.length - 1)] ?? tabOf(this.blankDoc()));
@@ -452,19 +443,19 @@ export class Engine extends EventEmitter {
   private cutting = (id: string) => this.jobTab === id && this.machine.busy;
   /** The result of a finished job goes away together with its project. */
   private forget(id: string) { if (this.jobTab !== id) return; this.jobTab = null; this.testCells = []; this.machine.dismiss(); }
-  private release(id: string) { if (this.cutting(id)) throw new Error('Dieses Projekt wird gerade geschnitten / this project is being cut right now'); }
+  private release(id: string) { if (this.cutting(id)) throw problem('project.cutting'); }
 
   projects() { this.flush(); return this.library.list(); }
   openProject(id: string) {
     if (this.open.some((x) => x.id === id)) { this.showTab(id); return; }
     const doc = this.library.read(id);
-    if (!doc) throw new Error('Das Projekt lässt sich nicht lesen / the project cannot be read');
+    if (!doc) throw problem('project.broken');
     this.activate(tabOf(doc, id, false));
   }
   copyProject(id: string, name: string) {
     this.flush();
     const doc = this.library.read(id);
-    if (!doc) throw new Error('Das Projekt lässt sich nicht lesen / the project cannot be read');
+    if (!doc) throw problem('project.broken');
     const copy = Library.id();
     this.library.save(copy, { ...doc, name: name.slice(0, 200) });
     return copy;
@@ -484,9 +475,9 @@ export class Engine extends EventEmitter {
   }
 
   /** Several commands count as a single undo step and are applied all or nothing. */
-  dispatch(cmds: Command | Command[]): { created: string[]; notes: string[] } {
+  dispatch(cmds: Command | Command[]): { created: string[]; notes: Text[] } {
     let doc = this.doc;
-    const created: string[] = [], notes: string[] = [];
+    const created: string[] = [], notes: Text[] = [];
     for (const c of Array.isArray(cmds) ? cmds : [cmds]) {
       const r = applyCommand(doc, c.type === 'draw' && !c.name ? { ...c, name: this.word('Stift') } : c, { layoutText: this.fonts.layout });
       doc = r.doc; created.push(...r.created);
@@ -511,7 +502,7 @@ export class Engine extends EventEmitter {
   private get lang() { return this.config.lang ?? this.shown; }
   /** The window tells its language. A project that nobody has touched yet gets its names in it. */
   speak(lang: Lang) {
-    if (!isLang(lang)) throw new Error('Unbekannte Sprache / unknown language');
+    if (!isLang(lang)) throw problem('settings.language');
     this.shown = lang;
     let changed = false;
     for (const x of this.open) {
@@ -531,15 +522,13 @@ export class Engine extends EventEmitter {
   createLabels(q: { items?: LabelItem[]; size?: number; project?: string; textId?: string; names?: string[]; title: string; colour?: boolean }) {
     const title = String(q.title).slice(0, 180), layout = this.fonts.layout;
     let docs: Doc[];
-    try {
-      if (q.project) {
-        this.flush();
-        const doc = this.library.read(q.project);
-        if (!doc) throw new Error('Das Projekt lässt sich nicht lesen / the project cannot be read');
-        docs = fillProject(doc, q.textId, (q.names ?? []).slice(0, MAX_NAMES), layout, title);
-      } else docs = buildLabels((q.items ?? []).slice(0, MAX_NAMES), q.size ?? 50, layout, { ...this.doc.job, mat: this.doc.job.mat === 'none' ? this.plotter.mats[0] : this.doc.job.mat }, title, q.colour ? paintMotif : undefined);
-    } catch (e) { throw new CommandError((e as Error).message); }
-    if (docs.length > MAX_SHEETS) throw new CommandError(`Das wären ${docs.length} Bögen. Teile die Liste auf oder mach die Stücke kleiner. / that would be ${docs.length} sheets, split the list or use smaller labels`);
+    if (q.project) {
+      this.flush();
+      const doc = this.library.read(q.project);
+      if (!doc) throw problem('project.broken');
+      docs = fillProject(doc, q.textId, (q.names ?? []).slice(0, MAX_NAMES), layout, title);
+    } else docs = buildLabels((q.items ?? []).slice(0, MAX_NAMES), q.size ?? 50, layout, { ...this.doc.job, mat: this.doc.job.mat === 'none' ? this.plotter.mats[0] : this.doc.job.mat }, title, q.colour ? paintMotif : undefined);
+    if (docs.length > MAX_SHEETS) throw problem('labels.tooManySheets', { n: docs.length });
     return { sheets: this.openSheets(docs), labels: q.project ? q.names!.length : countLabels(q.items!) };
   }
   /** A text as large as it fits into the given room, centred on 0 / 0, for previews */
@@ -554,7 +543,7 @@ export class Engine extends EventEmitter {
   resetColours() { this.cur.cutLayers = []; this.runLayer = null; this.emit('machine'); }
   /** Opens a file's content as a project of its own. */
   openDoc(data: unknown) {
-    if (!isDoc(data)) throw new CommandError('Das ist keine PlotStudio-Datei / not a PlotStudio project');
+    if (!isDoc(data)) throw problem('project.notProject');
     this.flush();
     const same = this.library.find(data);
     if (same) this.openProject(same); else this.activate({ ...tabOf(data), born: '' });
@@ -587,20 +576,20 @@ export class Engine extends EventEmitter {
   private source = () => (this.config.simulator ? simulatorSource(1, this.plotter) : async () => (await findDevice()) ?? (this.config.bluetooth ? openBluetooth(this.config.bluetooth) : null));
   setConfig(p: Partial<Config>) {
     const sim = this.config.simulator;
-    for (const o of [p.offset, p.search]) if (o && ![o.x, o.y].every((v) => Number.isFinite(v) && Math.abs(v) <= MAX_OFFSET)) throw new CommandError('Ungültige Korrektur / invalid correction');
-    if (p.duplex && ![p.duplex.x, p.duplex.y].every((v) => Number.isFinite(v) && Math.abs(v) <= MAX_OFFSET)) throw new CommandError('Ungültige Korrektur / invalid correction');
-    if (p.printer && !isPrinter(p.printer)) throw new CommandError('Der gemessene Abstand weicht zu stark ab. Prüfe die Papiergröße im Druckdialog und drucke noch einmal. / the measured distance is too far off, check the paper size in the print dialog and print again');
-    if (p.simulator !== undefined && p.simulator !== sim && this.machine.busy) throw new Error('Während des Schneidens nicht möglich / not possible while cutting');
-    if (p.stoneHoles && !Object.entries(p.stoneHoles).every(([k, v]) => STONES.some((s) => s.id === k) && v >= 1 && v <= 15)) throw new CommandError('Ungültige Lochgröße / invalid hole size');
-    if (p.lang != null && !isLang(p.lang)) throw new CommandError('Unbekannte Sprache / unknown language');
-    if (p.unit !== undefined && !Object.hasOwn(UNITS, p.unit)) throw new CommandError('Unbekannte Einheit / unknown unit');
-    if (p.accent != null && !isColor(p.accent)) throw new CommandError('Ungültige Farbe / invalid colour');
-    if (p.plotter && !PLOTTERS.some((m) => m.id === p.plotter)) throw new CommandError('Unbekannter Plotter / unknown cutter');
+    for (const o of [p.offset, p.search]) if (o && ![o.x, o.y].every((v) => Number.isFinite(v) && Math.abs(v) <= MAX_OFFSET)) throw problem('settings.offset');
+    if (p.duplex && ![p.duplex.x, p.duplex.y].every((v) => Number.isFinite(v) && Math.abs(v) <= MAX_OFFSET)) throw problem('settings.offset');
+    if (p.printer && !isPrinter(p.printer)) throw problem('settings.printer');
+    if (p.simulator !== undefined && p.simulator !== sim && this.machine.busy) throw problem('cutter.busy');
+    if (p.stoneHoles && !Object.entries(p.stoneHoles).every(([k, v]) => STONES.some((s) => s.id === k) && v >= 1 && v <= 15)) throw problem('stones.hole');
+    if (p.lang != null && !isLang(p.lang)) throw problem('settings.language');
+    if (p.unit !== undefined && !Object.hasOwn(UNITS, p.unit)) throw problem('settings.unit');
+    if (p.accent != null && !isColor(p.accent)) throw problem('edit.colour');
+    if (p.plotter && !PLOTTERS.some((m) => m.id === p.plotter)) throw problem('settings.cutter');
     const model = p.plotter !== undefined && p.plotter !== this.config.plotter;
-    if (model && this.config.simulator && this.machine.busy) throw new Error('Während des Schneidens nicht möglich / not possible while cutting');
+    if (model && this.config.simulator && this.machine.busy) throw problem('cutter.busy');
     const bt = p.bluetooth !== undefined && p.bluetooth?.address !== this.config.bluetooth?.address;
-    if (p.bluetooth && !((isAddress(p.bluetooth.address) || isMacId(p.bluetooth.address)) && typeof p.bluetooth.name === 'string')) throw new CommandError('Ungültige Bluetooth-Adresse / invalid Bluetooth address');
-    if (bt && this.machine.busy) throw new Error('Während des Schneidens nicht möglich / not possible while cutting');
+    if (p.bluetooth && !((isAddress(p.bluetooth.address) || isMacId(p.bluetooth.address)) && typeof p.bluetooth.name === 'string')) throw problem('bluetooth.address');
+    if (bt && this.machine.busy) throw problem('cutter.busy');
     this.config = { ...this.config, ...p };
     writeJson(CONFIG_DIR, 'config.json', this.config);
     this.emit('machine');
@@ -612,7 +601,7 @@ export class Engine extends EventEmitter {
     if (!/\.pdf$/i.test(name)) return this.place(name, data, o);
     const tab = this.tab, r = await readPdf(data, o.page);
     if ('pages' in r) return { created: [], warnings: [], pages: r.pages };
-    if (tab !== this.tab) throw new CommandError('Das Projekt wurde inzwischen gewechselt. Zieh die PDF noch einmal hinein. / the project was changed in the meantime, add the PDF again');
+    if (tab !== this.tab) throw problem('import.switched');
     if ('lines' in r) return this.place(name, data, o, r.lines);
     if (!o.trace) return { created: [], warnings: [], picture: { data: r.picture.png.toString('base64'), width: r.picture.width } };
     return this.place(name.replace(/\.\w+$/, '.png'), r.picture.png, { ...o, width: o.width ?? r.picture.width });
@@ -640,8 +629,8 @@ export class Engine extends EventEmitter {
       const items = trace(img, { mode: 'silhouette', ...o.trace, width });
       res = { items: items.map((i) => ({ ...i, name: title })), width, height: (width * img.height) / img.width, warnings: [] };
       single = o.trace?.mode !== 'colors';
-    } else throw new CommandError(`Dateityp .${ext} wird nicht unterstützt (SVG, PDF, DXF, STUDIO3, PNG, JPG) / unsupported file type`);
-    if (!res.items.length) throw new CommandError('Keine Konturen gefunden / no outlines found');
+    } else throw problem('import.fileType', { ext });
+    if (!res.items.length) throw problem('import.noOutlines');
 
     // Hidden lines must not shrink the design.
     const seen = res.items.filter((i) => i.action !== 'off'), plain = res.items.filter((i) => !i.action), prints = res.items.filter((i) => i.action === 'print');
@@ -676,7 +665,7 @@ export class Engine extends EventEmitter {
   /** A picture to print with a cut line around it, on a sheet with registration marks. */
   private importSticker(name: string, img: Raster, href: string, width: number, o: ImportOptions) {
     const ctx = { layoutText: this.fonts.layout }, h = (width * img.height) / img.width, border = o.border!;
-    if (!(border >= 0 && border <= 50)) throw new CommandError('Ungültiger Rand / invalid border');
+    if (!(border >= 0 && border <= 50)) throw problem('import.border');
     let doc = this.doc;
     const step = (c: Command) => { const r = applyCommand(doc, c, ctx); doc = r.doc; return r.created; };
     if (!doc.job.regmarks) step({ type: 'job', patch: { regmarks: true, scrap: null, separate: false, colorMarks: false, ...(doc.job.mat === 'none' ? { mat: this.plotter.mats[0] } : {}), ...(doc.job.media.w > 297 || doc.job.media.h > 297 ? { media: { w: 210, h: 297 } } : {}) } });
@@ -702,10 +691,10 @@ export class Engine extends EventEmitter {
 
   /** In a colour by colour job every run needs to say which colour it is. */
   private runDoc(layer?: string, ids?: string[]) {
-    if (ids && (!Array.isArray(ids) || !ids.length || !ids.every((i) => this.doc.objects.some((o) => o.id === i)))) throw new CommandError('Objekt nicht gefunden / object not found');
+    if (ids && (!Array.isArray(ids) || !ids.length || !ids.every((i) => this.doc.objects.some((o) => o.id === i)))) throw problem('edit.noObject');
     const runs = runLayers(forRun(this.doc, null, ids));
-    if (layer && !runs.some((l) => l.id === layer)) throw new CommandError('Diese Ebene hat nichts zu schneiden oder ist ausgeblendet / this layer has nothing to cut or is hidden');
-    if (!layer && this.doc.job.separate && runs.length > 1) throw new CommandError(`Farbe für Farbe: Wähle eine Ebene (${runs.map((l) => `${l.id} = ${l.name}`).join(', ')}) / colour by colour job: choose one of these layers`);
+    if (layer && !runs.some((l) => l.id === layer)) throw problem('cut.layerEmpty');
+    if (!layer && this.doc.job.separate && runs.length > 1) throw problem('cut.oneLayer', { layers: runs.map((l) => `${l.id} = ${l.name}`).join(', ') });
   }
   check(layer?: string, ids?: string[]) { return preflight(forRun(this.doc, layer, ids), this.config.custom, this.machine.state.tool, this.config.offset, this.config.printer, this.plotter, this.machine.state.tools, this.config.matUnit); }
   plan(layer?: string, ids?: string[]) { return buildPlan(forRun(this.doc, layer, ids), this.config.custom, this.config.printer); }
@@ -718,13 +707,13 @@ export class Engine extends EventEmitter {
     if (kind === 'cut') {
       this.runDoc(layer, ids);
       const stop = this.check(layer, ids).find((i) => i.level === 'error');
-      if (stop) throw new CommandError(`${stop.text.de} / ${stop.text.en}`);
+      if (stop) throw new Problem(stop.text);
       const plan = this.plan(layer, ids), { kind: link, tools } = this.machine.state, wrong = sure || link === 'simulator' ? null : wrongTool(plan.steps, this.plotter, tools);
-      if (wrong) throw new CommandError(wrong === 'pen' ? 'Im Halter für den Stift steckt ein Messer. Setz erst den Stift ein. / there is a blade in the holder for the pen, insert the pen first' : 'Im Halter für das Messer steckt ein Stift. Setz erst das Messer ein. / there is a pen in the holder for the blade, insert the blade first');
+      if (wrong) throw wrong === 'pen' ? problem('cut.bladeInPenHolder') : problem('cut.penInBladeHolder');
       this.launch(plan, kind, layer, ids);
       return;
     }
-    const misfit = new CommandError('Der Test passt an dieser Stelle nicht auf das Material. Wähle eine andere Stelle. / the test does not fit on the material here, choose another spot');
+    const misfit = problem('cut.testNoRoom');
     const r = region(this.doc.job), spot = at ?? [r.x + (this.doc.job.scrap ? 3 : 5), r.y + (this.doc.job.scrap ? 3 : 5)] as Pt;
     if (spot.length !== 2 || !spot.every((v) => Number.isFinite(v) && v >= 0)) throw misfit;
     const t = buildTestPlan(this.doc, this.config.custom, kind, spot, this.plotter.maxSpeed);
@@ -739,18 +728,18 @@ export class Engine extends EventEmitter {
   async locate(to: 'home' | 'end' | Pt) {
     const { mat } = this.doc.job;
     if (to === 'end') return this.machine.park();
-    if (mat === 'none') throw new CommandError('Das geht nur mit Schneidematte / this needs a cutting mat');
-    if (this.machine.state.status === 'unloaded') throw new Error('Bitte erst Material einlegen / load material first');
+    if (mat === 'none') throw problem('cut.needsMat');
+    if (this.machine.state.status === 'unloaded') throw problem('cut.loadFirst');
     if (to === 'home') return this.machine.home(mat);
-    if (!Array.isArray(to) || to.length !== 2 || !to.every(Number.isFinite)) throw new CommandError('Ungültige Stelle / invalid spot');
+    if (!Array.isArray(to) || to.length !== 2 || !to.every(Number.isFinite)) throw problem('cut.spot');
     const r = reach(mat, this.plotter), { x, y } = this.config.offset, c = (v: number, hi: number) => Math.max(0, Math.min(hi, v));
     return this.machine.moveTo([c(to[0] + x, r.w), c(to[1] + y, r.h)]);
   }
   private launch(plan: ReturnType<Engine['plan']>, kind: CutRequest['kind'], layer: string | null = null, ids: string[] | null = null) {
     const { state } = this.machine;
-    if (this.machine.busy) throw new Error('Es läuft bereits ein Auftrag / a job is already running');
-    if (state.kind === null) throw new Error('Keine Maschine verbunden / no machine connected');
-    if (state.status === 'unloaded') throw new Error('Bitte erst Material einlegen / load material first');
+    if (this.machine.busy) throw problem('cut.running');
+    if (state.kind === null) throw problem('cutter.none');
+    if (state.status === 'unloaded') throw problem('cut.loadFirst');
     const tab = this.cur;
     this.jobTab = tab.id; this.running = kind; this.runLayer = layer; this.runParts = ids;
     this.machine.run(shiftPlan(plan, this.config.offset), this.search).then(() => {
@@ -760,11 +749,11 @@ export class Engine extends EventEmitter {
 
   /** An AI client never moves the blade without a person saying yes, unless that person changed the setting. */
   async requestCut(kind: CutRequest['kind'], by: string, at?: Pt, layer?: string, ids?: string[], timeoutMs = 120000): Promise<'started' | 'denied' | 'timeout'> {
-    if (this.config.aiCut === 'never') throw new Error('Schneiden per KI ist in den Einstellungen gesperrt / cutting by AI is disabled in the settings');
-    if (kind === 'cut') { this.runDoc(layer, ids); const stop = this.check(layer, ids).find((i) => i.level === 'error'); if (stop) throw new CommandError(`${stop.text.de} / ${stop.text.en}`); }
+    if (this.config.aiCut === 'never') throw problem('ai.off');
+    if (kind === 'cut') { this.runDoc(layer, ids); const stop = this.check(layer, ids).find((i) => i.level === 'error'); if (stop) throw new Problem(stop.text); }
     if (this.config.aiCut === 'ask') {
-      if (!this.viewers) throw new Error('Kein PlotStudio-Fenster offen, das den Schnitt bestätigen könnte / no PlotStudio window is open to confirm the cut');
-      if (this.request) throw new Error('Es wartet bereits eine Anfrage / another request is pending');
+      if (!this.viewers) throw problem('ai.noWindow');
+      if (this.request) throw problem('ai.pending');
       const revision = this.revision;
       this.request = { id: newId('r'), kind, by, at, layer, ids };
       this.emit('machine');
@@ -777,7 +766,7 @@ export class Engine extends EventEmitter {
       if (r === null) return 'timeout';
       if (!r) return 'denied';
       // The person approved what was on screen, not whatever was changed since.
-      if (revision !== this.revision) throw new Error('Der Entwurf wurde nach der Anfrage geändert / the design changed after the request');
+      if (revision !== this.revision) throw problem('ai.changed');
     }
     // The window that asked has pointed out a wrong tool, too.
     this.cut(kind, at, layer, ids, this.config.aiCut === 'ask');

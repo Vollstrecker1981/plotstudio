@@ -6,6 +6,7 @@ import { REG } from './plan';
 import { matSize } from './machines';
 import { regionInDesign } from './region';
 import data from '../../assets/templates.json';
+import { problem } from './i18n/message';
 
 /** Where the name goes: centre and largest size, in the coordinates of the motif */
 export interface Slot { font: string; x: number; y: number; w: number; h: number; white: boolean }
@@ -64,7 +65,7 @@ function areaOf(job: JobSetup): Box {
 function sheets(labels: { objects: DesignObject[]; w: number; h: number }[], job: JobSetup): DesignObject[][] {
   const area = areaOf(job), cw = Math.max(...labels.map((l) => l.w)), ch = Math.max(...labels.map((l) => l.h));
   const cols = Math.floor((area.w + GAP + 0.01) / (cw + GAP)), rows = Math.floor((area.h + GAP + 0.01) / (ch + GAP));
-  if (cols < 1 || rows < 1) throw new Error('Ein Etikett ist größer als das Blatt / a label is larger than the sheet');
+  if (cols < 1 || rows < 1) throw problem('labels.tooLarge');
   const out: DesignObject[][] = [], left = area.x + (area.w - cols * cw - (cols - 1) * GAP) / 2;
   labels.forEach((l, i) => {
     const n = i % (cols * rows), m = translate(left + (n % cols) * (cw + GAP) + (cw - l.w) / 2, area.y + Math.floor(n / cols) * (ch + GAP) + (ch - l.h) / 2);
@@ -79,16 +80,16 @@ const BLACK = '#111111', layer = (id: string, name: string, color: string, actio
 export type Paint = (t: Template, size: number) => string;
 /** Finished sheets with one label per name, in colour with `paint`, else for a black and white printer. `size` is the longest side of a label. `job` is where material and mat come from. */
 export function buildLabels(items: LabelItem[], size: number, layout: Layout, job: JobSetup, title: string, paint?: Paint): Doc[] {
-  if (!items.length) throw new Error('Es fehlen Texte / texts are missing');
-  if (!(size >= 15 && size <= 280)) throw new Error('Die Größe muss zwischen 15 und 280 mm liegen / the size has to be between 15 and 280 mm');
-  if (countLabels(items) > MAX_NAMES) throw new Error(`Mehr als ${MAX_NAMES} Stück auf einmal gehen nicht / no more than ${MAX_NAMES} labels at once`);
-  const list = items.flatMap((i) => Array<LabelItem>(countLabels([i])).fill(i)).map((i) => { const t = findTemplate(i.template); if (!t) throw new Error(`Vorlage „${i.template}“ gibt es nicht / no such template`); return { t, name: i.name, line2: i.line2?.trim().slice(0, 60) }; });
+  if (!items.length) throw problem('labels.noText');
+  if (!(size >= 15 && size <= 280)) throw problem('labels.size');
+  if (countLabels(items) > MAX_NAMES) throw problem('labels.tooMany', { max: MAX_NAMES });
+  const list = items.flatMap((i) => Array<LabelItem>(countLabels([i])).fill(i)).map((i) => { const t = findTemplate(i.template); if (!t) throw problem('make.noTemplate', { name: i.template }); return { t, name: i.name, line2: i.line2?.trim().slice(0, 60) }; });
   const vinyl = list[0].t.group === 'vinyl';
-  if (list.some((x) => (x.t.group === 'vinyl') !== vinyl)) throw new Error('Bedruckte Etiketten und Folie passen nicht auf ein Blatt / printed labels and vinyl cannot share a sheet');
+  if (list.some((x) => (x.t.group === 'vinyl') !== vinyl)) throw problem('labels.mixed');
   const border = list.some((x) => x.t.id === 'folie-rand');
   const labels = list.map(({ t, name, line2 }) => {
     const k = size / Math.max(t.w, t.h), m = scaleAbout(k, k, 0, 0), groupId = newId('g'), f = fitName(name, t.slot, layout), objects: DesignObject[] = [];
-    if (!f) throw new Error(`„${name}“ lässt sich mit dieser Schrift nicht schreiben / “${name}” cannot be written in this font`);
+    if (!f) throw problem('font.cannotWrite', { text: name });
     const base = { groupId, matrix: m, contours: [] as Contour[] };
     // The size goes into the text itself, so that the panel shows what is really on the sheet.
     const text = { ...f.text, size: f.text.size * k }, word: DesignObject = { ...base, id: newId('o'), type: 'text', name, layerId: vinyl ? 'cut' : t.slot.white ? 'name' : 'print', text, contours: layout(text), matrix: translate(f.matrix[4] * k, f.matrix[5] * k) };
@@ -116,9 +117,9 @@ const named = (list: DesignObject[][], title: string) => list.map((objects, i) =
 export const nameTexts = (doc: Doc) => doc.objects.filter((o) => o.type === 'text').map((o) => ({ o, b: objectBox(o) })).filter((x) => x.b).sort((p, q) => q.o.text.size * matrixScale(q.o.matrix) - p.o.text.size * matrixScale(p.o.matrix)).map((x) => ({ id: x.o.id, text: x.o.text.text }));
 /** Any project works as a template: one text is replaced by each name, everything around it is repeated. */
 export function fillProject(doc: Doc, textId: string | undefined, names: string[], layout: Layout, title: string): Doc[] {
-  if (!names.length) throw new Error('Es fehlen Texte / texts are missing');
+  if (!names.length) throw problem('labels.noText');
   const id = textId ?? nameTexts(doc)[0]?.id, field = doc.objects.find((o) => o.id === id);
-  if (field?.type !== 'text') throw new Error('In diesem Projekt gibt es keinen Text, der ersetzt werden könnte / this project has no text to replace');
+  if (field?.type !== 'text') throw problem('labels.noTextField');
   // On a sheet with several grouped labels the group around the text is the label.
   const all = field.groupId ? doc.objects.filter((o) => o.groupId === field.groupId) : doc.objects, own = boxOfContours(field.contours)!;
   const labels = names.map((name) => {
@@ -126,7 +127,7 @@ export function fillProject(doc: Doc, textId: string | undefined, names: string[
     const objects = all.map((o): DesignObject => {
       if (o !== field) return { ...o, id: newId('o'), groupId };
       let text = { ...field.text, text: name }, b = boxOfContours(layout(text));
-      if (!b) throw new Error(`„${name}“ lässt sich mit dieser Schrift nicht schreiben / “${name}” cannot be written in this font`);
+      if (!b) throw problem('font.cannotWrite', { text: name });
       const k = Math.min(1, own.w / b.w, (own.h * 1.25) / b.h);
       text = { ...text, size: text.size * k, letterSpacing: text.letterSpacing * k };
       const contours = layout(text);

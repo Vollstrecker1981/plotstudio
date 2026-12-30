@@ -22,7 +22,7 @@ describe('finding a cutter on Windows', () => {
   it('keeps going when Windows does not name the driver', async () => { expect(await findPrinter(lists([], [bus(CAMEO4)]), async () => { throw new Error('no'); })).toEqual({ exchanged: null }); });
   it('tells the window about the driver until the cutter is back', async () => {
     let wrong = true;
-    const m = new Machine(async () => { if (wrong) throw new DriverError('a / b', 'libusbK'); return new Simulator(0.01); }, 1e6);
+    const m = new Machine(async () => { if (wrong) throw new DriverError('libusbK'); return new Simulator(0.01); }, 1e6);
     await m.poll(); expect(m.state).toMatchObject({ status: 'offline', driver: 'libusbK' });
     wrong = false; await m.poll(); expect(m.state.status).toBe('ready'); expect(m.state.driver).toBeUndefined();
     await m.stop();

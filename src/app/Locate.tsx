@@ -3,7 +3,7 @@ import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, House, Plus } from 'lucide-r
 import { reach } from '../core/machines';
 import { pieceFrom } from '../core/locate';
 import type { Pt } from '../core/types';
-import { act, app, call, len, msg, pickLang, plotter, t, toast, unit } from './api';
+import { act, app, call, len, msg, explain, plotter, t, toast, unit } from './api';
 import { setScrap } from './Material';
 import { ui } from './ui';
 
@@ -45,7 +45,7 @@ export function Locate() {
   // Whoever takes the mat out, or unplugs the cutter, starts from zero again.
   useEffect(() => { if (!m.head) { off(); ui.set({ aim: null }); } }, [m.head]);
   const save = (l: Pt[]) => { ui.set({ corners: l }); const p = pieceFrom(l); if (p) void setScrap(p); };
-  const home = () => { ui.set({ aim: null }); setBegun(false); void call('locate', { to: 'home' }).then(() => setBegun(true), (e: Error) => toast(pickLang(e.message), 'error')).finally(() => setGoing(false)); setGoing(true); };
+  const home = () => { ui.set({ aim: null }); setBegun(false); void call('locate', { to: 'home' }).then(() => setBegun(true), (e: unknown) => toast(explain(e), 'error')).finally(() => setGoing(false)); setGoing(true); };
   const arrow = (d: Pt, area: string, label: string, icon: React.ReactNode) => <button type="button" style={{ gridArea: area }} aria-label={label} title={label} onPointerDown={(e) => { if (e.button === 0) on(d); }} onClick={(e) => { if (!e.detail) nudge(d); }}>{icon}</button>;
   if (!head) return <div className="locate">
     <p className="note">{msg('locate.intro')}</p>
