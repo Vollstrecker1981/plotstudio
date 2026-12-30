@@ -87,12 +87,18 @@ try {
   await btn('Einfügen').click();
   await until(n + 2);
   // A coloured background can go, or stay.
-  const dark = await paint('nacht.png', 500, 400, `g.fillStyle='#060407';g.fillRect(0,0,500,400);g.fillStyle='#e0852f';g.beginPath();g.ellipse(250,230,170,120,0,0,7);g.fill();`), alpha = [];
+  const dark = await paint('nacht.png', 500, 400, `g.fillStyle='#060407';g.fillRect(0,0,500,400);g.fillStyle='#e0852f';g.beginPath();g.ellipse(250,230,170,120,0,0,7);g.fill();g.fillStyle='#060407';g.fillRect(225,205,50,50);`), alpha = [];
   for (const bare of [true, false]) {
     await choose(() => page.getByRole('navigation').getByRole('button', { name: 'Motiv importieren' }).click(), dark);
     await page.getByText('Drucken und schneiden').click();
     await page.getByText('Hintergrund entfernen').waitFor();
     if (!bare) await page.getByText('Hintergrund entfernen').click();
+    else {
+      // A click takes away what is left in the middle, and can be undone.
+      const b = await page.locator('.trace-view image').boundingBox(), undo = page.getByRole('button', { name: 'Letzte Korrektur zurücknehmen' }), look = () => page.locator('.trace-view image').getAttribute('href'), first = await look();
+      await page.mouse.click(b.x + b.width / 2, b.y + b.height * 0.57); await undo.waitFor(); assert.notEqual(await look(), first);
+      await undo.click(); await undo.waitFor({ state: 'hidden' }); assert.equal(await look(), first);
+    }
     const before = await objects(); await btn('Einfügen').click(); await until(before + 2);
     alpha.push(await page.evaluate(async () => { const l = [...document.querySelectorAll('.canvas image')], im = new Image(); im.src = l.at(-1).getAttribute('href'); await im.decode(); const c = document.createElement('canvas'), g = c.getContext('2d'); c.width = im.width; c.height = im.height; g.drawImage(im, 0, 0); return g.getImageData(1, 1, 1, 1).data[3]; }));
     await page.keyboard.press('Control+z'); await until(before);

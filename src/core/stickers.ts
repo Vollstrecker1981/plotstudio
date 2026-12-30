@@ -34,28 +34,45 @@ export interface CutOut { img: Raster; /** What was removed looks like bare pape
 export function cutOut(img: Raster): CutOut | null {
   const { width: w, height: h, data } = img, n = w * h;
   if (w < 3 || h < 3) return null;
-  let clear = 0;
-  for (let i = 0; i < n; i++) if (data[i * 4 + 3] < 128) clear++;
-  if (clear > n * 0.02) return clear < n * 0.998 ? { img, bare: true } : null;
-  const rim: number[] = [];
+  let bare = 0;
+  for (let i = 0; i < n; i++) if (data[i * 4 + 3] < 128) bare++;
+  if (bare > n * 0.02) return bare < n * 0.998 ? { img, bare: true } : null;
+  const g = ground(img), gone = new Uint8Array(n);
+  if (!g) return null;
+  const count = clear(g, gone, g.start);
+  if (count < n * 0.02 || count > n * 0.998) return null;
+  return { img: without(img, gone), bare: Math.min(...g.bg) >= 225 };
+}
+const without = (img: Raster, gone: Uint8Array): Raster => { const data = new Uint8ClampedArray(img.data); for (let i = 0; i < gone.length; i++) if (gone[i]) data[i * 4 + 3] = 0; return { width: img.width, height: img.height, data }; };
+
+interface Ground {
+  w: number; h: number; bg: number[]; /** Dots of the edge that belong to it */ start: number[]; /** How far a dot is from its colour, usually and at most */ off: (i: number) => number; usual: number; strict: number;
+  /** How far each dot is from the motif, and how wide a gap has to be to count */ room: Uint8Array; reach: number; around: (i: number, go: (k: number) => void) => void;
+}
+/** The one colour that a picture has all around, or null */
+function ground({ width: w, height: h, data }: Raster): Ground | null {
+  const n = w * h, rim: number[] = [];
   for (let x = 0; x < w; x++) rim.push(x, (h - 1) * w + x);
   for (let y = 1; y < h - 1; y++) rim.push(y * w, y * w + w - 1);
   const middle = (c: number) => rim.map((i) => data[i * 4 + c]).sort((a, b) => a - b)[rim.length >> 1], bg = [middle(0), middle(1), middle(2)];
-  const off = (i: number) => Math.max(Math.abs(data[i * 4] - bg[0]), Math.abs(data[i * 4 + 1] - bg[1]), Math.abs(data[i * 4 + 2] - bg[2])), like = (i: number) => off(i) <= LOOSE;
-  const start = rim.filter(like);
+  const off = (i: number) => Math.max(Math.abs(data[i * 4] - bg[0]), Math.abs(data[i * 4 + 1] - bg[1]), Math.abs(data[i * 4 + 2] - bg[2])), start = rim.filter((i) => off(i) <= LOOSE);
   // A motif may touch the edge a little, but a photo has all kinds of colours there.
   if (start.length < rim.length * 0.85) return null;
   // The cleaner the background, the closer a colour has to come to it: dark folds in the motif are not the black behind it.
   const usual = start.map(off).sort((x, y) => x - y)[Math.floor(start.length * 0.9)], strict = Math.min(LOOSE, usual + 16);
-  // How far each dot is from the motif. Beyond the edge of the picture the background goes on.
-  const room = new Uint8Array(n), reach = Math.max(1, Math.round(Math.max(w, h) / 500)), at = (x: number, y: number) => (x < 0 || y < 0 || x >= w || y >= h ? 255 : room[y * w + x]);
+  // Beyond the edge of the picture the background goes on.
+  const room = new Uint8Array(n), at = (x: number, y: number) => (x < 0 || y < 0 || x >= w || y >= h ? 255 : room[y * w + x]);
   for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i++) room[i] = off(i) > strict ? 0 : Math.min(254, at(x - 1, y), at(x, y - 1), at(x - 1, y - 1), at(x + 1, y - 1)) + 1;
   for (let y = h - 1, i = n - 1; y >= 0; y--) for (let x = w - 1; x >= 0; x--, i--) if (room[i]) room[i] = Math.min(room[i], Math.min(254, at(x + 1, y), at(x, y + 1), at(x + 1, y + 1), at(x - 1, y + 1)) + 1);
-  const gone = new Uint8Array(n), stack = new Int32Array(n);
-  let top = 0, count = 0;
   const around = (i: number, go: (k: number) => void) => { const x = i % w; if (x > 0) go(i - 1); if (x < w - 1) go(i + 1); if (i >= w) go(i - w); if (i < n - w) go(i + w); };
+  return { w, h, bg, start, off, usual, strict, room, reach: Math.max(1, Math.round(Math.max(w, h) / 500)), around };
+}
+/** Marks in `gone` what of the background can be reached from the given dots. Returns how many there are now. */
+function clear({ off, usual, strict, room, reach, around }: Ground, gone: Uint8Array, start: number[]): number {
+  const n = gone.length, stack = new Int32Array(n);
+  let top = 0;
   // Only where there is room: a gap in the outline of the motif must not let the background run into it.
-  const take = (i: number) => { if (!gone[i] && room[i] > reach) { gone[i] = 1; count++; stack[top++] = i; } };
+  const take = (i: number) => { if (!gone[i] && room[i] > reach) { gone[i] = 1; stack[top++] = i; } };
   start.forEach(take);
   while (top) around(stack[--top], take);
   // Then up to the motif and a little into its corners
@@ -63,22 +80,65 @@ export function cutOut(img: Raster): CutOut | null {
   for (let i = 0; i < n; i++) if (gone[i]) { let open = false; around(i, (k) => { if (!gone[k]) open = true; }); if (open) front.push(i); }
   for (let step = 0; step < reach * 5 && front.length; step++) {
     const next: number[] = [];
-    for (const i of front) around(i, (k) => { if (!gone[k] && off(k) <= (step <= reach ? LOOSE : strict)) { gone[k] = 1; count++; next.push(k); } });
+    for (const i of front) around(i, (k) => { if (!gone[k] && off(k) <= (step <= reach ? LOOSE : strict)) { gone[k] = 1; next.push(k); } });
     front = next;
   }
-  // What is left in narrow places next to it: a clean patch is background, dark drawing has all kinds of shades.
+  // What is left in narrow places next to it: a clean patch is background, dark drawing has all kinds of shades, and a wide place behind a gap belongs to the motif.
   const seen = new Uint8Array(n);
   for (let s = 0; s < n; s++) if (!gone[s] && !seen[s] && off(s) <= strict) {
-    let end = 0, clean = 0, beside = false;
+    let end = 0, clean = 0, beside = false, wide = false;
     const add = (k: number) => { if (gone[k]) beside = true; else if (!seen[k] && off(k) <= strict) { seen[k] = 1; stack[end++] = k; } };
     add(s);
-    for (let k = 0; k < end; k++) { if (off(stack[k]) <= usual + 3) clean++; around(stack[k], add); }
-    if (beside && clean > end * CLEAN) for (let k = 0; k < end; k++) { gone[stack[k]] = 1; count++; }
+    for (let k = 0; k < end; k++) { if (off(stack[k]) <= usual + 3) clean++; if (room[stack[k]] > reach * 3) wide = true; around(stack[k], add); }
+    if (beside && !wide && clean > end * CLEAN) for (let k = 0; k < end; k++) gone[stack[k]] = 1;
   }
-  if (count < n * 0.02 || count > n * 0.998) return null;
-  const out = new Uint8ClampedArray(data);
-  for (let i = 0; i < n; i++) if (gone[i]) out[i * 4 + 3] = 0;
-  return { img: { width: w, height: h, data: out }, bare: Math.min(...bg) >= 225 };
+  let count = 0; for (let i = 0; i < n; i++) count += gone[i];
+  return count;
+}
+/**
+ * Corrects a cut out picture by hand: brings back what was removed around the given dots, or removes background that is left there.
+ * Which of both is meant shows what lies under most of the dots or next to them.
+ * One dot is enough for a whole area, up to the narrowest place on the way out. Without such a place only what lies under the dots changes.
+ */
+export function mendCutOut(img: Raster, cut: Raster, at: Pt[]): Raster {
+  const g = ground(img), n = img.width * img.height;
+  if (!g) return cut;
+  const { w, h, off, strict, room, around } = g, gone = new Uint8Array(n), brush = Math.max(2, Math.round(Math.max(w, h) / 90));
+  for (let i = 0; i < n; i++) gone[i] = cut.data[i * 4 + 3] < 128 ? 1 : 0;
+  /** The dot that is meant, also when the pointer is a little beside it */
+  const nearest = ([px, py]: Pt, fits: (i: number) => boolean) => {
+    let from = -1, best = (brush / 2) ** 2 + 1;
+    for (let y = Math.max(0, Math.floor(py - brush / 2)); y <= Math.min(h - 1, py + brush / 2); y++) for (let x = Math.max(0, Math.floor(px - brush / 2)); x <= Math.min(w - 1, px + brush / 2); x++) { const d = (x + 0.5 - px) ** 2 + (y + 0.5 - py) ** 2; if (d < best && fits(y * w + x)) { best = d; from = y * w + x; } }
+    return from;
+  };
+  const hit = at.map((p) => nearest(p, (i) => gone[i] === 1 || off(i) <= strict)).filter((i) => i >= 0), keep = hit.filter((i) => gone[i]).length * 2 >= hit.length;
+  const free = (i: number) => (keep ? gone[i] === 1 : !gone[i] && off(i) <= strict), under = new Set<number>(), seeds: number[] = [];
+  for (const p of at) {
+    const from = nearest(p, free);
+    if (from < 0) continue;
+    // Under the pointer, and from there to the widest place of the area, so that it does not matter where in it the dot lies.
+    let seed = from;
+    for (let first = true, on = true; on; first = false) {
+      const near = new Set([seed]), was = seed;
+      let ring = [seed];
+      for (let step = 0; step < brush; step++) { const next: number[] = []; for (const i of ring) around(i, (k) => { if (!near.has(k) && free(k)) { near.add(k); next.push(k); if (room[k] > room[seed]) seed = k; } }); ring = next; }
+      if (first) for (const i of near) under.add(i);
+      on = keep && seed !== was;
+    }
+    seeds.push(seed);
+  }
+  if (!under.size) return cut;
+  if (!keep) { clear(g, gone, seeds); for (const i of under) gone[i] = 1; return without(img, gone); }
+  // Both sides spread through the widest places first, so they meet where it is narrowest.
+  const side = new Uint8Array(n), wait: number[][] = Array.from({ length: 256 }, () => []);
+  let level = 0;
+  const put = (i: number, s: number, most: number) => { if (!gone[i] || side[i]) return; side[i] = s; const l = Math.min(most, room[i]); wait[l].push(i); level = Math.max(level, l); };
+  for (const i of g.start) put(i, 1, 255);
+  for (const i of seeds) put(i, 2, 255);
+  for (; level >= 0; level--) for (let k = 0; k < wait[level].length; k++) { const i = wait[level][k], l = level; around(i, (j) => put(j, side[i], l)); }
+  for (let i = 0; i < n; i++) if (side[i] === 2) gone[i] = 0;
+  for (const i of under) gone[i] = 0;
+  return without(img, gone);
 }
 /** Outer lines of a picture without background, in pixels */
 export const stickerOutline = (img: Raster): Contour[] => trace(img, { mode: 'outline', width: img.width, despeckle: Math.max(12, img.width * img.height * 0.0003) }).flatMap((t) => t.contours);

@@ -5,7 +5,8 @@ import { motifSheet } from '../src/core/motifsheet';
 import { nest } from '../src/core/nest';
 import { REG } from '../src/core/plan';
 import { preflight } from '../src/core/preflight';
-import { cutOut, planStickers, stickerDocs, stickerForm, stickerOutline, type StickerLook } from '../src/core/stickers';
+import { cutOut, mendCutOut, planStickers, stickerDocs, stickerForm, stickerOutline, type StickerLook } from '../src/core/stickers';
+import type { Raster } from '../src/core/trace';
 import type { Pt } from '../src/core/types';
 
 type Dot = [number, number, number, number];
@@ -37,6 +38,18 @@ describe('stickers', () => {
     expect(there(10, 10)).toBe(false); expect(there(330, 100)).toBe(false);
     let holes = 0; for (let y = 0; y < 400; y++) for (let x = 0; x < 400; x++) if (disc(x, y, 200, 200, 100) && !there(x, y)) holes++;
     expect(holes).toBe(0);
+  });
+  it('is corrected with one dot: brings back what is missing, up to the narrowest place, and takes away what is left', () => {
+    // A black room in a red block, open to the right through a door, and a closed one
+    const BLACK: Dot = [0, 0, 0, 255], img = paint(400, 400, (x, y) => (x < 60 || x > 340 || y < 60 || y > 340 ? BLACK : (x > 200 && x < 320 && y > 100 && y < 200) || (x >= 320 && y > 130 && y < 170) || disc(x, y, 130, 270, 30) ? BLACK : RED));
+    const there = (r: Raster, x: number, y: number) => r.data[(y * 400 + x) * 4 + 3] > 0, c = cutOut(img)!.img;
+    expect([there(c, 260, 150), there(c, 130, 270)]).toEqual([false, true]);
+    const back = mendCutOut(img, c, [[250, 140]]);
+    expect([there(back, 205, 105), there(back, 315, 195), there(back, 370, 150), there(back, 20, 20)]).toEqual([true, true, false, false]);
+    const both = mendCutOut(img, back, [[130, 270]]);
+    expect([there(both, 130, 270), there(both, 110, 285), there(both, 260, 150), there(both, 80, 80)]).toEqual([false, false, true, true]);
+    expect(there(mendCutOut(img, c, [[200, 150]]), 260, 150)).toBe(true);
+    expect(mendCutOut(img, both, [[80, 80]])).toBe(both);
   });
   it('clears narrow places between lines', () => {
     const img = paint(400, 400, (x, y) => (disc(x, y, 250, 200, 90) || (x > 60 && x < 200 && y > 180 && y < 220 && y % 10 < 5) ? [240, 200, 90, 255] : [0, 0, 0, 255]));

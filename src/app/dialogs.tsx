@@ -1,5 +1,6 @@
 import { offsetContours } from '../core/boolean';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import type { Pt } from '../core/types';
 import { trace, type TraceOptions, type Raster } from '../core/trace';
 import { contoursToPath } from '../core/geometry';
 import type { CutRequest } from '../engine/engine';
@@ -9,22 +10,25 @@ import { forRun } from '../core/region';
 import { select, ui, useWrongTool, workIn } from './ui';
 import { Dialog, Num, Slider, Toggle } from './controls';
 import { dots, onCanvas, scaled } from './raster';
-import { cutOut } from '../core/stickers';
+import { cutOut, mendCutOut } from '../core/stickers';
 
 const close = () => ui.set({ dialog: null });
 
+/** A picture without its background: the dots, a small copy to trace and one to look at */
+const freed = (cut: Raster) => { const whole = onCanvas(cut), small = scaled(whole, 480); return { cut, r: dots(small), url: scaled(whole, 1200).toDataURL('image/png'), whole }; };
+
 /** Live tracing preview on a reduced copy; the engine traces the original afterwards. */
 export function ImportDialog({ file, width: real }: { file: File; width?: number }) {
-  const [img, setImg] = useState<{ r: Raster; url: string; ratio: number; scale: number; /** The picture without its coloured background, if it has one */ free?: { r: Raster; url: string; whole: HTMLCanvasElement } } | null>(null), [bare, setBare] = useState(true);
+  const [img, setImg] = useState<{ r: Raster; url: string; ratio: number; scale: number; /** The picture without its coloured background, if it has one */ dots?: Raster; free?: ReturnType<typeof freed> } | null>(null), [bare, setBare] = useState(true);
+  const [before, setBefore] = useState<ReturnType<typeof freed>[]>([]), [stroke, setStroke] = useState<Pt[]>([]), [zoom, setZoom] = useState({ k: 1, x: 0, y: 0 }), view = useRef<SVGSVGElement>(null);
   const [mode, setMode] = useState<TraceOptions['mode'] | 'print'>('silhouette'), [threshold, setThreshold] = useState<number | null>(null);
   const [colors, setColors] = useState(4), [smooth, setSmooth] = useState(1), [invert, setInvert] = useState(false), [width, setWidth] = useState(real ? Math.max(5, Math.min(600, Math.round(real * 10) / 10)) : 80), [border, setBorder] = useState(2), [line, setLine] = useState(true), [busy, setBusy] = useState(false);
   useEffect(() => {
     const url = URL.createObjectURL(file), im = new Image();
     im.onload = () => {
-      const whole = scaled(im, 3000), small = scaled(whole, 480), found = cutOut(dots(whole));
+      const whole = scaled(im, 3000), small = scaled(whole, 480), raw = dots(whole), found = cutOut(raw);
       // White paper is not printed anyway, so there is nothing to choose.
-      const clean = found && !found.bare ? onCanvas(found.img) : null, view = clean && scaled(clean, 480);
-      setImg({ r: dots(small), url, ratio: im.height / im.width, scale: small.width / im.width, ...(clean && { free: { r: dots(view!), url: view!.toDataURL('image/png'), whole: clean } }) });
+      setImg({ r: dots(small), url, ratio: im.height / im.width, scale: small.width / im.width, ...(found && !found.bare && { dots: raw, free: freed(found.img) }) });
     };
     im.onerror = () => { toast(t('Das Bild lässt sich nicht lesen.', 'The image cannot be read.'), 'error'); close(); };
     im.src = url;
@@ -33,6 +37,24 @@ export function ImportDialog({ file, width: real }: { file: File; width?: number
   const free = mode === 'print' && bare ? img?.free : undefined;
   const opts = { mode: mode === 'print' ? 'outline' as const : mode, colors, smooth, invert, ...(threshold !== null ? { threshold } : {}) };
   const result = useMemo(() => (img && (mode !== 'print' || line) ? trace((free ?? img).r, { ...opts, smooth: smooth * img.scale, despeckle: 12 * img.scale ** 2, width: 100 }) : []), [img, free, mode, line, threshold, colors, smooth, invert]);
+  // One view box unit is one percent of the width.
+  const wide = 104 / zoom.k, tall = (100 * (img?.ratio ?? 1) + 4) / zoom.k, spot = (e: { clientX: number; clientY: number }): Pt => { const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(view.current!.getScreenCTM()!.inverse()); return [p.x, p.y]; };
+  useEffect(() => {
+    const el = view.current;
+    if (!el || !free) { setZoom({ k: 1, x: 0, y: 0 }); return; }
+    const turn = (e: WheelEvent) => { e.preventDefault(); const [x, y] = spot(e); setZoom((z) => { const k = Math.max(1, Math.min(8, z.k * Math.exp(-e.deltaY / 400))), f = z.k / k; return k === 1 ? { k, x: 0, y: 0 } : { k, x: x + 2 - (x + 2 - z.x) * f, y: y + 2 - (y + 2 - z.y) * f }; }); };
+    el.addEventListener('wheel', turn, { passive: false });
+    return () => el.removeEventListener('wheel', turn);
+  }, [!!free, !!img]);
+  const mend = (line: Pt[]) => {
+    setStroke([]);
+    if (!free || !img?.dots || !line.length) return;
+    // Quick strokes leave gaps between the points.
+    const s = free.cut.width / 100, at: Pt[] = line.flatMap(([x, y], i) => { const [a, b] = line[Math.max(0, i - 1)], n = Math.max(1, Math.ceil(Math.hypot(x - a, y - b))); return Array.from({ length: n }, (_, k): Pt => [(a + ((x - a) * (k + 1)) / n) * s, (b + ((y - b) * (k + 1)) / n) * s]); });
+    const cut = mendCutOut(img.dots, free.cut, at);
+    if (cut === free.cut) return;
+    setBefore((b) => [...b.slice(-9), free]); setImg({ ...img, free: freed(cut) });
+  };
   const nodes = result.reduce((s, x) => s + x.contours.length, 0);
   const add = async () => {
     setBusy(true);
@@ -45,7 +67,7 @@ export function ImportDialog({ file, width: real }: { file: File; width?: number
     <Dialog title={t('Bild einfügen', 'Add image')} onClose={close} actions={<><button type="button" onClick={close}>{t('Abbrechen', 'Cancel')}</button><button type="button" className="primary" disabled={busy || (mode !== 'print' && !nodes)} onClick={() => void add()}>{busy ? t('Einen Moment …', 'One moment …') : t('Einfügen', 'Add')}</button></>}>
       <div className="trace">
         <div className="trace-view">
-          {img && <svg viewBox={`-2 -2 104 ${100 * img.ratio + 4}`}><image href={(free ?? img).url} width={100} height={100 * img.ratio} opacity={mode === 'print' ? 1 : 0.25} />{result.map((r, i) => <path key={i} d={contoursToPath(mode === 'print' && border > 0 ? offsetContours(r.contours, (border * 100) / width, 'round', true) : r.contours)} fill={mode === 'colors' ? r.color : 'var(--cut)'} fillOpacity={mode === 'colors' ? 0.85 : 0.2} fillRule="evenodd" stroke={mode === 'colors' ? 'none' : 'var(--cut)'} strokeWidth={1.5} vectorEffect="non-scaling-stroke" />)}</svg>}
+          {img && <svg ref={view} className={free ? 'mending' : ''} viewBox={`${zoom.x - 2} ${zoom.y - 2} ${wide} ${tall}`} {...(free && { onPointerDown: (e: React.PointerEvent) => { if (e.button) return; e.currentTarget.setPointerCapture(e.pointerId); setStroke([spot(e)]); }, onPointerMove: (e: React.PointerEvent) => { if (stroke.length) setStroke([...stroke, spot(e)]); }, onPointerUp: () => mend(stroke), onPointerCancel: () => setStroke([]) })}>{free && <><pattern id="nothing" width={3} height={3} patternUnits="userSpaceOnUse"><path d="M0 0h1.5v3H3V1.5H0Z" fill="#e3e8e6" /></pattern><rect width={100} height={100 * img.ratio} fill="url(#nothing)" /></>}<image href={(free ?? img).url} width={100} height={100 * img.ratio} opacity={mode === 'print' ? 1 : 0.25} />{result.map((r, i) => <path key={i} d={contoursToPath(mode === 'print' && border > 0 ? offsetContours(r.contours, (border * 100) / width, 'round', true) : r.contours)} fill={mode === 'colors' ? r.color : 'var(--cut)'} fillOpacity={mode === 'colors' ? 0.85 : free ? 0 : 0.2} fillRule="evenodd" stroke={mode === 'colors' ? 'none' : 'var(--cut)'} strokeWidth={1.5} vectorEffect="non-scaling-stroke" />)}{stroke.length > 0 && <polyline points={[...stroke, stroke[stroke.length - 1]].map((p) => p.join(' ')).join(' ')} fill="none" stroke="var(--sel)" strokeOpacity={0.6} strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" />}</svg>}
         </div>
         <div className="trace-opts">
           <div className="radios" role="radiogroup">{([['silhouette', t('Form', 'Shape'), t('Dunkle Flächen mit Löchern', 'Dark areas including holes')], ['outline', t('Außenkontur', 'Outer edge'), t('Nur der Umriss, gut für Sticker', 'Just the silhouette, good for stickers')], ['colors', t('Nach Farben', 'By colour'), t('Eine Ebene je Farbe', 'One layer per colour')], ['print', t('Drucken und schneiden', 'Print and cut'), t('Bedruckte Aufkleber und Sublimation', 'Printed stickers and sublimation')]] as const).map(([k, n, h]) => <label key={k} className={mode === k ? 'on' : ''}><input type="radio" name="mode" checked={mode === k} onChange={() => setMode(k)} /><b>{n}</b><small>{h}</small></label>)}</div>
@@ -53,6 +75,7 @@ export function ImportDialog({ file, width: real }: { file: File; width?: number
           {mode === 'colors' && <Slider label={t('Anzahl Farben (mit Hintergrund)', 'Number of colours (incl. background)')} min={2} max={8} value={colors} onChange={setColors} />}
           {mode !== 'print' && <Slider label={t('Glätten', 'Smoothing')} min={0} max={5} value={smooth} onChange={setSmooth} />}
           {mode === 'print' && img?.free && <Toggle label={t('Hintergrund entfernen', 'Remove the background')} hint={t('Die einfarbige Fläche um das Motiv wird nicht gedruckt', 'The plain colour around the motif is not printed')} checked={bare} onChange={setBare} />}
+          {free && <p className="note">{t('Fehlt etwas oder ist etwas zu viel? Klick im Bild auf die Stelle oder fahr darüber. Mit dem Mausrad zoomst du.', 'Is something missing or left over? Click that place in the picture or drag across it. Zoom with the mouse wheel.')}<br /><button type="button" className="link" style={{ visibility: before.length ? undefined : 'hidden' }} onClick={() => { setImg({ ...img!, free: before[before.length - 1] }); setBefore(before.slice(0, -1)); }}>{t('Letzte Korrektur zurücknehmen', 'Undo the last correction')}</button></p>}
           {mode === 'print' && <><Toggle label={t('Schnittlinie um das Bild', 'Cut line around the picture')} hint={t('PlotStudio schaltet dazu die Passermarken ein', 'PlotStudio turns on the registration marks for this')} checked={line} onChange={setLine} />{line && <><Num label={t('Weißer Rand', 'White border')} value={border} min={0} max={50} step={0.5} onChange={setBorder} />{!nodes && <p className="note">{t('Kein freier Hintergrund erkannt. Geschnitten wird am Bildrand.', 'No clear background found. The cut follows the edge of the picture.')}</p>}</>}</>}
           <Num label={t('Breite', 'Width')} value={width} min={5} max={600} onChange={setWidth} />
           {mode !== 'print' && <p className="note">{nodes ? nodes === 1 ? t('1 Kontur', '1 outline') : t(`${nodes} Konturen`, `${nodes} outlines`) : t('Keine Kontur gefunden. Verschiebe die Schwelle.', 'No outline found. Move the threshold.')}</p>}

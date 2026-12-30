@@ -909,4 +909,6 @@ export const UI_ES: Record<string, string> = {
   "The plain colour around the motif is not printed": "El color liso alrededor del motivo no se imprime",
   "2. Print the transfer paper": "2. Imprimir el papel de transferencia",
   "Sublimation hardly shows on dark fabric. For that there is white film for sublimation, which goes onto the shirt first.": "La sublimación casi no se ve en telas oscuras. Para eso existe vinilo textil blanco para sublimación, que va primero en la camiseta.",
+  "Is something missing or left over? Click that place in the picture or drag across it. Zoom with the mouse wheel.": "¿Falta algo o sobra algo? Haz clic en ese lugar de la imagen o arrastra por encima. Con la rueda del ratón haces zoom.",
+  "Undo the last correction": "Deshacer la última corrección",
 };
