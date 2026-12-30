@@ -408,5 +408,5 @@ export const NAMES_ES: Record<string, string> = {
   "CREW": "EQUIPO",
   "Summer party": "Fiesta de verano",
   "Sticker paper, cut all the way through": "Papel adhesivo, cortado por completo",
-  "Cuts the backing too. Do a test cut first, sticker paper varies in thickness.": "Corta también el soporte. Haz antes un corte de prueba, el grosor del papel adhesivo varía.",
+  "Cuts the backing too. Do a test cut first, sticker paper varies in thickness.": "Corta también el respaldo. Haz antes un corte de prueba, el grosor del papel adhesivo varía.",
 };

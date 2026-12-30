@@ -110,9 +110,9 @@ export const MSG_ES: Record<string, string> = {
   "single lines have no edge, this needs a distance above 0": "Las líneas sueltas no tienen borde. Para esto hace falta una distancia mayor que 0.",
   "only unchanged projects that an assistant created itself and that are still open; everything else is deleted by the person on the start page": "Solo proyectos sin cambios y todavía abiertos que haya creado un asistente. Todo lo demás lo elimina la persona en la página de inicio.",
   "the white edge is too wide for this size": "El borde blanco es demasiado ancho para este tamaño.",
-  "a sticker is too large for the sheet, because the registration marks need room too": "Un adhesivo es demasiado grande para la hoja, porque las marcas de registro también necesitan sitio.",
+  "a sticker is too large for the sheet, because the registration marks need room too": "Un adhesivo es demasiado grande para la hoja porque las marcas de registro también necesitan espacio.",
   "not all pictures fit on one sheet, make the stickers smaller or set the amounts yourself": "No caben todas las imágenes en una hoja. Haz los adhesivos más pequeños o elige tú las cantidades.",
   "choose pictures for the stickers first": "Primero elige imágenes para los adhesivos.",
   "there is no picture in this PDF, use “Open file” for drawings": "Este PDF no contiene ninguna imagen. Para dibujos, usa “Abrir un archivo”.",
-  "The cutter searched for the registration marks but sent no answer. Turn it off and on again, reconnect it and try once more.": "La máquina ha buscado las marcas de registro, pero no ha enviado ninguna respuesta. Apágala y vuelve a encenderla, conéctala de nuevo e inténtalo otra vez.",
+  "The cutter searched for the registration marks but sent no answer. Turn it off and on again, reconnect it and try once more.": "La máquina buscó las marcas de registro, pero no envió ninguna respuesta. Apágala y vuelve a encenderla, conéctala de nuevo e inténtalo otra vez.",
 };
