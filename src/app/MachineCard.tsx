@@ -30,12 +30,14 @@ export function Slots() {
 
 /** The cutter in the top bar, on one line: which one it is, what sits in each tool holder and whether material is in. A click leads to its settings. */
 export function MachineCard({ lost }: { lost: boolean }) {
-  const { machine: m } = app.use(), away = m.status === 'offline' || m.status === 'no-permission';
+  const { machine: m, anyJob } = app.use(), away = m.status === 'offline' || m.status === 'no-permission';
+  // Between two packets the machine reports for a moment that it is ready. The job is not over for that.
+  const shown = m.status === 'ready' && ['registering', 'running'].includes(anyJob.phase) ? 'moving' : m.status;
   const status = lost ? t('Plotter getrennt', 'Cutter disconnected') : m.status === 'offline' ? t('Kein Plotter gefunden', 'No cutter found') : m.status === 'no-permission' ? t('Kein Zugriff auf den Plotter', 'No access to the cutter') : `${m.model.replace('Silhouette ', '')}${m.kind === 'simulator' ? t(' (virtuell)', ' (virtual)') : ''}`;
   return (
     <div className={`machine ${lost ? 'lost' : m.status}`} onClick={(e) => { if (!(e.target as Element).closest('.slots, .menu-pop')) ui.set({ dialog: 'cutter' }); }}>
       <button type="button" className="state"><i />{status}</button>
-      {!away && !lost && <span className="inside"><Slots /><small>{stateName(m.status)}</small></span>}
+      {!away && !lost && <span className="inside"><Slots /><small>{stateName(shown)}</small></span>}
     </div>
   );
 }

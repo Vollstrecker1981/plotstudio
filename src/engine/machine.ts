@@ -3,7 +3,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { BLADES, type Plan } from '../core/plan';
 import type { Pt } from '../core/types';
 import { holderOf, type Plotter } from '../core/machines';
-import { Tracker } from '../core/progress';
+import { Flow, Tracker } from '../core/progress';
 import { cutLength, encode, homeCommands, INIT, packets, pathCommands, REG_FOUND, regmarkCommands, setupCommands, STATUS, toolCommands, TOOLS, VERSION } from '../core/gpgl';
 import { findDevice, PermissionError, Simulator, type Transport } from './transport';
 
@@ -15,6 +15,8 @@ export type Choices = [Choice | null, Choice | null];
 export interface MachineState { status: MachineStatus; /** Where the raised tool is, in mm from the zero of the machine, which cannot be asked. Known only while PlotStudio moves it corner by corner. */ head?: Pt; model: string; kind: Transport['kind'] | null; version: string; /** In holder 1 */ tool: string | null; /** In each holder, the left one first. Empty while the machine does not tell */ tools: string[]; /** What the machine itself reports, `tools` also knows what the person has chosen */ reported: string[]; /** Id of the model, see core/machines */ plotter: string | null; problem?: string }
 export interface JobState { phase: JobPhase; /** 0..1 of the estimated time */ progress: number; /** Lines that are done, with the part of the current one behind the point */ strokes?: number; label: string; step: number; steps: number; error?: string; startedAt?: number; needs?: 'pen' | 'blade'; /** During a tool change: the holder it goes into, and whether the tool used before has to come out of it */ holder?: 1 | 2; swap?: boolean }
 
+/** How long before the end of a packet the next one is sent, in ms. A pause takes that much longer to begin. */
+const LEAD = 900;
 const TOOL_NAMES: Record<string, string> = { 0: 'empty', 1: 'ratchet', 2: 'autoblade', 3: 'deepcut', 4: 'kraft', 5: 'rotary', 7: 'pen', 255: 'error' };
 const STATES: Record<string, MachineStatus> = { 0: 'ready', 1: 'moving', 2: 'unloaded', 3: 'paused', 4: 'cancelled' };
 class Cancelled extends Error {}
@@ -197,8 +199,9 @@ export class Machine extends EventEmitter {
       }
       const track = new Tracker(), most = link.plotter?.maxSpeed ?? 30;
       for (const s of plan.steps) track.add({ settings: { ...s.settings, speed: Math.min(most, s.settings.speed) } }, s.paths, (p) => pathCommands(p, origin));
-      // `sent` counts moves and strokes, `slow` is how much longer than estimated the machine has needed lately.
-      let sent = 0, slow = 1;
+      const flow = new Flow(track, link.pace ?? 1), show = () => { const { strokes, share } = track.where(0, flow.sent, flow.part()); this.setJob({ progress: share, strokes }); };
+      /** The machine has done everything it was sent. */
+      const settled = () => { flow.settle(); this.live = null; show(); };
       for (const [i, step] of plan.steps.entries()) {
         if (i && plan.steps[i - 1].kind !== step.kind) {
           await this.ready();
@@ -215,33 +218,38 @@ export class Machine extends EventEmitter {
         this.setJob({ step: i + 1, label: step.name });
         const auto = this.state.tool === null || this.state.tool === 'autoblade' || this.state.tool === 'empty';
         const cmds = [...toolCommands(step.settings, step.kind, auto, link.plotter), ...pathCommands(step.paths, origin)];
-        const send = async (p: string) => {
-          const from = sent, to = from + (p.match(/(^|\x03)[MD]-?\d/g) ?? []).length, need = track.seconds(from, to) * 1000 * (link.pace ?? 1), begin = Date.now();
-          let shown = begin;
-          const show = (part: number) => { const { strokes, share } = track.where(from, to, part); this.setJob({ progress: share, strokes }); };
-          // A packet can take several seconds. Until the machine says it is done, the picture goes on with the usual pace.
-          this.live = () => { const now = Date.now(); if (now - shown < 200 || !(need > 0)) return; shown = now; show(Math.min(0.97, (now - begin) / (need * slow))); };
-          await link.write(p);
-          sent = to;
-          // Asking all the time makes the panel flicker, so ask only once the packet can be done.
-          await this.rest((cutLength(p) / (Math.min(link.plotter?.maxSpeed ?? 30, Math.max(1, step.settings.speed)) * 10)) * 800 * (link.pace ?? 1));
-          await this.ready();
-          this.live = null;
-          if (need > 300) slow = Math.max(0.3, Math.min(4, slow * 0.6 + ((Date.now() - begin) / need) * 0.4));
-          show(1);
-        };
         let last = '';
         // About a second and a half of cutting at a time
-        for (const p of packets(cmds, 3072, Math.max(20, step.settings.speed * 15))) {
+        const parts = packets(cmds, 3072, Math.max(20, step.settings.speed * 15));
+        for (const [n, p] of parts.entries()) {
+          this.check();
+          if (!flow.idle) {
+            // The next packet goes out while the one before is still at work. Otherwise the machine runs dry: it stops, and its panel blinks.
+            await this.rest(flow.left() - LEAD * (link.pace ?? 1));
+            const s = await this.status();
+            this.setState({ status: s });
+            if (s !== 'moving') { await this.ready(); settled(); }
+          }
           this.check();
           if (this.wantPause) {
+            if (!flow.idle) { await this.ready(); settled(); }
             // In the middle of a line a move to the same spot lifts the tool; the next stroke puts it down again.
             if (p[0] === 'D' && last) { await link.write(encode([`M${last}`])); await this.ready(); }
             await this.hold({ phase: 'paused' });
             this.wantPause = false;
             this.setJob({ phase: 'running' });
           }
-          await send(p);
+          flow.add((p.match(/(^|\x03)[MD]-?\d/g) ?? []).length);
+          // A packet can take several seconds. Until the machine says it is done, the picture goes on with the usual pace.
+          let shown = Date.now();
+          this.live = () => { const now = Date.now(); if (now - shown < 200) return; shown = now; show(); };
+          await link.write(p);
+          if (!link.ahead || !flow.sure || n === parts.length - 1) {
+            // Asking all the time is of no use, so ask only once the packet can be done.
+            await this.rest(flow.sure ? flow.left() * 0.8 : (cutLength(p) / (Math.min(most, Math.max(1, step.settings.speed)) * 10)) * 800 * (link.pace ?? 1));
+            await this.ready();
+            settled();
+          }
           last = /[MD]([-\d]+,[-\d]+)\x03$/.exec(p)?.[1] ?? '';
         }
       }

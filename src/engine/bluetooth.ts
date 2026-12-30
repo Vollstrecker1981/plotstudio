@@ -82,12 +82,13 @@ const listMac = () => new Promise<BluetoothDevice[]>((res, rej) => {
 });
 
 export async function openBluetooth(device: BluetoothDevice, helper = HELPER): Promise<Transport> {
-  if (isMacId(device.address)) return attach(macHelper(device.address), device, 30000);
+  // Over LE the machine turns data down while its buffer is full, so nothing is sent ahead there until somebody has tried it.
+  if (isMacId(device.address)) return attach(macHelper(device.address), device, 30000, false);
   if (!isAddress(device.address)) throw new Error('Ungültige Bluetooth-Adresse / invalid Bluetooth address');
   return attach(spawn('python3', ['-c', helper, device.address], { stdio: 'pipe' }), device);
 }
 /** The cutter behind a helper process */
-export async function attach(p: Pick<ChildProcessWithoutNullStreams, 'stdin' | 'stdout' | 'stderr' | 'on' | 'kill'>, { name }: BluetoothDevice, patience = 12000): Promise<Transport> {
+export async function attach(p: Pick<ChildProcessWithoutNullStreams, 'stdin' | 'stdout' | 'stderr' | 'on' | 'kill'>, { name }: BluetoothDevice, patience = 12000, ahead = true): Promise<Transport> {
   let inbox = '', log = '', fatal = '', sent = 0, acked = 0, over: Error | null = null;
   const waiting = new Set<() => void>(), wake = () => { for (const f of [...waiting]) f(); };
   /** Resolves with false after the timeout and throws once the connection is gone. */
@@ -113,7 +114,7 @@ export async function attach(p: Pick<ChildProcessWithoutNullStreams, 'stdin' | '
   inbox = '';
   return {
     // The name of the device ends with a number of its own, which belongs in no report.
-    kind: 'bluetooth', model: `Silhouette ${plotterByName(name)?.name ?? name.replace(/^silhouette\s*/i, '').replace(/-[0-9A-F]+$/i, '')}`, plotter: plotterByName(name),
+    kind: 'bluetooth', model: `Silhouette ${plotterByName(name)?.name ?? name.replace(/^silhouette\s*/i, '').replace(/-[0-9A-F]+$/i, '')}`, plotter: plotterByName(name), ahead,
     async write(data) {
       if (over) throw over;
       const b = Buffer.from(data, 'latin1');

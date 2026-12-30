@@ -181,6 +181,42 @@ describe('machine with simulator', () => {
     expect(sent(sim.log).length).toBeLessThan(planToGpgl(many()).length);
   });
 
+  it('keeps the machine supplied, and a pause and a cancel still get through', async () => {
+    class Watched extends Simulator {
+      packets = 0; dry = 0; most = 0;
+      get rest() { return (this as unknown as { busyUntil: number }).busyUntil - Date.now(); }
+      async write(d: string) {
+        if (/(^|\x03)D\d/.test(d)) { this.packets++; if (this.rest <= 0) this.dry++; this.most = Math.max(this.most, this.rest); }
+        await super.write(d);
+      }
+    }
+    // Slower than PlotStudio expects, as a real machine may be
+    const plan = buildPlan(doc(Array.from({ length: 18 }, (_, i) => ellipse(40 + (i % 10) * 20, 40 + Math.floor(i / 10) * 20)))), scale = 0.02;
+    const run = async (ahead: boolean, act?: (m: Machine, sim: Watched) => Promise<void>) => {
+      const sim = new Watched(scale * 1.3); sim.pace = scale; sim.ahead = ahead;
+      const { m } = await setup(sim), seen: number[] = [];
+      m.on('change', () => { if (m.job.phase === 'running') seen.push(m.job.progress); });
+      const job = m.run(plan);
+      await act?.(m, sim);
+      await job;
+      for (const [i, p] of seen.entries()) if (i) expect(p).toBeGreaterThanOrEqual(seen[i - 1]);
+      return { m, sim };
+    };
+    const { m, sim } = await run(true), before = (await run(false)).sim;
+    expect(m.job).toMatchObject({ phase: 'done', progress: 1, strokes: 18 });
+    expect(before.dry).toBe(before.packets);
+    expect(sim.packets).toBe(before.packets);
+    // A short job: finding out the pace takes the first few packets.
+    expect(sim.dry).toBeLessThan(sim.packets * 0.75);
+    expect(sim.most).toBeLessThan(5000 * scale);
+    expect(sent(sim.log)).toBe(sent(before.log));
+    const some = (s: Watched) => until(() => s.packets > 8);
+    const paused = await run(true, async (m, s) => { await some(s); m.pause(); await phase(m, 'paused'); expect(s.rest).toBeLessThanOrEqual(0); m.resume(); });
+    expect(paused.m.job).toMatchObject({ phase: 'done', strokes: 18 });
+    const stopped = await run(true, async (m, s) => { await some(s); await m.cancel(); });
+    expect(stopped.m.job.phase).toBe('cancelled');
+    expect(stopped.sim.packets).toBeLessThan(sim.packets);
+  }, 30000);
   it('pause waits for the next path and resume continues', async () => {
     const { m, sim } = await setup(), plan = many();
     let asked = false;

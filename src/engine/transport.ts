@@ -11,6 +11,8 @@ export interface Transport {
   plotter?: Plotter;
   /** The simulator may run faster than a real machine */
   pace?: number;
+  /** The next packet may be sent while the machine still works on the one before */
+  ahead?: boolean;
   write(data: string): Promise<void>;
   /** Resolves with null after the timeout */
   read(timeoutMs: number): Promise<string | null>;
@@ -68,7 +70,7 @@ async function findUsb(): Promise<Transport | null> {
     const ends = dev.configuration?.interfaces[0]?.alternate.endpoints ?? [];
     const epOut = ends.find((e: USBEndpoint) => e.direction === 'out')?.endpointNumber ?? 1, epIn = ends.find((e: USBEndpoint) => e.direction === 'in')?.endpointNumber ?? 2;
     return {
-      kind: 'usb', model, plotter,
+      kind: 'usb', model, plotter, ahead: true,
       async write(data) {
         const b = Buffer.from(data, 'latin1');
         for (let o = 0; o < b.length;) {
@@ -103,7 +105,7 @@ async function openLp(model: string, plotter: Plotter): Promise<Transport | null
     const f: FileHandle = await open(`/dev/usb/${n}`, constants.O_RDWR | constants.O_NONBLOCK);
     const again = (e: unknown) => (e as NodeJS.ErrnoException).code === 'EAGAIN';
     return {
-      kind: 'lp', model, plotter,
+      kind: 'lp', model, plotter, ahead: true,
       async write(data) {
         const b = Buffer.from(data, 'latin1');
         for (let o = 0; o < b.length;) try { o += (await f.write(b, o)).bytesWritten; } catch (e) { if (!again(e)) throw e; await sleep(20); }
@@ -129,6 +131,7 @@ export class Simulator implements Transport {
   pace: number;
   log = '';
   loaded = true;
+  ahead = true;
   regmarksVisible = true;
   /** AutoBlade in holder 1, holder 2 empty */
   tools = '2,0';
