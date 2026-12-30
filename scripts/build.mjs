@@ -1,5 +1,8 @@
 import { chmodSync, cpSync, rmSync } from 'node:fs';
 import { build } from 'esbuild';
+import { writeCatalog } from './i18n.mjs';
+
+writeCatalog();
 
 const common = { bundle: true, platform: 'node', target: 'node20', packages: 'external', sourcemap: false, logLevel: 'warning' };
 await build({ ...common, format: 'esm', splitting: true, outdir: 'dist/engine', entryPoints: ['src/engine/cli.ts', 'src/engine/mcp-stdio.ts', 'src/engine/lib.ts', 'src/engine/ble-helper.ts'] });

@@ -88,7 +88,6 @@ describe('Spanish', () => {
     expect(tr('es', 'Stift', 'Pen')).toBe('Bolígrafo');
     expect(tr('es', 'Gestalten', 'Design')).toBe('Diseñar');
     expect(tr('es', 'Rechtsbündig', 'Right')).toBe('Alinear a la derecha');
-    expect(tr('es', 'Nach rechts', 'Right')).toBe('Hacia la derecha');
     expect(tr('es', 'schneiden', 'cut')).toBe('cortar');
     expect(pick('es', { de: 'Motiv', en: 'Design' })).toBe('Diseño');
     expect(trMsg('es', 'Ebene nicht gefunden / layer not found')).toBe('No se encontró la capa');

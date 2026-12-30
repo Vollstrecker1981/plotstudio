@@ -1,5 +1,6 @@
 import { findPlotter, matLabel } from '../core/machines';
 import { systemLang, tr, trMsg, type Lang } from '../core/i18n';
+import { message, shown, type MsgId, type Rest, type Text } from '../core/i18n/message';
 import { keepSame } from '../core/same';
 import { inUnit, lengths, type Unit } from '../core/units';
 import { useSyncExternalStore } from 'react';
@@ -155,7 +156,9 @@ export const lang = (): Lang => app.get().config?.lang ?? systemLang(navigator.l
 export const unit = (): Unit => app.get().config?.unit ?? 'mm';
 /** Texts are written in millimetres or centimetres and come out in the person's unit. */
 export const t = (de: string, en: string) => inUnit(tr(lang(), de, en), unit(), lang());
-export const say = (x: { de: string; en: string }) => t(x.de, x.en);
+/** A text from `locales/`, by its ID */
+export const msg = <K extends MsgId>(id: K, ...values: Rest<K>) => inUnit(message(lang(), id, ...values), unit(), lang());
+export const say = (x: Text) => (x.msg ? inUnit(shown(lang(), { msg: x.msg }), unit(), lang()) : t(x.de, x.en));
 /** One length or several, given in millimetres: "12 × 5.5 mm" */
 export const len = (...mm: number[]) => lengths(mm, unit(), lang());
 

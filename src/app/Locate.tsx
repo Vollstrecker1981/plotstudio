@@ -3,7 +3,7 @@ import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, House, Plus } from 'lucide-r
 import { reach } from '../core/machines';
 import { pieceFrom } from '../core/locate';
 import type { Pt } from '../core/types';
-import { act, app, call, len, pickLang, plotter, t, toast, unit } from './api';
+import { act, app, call, len, msg, pickLang, plotter, t, toast, unit } from './api';
 import { setScrap } from './Material';
 import { ui } from './ui';
 
@@ -48,22 +48,22 @@ export function Locate() {
   const home = () => { ui.set({ aim: null }); setBegun(false); void call('locate', { to: 'home' }).then(() => setBegun(true), (e: Error) => toast(pickLang(e.message), 'error')).finally(() => setGoing(false)); setGoing(true); };
   const arrow = (d: Pt, area: string, label: string, icon: React.ReactNode) => <button type="button" style={{ gridArea: area }} aria-label={label} title={label} onPointerDown={(e) => { if (e.button === 0) on(d); }} onClick={(e) => { if (!e.detail) nudge(d); }}>{icon}</button>;
   if (!head) return <div className="locate">
-    <p className="note">{t('Die Maschine fährt mit angehobenem Messer über die Matte, und du zeigst ihr die Ecken. Zuerst fährt sie zum Nullpunkt links oben. Nimm die Hände weg.', 'The cutter moves over the mat with its blade raised, and you show it the corners. First it goes to zero at the top left. Keep your hands clear.')}</p>
-    <button type="button" className="primary" disabled={!can || !free || going} onClick={home}><House />{going ? t('Fährt …', 'Moving …') : corners.length ? t('Noch einmal vom Nullpunkt', 'Start from zero again') : t('Zum Nullpunkt fahren', 'Go to zero')}</button>
-    {!can && <p className="note warn">{m.status === 'unloaded' ? t('Lade zuerst die Matte mit dem Reststück.', 'First load the mat with the leftover piece on it.') : t('Der Plotter ist nicht bereit.', 'The cutter is not ready.')}</p>}
+    <p className="note">{msg('locate.intro')}</p>
+    <button type="button" className="primary" disabled={!can || !free || going} onClick={home}><House />{going ? msg('locate.moving') : corners.length ? msg('locate.restart') : msg('locate.start')}</button>
+    {!can && <p className="note warn">{m.status === 'unloaded' ? msg('locate.unloaded') : msg('locate.notReady')}</p>}
   </div>;
   const at: Pt = [Math.max(0, head[0]), Math.max(0, head[1])];
   return <div className="locate">
-    <p className="note">{corners.length < 2 ? t('Fahr über eine Ecke des Reststücks, schau an der Maschine nach und bestätige sie. Danach die Ecke gegenüber.', 'Go over a corner of the piece, look at the cutter and confirm it. Then the corner opposite.') : corners.length === 2 ? t('Zwei Ecken ergeben ein Rechteck. Für eine andere Form zeig alle Ecken der Reihe nach.', 'Two corners make a rectangle. For another shape show all corners one after the other.') : t('Die Form folgt den Ecken der Reihe nach.', 'The shape follows the corners one after the other.')}</p>
+    <p className="note">{corners.length < 2 ? msg('locate.firstCorners') : corners.length === 2 ? msg('locate.twoCorners') : msg('locate.manyCorners')}</p>
     <div className="jog">
-      {arrow([0, -1], 'u', t('Nach oben', 'Up'), <ArrowUp />)}{arrow([-1, 0], 'l', t('Nach links', 'Left'), <ArrowLeft />)}{arrow([1, 0], 'r', t('Nach rechts', 'Right'), <ArrowRight />)}{arrow([0, 1], 'd', t('Nach unten', 'Down'), <ArrowDown />)}
-      <div className="chips" role="radiogroup" aria-label={t('Schrittweite', 'Step')}>{steps.map((s, i) => <button type="button" role="radio" key={s} aria-checked={i === stride} className={i === stride ? 'on' : ''} onClick={() => ui.set({ stride: i })}>{unit() === 'in' ? `${s / 25.4} ${t('Zoll', 'in')}` : unit() === 'cm' ? `${String(s / 10).replace('.', t(',', '.'))} cm` : `${String(s).replace('.', t(',', '.'))} mm`}</button>)}</div>
+      {arrow([0, -1], 'u', msg('locate.up'), <ArrowUp />)}{arrow([-1, 0], 'l', msg('locate.left'), <ArrowLeft />)}{arrow([1, 0], 'r', msg('locate.right'), <ArrowRight />)}{arrow([0, 1], 'd', msg('locate.down'), <ArrowDown />)}
+      <div className="chips" role="radiogroup" aria-label={msg('locate.step')}>{steps.map((s, i) => <button type="button" role="radio" key={s} aria-checked={i === stride} className={i === stride ? 'on' : ''} onClick={() => ui.set({ stride: i })}>{unit() === 'in' ? `${s / 25.4} ${t('Zoll', 'in')}` : unit() === 'cm' ? `${String(s / 10).replace('.', t(',', '.'))} cm` : `${String(s).replace('.', t(',', '.'))} mm`}</button>)}</div>
     </div>
-    <p className="note" role="status">{moving ? t('Fährt …', 'Moving …') : t(`Steht ${len(at[0])} von links und ${len(at[1])} von oben.`, `At ${len(at[0])} from the left and ${len(at[1])} from the top.`)}</p>
-    <button type="button" className="primary" disabled={moving || corners.some((c) => near(c, at))} onClick={() => save([...corners, at])}><Plus />{t(`Ecke ${corners.length + 1} ist hier`, `Corner ${corners.length + 1} is here`)}</button>
-    {corners.length > 0 && <div className="chips"><span>{t('Nachsehen:', 'Check:')}</span>{corners.map((c, i) => <button type="button" key={i} className={!moving && near(c, at) ? 'on' : ''} title={t(`Zu Ecke ${i + 1} fahren`, `Go to corner ${i + 1}`)} aria-label={t(`Zu Ecke ${i + 1} fahren`, `Go to corner ${i + 1}`)} onClick={() => goTo(c)}>{i + 1}</button>)}</div>}
-    {corners.length > 1 && !pieceFrom(corners) && <p className="note warn">{t('Das Stück ist kleiner als 10 mm.', 'The piece is smaller than 10 mm.')}</p>}
-    <div className="links">{corners.length > 0 && <button type="button" className="link" onClick={() => save(corners.slice(0, -1))}>{t('Letzte Ecke löschen', 'Remove the last corner')}</button>}<button type="button" className="link" onClick={home}>{t('Zum Nullpunkt', 'Back to zero')}</button></div>
-    <button type="button" onClick={() => ui.set({ placing: null })}>{t('Fertig', 'Done')}</button>
+    <p className="note" role="status">{moving ? msg('locate.moving') : msg('locate.at', { x: len(at[0]), y: len(at[1]) })}</p>
+    <button type="button" className="primary" disabled={moving || corners.some((c) => near(c, at))} onClick={() => save([...corners, at])}><Plus />{msg('locate.cornerHere', { number: corners.length + 1 })}</button>
+    {corners.length > 0 && <div className="chips"><span>{msg('locate.check')}</span>{corners.map((c, i) => <button type="button" key={i} className={!moving && near(c, at) ? 'on' : ''} title={msg('locate.goToCorner', { number: i + 1 })} aria-label={msg('locate.goToCorner', { number: i + 1 })} onClick={() => goTo(c)}>{i + 1}</button>)}</div>}
+    {corners.length > 1 && !pieceFrom(corners) && <p className="note warn">{msg('locate.tooSmall')}</p>}
+    <div className="links">{corners.length > 0 && <button type="button" className="link" onClick={() => save(corners.slice(0, -1))}>{msg('locate.removeCorner')}</button>}<button type="button" className="link" onClick={home}>{msg('locate.home')}</button></div>
+    <button type="button" onClick={() => ui.set({ placing: null })}>{msg('locate.done')}</button>
   </div>;
 }

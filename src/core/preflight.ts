@@ -7,13 +7,14 @@ import { findMaterial, type Material } from './materials';
 import { buildPlan, isPen, layerSettings, REG, shiftPlan, type Printer } from './plan';
 import { canUse, DEFAULT_PLOTTER, fitSheet, holderOf, MATS, matLabel, reach, sheetLimit, sheetMost, SMALL_MAT, type Plotter } from './machines';
 import type { Command } from './commands';
+import { later, type Text } from './i18n/message';
 import { onShape, placeOnMaterial, shrinkOntoMaterial, region, runLayers, within } from './region';
 
 export interface Issue {
   id: string;
   /** error blocks the cut, warning needs a look, info is a hint */
   level: 'error' | 'warning' | 'info';
-  text: { de: string; en: string };
+  text: Text;
   objects?: string[];
   /** One click repair */
   fix?: { label: { de: string; en: string }; commands: Command[]; /** Needs a decision, so the window opens a dialog instead of repairing right away */ open?: 'split' };
@@ -58,7 +59,7 @@ export function preflight(doc: Doc, custom: Material[] = [], tool: string | null
     const room = region(job), fits = all.w <= room.w && all.h <= room.h, drawn = !fits && plan.steps.every((s) => s.kind === 'pen'), less = drawn ? shrinkOntoMaterial(doc, { w: all.w, h: all.h }) : null;
     out.push({
       id: 'outside', level: 'error', objects: outside.map((o) => o.id),
-      text: { de: `${outside.length === 1 ? 'Ein Objekt ragt' : `${outside.length} Objekte ragen`} über das Material hinaus.`, en: `${outside.length === 1 ? 'One object extends' : `${outside.length} objects extend`} past the material.` },
+      text: later('check.outside', { n: outside.length }),
       fix: fits ? { label: { de: 'Auf das Material schieben', en: 'Move onto material' }, commands: [{ type: 'align', ids, edge: 'inside', to: 'media' }] } : less ? { label: { de: 'Passend verkleinern', en: 'Shrink to fit' }, commands: less } : !hasPrint(doc) ? { label: { de: 'Auf mehrere Bögen teilen', en: 'Split over several sheets' }, commands: [], open: 'split' } : undefined,
     });
   }

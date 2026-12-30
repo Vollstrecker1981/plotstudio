@@ -1,0 +1,175 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: PlotStudio\n"
+"Language: es\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+#. Help text above the button that starts the search for a leftover piece of material
+msgctxt "locate.intro"
+msgid "The cutter moves over the mat with its blade raised, and you show it the corners. First it goes to zero at the top left. Keep your hands clear."
+msgstr "La máquina se mueve sobre la base de corte con la cuchilla levantada y tú le muestras las esquinas. Primero va al punto cero, arriba a la izquierda. Aparta las manos."
+
+#. Status while the tool of the cutter is on its way
+msgctxt "locate.moving"
+msgid "Moving …"
+msgstr "Moviéndose …"
+
+#. Button: sends the tool to zero (top left of the mat) once more
+msgctxt "locate.restart"
+msgid "Start from zero again"
+msgstr "Empezar otra vez desde el punto cero"
+
+#. Button: sends the tool to zero (top left of the mat)
+msgctxt "locate.start"
+msgid "Go to zero"
+msgstr "Ir al punto cero"
+
+#. Why the button above cannot be pressed. To load: the cutter draws the mat in
+msgctxt "locate.unloaded"
+msgid "First load the mat with the leftover piece on it."
+msgstr "Primero carga la base de corte con el sobrante."
+
+#. Why the button above cannot be pressed
+msgctxt "locate.notReady"
+msgid "The cutter is not ready."
+msgstr "La máquina no está lista."
+
+#. Help text until two corners of the leftover piece are known
+msgctxt "locate.firstCorners"
+msgid "Go over a corner of the piece, look at the cutter and confirm it. Then the corner opposite."
+msgstr "Lleva el cabezal a una esquina del sobrante, fíjate en la máquina y confírmala. Después, la esquina opuesta."
+
+#. Help text once two corners are known
+msgctxt "locate.twoCorners"
+msgid "Two corners make a rectangle. For another shape show all corners one after the other."
+msgstr "Dos esquinas forman un rectángulo. Para otra forma, muestra todas las esquinas una tras otra."
+
+#. Help text from three corners on
+msgctxt "locate.manyCorners"
+msgid "The shape follows the corners one after the other."
+msgstr "La forma sigue las esquinas en orden."
+
+#. Arrow button: moves the tool of the cutter up. A direction
+msgctxt "locate.up"
+msgid "Up"
+msgstr "Hacia arriba"
+
+#. Arrow button: moves the tool of the cutter down. A direction
+msgctxt "locate.down"
+msgid "Down"
+msgstr "Hacia abajo"
+
+#. Arrow button: moves the tool of the cutter to the left. A direction, not an alignment
+msgctxt "locate.left"
+msgid "Left"
+msgstr "Hacia la izquierda"
+
+#. Arrow button: moves the tool of the cutter to the right. A direction, not an alignment
+msgctxt "locate.right"
+msgid "Right"
+msgstr "Hacia la derecha"
+
+#. Name of a choice for screen readers: how far one press of an arrow moves the tool, such as 10 mm
+msgctxt "locate.step"
+msgid "Step"
+msgstr "Paso"
+
+#. Where the tool stands. {x} and {y} are lengths with their unit, such as 12.5 mm
+msgctxt "locate.at"
+msgid "At {x} from the left and {y} from the top."
+msgstr "Está a {x} desde la izquierda y a {y} desde arriba."
+
+#. Button: takes the place of the tool as a corner of the piece. {number} counts the corners from 1
+msgctxt "locate.cornerHere"
+msgid "Corner {number} is here"
+msgstr "La esquina {number} está aquí"
+
+#. In front of small buttons with the numbers of the corners. Each sends the tool to its corner, to check it
+msgctxt "locate.check"
+msgid "Check:"
+msgstr "Comprobar:"
+
+#. Small button that sends the tool to a known corner. {number} counts the corners from 1
+msgctxt "locate.goToCorner"
+msgid "Go to corner {number}"
+msgstr "Ir a la esquina {number}"
+
+#. Warning about the leftover piece the corners describe
+msgctxt "locate.tooSmall"
+msgid "The piece is smaller than 10 mm."
+msgstr "El sobrante mide menos de 10 mm."
+
+#. Link: forgets the corner confirmed last
+msgctxt "locate.removeCorner"
+msgid "Remove the last corner"
+msgstr "Quitar la última esquina"
+
+#. Link: sends the tool back to zero (top left of the mat)
+msgctxt "locate.home"
+msgid "Back to zero"
+msgstr "Volver al punto cero"
+
+#. Button: closes the search for the leftover piece
+msgctxt "locate.done"
+msgid "Done"
+msgstr "Listo"
+
+#. Heading of the page on the phone. The mat is the cutting mat with the material on it
+msgctxt "phone.title"
+msgid "Photograph the mat"
+msgstr "Fotografiar la base de corte"
+
+#. Help text on the phone page. The grid is printed on the mat
+msgctxt "phone.hint"
+msgid "Hold the phone straight above the mat. All four corners of the grid have to be in the picture."
+msgstr "Sostén el teléfono paralelo a la base de corte, justo encima. Las cuatro esquinas de la cuadrícula tienen que verse en la foto."
+
+#. Button on the phone page
+msgctxt "phone.camera"
+msgid "Open the camera"
+msgstr "Abrir la cámara"
+
+#. Heading on the phone page while the photo is on its way
+msgctxt "phone.wait"
+msgid "One moment …"
+msgstr "Un momento …"
+
+#. Text below “One moment …”
+msgctxt "phone.sending"
+msgid "The photo is being sent."
+msgstr "Enviando la foto."
+
+#. Heading on the phone page: the photo has arrived at the computer
+msgctxt "phone.received"
+msgid "Received"
+msgstr "Recibida"
+
+#. Text below “Received”
+msgctxt "phone.goOn"
+msgid "Look at the computer to go on. You can close this page."
+msgstr "Mira la pantalla del equipo para continuar. Puedes cerrar esta página."
+
+#. Heading on the phone page: the photo did not arrive
+msgctxt "phone.failed"
+msgid "That did not work"
+msgstr "No funcionó"
+
+#. Text below “That did not work”. The code is the QR code that opens this page
+msgctxt "phone.retry"
+msgid "Try again. If that does not help, open a new code on the computer."
+msgstr "Inténtalo de nuevo. Si eso no funciona, abre un código nuevo en el equipo."
+
+#. Error before cutting: parts of the design lie beyond the edge of the material. {n} counts them
+msgctxt "check.outside"
+msgid "One object extends past the material."
+msgid_plural "{n} objects extend past the material."
+msgstr[0] "Un objeto sobresale del material."
+msgstr[1] "{n} objetos sobresalen del material."
+
+#. Behind the name of a language in the settings, as in “Italiano (draft)”: nobody with that mother tongue has checked it yet
+msgctxt "settings.draft"
+msgid "draft"
+msgstr "borrador"
