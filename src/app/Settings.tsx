@@ -74,8 +74,8 @@ function Cutter({ config, report }: { config: Config; report: () => void }) {
 
 /** Windows: somebody has exchanged the driver with Zadig. The entries are called the way Windows shows them in each language. */
 function OtherDriver({ name }: { name: string }) {
-  return <div className="note warn" role="alert">
-    <p>{t(`Der Plotter ist da, aber unter Windows ist für ihn der Treiber „${name}“ eingestellt. Damit erreicht PlotStudio ihn nicht. Solche Treiber richtet meist das Programm Zadig ein, für ein anderes Schneideprogramm.`, `The cutter is there, but Windows uses the driver “${name}” for it, and PlotStudio cannot reach it that way. Such drivers are usually set up with Zadig, for another cutting program.`)}</p>
+  return <>
+    <p className="note warn" role="alert">{t(`Der Plotter ist da, aber unter Windows ist für ihn der Treiber „${name}“ eingestellt. Damit erreicht PlotStudio ihn nicht. Solche Treiber richtet meist das Programm Zadig ein, für ein anderes Schneideprogramm.`, `The cutter is there, but Windows uses the driver “${name}” for it, and PlotStudio cannot reach it that way. Such drivers are usually set up with Zadig, for another cutting program.`)}</p>
     <p>{t('So stellst du ihn zurück. Du brauchst dafür Administratorrechte.', 'To change it back you need administrator rights:')}</p>
     <ol className="steps">
       <li>{t('Klick mit rechts auf den Startknopf von Windows und öffne den Geräte-Manager.', 'Right-click the Windows start button and open Device Manager.')}</li>
@@ -84,8 +84,8 @@ function OtherDriver({ name }: { name: string }) {
       <li>{t('Wähle „USB-Druckerunterstützung“ und klick auf „Weiter“.', 'Choose “USB Printing Support” and click “Next”.')}</li>
       <li>{t('Zieh das USB-Kabel ab und steck es wieder ein.', 'Unplug the USB cable and plug it in again.')}</li>
     </ol>
-    <p>{t('Silhouette Studio läuft mit diesem Treiber auch. Das andere Programm braucht vielleicht wieder seinen eigenen.', 'Silhouette Studio works with this driver too. The other program may need its own one again.')}</p>
-  </div>;
+    <p className="note">{t('Silhouette Studio läuft mit diesem Treiber auch. Das andere Programm braucht vielleicht wieder seinen eigenen.', 'Silhouette Studio works with this driver too. The other program may need its own one again.')}</p>
+  </>;
 }
 
 /** The model first, then what is in it, and the firmware last. How it is connected says the card below. */
