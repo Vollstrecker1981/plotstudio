@@ -6,6 +6,7 @@ import { emptyDoc, newId } from './commands';
 import { tr, type Lang } from './i18n';
 import { placeOne, type Piece } from './boxes';
 import { BLEED } from './pattern';
+import { problem } from './i18n/message';
 
 export type NoseKind = 'classic' | 'playful' | 'angular';
 export type PuzzleShape = 'rect' | 'circle' | 'heart' | 'motif';
@@ -35,7 +36,7 @@ const cubic = (a: Pt, b: Pt, c: Pt, d: Pt): Pt[] => flatten({ closed: false, nod
 
 /** Outline of the finished puzzle with its box starting at 0 / 0 */
 export function puzzleOutline(q: PuzzleSpec): Pt[][] {
-  if (q.shape === 'motif' && !q.d) throw new Error('Wähle zuerst ein Motiv / choose a motif first');
+  if (q.shape === 'motif' && !q.d) throw problem('puzzle.noMotif');
   const raw = q.shape === 'rect' ? shapeContours({ kind: 'rect', w: q.w, h: q.h, radius: Math.min(4, q.w / 10, q.h / 10) }) : q.shape === 'circle' ? shapeContours({ kind: 'ellipse', w: q.w, h: q.h }) : q.shape === 'heart' ? shapeContours({ kind: 'heart', w: q.w, h: q.h }) : parsePath(q.d!);
   let rings = closedRings(raw, 0.02);
   if (q.shape === 'motif') {
@@ -45,7 +46,7 @@ export function puzzleOutline(q: PuzzleSpec): Pt[][] {
     rings = big(offsetRings(ring(offsetRings(ring(rings), 2 * t)), -3 * t)); rings = big(offsetRings(ring(rings), t));
   }
   const b = boxOfPts(rings);
-  if (!b) throw new Error('Aus diesem Motiv lässt sich kein Puzzle machen / this motif cannot become a puzzle');
+  if (!b) throw problem('puzzle.badMotif');
   const sx = q.shape === 'motif' ? Math.min(q.w / b.w, q.h / b.h) : q.w / b.w, sy = q.shape === 'motif' ? sx : q.h / b.h;
   return rings.map((r) => (q.shape === 'motif' ? simplify(r, 0.03) : r).map(([x, y]): Pt => [(x - b.x) * sx, (y - b.y) * sy]));
 }
@@ -179,11 +180,11 @@ const ringsC = (r: Pt[][]) => r.map((p) => polyToContour(p, true));
 
 /** Spreads the puzzle over as few sheets as possible, always along the lines between pieces. Throws a message for the person if that does not work. */
 export function planPuzzle(q: PuzzleSpec, sheet: { w: number; h: number }, printed: boolean, inset = 10): PuzzlePlan {
-  if (!(q.w >= 30 && q.h >= 30 && q.w <= 1500 && q.h <= 1500)) throw new Error('Ein Puzzle darf 3 bis 150 cm groß sein / a puzzle may be 3 to 150 cm large');
-  if (!(q.count >= 2 && q.count <= MAX_PIECES)) throw new Error(`Möglich sind 2 bis ${MAX_PIECES} Teile / 2 to ${MAX_PIECES} pieces are possible`);
+  if (!(q.w >= 30 && q.h >= 30 && q.w <= 1500 && q.h <= 1500)) throw problem('puzzle.size');
+  if (!(q.count >= 2 && q.count <= MAX_PIECES)) throw problem('puzzle.count', { max: MAX_PIECES });
   const c = cutPuzzle(q), box = boxOfPts(c.outline)!, least = Math.min(c.cell.w, c.cell.h);
-  if (least < MIN_PIECE - 0.01) throw new Error(`Die Teile wären nur ${Math.floor(least)} mm groß und würden reißen. Nimm weniger Teile oder ein größeres Puzzle. / the pieces would only be ${Math.floor(least)} mm large and tear, use fewer pieces or a larger puzzle`);
-  if (c.pieces.length < 2) throw new Error('So bleibt nur ein Teil übrig. Nimm mehr Teile. / only one piece would be left, use more pieces');
+  if (least < MIN_PIECE - 0.01) throw problem('puzzle.tooSmall', { size: Math.floor(least) });
+  if (c.pieces.length < 2) throw problem('puzzle.onePiece');
   const whole = refit(c.outline), frame = q.frame ? ringsC(offsetRings(ringsC(c.outline), FRAME)) : null;
   const place = (rings: Pt[][], print: boolean): Matrix | null => {
     const b = boxOfPts(rings)!, piece: Piece = { name: { de: '', en: '' }, cut: rings.map((r) => simplify([...r, r[0]], 0.15).slice(0, -1).map(([x, y]): Pt => [x - b.x, y - b.y])), folds: [], w: b.w, h: b.h }, r = placeOne(piece, sheet, print ? inset : undefined);
@@ -206,13 +207,13 @@ export function planPuzzle(q: PuzzleSpec, sheet: { w: number; h: number }, print
     return out;
   };
   let sheets: PuzzleSheet[] | null = make(1, 1);
-  if (!sheets && frame) { const b = boxOfPts(closedRings(frame))!; throw new Error(`Mit Rahmen ist das Puzzle ${Math.ceil(b.w)} × ${Math.ceil(b.h)} mm groß und passt nicht auf dieses Blatt. Nimm ein größeres Blatt, ein kleineres Puzzle oder keinen Rahmen. / with its frame the puzzle is ${Math.ceil(b.w)} × ${Math.ceil(b.h)} mm and does not fit this sheet, use a larger sheet, a smaller puzzle or no frame`); }
+  if (!sheets && frame) { const b = boxOfPts(closedRings(frame))!; throw problem('puzzle.frameTooLarge', { w: Math.ceil(b.w), h: Math.ceil(b.h) }); }
   // Fewest sheets first, and among those the most even split
   const splits: [number, number][] = [];
   for (let x = 1; x <= Math.min(c.cols, MAX_PUZZLE_SHEETS); x++) for (let y = 1; y <= c.rows && x * y <= MAX_PUZZLE_SHEETS; y++) splits.push([x, y]);
   const uneven = ([x, y]: [number, number]) => Math.abs(Math.log((box.w / x) / (box.h / y)));
   for (const s of splits.sort((a, b) => a[0] * a[1] - b[0] * b[1] || uneven(a) - uneven(b))) { if (sheets) break; sheets = make(...s); }
-  if (!sheets) throw new Error(`Das wären mehr als ${MAX_PUZZLE_SHEETS} Bögen. Nimm ein größeres Blatt oder ein kleineres Puzzle. / that would be more than ${MAX_PUZZLE_SHEETS} sheets, use a larger sheet or a smaller puzzle`);
+  if (!sheets) throw problem('puzzle.tooManySheets', { max: MAX_PUZZLE_SHEETS });
   const flip: Matrix = [-1, 0, 0, 1, box.w, 0], extra: PuzzleSheet[] = [];
   if (q.back) for (const s of sheets) {
     const turn = (cs: Contour[]) => transformContours(cs, flip), rim = turn(s.rim), m = place(closedRings(rim), false);

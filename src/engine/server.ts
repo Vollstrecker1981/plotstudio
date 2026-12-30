@@ -18,6 +18,7 @@ import { DATA_DIR, ROOT } from './paths';
 import { listBluetooth } from './bluetooth';
 import { hasBack } from '../core/plan';
 import { backShift, backSvg, duplexSheets, printSvg, testSheetSvg } from './render';
+import { problem, textOf } from '../core/i18n/message';
 
 export const DEFAULT_PORT = 4747;
 const RUNTIME = join(DATA_DIR, 'runtime.json');
@@ -116,7 +117,7 @@ export async function startServer(engine: Engine, wanted = DEFAULT_PORT): Promis
       let m: Rpc;
       try { m = JSON.parse(String(raw)) as Rpc; } catch { return; }
       try { ws.send(JSON.stringify({ id: m.id, result: (await call(m.method, m.params)) ?? null })); }
-      catch (e) { ws.send(JSON.stringify({ id: m.id, error: (e as Error).message })); }
+      catch (e) { ws.send(JSON.stringify({ id: m.id, error: textOf(e) })); }
     });
     void engine.fonts.ready.then(() => { ws.send(docMsg()); ws.send(machineMsg()); ws.send(JSON.stringify({ event: 'fonts', fonts: engine.fonts.list().map((f) => ({ name: f.name, bundled: f.bundled, pen: f.pen })) })); });
   });
@@ -170,7 +171,7 @@ export async function startServer(engine: Engine, wanted = DEFAULT_PORT): Promis
       case 'dismiss': engine.testCells = []; return engine.machine.dismiss();
       case 'answer': { const { id, ok } = p as { id: string; ok: boolean }; return engine.answerRequest(id, ok); }
       case 'problem': return engine.problem(String((p as { text?: unknown }).text));
-      case 'holder': { const { holder, as } = p as { holder: 1 | 2; as: 'pen' | 'blade' | null }; if (![1, 2].includes(holder) || !['pen', 'blade', null].includes(as)) throw new Error('Ungültiger Halter / invalid holder'); return engine.machine.choose(holder, as); }
+      case 'holder': { const { holder, as } = p as { holder: 1 | 2; as: 'pen' | 'blade' | null }; if (![1, 2].includes(holder) || !['pen', 'blade', null].includes(as)) throw problem('cutter.holder'); return engine.machine.choose(holder, as); }
       case 'config': { const { simulator, aiCut, lang, theme, accent, snap, showCutFill, unit, matUnit, updates, offset, search, printer, duplex, bluetooth, plotter } = p as Partial<Config>; return engine.setConfig(JSON.parse(JSON.stringify({ simulator, aiCut, lang, theme, accent, snap, showCutFill, unit, matUnit, updates, offset, search, printer, duplex, bluetooth, plotter }))); }
       case 'lang': return engine.speak((p as { lang: Lang }).lang);
       case 'material.remember': return engine.rememberSettings();

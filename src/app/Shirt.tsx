@@ -10,7 +10,7 @@ import { DEFAULT_SHIRT, findShirt, isBack, PLACES, pressBox, pressed, SHIRTS, sh
 import { findTee, TEE_FIELDS, TEE_FONTS, TEES, teeSpec, type Role, type TeePicture, type TeeSpec } from '../core/tees';
 import { parsePlayers, type Player } from '../core/team';
 import { cleanPress, pressFilms, pressOf, pressSteps, type Press } from '../core/press';
-import { act, app, call, dispatch, lang, matName, pickLang, plotter, say, t, toast } from './api';
+import { act, app, call, dispatch, lang, matName, explain, plotter, say, t, toast } from './api';
 import { ui } from './ui';
 import { Dialog, Num, Swatches, Toggle } from './controls';
 import { MotifPic, MotifPicker, useMotifs } from './Motifs';
@@ -72,13 +72,13 @@ export function TeeDialog() {
   useEffect(() => {
     if (!spec) { setPicture(null); return; }
     let live = true;
-    const timer = setTimeout(() => void call('tee.picture', spec).then((r) => { if (live) { setPicture(r as never); setWrong(''); } }, (e: Error) => { if (live) { setPicture(null); setWrong(pickLang(e.message)); } }), picture ? 150 : 0);
+    const timer = setTimeout(() => void call('tee.picture', spec).then((r) => { if (live) { setPicture(r as never); setWrong(''); } }, (e: unknown) => { if (live) { setPicture(null); setWrong(explain(e)); } }), picture ? 150 : 0);
     return () => { live = false; clearTimeout(timer); };
   }, [key]);
   const done = () => ui.set({ dialog: null, home: false, mode: 'design' });
   const make = async () => {
     const tee = findTee(spec!.template)!, title = spec!.texts.map((x) => x.trim()).filter(Boolean).join(' ') || say(tee.name);
-    try { await call('tee', { ...spec!, width: Math.min(width, picture!.max ?? width), title }); done(); } catch (e) { setWrong(pickLang((e as Error).message)); }
+    try { await call('tee', { ...spec!, width: Math.min(width, picture!.max ?? width), title }); done(); } catch (e) { setWrong(explain(e)); }
   };
   const blank = async () => { await act('tee.blank', { title: t('T-Shirt', 'T-shirt'), shirt: { size: DEFAULT_SHIRT, place: 'chest', color: SHIRT_COLORS[0].hex } satisfies ShirtSetup }); done(); };
   const width = spec?.width ?? Math.round(Math.min(picture?.w ?? 0, picture?.max ?? 9999));
@@ -147,7 +147,7 @@ function Team({ onReady, onWrong, onDone }: { onReady: (v: { go: () => void; n: 
     onWrong('');
     onReady(!players.length ? null : { n: players.length, go: () => void (async () => {
       let r: { sheets: number; film?: number };
-      try { r = (await call('team', { ...spec, players, ...(mat === 'none' ? { roll: film } : { mat }), title: t('Trikot', 'Jersey') })) as typeof r; } catch (e) { onWrong(pickLang((e as Error).message)); return; }
+      try { r = (await call('team', { ...spec, players, ...(mat === 'none' ? { roll: film } : { mat }), title: t('Trikot', 'Jersey') })) as typeof r; } catch (e) { onWrong(explain(e)); return; }
       onDone();
       if (r.film) { const m = (r.film / 1000).toLocaleString(lang(), { maximumFractionDigits: 2 }), two = border ? t(' je Farbe', ' per colour') : ''; toast(r.sheets > 1 ? t(`${players.length} Shirts auf ${r.sheets} Stücken, zusammen ${m} m Folie${two}`, `${players.length} shirts on ${r.sheets} pieces, ${m} m of film${two} altogether`) : t(`${players.length} Shirts brauchen ${m} m Folie${two}`, `${players.length} shirts need ${m} m of film${two}`)); }
       else if (r.sheets > 1) toast(t(`${players.length} Shirts auf ${r.sheets} Bögen, jeder in einem eigenen Tab`, `${players.length} shirts on ${r.sheets} sheets, each in a tab of its own`));

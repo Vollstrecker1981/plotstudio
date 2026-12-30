@@ -21,8 +21,6 @@ const RULES: Rule[] = [
   [/^ The design needs (.+?) × (.+?) cm with its crosses, there are only (.+?) × (.+?) cm\.$/, (m) => ` Le motif a besoin de ${num(m[1])} × ${num(m[2])} cm, croix de repérage comprises, il n'y a que ${num(m[3])} × ${num(m[4])} cm.`],
   [/^ The design needs (.+?) × (.+?) cm, there are only (.+?) × (.+?) cm\.$/, (m) => ` Le motif a besoin de ${num(m[1])} × ${num(m[2])} cm, il n'y a que ${num(m[3])} × ${num(m[4])} cm.`],
   // --- preflight : objet hors matériau
-  [/^One object extends past the material\.$/, () => 'Un objet dépasse du matériau.'],
-  [/^(\d+) objects extend past the material\.$/, (m) => `${m[1]} objets dépassent du matériau.`],
   // --- preflight : tapis et machine
   [/^The (.+?) mat does not fit the (.+?)\.$/, (m) => `Le tapis ${num(m[1])} ne convient pas au traceur ${m[2]}.`],
   [/^Use the (.+?) mat$/, (m) => `Utiliser le tapis ${num(m[1])}`],

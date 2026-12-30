@@ -7,7 +7,7 @@ import { hasBack, layerSettings, measuredOn, workOf, type Plan, type Work } from
 import type { Issue } from '../core/preflight';
 import { newId } from '../core/commands';
 import { UNITS } from '../core/units';
-import { act, app, dispatch, lang, matName, USB_ONLY, pickLang, plotter, say, t, toast, unit } from './api';
+import { act, app, dispatch, lang, matName, USB_ONLY, plotter, say, t, toast, unit } from './api';
 import { select, ui, showTab, useWrongTool } from './ui';
 import { ToolDialog } from './dialogs';
 import { PressLine } from './Shirt';
@@ -189,7 +189,7 @@ function CutBar({ plan, lead, colour, keep }: { plan: Plan; lead: Issue | null; 
       <div className={`cutbar ${job.phase}`} role="status">
         <div className="job-head"><b>{title}</b>{!finished && job.phase !== 'registering' && <span>{pct} %{left !== null && job.phase === 'running' ? ` · ${t('noch', 'about')} ${duration(left)}` : ''}</span>}</div>
         {!finished && <progress max={1} value={job.phase === 'registering' ? undefined : job.progress} />}
-        {job.error && <p className="note">{pickLang(job.error)}{job.error.startsWith('Passermarken nicht gefunden') && <> <button type="button" className="link" onClick={() => ui.set({ dialog: 'calibrate' })}>{t('Zur Kalibrierung', 'Open calibration')}</button></>}</p>}
+        {job.error && <p className="note">{say(job.error)}{job.error.msg?.id === 'marks.notFound' && <> <button type="button" className="link" onClick={() => ui.set({ dialog: 'calibrate' })}>{t('Zur Kalibrierung', 'Open calibration')}</button></>}</p>}
         {job.phase === 'done' && <p className="note">{virtual ? draws ? t('Es wurde nichts gezeichnet: Der virtuelle Plotter ist aktiv.', 'Nothing was drawn: the virtual cutter is active.') : work === 'both' ? t('Es wurde nichts gezeichnet oder geschnitten: Der virtuelle Plotter ist aktiv.', 'Nothing was drawn or cut: the virtual cutter is active.') : t('Es wurde nichts geschnitten: Der virtuelle Plotter ist aktiv.', 'Nothing was cut: the virtual cutter is active.') : running === 'position' ? t('Du kannst die Matte zum Messen herausnehmen. Trag die Werte oben ein.', 'You can take the mat out to measure. Enter the values above.') : running !== 'cut' ? t('Lass das Material eingelegt und beurteile oben den Test.', 'Leave the material loaded and judge the test above.') : draws ? t('Lass die Tinte kurz trocknen, bevor du das Material herausnimmst.', 'Let the ink dry for a moment before you take the material out.') : t('Prüfe den Schnitt, bevor du das Material auswirfst.', 'Check the cut before you unload the material.')}</p>}
         {job.phase === 'toolchange' && <p className="note">{job.swap === false ? (job.needs === 'blade'
           ? t(`Das Gezeichnete ist fertig. Setz das Messer in den ${side} Halter und verriegle es. Der Stift kann bleiben, wo er ist. Lass das Material eingelegt.`, `The drawing is done. Put the blade into the ${side} holder and lock it. The pen can stay where it is. Leave the material loaded.`)

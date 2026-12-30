@@ -7,6 +7,7 @@ import { nest } from './nest';
 import { REG } from './plan';
 import { shapeContours } from './shapes';
 import { trace, type Raster } from './trace';
+import { problem } from './i18n/message';
 
 /** A sheet full of stickers: every picture gets a cut line of its own and is printed inside of it. */
 export type StickerShape = 'contour' | 'rect' | 'circle';
@@ -86,8 +87,8 @@ function around(outline: Contour[], d: number): Contour[] {
 }
 /** The cut line of a sticker and its picture. `size` is the longest side of the finished sticker, white edge included. */
 export function stickerForm(p: StickerLook, shape: StickerShape, size: number, border: number, view: StickerView = NO_VIEW): StickerForm {
-  if (!(size >= MIN_STICKER && size <= MAX_STICKER)) throw new Error(`Ein Sticker muss zwischen ${MIN_STICKER} und ${MAX_STICKER} mm groß sein. / a sticker has to measure between ${MIN_STICKER} and ${MAX_STICKER} mm`);
-  if (!(border >= 0 && border <= MAX_BORDER && size - 2 * border >= 5)) throw new Error('Der weiße Rand ist zu breit für diese Größe. / the white edge is too wide for this size');
+  if (!(size >= MIN_STICKER && size <= MAX_STICKER)) throw problem('sticker.size', { min: MIN_STICKER, max: MAX_STICKER });
+  if (!(border >= 0 && border <= MAX_BORDER && size - 2 * border >= 5)) throw problem('sticker.border');
   const inner = border ? size - 2 * border : size + 2 * INSIDE, d = border || -INSIDE, seen = p.outline?.length ? boxOfContours(p.outline) : null;
   const placed = (k: number): Box => ({ x: 0, y: 0, w: p.w * k, h: p.h * k }), scaled = (b: Box, k: number): Box => ({ x: b.x * k, y: b.y * k, w: b.w * k, h: b.h * k });
   if (shape === 'contour' && seen && p.outline) {
@@ -124,11 +125,11 @@ export function planStickers(cuts: Contour[][], counts: number[] | 'fill', sheet
     const at = r.placed.map((q) => ({ index: which[q.index], m: (q.angle ? [0, 1, -1, 0, q.dx, q.dy] : [1, 0, 0, 1, q.dx, q.dy]) as Matrix }));
     return { at, left: r.failed.map((i) => which[i]) };
   };
-  const large = () => new Error('Ein Sticker ist zu groß für das Blatt, weil auch die Passermarken Platz brauchen. / a sticker is too large for the sheet, because the registration marks need room too');
+  const large = () => problem('sticker.tooLarge');
   if (counts === 'fill') {
     const r = lay(cuts.map((_, i) => i), MOST);
     if (cuts.length && !r.at.length) throw large();
-    if (r.left.length) throw new Error('Nicht alle Bilder passen auf einen Bogen. Mach die Sticker kleiner oder gib die Anzahl selbst an. / not all pictures fit on one sheet, make the stickers smaller or set the amounts yourself');
+    if (r.left.length) throw problem('sticker.notAll');
     return { sheets: r.at.length ? [r.at] : [] };
   }
   const sheets: StickerPlan['sheets'] = [];
@@ -136,7 +137,7 @@ export function planStickers(cuts: Contour[][], counts: number[] | 'fill', sheet
     const r = lay(left, 0);
     if (!r.at.length) throw large();
     sheets.push(r.at); left = r.left;
-    if (left.length && sheets.length >= MAX_STICKER_SHEETS) throw new Error(`Das passt nicht auf ${MAX_STICKER_SHEETS} Bögen. Nimm weniger oder kleinere Sticker. / this does not fit on ${MAX_STICKER_SHEETS} sheets, use fewer or smaller stickers`);
+    if (left.length && sheets.length >= MAX_STICKER_SHEETS) throw problem('sticker.tooManySheets', { max: MAX_STICKER_SHEETS });
   }
   return { sheets };
 }

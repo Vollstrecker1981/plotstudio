@@ -3,6 +3,7 @@ import type { Contour, Matrix, TextParams } from './types';
 import { IDENTITY, boxOfContours, closeContour, mul, parsePath, rotateAbout, transformContours, translate } from './geometry';
 import { shapeContours } from './shapes';
 import { fontSize, readText, type TextShaper, type TextStyle } from './svg-text';
+import { problem } from './i18n/message';
 
 export interface ImportedItem {
   contours: Contour[]; color: string; name: string;
@@ -179,9 +180,9 @@ export function importSvg(source: string, shaper?: TextShaper): ImportResult {
     const parser = new DOMParser({ onError: () => {} });
     root = parser.parseFromString(source.replace(/^\uFEFF?\s+/, ''), 'image/svg+xml').documentElement;
   } catch (e) {
-    throw new Error(`Diese SVG-Datei ist beschädigt / Invalid SVG: ${(e instanceof Error ? e.message : String(e)).split('\n')[0].slice(0, 160)}`);
+    throw problem('import.svgBroken', { why: (e instanceof Error ? e.message : String(e)).split('\n')[0].slice(0, 160) });
   }
-  if (!root || root.localName !== 'svg') throw new Error('Das ist keine SVG-Datei / Invalid SVG: no <svg> root element');
+  if (!root || root.localName !== 'svg') throw problem('import.notSvg');
 
   const items: ImportedItem[] = [];
   const warnings = new Set<string>();

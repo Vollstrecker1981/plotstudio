@@ -3,6 +3,7 @@ import { open, type FileHandle } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { DEFAULT_PLOTTER, oldModel, plotterByUsb, type Plotter } from '../core/machines';
+import { later, Problem, problem } from '../core/i18n/message';
 
 export interface Transport {
   kind: 'usb' | 'lp' | 'bluetooth' | 'simulator';
@@ -20,7 +21,7 @@ export interface Transport {
 }
 export class PermissionError extends Error {}
 /** Windows: the cutter has a driver that does not let PlotStudio in */
-export class DriverError extends Error { constructor(message: string, readonly driver: string) { super(message); } }
+export class DriverError extends Problem { constructor(readonly driver: string) { super(later('usb.otherDriver')); } }
 
 /**
  * Reading with a time limit. A request the usb library has given up on stays with the cutter, takes the next answer and
@@ -51,15 +52,15 @@ export async function findDevice(): Promise<Transport | null> {
   if (!p || !('exchanged' in p)) return p;
   // Somebody has given the cutter another driver, for Inkscape for example. If it is one that lets programs in, this works.
   try { const d = await findUsb(); if (d) return d; } catch (e) { console.error('usb:', (e as Error).message ?? e); }
-  if (p.exchanged) throw new DriverError('Der Plotter hat unter Windows einen anderen Treiber / the cutter has another driver on Windows', p.exchanged);
-  throw new Error('Windows hat den Plotter gefunden, aber nicht als Drucker eingerichtet. Zieh das USB-Kabel ab und steck es wieder ein. Hilft das nicht, schick uns bitte den Bericht. / Windows has found the cutter but did not set it up as a printer. Unplug the USB cable and plug it in again. If that does not help, please send us the report.');
+  if (p.exchanged) throw new DriverError(p.exchanged);
+  throw problem('usb.notPrinter');
 }
 async function findUsb(): Promise<Transport | null> {
   const { usb } = await import('usb');
   const all = await usb.getDevices(), dev = all.find((d) => plotterByUsb(d.vendorId, d.productId));
   if (!dev) {
     const old = all.map((d) => oldModel(d.vendorId, d.productId)).find(Boolean);
-    if (old) throw new Error(`Die Silhouette ${old} wird noch nicht unterstützt / the Silhouette ${old} is not supported yet`);
+    if (old) throw problem('cutter.tooOld', { model: old });
     return null;
   }
   const plotter = plotterByUsb(dev.vendorId, dev.productId)!, model = `Silhouette ${plotter.name}`;
@@ -78,7 +79,7 @@ async function findUsb(): Promise<Transport | null> {
         const b = Buffer.from(data, 'latin1');
         for (let o = 0; o < b.length;) {
           const n = await dev.nativeTransferOut(epOut, 30000, b.subarray(o));
-          if (!n) throw new Error('USB: keine Antwort der Maschine / device does not respond');
+          if (!n) throw problem('usb.silent');
           o += n;
         }
       },

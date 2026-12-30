@@ -32,16 +32,12 @@ const RULES: Rule[] = [
   // Piezas de cajas
   [/^Disc (.+)$/, (m, l) => `Disco: ${piece(m[1], l).toLowerCase()}`],
   [/^Layer (\d+)$/, (m) => `Capa ${m[1]}`],
-  [/^printed, the piece “(.+?)” does not fit (.+?), because the registration marks need room.*$/s, (m, l) => `Impresa, la pieza “${piece(m[1], l)}” no cabe en esta hoja porque las marcas de registro necesitan espacio. Usa una hoja más grande o medidas más pequeñas.`],
-  [/^the piece “(.+?)” needs (.+?) mm, use a larger sheet or .+$/s, (m, l) => `La pieza “${piece(m[1], l)}” necesita ${m[2]} mm. Usa una hoja más grande o medidas más pequeñas.`],
-  [/^“(.+?)” is (\d+) × (\d+) mm and does not fit this sheet, use a larger sheet or less height$/, (m, l) => `“${piece(m[1], l)}” mide ${m[2]} × ${m[3]} mm y no cabe en esta hoja. Usa una hoja más grande o menos altura.`],
 
   [/^Printed, the piece “(.+?)” does not fit (.+?), because the registration marks need room\.$/, (m, l) => `Impresa, la pieza “${piece(m[1], l)}” no cabe en ${m[2]} porque las marcas de registro necesitan espacio.`],
   [/^The piece “(.+?)” needs a sheet of (.+?)\. Use a larger sheet or smaller sizes\.$/, (m, l) => `La pieza “${piece(m[1], l)}” necesita una hoja de ${m[2]}. Usa una hoja más grande o medidas más pequeñas.`],
 
   // Con decimales o con un nombre que puede faltar
   [/^The squares would be only (.+?) mm and hard to weed\. Use at least (.+?) mm\.$/, (m) => `Los cuadraditos medirían solo ${num(m[1])} mm y serían difíciles de depilar. Usa al menos ${m[2]} mm de ancho.`],
-  [/^the film may be 5 to (.+?) cm wide and 10 to (.+?) cm long$/, (m) => `El vinilo puede medir de 5 a ${num(m[1])} cm de ancho y de 10 a ${num(m[2])} cm de largo`],
   [/^Project “(.+)” on (.+?)\. Make sure the right material is loaded and nothing is in the way\.$/s, (m) => `Proyecto “${m[1]}” en ${m[2] === 'the cutter' ? 'la máquina' : m[2]}. Asegúrate de que esté cargado el material correcto y de que nada estorbe.`],
 
   // Dónde queda el corte
@@ -53,16 +49,10 @@ const RULES: Rule[] = [
   [/^(\d+) shirts on (\d+) pieces, (.+?) m of film( .+)? altogether$/, (m) => `${shirts(m[1])} en ${m[2]} piezas, en total ${m[3]} m de vinilo${m[4] ?? ''}`],
   [/^(\d+) shirts need (\S+) m of film( .+)?$/, (m) => `${shirts(m[1])} ${m[1] === '1' ? 'necesita' : 'necesitan'} ${m[2]} m de vinilo${m[3] ?? ''}`],
   [/^(\d+) shirts( on this sheet)?$/, (m) => `${shirts(m[1])}${m[2] ? ' en esta hoja' : ''}`],
-  [/^DXF contains no supported entities(?: (\(.+\)))?$/, (m) => `En este archivo DXF no hay nada que cortar${m[1] ? ` ${m[1]}` : ''}`],
-  [/^this PDF has only (\d+) pages$/, (m) => `Este PDF solo tiene ${m[1]} ${m[1] === '1' ? 'página' : 'páginas'}.`],
-  [/^Bluetooth connection lost$/, () => 'Se perdió la conexión Bluetooth'],
 
   // Revisión previa: lugar en el sobrante y en el material
   [/^(The cut is not entirely on the leftover piece\.|The alignment crosses are off the (?:mat|material)\.)( .+)$/, (m, l) => `${l(m[1]) ?? m[1]}${piece(m[2], l)}`],
   [/^ The design needs (.+?) × (.+?) cm( with its crosses)?, there are only (.+?) × (.+?) cm\.$/, (m) => ` El diseño necesita ${num(m[1])} × ${num(m[2])} cm${m[3] ? ' con sus cruces' : ''} y solo hay ${num(m[4])} × ${num(m[5])} cm.`],
-  [/^One object extends past the material\.$/, () => 'Un objeto sobresale del material.'],
-  [/^(\d+) objects extend past the material\.$/, (m) => `${m[1]} objetos sobresalen del material.`],
-  [/^Could not place (\d+) part\(s\)\. Nothing moved\.$/, (m) => `${m[1] === '1' ? '1 pieza no cabe' : `${m[1]} piezas no caben`}. No se movió nada.`],
 
   // Revisión previa: base de corte y máquina
   [/^The (.+?) mat does not fit the (.+?)\.$/, (m) => `La base de corte de ${num(m[1])} no cabe en la ${m[2]}.`],

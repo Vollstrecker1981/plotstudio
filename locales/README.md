@@ -26,6 +26,6 @@ Add the name of the language to `LANG_NAMES` in `src/core/i18n/index.ts`. `npm r
 2. Run `npm run i18n`. It updates every `.po` file and lists what is missing or needs a review.
 3. Use it: `msg('locate.right')` in the window, `message(lang, id)` elsewhere, `later(id)` for data that is shown later. The compiler checks the ID and its values.
 
-Not covered yet: errors the engine throws reach the window as “German / English” and are still translated in `src/core/i18n/<language>/composed.ts`. “Objects extend past the material” is one of them, so its translation is in both places for now.
+An error is thrown with `throw problem('import.tooLarge')`. Its `message` has German and English for assistants and logs, the window shows it with `explain(error)`.
 
 A text that depends on a number needs `msgid_plural`, and the number is called `{n}`.

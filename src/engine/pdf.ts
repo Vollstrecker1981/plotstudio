@@ -1,6 +1,6 @@
 import { join } from 'node:path';
 import { Worker } from 'node:worker_threads';
-import { CommandError } from '../core/commands';
+import { problem } from '../core/i18n/message';
 import type { PageShape } from '../core/pdf-import';
 import type { ImportResult } from '../core/svg-import';
 import { ROOT } from './paths';
@@ -17,9 +17,8 @@ export type PdfMessage =
 export type PdfResult = { lines: ImportResult } | { picture: { png: Buffer; width: number } } | { pages: PdfPage[] };
 
 const MAX_BYTES = 100e6, MAX_PAGES = 500, MAX_MS = 45000;
-const say = (de: string, en: string) => new CommandError(`${de} / ${en}`);
-const BROKEN = () => say('Diese PDF ist beschädigt oder unvollständig. Lade sie noch einmal herunter und versuch es erneut.', 'this PDF is damaged or incomplete, download it again and retry');
-const HEAVY = () => say('Diese PDF ist zu aufwendig. Speichere nur die Seite mit dem Motiv als eigene PDF und versuch es damit.', 'this PDF is too complex, save only the page with the design as its own PDF and try that');
+const BROKEN = () => problem('pdf.broken');
+const HEAVY = () => problem('pdf.complex');
 
 /**
  * Files from the internet are read in a thread of their own: whatever is in them, it can be stopped
@@ -29,7 +28,7 @@ export const readPdf = (data: Uint8Array, page?: number, ms = MAX_MS) => run<Pdf
 /** The pictures of every page, put together the way they lie on it. Writing and drawn lines stay out. */
 export const readPdfPictures = (data: Uint8Array) => run<{ pictures: Buffer[] }>(data, { pictures: true }, MAX_MS).then((r) => r.pictures);
 function run<T extends PdfResult | { pictures: Buffer[] }>(data: Uint8Array, want: { page?: number; pictures?: boolean }, ms: number): Promise<T> {
-  if (!data.length) return Promise.reject(say('Diese PDF ist leer.', 'this PDF is empty'));
+  if (!data.length) return Promise.reject(problem('pdf.empty'));
   if (data.length > MAX_BYTES) return Promise.reject(HEAVY());
   if (Buffer.from(data.buffer, data.byteOffset, Math.min(data.length, 2048)).indexOf('%PDF-') < 0) return Promise.reject(BROKEN());
   // Run from the sources (tests, npm run dev) the thread needs the same TypeScript loader.
@@ -50,11 +49,11 @@ function run<T extends PdfResult | { pictures: Buffer[] }>(data: Uint8Array, wan
       else if (m.type === 'pages') ok(choice());
       else if (m.type === 'lines') ok({ lines: m.result });
       else if (m.type === 'picture' && want.pictures) pictures.push(Buffer.from(m.png));
-      else if (m.type === 'pictures') { if (pictures.length) ok({ pictures }); else fail(say('In dieser PDF ist kein Bild. Nimm für Zeichnungen „Datei öffnen“.', 'there is no picture in this PDF, use “Open file” for drawings')); }
+      else if (m.type === 'pictures') { if (pictures.length) ok({ pictures }); else fail(problem('pdf.noPicture')); }
       else if (m.type === 'picture') ok({ picture: { png: Buffer.from(m.png), width: m.width } });
-      else if (m.type === 'range') fail(say(`Diese PDF hat nur ${m.total} Seiten.`, `this PDF has only ${m.total} pages`));
-      else if (m.type === 'empty') fail(m.missing === 'text' ? say('Auf dieser Seite steht nur Text, dessen Schrift nicht in der PDF steckt. Wandle ihn im Zeichenprogramm in Pfade um und speichere die PDF neu.', 'this page only has text whose font is not part of the PDF, convert it to paths in the drawing program and save the PDF again') : m.missing === 'image' ? say('Das Bild auf dieser Seite lässt sich nicht lesen. Mach ein Bildschirmfoto davon und zieh es als PNG hierher.', 'the picture on this page cannot be read, take a screenshot of it and drop that here as a PNG') : say('Auf dieser Seite gibt es nichts zu schneiden.', 'there is nothing to cut on this page'));
-      else if (m.name === 'PasswordException') fail(say('Diese PDF ist mit einem Passwort geschützt. Öffne sie in einem PDF-Programm, drucke sie dort als neue PDF und nimm diese.', 'this PDF is protected with a password, open it in a PDF program, print it to a new PDF there and use that one'));
+      else if (m.type === 'range') fail(problem('pdf.pages', { n: m.total }));
+      else if (m.type === 'empty') fail(m.missing === 'text' ? problem('pdf.onlyText') : m.missing === 'image' ? problem('pdf.badPicture') : problem('pdf.nothing'));
+      else if (m.name === 'PasswordException') fail(problem('pdf.password'));
       else giveUp(BROKEN());
     });
     worker.on('error', (e: NodeJS.ErrnoException) => { console.error('pdf:', e.message); giveUp(e.code === 'ERR_WORKER_OUT_OF_MEMORY' ? HEAVY() : BROKEN()); });

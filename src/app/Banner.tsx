@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { BANNER_FONTS, BANNER_HEIGHT, BANNERS, holeOf, MAX_LETTERS, PENNANTS, type BannerKind, type BannerPicture, type BannerSpec, type BannerTemplate, type Hang, type PennantShape } from '../core/banner';
 import { FILMS, lineColor } from '../core/films';
-import { call, pickLang, say, t, toast } from './api';
+import { call, explain, say, t, toast } from './api';
 import { ui } from './ui';
 import { Dialog, Num } from './controls';
 import { Choice, PaperFields, usePaper } from './Paper';
@@ -55,7 +55,7 @@ export function BannerDialog() {
   useEffect(() => { let live = true; for (const b of BANNERS) void call<BannerPicture>('banner.picture', { banner: { ...specOf(b, START), text: say(b.text).slice(0, 5), count: 3 }, sheet: { w: 297, h: 420 } }).then((p) => { if (live) setSamples((s) => ({ ...s, [b.id]: p })); }, () => {}); return () => { live = false; }; }, []);
   useEffect(() => {
     let live = true;
-    const timer = setTimeout(() => void call<BannerPicture>('banner.picture', { banner: q, sheet: paper.size }).then((p) => { if (live) { setPic({ p, height: q.height, hang: q.hang }); setWrong(''); } }, (e) => { if (live) setWrong(pickLang((e as Error).message)); }), 150);
+    const timer = setTimeout(() => void call<BannerPicture>('banner.picture', { banner: q, sheet: paper.size }).then((p) => { if (live) { setPic({ p, height: q.height, hang: q.hang }); setWrong(''); } }, (e) => { if (live) setWrong(explain(e)); }), 150);
     return () => { live = false; clearTimeout(timer); };
   }, [key]);
   const toggle = (hex: string) => set({ colors: q.colors.includes(hex) ? (q.colors.length > 1 ? q.colors.filter((c) => c !== hex) : q.colors) : [...q.colors, hex].slice(-MAX_COLORS) });
@@ -65,7 +65,7 @@ export function BannerDialog() {
       const r = await call<{ sheets: number }>('banner', { banner: q, sheet: paper.size, material: paper.paper[0], title: plain ? t('Wimpelkette', 'Bunting') : q.text.trim() });
       ui.set({ dialog: null, home: false, mode: 'design' });
       if (r.sheets > 1) toast(t(`${r.sheets} Bögen, jeder in einem eigenen Tab`, `${r.sheets} sheets, each in a tab of its own`));
-    } catch (e) { setWrong(pickLang((e as Error).message)); }
+    } catch (e) { setWrong(explain(e)); }
     setBusy(false);
   };
   const n = pic?.p.sheets.length ?? 0, long = pic ? (pic.p.length / 1000).toFixed(2).replace('.', t(',', '.')) : '', used = [...new Set(pic?.p.sheets.map((s) => s.color))];

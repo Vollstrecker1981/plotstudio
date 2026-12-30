@@ -1,6 +1,6 @@
 import { findPlotter, matLabel } from '../core/machines';
-import { systemLang, tr, trMsg, type Lang } from '../core/i18n';
-import { message, shown, type MsgId, type Rest, type Text } from '../core/i18n/message';
+import { systemLang, tr, type Lang } from '../core/i18n';
+import { message, Problem, problem, shown, textOf, type MsgId, type Rest, type Text } from '../core/i18n/message';
 import { keepSame } from '../core/same';
 import { inUnit, lengths, type Unit } from '../core/units';
 import { useSyncExternalStore } from 'react';
@@ -82,7 +82,7 @@ export function connect() {
   ws.onopen = () => app.set({ online: true });
   ws.onclose = () => {
     app.set({ online: false });
-    waiting.forEach((w) => w.fail(new Error('offline')));
+    waiting.forEach((w) => w.fail(problem('app.offline')));
     waiting.clear();
     setTimeout(connect, 1000);
   };
@@ -100,35 +100,33 @@ export function connect() {
     }
     const w = waiting.get(id);
     waiting.delete(id);
-    if (error) w?.fail(new Error(error)); else w?.ok(result as never);
+    if (error) w?.fail(new Problem(error as Text)); else w?.ok(result as never);
   };
 }
 export function call<T = unknown>(method: string, params?: unknown): Promise<T> {
   return new Promise<T>((ok, fail) => {
-    if (ws?.readyState !== 1) { fail(new Error('PlotStudio ist nicht erreichbar / connection lost')); return; }
+    if (ws?.readyState !== 1) { fail(problem('app.offline')); return; }
     const id = ++seq;
     waiting.set(id, { ok: ok as never, fail });
     ws.send(JSON.stringify({ id, method, params }));
   });
 }
-/** Messages from the engine carry both languages, "de / en". */
-export const pickLang = (m: string) => inUnit(trMsg(lang(), m), unit(), lang());
 /** Runs a request and reports failure where the person can see it. */
-export const act = <T = unknown>(method: string, params?: unknown) => call<T>(method, params).catch((e: Error) => { toast(pickLang(e.message), 'error'); return undefined; });
+export const act = <T = unknown>(method: string, params?: unknown) => call<T>(method, params).catch((e: unknown) => { toast(explain(e), 'error'); return undefined; });
 
 /** Resolves once the new document has arrived, so previews can hand over without a flicker. */
 export async function dispatch(...cmds: Command[]): Promise<string[]> {
   const arrived = new Promise<void>((r) => { docWaiters.push(r); setTimeout(r, 1500); });
-  const r = await act<{ created: string[]; notes: string[] }>('dispatch', cmds);
+  const r = await act<{ created: string[]; notes: Text[] }>('dispatch', cmds);
   if (!r) return [];
   await arrived;
-  r.notes.forEach((n) => toast(pickLang(n)));
+  r.notes.forEach((n) => toast(say(n)));
   return r.created;
 }
 /** Larger ones would break the connection to the engine. */
 const MAX_FILE = 70e6;
 async function base64(file: File): Promise<string> {
-  if (file.size > MAX_FILE) throw new Error('Diese Datei ist zu groß. Möglich sind bis zu 70 MB. / This file is too large. Up to 70 MB are possible.');
+  if (file.size > MAX_FILE) throw problem('import.over70');
   const url = await new Promise<string>((ok, fail) => { const r = new FileReader(); r.onload = () => ok(r.result as string); r.onerror = () => fail(r.error); r.readAsDataURL(file); });
   return url.slice(url.indexOf(',') + 1);
 }
@@ -151,14 +149,16 @@ export async function sendFile(file: File, options?: ImportOptions): Promise<Imp
   if (r.created.length && !app.get().doc?.objects.some((o) => o.id === r.created[0])) await new Promise<void>((ok) => { docWaiters.push(ok); setTimeout(ok, 1500); });
   return r;
 }
-export const importFile = (file: File, options?: ImportOptions): Promise<string[]> => sendFile(file, options).then((r) => r.created, (e: Error) => { toast(pickLang(e.message), 'error'); return []; });
+export const importFile = (file: File, options?: ImportOptions): Promise<string[]> => sendFile(file, options).then((r) => r.created, (e: unknown) => { toast(explain(e), 'error'); return []; });
 export const lang = (): Lang => app.get().config?.lang ?? systemLang(navigator.language);
 export const unit = (): Unit => app.get().config?.unit ?? 'mm';
 /** Texts are written in millimetres or centimetres and come out in the person's unit. */
 export const t = (de: string, en: string) => inUnit(tr(lang(), de, en), unit(), lang());
 /** A text from `locales/`, by its ID */
 export const msg = <K extends MsgId>(id: K, ...values: Rest<K>) => inUnit(message(lang(), id, ...values), unit(), lang());
-export const say = (x: Text) => (x.msg ? inUnit(shown(lang(), { msg: x.msg }), unit(), lang()) : t(x.de, x.en));
+export const say = (x: Text) => (x.msg ? inUnit(shown(lang(), x), unit(), lang()) : t(x.de, x.en));
+/** What went wrong, in the language of the window */
+export const explain = (e: unknown) => say(textOf(e));
 /** One length or several, given in millimetres: "12 × 5.5 mm" */
 export const len = (...mm: number[]) => lengths(mm, unit(), lang());
 

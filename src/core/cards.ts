@@ -5,6 +5,7 @@ import { tr, type Lang } from './i18n';
 import { BLEED } from './pattern';
 import { REG } from './plan';
 import { shapeContours } from './shapes';
+import { problem } from './i18n/message';
 
 /** Cards with pictures: printed on both sides if wanted, then cut out along registration marks. */
 export interface CardSize { w: number; h: number; /** Radius of the corners */ radius: number }
@@ -69,12 +70,12 @@ export function pictureTiles(c: CardSize, pic: { w: number; h: number }, fit: Ca
 
 export interface CardPlan { places: Matrix[]; sheets: number }
 export function planCards(c: CardSize, total: number, sheet: { w: number; h: number }, inset = 10): CardPlan {
-  if (![c.w, c.h].every((v) => v >= MIN_CARD && v <= MAX_CARD)) throw new Error(`Eine Karte muss zwischen ${MIN_CARD} und ${MAX_CARD} mm groß sein. / a card has to measure between ${MIN_CARD} and ${MAX_CARD} mm`);
-  if (!(c.radius >= 0 && c.radius <= Math.min(c.w, c.h) / 2)) throw new Error('Die Ecken sind zu rund für diese Karte. / the corners are too round for this card');
+  if (![c.w, c.h].every((v) => v >= MIN_CARD && v <= MAX_CARD)) throw problem('card.size', { min: MIN_CARD, max: MAX_CARD });
+  if (!(c.radius >= 0 && c.radius <= Math.min(c.w, c.h) / 2)) throw problem('card.corners');
   const places = cardPlaces(c, sheet, inset);
-  if (!places.length) throw new Error('Diese Karte passt nicht auf das Blatt, weil die Passermarken Platz brauchen. / this card does not fit the sheet, because the registration marks need room');
+  if (!places.length) throw problem('card.noRoom');
   const sheets = Math.ceil(total / places.length);
-  if (sheets > MAX_CARD_SHEETS) throw new Error(`Das wären ${sheets} Bögen, höchstens ${MAX_CARD_SHEETS} gehen auf einmal. Nimm weniger Karten oder ein größeres Blatt. / that would be ${sheets} sheets, at most ${MAX_CARD_SHEETS} are possible at once`);
+  if (sheets > MAX_CARD_SHEETS) throw problem('card.tooMany', { n: sheets, max: MAX_CARD_SHEETS });
   return { places, sheets };
 }
 

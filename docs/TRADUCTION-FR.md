@@ -1,7 +1,7 @@
 # Traduction française de PlotStudio
 
 L'allemand et l'anglais restent dans le code, comme dans l'amont : `t('Deutsch', 'English')` dans
-l'interface, messages `deutsch / english` côté moteur, objets `{ de, en }` dans les données.
+l'interface, objets `{ de, en }` dans les données. Les erreurs du moteur sont déjà dans `locales/fr.po`.
 Le français vit **à côté**, dans `src/core/i18n/fr/`, sans modifier les ~700 appels `t()` : un rebase
 sur l'upstream ne produit pas de conflit, et une chaîne anglaise sans traduction reste en anglais
 (jamais vide).
@@ -10,10 +10,10 @@ sur l'upstream ne produit pas de conflit, et une chaîne anglaise sans traductio
 
 | Fichier | Contenu |
 |---|---|
-| `src/core/i18n/index.ts` | `tr(lang, de, en)`, `trMsg(lang, « de / en »)`, `pick(lang, {de,en})`, `hasFrench()` |
+| `src/core/i18n/index.ts` | `tr(lang, de, en)`, `pick(lang, {de,en})`, `hasFrench()` |
 | `fr/ui.ts` | libellés de l'interface et de la page téléphone (clé = texte anglais) |
 | `fr/names.ts` | noms des données : matériaux, couleurs, modèles, boîtes, conseils |
-| `fr/messages.ts` | messages d'erreur et d'information du moteur (clé = partie anglaise) |
+| `fr/messages.ts` | quelques textes du moteur (clé = texte anglais) |
 | `fr/tpl.ts` | phrases à trous (`Version ${…} is out`) : `${…}` devient une regex |
 | `fr/composed.ts` | phrases que le code assemble à l'exécution (préflight, pressage, noms de pièces) |
 | `fr/disambig.ts` | homonymes anglais départagés par l'allemand (`Zurück/Back` = Retour, `Rücken/Back` = Dos) |

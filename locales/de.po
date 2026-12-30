@@ -173,3 +173,792 @@ msgstr[1] "{n} Objekte ragen über das Material hinaus."
 msgctxt "settings.draft"
 msgid "draft"
 msgstr "Entwurf"
+
+#. Error. Height of a banner
+msgctxt "banner.height"
+msgid "the height has to be between {min} and {max} mm"
+msgstr "Die Höhe muss zwischen {min} und {max} mm liegen"
+
+#. Error. A banner with letters needs a text
+msgctxt "banner.noText"
+msgid "enter a text first"
+msgstr "Trag zuerst einen Text ein"
+
+#. Error. Number of letters or pennants of a banner
+msgctxt "banner.tooMany"
+msgid "at most {max} at once"
+msgstr "Höchstens {max} auf einmal"
+
+#. Error. The letters of the banner cannot be made with this font
+msgctxt "banner.font"
+msgid "this font does not work"
+msgstr "Mit dieser Schrift geht es nicht"
+
+#. Error. {letters}: the letters of the banner that are too thin for the string hole. "Flap" is the other way to hang them
+msgctxt "banner.noHole"
+msgid "there is no room for a hole in “{letters}”, use larger letters, a smaller hole, a bolder font or the flap"
+msgstr "Bei „{letters}“ ist kein Platz für ein Loch. Nimm größere Buchstaben, ein kleineres Loch, eine dickere Schrift oder die Lasche."
+
+#. Error. The font has none of the characters of the text
+msgctxt "banner.noGlyphs"
+msgid "this font lacks these characters"
+msgstr "In dieser Schrift fehlen diese Zeichen"
+
+#. Error. {name}: a letter or part of the banner
+msgctxt "banner.tooLarge"
+msgid "“{name}” is {w} × {h} mm and does not fit this sheet, use a larger sheet or less height"
+msgstr "„{name}“ ist {w} × {h} mm groß und passt nicht auf dieses Blatt. Nimm ein größeres Blatt oder weniger Höhe."
+
+#. Error. {name}: a piece of a paper box. Registration marks: printed marks the cutter looks for
+msgctxt "box.printTooLarge"
+msgid "printed, the piece “{name}” does not fit this sheet, because the registration marks need room; use a larger sheet or smaller sizes"
+msgstr "Bedruckt passt das Teil „{name}“ nicht auf dieses Blatt, weil die Passermarken Platz brauchen. Nimm ein größeres Blatt oder kleinere Maße."
+
+#. Error. {name}: a piece of a paper box
+msgctxt "box.tooLarge"
+msgid "the piece “{name}” needs {w} × {h} mm, use a larger sheet or smaller sizes"
+msgstr "Das Teil „{name}“ braucht {w} × {h} mm. Nimm ein größeres Blatt oder kleinere Maße."
+
+#. Error. {text}: what the person typed
+msgctxt "font.cannotWrite"
+msgid "“{text}” cannot be written in this font"
+msgstr "„{text}“ lässt sich mit dieser Schrift nicht schreiben"
+
+#. Error. Playing or business cards
+msgctxt "card.size"
+msgid "a card has to measure between {min} and {max} mm"
+msgstr "Eine Karte muss zwischen {min} und {max} mm groß sein."
+
+#. Error. Rounded corners of a card
+msgctxt "card.corners"
+msgid "the corners are too round for this card"
+msgstr "Die Ecken sind zu rund für diese Karte."
+
+#. Error. Registration marks: printed marks the cutter looks for
+msgctxt "card.noRoom"
+msgid "this card does not fit the sheet, because the registration marks need room"
+msgstr "Diese Karte passt nicht auf das Blatt, weil die Passermarken Platz brauchen."
+
+#. Error. Cards on several sheets of paper
+msgctxt "card.tooMany"
+msgid "that would be {n} sheets, at most {max} are possible at once"
+msgstr "Das wären {n} Bögen, höchstens {max} gehen auf einmal. Nimm weniger Karten oder ein größeres Blatt."
+
+#. Error, only seen by assistants
+msgctxt "edit.transform"
+msgid "invalid transform"
+msgstr "Ungültige Transformation"
+
+#. Error. The action needs several selected objects
+msgctxt "edit.tooFew"
+msgid "needs at least {min} objects"
+msgstr "Mindestens {min} Objekte nötig"
+
+#. Error. The object was deleted meanwhile
+msgctxt "edit.noObject"
+msgid "object not found"
+msgstr "Objekt nicht gefunden"
+
+#. Error. The layer was deleted meanwhile
+msgctxt "edit.noLayer"
+msgid "layer not found"
+msgstr "Ebene nicht gefunden"
+
+#. Error. Writing text along a line
+msgctxt "edit.textAndPath"
+msgid "pick a text and a line or shape"
+msgstr "Wähle einen Text und eine Linie oder Form"
+
+#. Error. Writing text along a line
+msgctxt "edit.lineShort"
+msgid "this line is too short"
+msgstr "Diese Linie ist zu kurz"
+
+#. Error
+msgctxt "edit.notText"
+msgid "not a text object"
+msgstr "Kein Textobjekt"
+
+#. Error. Shape: rectangle, circle, star and so on
+msgctxt "edit.notShape"
+msgid "not a shape"
+msgstr "Keine Form"
+
+#. Error. Uniting or subtracting open lines
+msgctxt "edit.noArea"
+msgid "single lines have no area, this needs closed shapes"
+msgstr "Einzelne Linien haben keine Fläche. Dafür braucht es geschlossene Formen."
+
+#. Error. Nothing is left after subtracting or shrinking
+msgctxt "edit.empty"
+msgid "the result would be empty"
+msgstr "Das Ergebnis wäre leer"
+
+#. Error. Offset outline without a distance
+msgctxt "edit.noDistance"
+msgid "distance missing"
+msgstr "Abstand fehlt"
+
+#. Error. Offset outline of an open line
+msgctxt "edit.noEdge"
+msgid "single lines have no edge, this needs a distance above 0"
+msgstr "Einzelne Linien haben keinen Rand, dafür braucht es einen Abstand über 0"
+
+#. Error. Splitting an object that has only one part
+msgctxt "edit.onePart"
+msgid "consists of a single part"
+msgstr "Besteht nur aus einem Teil"
+
+#. Error. Columns and rows of a grid
+msgctxt "edit.gridCount"
+msgid "invalid count"
+msgstr "Ungültige Anzahl"
+
+#. Error. Arranging parts on the material, {n} do not fit
+msgctxt "edit.notPlaced"
+msgid "Could not place {n} part. Nothing moved."
+msgid_plural "Could not place {n} parts. Nothing moved."
+msgstr[0] "{n} Teil passt nicht. Nichts wurde verschoben."
+msgstr[1] "{n} Teile passen nicht. Nichts wurde verschoben."
+
+#. Error
+msgctxt "edit.lastLayer"
+msgid "the last layer cannot be deleted"
+msgstr "Die letzte Ebene bleibt"
+
+#. Error. Size of the material
+msgctxt "edit.sheetSize"
+msgid "invalid material size"
+msgstr "Ungültige Materialgröße"
+
+#. Error. Scrap: a leftover piece of material the person marked
+msgctxt "edit.scrap"
+msgid "the scrap is not on the sheet or smaller than 10 mm"
+msgstr "Das Reststück liegt nicht auf dem Material oder ist kleiner als 10 mm"
+
+#. Error. Two kinds of DXF files, ASCII is the readable one
+msgctxt "import.dxfBinary"
+msgid "Binary DXF is not supported, please save as ASCII DXF"
+msgstr "Binäres DXF geht nicht, bitte als ASCII-DXF speichern"
+
+#. Error. {line}: line number in the file
+msgctxt "import.dxfBroken"
+msgid "Invalid DXF: bad group code in line {line}"
+msgstr "Diese DXF-Datei ist beschädigt: falscher Gruppencode in Zeile {line}"
+
+#. Error
+msgctxt "labels.tooLarge"
+msgid "a label is larger than the sheet"
+msgstr "Ein Etikett ist größer als das Blatt"
+
+#. Error. Every label needs a text
+msgctxt "labels.noText"
+msgid "texts are missing"
+msgstr "Es fehlen Texte"
+
+#. Error. Size of a label
+msgctxt "labels.size"
+msgid "the size has to be between 15 and 280 mm"
+msgstr "Die Größe muss zwischen 15 und 280 mm liegen"
+
+#. Error
+msgctxt "labels.tooMany"
+msgid "no more than {max} labels at once"
+msgstr "Mehr als {max} Stück auf einmal gehen nicht"
+
+#. Error. Labels to print and labels cut from vinyl
+msgctxt "labels.mixed"
+msgid "printed labels and vinyl cannot share a sheet"
+msgstr "Bedruckte Etiketten und Folie passen nicht auf ein Blatt"
+
+#. Error. Filling a project with a list of names
+msgctxt "labels.noTextField"
+msgid "this project has no text to replace"
+msgstr "In diesem Projekt gibt es keinen Text, der ersetzt werden könnte"
+
+#. Error. A puzzle in the shape of a motif
+msgctxt "puzzle.noMotif"
+msgid "choose a motif first"
+msgstr "Wähle zuerst ein Motiv"
+
+#. Error. A puzzle in the shape of a motif
+msgctxt "puzzle.badMotif"
+msgid "this motif cannot become a puzzle"
+msgstr "Aus diesem Motiv lässt sich kein Puzzle machen"
+
+#. Error
+msgctxt "puzzle.size"
+msgid "a puzzle may be 3 to 150 cm large"
+msgstr "Ein Puzzle darf 3 bis 150 cm groß sein"
+
+#. Error. Number of puzzle pieces
+msgctxt "puzzle.count"
+msgid "2 to {max} pieces are possible"
+msgstr "Möglich sind 2 bis {max} Teile"
+
+#. Error. Size of one puzzle piece
+msgctxt "puzzle.tooSmall"
+msgid "the pieces would only be {size} mm large and tear, use fewer pieces or a larger puzzle"
+msgstr "Die Teile wären nur {size} mm groß und würden reißen. Nimm weniger Teile oder ein größeres Puzzle."
+
+#. Error
+msgctxt "puzzle.onePiece"
+msgid "only one piece would be left, use more pieces"
+msgstr "So bleibt nur ein Teil übrig. Nimm mehr Teile."
+
+#. Error. Size of the puzzle including its frame
+msgctxt "puzzle.frameTooLarge"
+msgid "with its frame the puzzle is {w} × {h} mm and does not fit this sheet, use a larger sheet, a smaller puzzle or no frame"
+msgstr "Mit Rahmen ist das Puzzle {w} × {h} mm groß und passt nicht auf dieses Blatt. Nimm ein größeres Blatt, ein kleineres Puzzle oder keinen Rahmen."
+
+#. Error. Sheets of material
+msgctxt "puzzle.tooManySheets"
+msgid "that would be more than {max} sheets, use a larger sheet or a smaller puzzle"
+msgstr "Das wären mehr als {max} Bögen. Nimm ein größeres Blatt oder ein kleineres Puzzle."
+
+#. Error
+msgctxt "sticker.size"
+msgid "a sticker has to measure between {min} and {max} mm"
+msgstr "Ein Sticker muss zwischen {min} und {max} mm groß sein."
+
+#. Error. White edge around a sticker
+msgctxt "sticker.border"
+msgid "the white edge is too wide for this size"
+msgstr "Der weiße Rand ist zu breit für diese Größe."
+
+#. Error. Registration marks: printed marks the cutter looks for
+msgctxt "sticker.tooLarge"
+msgid "a sticker is too large for the sheet, because the registration marks need room too"
+msgstr "Ein Sticker ist zu groß für das Blatt, weil auch die Passermarken Platz brauchen."
+
+#. Error. Amounts: how many of each sticker
+msgctxt "sticker.notAll"
+msgid "not all pictures fit on one sheet, make the stickers smaller or set the amounts yourself"
+msgstr "Nicht alle Bilder passen auf einen Bogen. Mach die Sticker kleiner oder gib die Anzahl selbst an."
+
+#. Error. Sheets of sticker paper
+msgctxt "sticker.tooManySheets"
+msgid "this does not fit on {max} sheets, use fewer or smaller stickers"
+msgstr "Das passt nicht auf {max} Bögen. Nimm weniger oder kleinere Sticker."
+
+#. Error. File from Silhouette Studio
+msgctxt "studio.tooMany"
+msgid "too many outlines"
+msgstr "Die Datei enthält zu viele Konturen"
+
+#. Error
+msgctxt "studio.broken"
+msgid "damaged Silhouette Studio file"
+msgstr "Diese Silhouette-Studio-Datei ist beschädigt"
+
+#. Error
+msgctxt "studio.notStudio"
+msgid "not a Silhouette Studio file"
+msgstr "Das ist keine Datei aus Silhouette Studio"
+
+#. Error
+msgctxt "studio.version"
+msgid "this Silhouette Studio version is not supported"
+msgstr "Diese Version von Silhouette Studio wird nicht unterstützt. Speichere die Datei dort als SVG."
+
+#. Error
+msgctxt "import.tooLarge"
+msgid "file too large"
+msgstr "Die Datei ist zu groß"
+
+#. Error. Bought designs cannot be opened in other programs
+msgctxt "studio.protected"
+msgid "this design is protected, for example a store purchase"
+msgstr "Dieses Motiv ist geschützt, zum Beispiel ein Kauf aus dem Design Store. Es lässt sich nur in Silhouette Studio öffnen."
+
+#. Error. {why}: technical reason in English
+msgctxt "import.svgBroken"
+msgid "Invalid SVG: {why}"
+msgstr "Diese SVG-Datei ist beschädigt: {why}"
+
+#. Error
+msgctxt "import.notSvg"
+msgid "Invalid SVG: no <svg> root element"
+msgstr "Das ist keine SVG-Datei"
+
+#. Error. A set of shirts for a team
+msgctxt "team.empty"
+msgid "enter names or numbers first"
+msgstr "Trag zuerst Namen oder Nummern ein"
+
+#. Error
+msgctxt "shirt.empty"
+msgid "the shirt is still empty, enter a text or pick a motif"
+msgstr "Das Shirt ist noch leer. Schreib etwas oder wähle ein Motiv."
+
+#. Error on a Mac. Names of the settings as macOS shows them in this language
+msgctxt "bluetooth.notAllowed"
+msgid "macOS does not let PlotStudio use Bluetooth. Turn it on under System Settings, Privacy & Security, Bluetooth."
+msgstr "macOS erlaubt PlotStudio kein Bluetooth. Schalte es unter Systemeinstellungen, Datenschutz & Sicherheit, Bluetooth ein."
+
+#. Error on a Mac. Another program holds the cutter
+msgctxt "bluetooth.taken"
+msgid "Silhouette Studio is still open and holds the cutter. Quit it completely (⌘Q), wait until the Bluetooth button on the cutter is no longer lit steadily, and try again."
+msgstr "Silhouette Studio ist noch offen und hält den Plotter fest. Beende es ganz (⌘Q), warte, bis die Bluetooth-Taste am Plotter nicht mehr durchgehend leuchtet, und versuch es noch einmal."
+
+#. Error
+msgctxt "bluetooth.off"
+msgid "Bluetooth is turned off on this computer"
+msgstr "Bluetooth ist an diesem Computer ausgeschaltet"
+
+#. Error
+msgctxt "bluetooth.notReady"
+msgid "Bluetooth is not ready on this computer"
+msgstr "Bluetooth ist auf diesem Computer nicht bereit"
+
+#. Error
+msgctxt "bluetooth.notFound"
+msgid "The cutter cannot be found over Bluetooth. Is it on, and not connected to another program or phone?"
+msgstr "Der Plotter ist über Bluetooth nicht zu finden. Ist er eingeschaltet und mit keinem anderen Programm oder Handy verbunden?"
+
+#. Error
+msgctxt "bluetooth.notCutter"
+msgid "this device does not talk like a cutter"
+msgstr "Dieses Gerät lässt sich nicht als Plotter ansprechen"
+
+#. Error on Linux. bluetoothctl is a program from the package bluez
+msgctxt "bluetooth.noTool"
+msgid "bluetoothctl is missing"
+msgstr "Auf diesem Rechner fehlt bluetoothctl (Paket bluez)"
+
+#. Error, only seen by assistants
+msgctxt "bluetooth.address"
+msgid "invalid Bluetooth address"
+msgstr "Ungültige Bluetooth-Adresse"
+
+#. Error on Linux
+msgctxt "bluetooth.python"
+msgid "Bluetooth needs Python 3"
+msgstr "Bluetooth braucht Python 3"
+
+#. Error. Pairing in the settings of the computer. "The settings" are those of PlotStudio
+msgctxt "bluetooth.pair"
+msgid "The cutter has to be paired for classic Bluetooth first. The settings show how."
+msgstr "Der Plotter muss erst für klassisches Bluetooth gekoppelt werden. Die Einstellungen zeigen, wie."
+
+#. Error
+msgctxt "bluetooth.lost"
+msgid "Bluetooth connection lost"
+msgstr "Bluetooth-Verbindung getrennt"
+
+#. Error while connecting
+msgctxt "bluetooth.noAnswer"
+msgid "no answer over Bluetooth"
+msgstr "Der Plotter antwortet nicht über Bluetooth"
+
+#. Error while sending
+msgctxt "bluetooth.silent"
+msgid "device does not respond"
+msgstr "Bluetooth: keine Antwort der Maschine"
+
+#. Error. {cutter}: name of the machine
+msgctxt "sheet.noMat"
+msgid "this sheet does not fit any mat of the {cutter}"
+msgstr "Dieses Blatt passt auf keine Matte der {cutter}"
+
+#. Error, only seen by assistants
+msgctxt "edit.colour"
+msgid "invalid colour"
+msgstr "Ungültige Farbe"
+
+#. Error. Sheets of paper for a banner
+msgctxt "banner.tooManySheets"
+msgid "that would be {n} sheets, use a larger sheet, less height or less text"
+msgstr "Das wären {n} Bögen. Nimm ein größeres Blatt, weniger Höhe oder weniger Text."
+
+#. Error, only seen by assistants
+msgctxt "import.pictureType"
+msgid "only PNG and JPG"
+msgstr "Nur PNG und JPG"
+
+#. Error, only seen by assistants
+msgctxt "import.pictureLarge"
+msgid "the image is larger than 40 MB"
+msgstr "Das Bild ist größer als 40 MB"
+
+#. Error
+msgctxt "import.pictureBroken"
+msgid "the image cannot be read"
+msgstr "Das Bild lässt sich nicht lesen."
+
+#. Error
+msgctxt "card.noPictures"
+msgid "choose pictures for the cards first"
+msgstr "Wähle zuerst Bilder für die Karten."
+
+#. Error. How many of each card or sticker
+msgctxt "sheet.amount"
+msgid "invalid amount"
+msgstr "Ungültige Anzahl"
+
+#. Error
+msgctxt "sticker.noPictures"
+msgid "choose pictures for the stickers first"
+msgstr "Wähle zuerst Bilder für die Sticker."
+
+#. Error. The imported file or picture has nothing to cut
+msgctxt "import.noOutlines"
+msgid "no outlines found"
+msgstr "Keine Konturen gefunden"
+
+#. Error. Splitting a large design over several sheets
+msgctxt "split.printed"
+msgid "printed designs cannot be split, only cuts and lines"
+msgstr "Gedrucktes lässt sich nicht auf mehrere Bögen teilen, nur Schnitte und Linien"
+
+#. Error. Width of the whole design
+msgctxt "split.width"
+msgid "the width has to be between 20 and 5000 mm"
+msgstr "Die Breite muss zwischen 20 und 5000 mm liegen"
+
+#. Error. Splitting a large design over several sheets
+msgctxt "split.nothing"
+msgid "there is nothing to split, or the sheet is too small"
+msgstr "Es gibt nichts zu teilen, oder das Blatt ist zu klein"
+
+#. Error. Splitting a large design over several sheets
+msgctxt "split.tooMany"
+msgid "that would be {n} sheets, use a longer sheet or a smaller design"
+msgstr "Das wären {n} Bögen. Nimm ein längeres Blatt oder mach das Motiv kleiner."
+
+#. Error. Motif: a picture from the collection
+msgctxt "edit.noMotif"
+msgid "motif not found"
+msgstr "Motiv nicht gefunden"
+
+#. Error. Height of the numbers on shirts
+msgctxt "team.height"
+msgid "the height has to be between 2 and 40 cm"
+msgstr "Die Höhe muss zwischen 2 und 40 cm liegen"
+
+#. Error. Size of the film (vinyl) for shirts
+msgctxt "team.film"
+msgid "the film may be 5 to {w} cm wide and 10 to {l} cm long"
+msgstr "Die Folie darf 5 bis {w} cm breit und 10 bis {l} cm lang sein"
+
+#. Error. Names and numbers for the shirts of a team
+msgctxt "team.tooManySheets"
+msgid "that would be {n} sheets, split the list or use smaller numbers"
+msgstr "Das wären {n} Bögen. Teile die Liste auf oder mach die Nummern kleiner."
+
+#. Error for an assistant that wants to delete a project
+msgctxt "project.notYours"
+msgid "only unchanged projects that an assistant created itself and that are still open; everything else is deleted by the person on the start page"
+msgstr "Nur unveränderte, noch offene Projekte, die ein Assistent selbst angelegt hat. Alles andere löscht der Mensch auf der Startseite."
+
+#. Error when closing a project
+msgctxt "project.notSaved"
+msgid "the project could not be saved and stays open, is the disk full?"
+msgstr "Das Projekt ließ sich nicht speichern und bleibt deshalb offen. Ist der Datenträger voll?"
+
+#. Error when closing or deleting a project
+msgctxt "project.cutting"
+msgid "this project is being cut right now"
+msgstr "Dieses Projekt wird gerade geschnitten"
+
+#. Error when opening a project
+msgctxt "project.broken"
+msgid "the project cannot be read"
+msgstr "Das Projekt lässt sich nicht lesen"
+
+#. Error, only seen by assistants
+msgctxt "settings.language"
+msgid "unknown language"
+msgstr "Unbekannte Sprache"
+
+#. Error. Labels on several sheets
+msgctxt "labels.tooManySheets"
+msgid "that would be {n} sheets, split the list or use smaller labels"
+msgstr "Das wären {n} Bögen. Teile die Liste auf oder mach die Stücke kleiner."
+
+#. Error. Opening a file as a project
+msgctxt "project.notProject"
+msgid "not a PlotStudio project"
+msgstr "Das ist keine PlotStudio-Datei"
+
+#. Error. Correction of the position in the settings
+msgctxt "settings.offset"
+msgid "invalid correction"
+msgstr "Ungültige Korrektur"
+
+#. Error. Calibrating the printer: the person measured a printed distance
+msgctxt "settings.printer"
+msgid "the measured distance is too far off, check the paper size in the print dialog and print again"
+msgstr "Der gemessene Abstand weicht zu stark ab. Prüfe die Papiergröße im Druckdialog und drucke noch einmal."
+
+#. Error
+msgctxt "cutter.busy"
+msgid "not possible while cutting"
+msgstr "Während des Schneidens nicht möglich"
+
+#. Error, only seen by assistants
+msgctxt "settings.unit"
+msgid "unknown unit"
+msgstr "Unbekannte Einheit"
+
+#. Error, only seen by assistants
+msgctxt "settings.cutter"
+msgid "unknown cutter"
+msgstr "Unbekannter Plotter"
+
+#. Error. Another project came to the front while the PDF was being read
+msgctxt "import.switched"
+msgid "the project was changed in the meantime, add the PDF again"
+msgstr "Das Projekt wurde inzwischen gewechselt. Zieh die PDF noch einmal hinein."
+
+#. Error. White edge around a picture
+msgctxt "import.border"
+msgid "invalid border"
+msgstr "Ungültiger Rand"
+
+#. Error. A hidden layer is not cut
+msgctxt "cut.layerEmpty"
+msgid "this layer has nothing to cut or is hidden"
+msgstr "Diese Ebene hat nichts zu schneiden oder ist ausgeblendet"
+
+#. Error. Position of the test cut
+msgctxt "cut.testNoRoom"
+msgid "the test does not fit on the material here, choose another spot"
+msgstr "Der Test passt an dieser Stelle nicht auf das Material. Wähle eine andere Stelle."
+
+#. Error
+msgctxt "cut.needsMat"
+msgid "this needs a cutting mat"
+msgstr "Das geht nur mit Schneidematte"
+
+#. Error. To load: the cutter draws the material in
+msgctxt "cut.loadFirst"
+msgid "load material first"
+msgstr "Bitte erst Material einlegen"
+
+#. Error, only seen by assistants
+msgctxt "cut.spot"
+msgid "invalid spot"
+msgstr "Ungültige Stelle"
+
+#. Error
+msgctxt "cut.running"
+msgid "a job is already running"
+msgstr "Es läuft bereits ein Auftrag"
+
+#. Error
+msgctxt "cutter.none"
+msgid "no machine connected"
+msgstr "Keine Maschine verbunden"
+
+#. Error for an assistant that wants to cut
+msgctxt "ai.off"
+msgid "cutting by AI is disabled in the settings"
+msgstr "Schneiden per KI ist in den Einstellungen gesperrt"
+
+#. Error for an assistant that wants to cut
+msgctxt "ai.noWindow"
+msgid "no PlotStudio window is open to confirm the cut"
+msgstr "Kein PlotStudio-Fenster offen, das den Schnitt bestätigen könnte"
+
+#. Error for an assistant that wants to cut
+msgctxt "ai.pending"
+msgid "another request is pending"
+msgstr "Es wartet bereits eine Anfrage"
+
+#. Error. An assistant asked to cut, and the design is no longer the same
+msgctxt "ai.changed"
+msgid "the design changed after the request"
+msgstr "Der Entwurf wurde nach der Anfrage geändert"
+
+#. Error. Holder for the blade or pen in the cutter
+msgctxt "cutter.noHolder"
+msgid "the cutter does not report this holder"
+msgstr "Der Plotter meldet diesen Halter nicht"
+
+#. Error
+msgctxt "cutter.notConnected"
+msgid "not connected"
+msgstr "Keine Verbindung zur Maschine"
+
+#. Error
+msgctxt "cutter.silent"
+msgid "machine does not respond"
+msgstr "Maschine antwortet nicht"
+
+#. Error while moving the tool over the mat to show a leftover piece
+msgctxt "locate.stopped"
+msgid "the cutter stopped, start again from zero"
+msgstr "Die Maschine hat angehalten. Fang noch einmal beim Nullpunkt an."
+
+#. Error while moving the tool over the mat to show a leftover piece
+msgctxt "locate.zeroFirst"
+msgid "go to zero first"
+msgstr "Fahr zuerst zum Nullpunkt"
+
+#. Error
+msgctxt "cut.nothing"
+msgid "nothing to cut"
+msgstr "Nichts zu schneiden"
+
+#. Error after the search for the printed registration marks
+msgctxt "marks.noAnswer"
+msgid "The cutter searched for the registration marks but sent no answer. Turn it off and on again, reconnect it and try once more."
+msgstr "Der Plotter hat nach den Passermarken gesucht, aber keine Antwort geschickt. Schalte ihn aus und wieder ein, verbinde ihn neu und versuch es noch einmal."
+
+#. Error after the search for the printed registration marks. {code}: number the machine sent
+msgctxt "marks.notFound"
+msgid "Registration marks not found (machine replied: {code}). Measure the distance between the printed marks, check position on the mat and lighting, or shift the search."
+msgstr "Passermarken nicht gefunden (Antwort der Maschine: {code}). Miss den Abstand der gedruckten Marken nach, prüfe Lage auf der Matte und Licht, oder verschiebe die Suche."
+
+#. Error. Sending a photo from the phone to PlotStudio
+msgctxt "phone.noNetwork"
+msgid "this computer is not in a network, connect it to the same Wi-Fi as your phone"
+msgstr "Dieser Rechner ist in keinem Netzwerk. Verbinde ihn mit demselben WLAN wie dein Handy."
+
+#. Error. Sending a photo from the phone to PlotStudio
+msgctxt "phone.cancelled"
+msgid "cancelled"
+msgstr "Abgebrochen"
+
+#. Error, only seen by assistants
+msgctxt "cutter.holder"
+msgid "invalid holder"
+msgstr "Ungültiger Halter"
+
+#. Error on Windows. "The report" is in the help of PlotStudio
+msgctxt "usb.notPrinter"
+msgid "Windows has found the cutter but did not set it up as a printer. Unplug the USB cable and plug it in again. If that does not help, please send us the report."
+msgstr "Windows hat den Plotter gefunden, aber nicht als Drucker eingerichtet. Zieh das USB-Kabel ab und steck es wieder ein. Hilft das nicht, schick uns bitte den Bericht."
+
+#. Error. {model}: name of an older machine
+msgctxt "cutter.tooOld"
+msgid "the Silhouette {model} is not supported yet"
+msgstr "Die Silhouette {model} wird noch nicht unterstützt"
+
+#. Error. The machine is connected by USB
+msgctxt "usb.silent"
+msgid "device does not respond"
+msgstr "USB: keine Antwort der Maschine"
+
+#. Error on Windows
+msgctxt "usb.inUse"
+msgid "Another program is using the cutter. Close Silhouette Studio and wait a moment."
+msgstr "Ein anderes Programm benutzt den Plotter gerade. Schließ Silhouette Studio und warte kurz."
+
+#. Error on Windows. {code}: number of the Windows error
+msgctxt "usb.noOpen"
+msgid "Windows does not open the cutter (error {code})"
+msgstr "Windows öffnet den Plotter nicht (Fehler {code})"
+
+#. Error on Windows
+msgctxt "usb.stuck"
+msgid "The connection to the cutter is stuck. Unplug the USB cable and plug it in again."
+msgstr "Die Verbindung zum Plotter hängt. Zieh das USB-Kabel ab und steck es wieder ein."
+
+#. Error on Windows. {code}: number of the Windows error
+msgctxt "usb.lost"
+msgid "lost the connection to the cutter (Windows error {code})"
+msgstr "Verbindung zum Plotter verloren (Windows-Fehler {code})"
+
+#. Error. {why}: technical reason in English
+msgctxt "bluetooth.lostWhy"
+msgid "Bluetooth connection lost ({why})"
+msgstr "Bluetooth-Verbindung getrennt ({why})"
+
+#. Error, only seen by assistants. {name}: the template that was asked for
+msgctxt "make.noTemplate"
+msgid "there is no template “{name}”"
+msgstr "Vorlage „{name}“ gibt es nicht"
+
+#. Error
+msgctxt "import.dxfNothing"
+msgid "DXF contains no supported entities"
+msgstr "In dieser DXF-Datei gibt es nichts zu schneiden"
+
+#. Error. {what}: technical names of the things that were left out, in English
+msgctxt "import.dxfSkipped"
+msgid "DXF contains no supported entities ({what})"
+msgstr "In dieser DXF-Datei gibt es nichts zu schneiden ({what})"
+
+#. Error. {ext}: ending of the file name
+msgctxt "import.fileType"
+msgid "file type .{ext} is not supported (SVG, PDF, DXF, STUDIO3, PNG, JPG)"
+msgstr "Dateityp .{ext} wird nicht unterstützt (SVG, PDF, DXF, STUDIO3, PNG, JPG)"
+
+#. Error, only seen by assistants. {layers}: IDs and names of the layers
+msgctxt "cut.oneLayer"
+msgid "colour by colour job: choose one of these layers ({layers})"
+msgstr "Farbe für Farbe: Wähle eine Ebene ({layers})"
+
+#. Error
+msgctxt "pdf.empty"
+msgid "this PDF is empty"
+msgstr "Diese PDF ist leer."
+
+#. Error
+msgctxt "pdf.broken"
+msgid "this PDF is damaged or incomplete, download it again and retry"
+msgstr "Diese PDF ist beschädigt oder unvollständig. Lade sie noch einmal herunter und versuch es erneut."
+
+#. Error
+msgctxt "pdf.complex"
+msgid "this PDF is too complex, save only the page with the design as its own PDF and try that"
+msgstr "Diese PDF ist zu aufwendig. Speichere nur die Seite mit dem Motiv als eigene PDF und versuch es damit."
+
+#. Error. Reading pictures for stickers. “Open file” is a button on the start page
+msgctxt "pdf.noPicture"
+msgid "there is no picture in this PDF, use “Open file” for drawings"
+msgstr "In dieser PDF ist kein Bild. Nimm für Zeichnungen „Datei öffnen“."
+
+#. Error. The page that was asked for does not exist
+msgctxt "pdf.pages"
+msgid "this PDF has only {n} page"
+msgid_plural "this PDF has only {n} pages"
+msgstr[0] "Diese PDF hat nur {n} Seite."
+msgstr[1] "Diese PDF hat nur {n} Seiten."
+
+#. Error
+msgctxt "pdf.onlyText"
+msgid "this page only has text whose font is not part of the PDF, convert it to paths in the drawing program and save the PDF again"
+msgstr "Auf dieser Seite steht nur Text, dessen Schrift nicht in der PDF steckt. Wandle ihn im Zeichenprogramm in Pfade um und speichere die PDF neu."
+
+#. Error
+msgctxt "pdf.badPicture"
+msgid "the picture on this page cannot be read, take a screenshot of it and drop that here as a PNG"
+msgstr "Das Bild auf dieser Seite lässt sich nicht lesen. Mach ein Bildschirmfoto davon und zieh es als PNG hierher."
+
+#. Error
+msgctxt "pdf.nothing"
+msgid "there is nothing to cut on this page"
+msgstr "Auf dieser Seite gibt es nichts zu schneiden."
+
+#. Error
+msgctxt "pdf.password"
+msgid "this PDF is protected with a password, open it in a PDF program, print it to a new PDF there and use that one"
+msgstr "Diese PDF ist mit einem Passwort geschützt. Öffne sie in einem PDF-Programm, drucke sie dort als neue PDF und nimm diese."
+
+#. Error. The window has lost the program behind it
+msgctxt "app.offline"
+msgid "connection lost"
+msgstr "PlotStudio ist nicht erreichbar"
+
+#. Error
+msgctxt "import.over70"
+msgid "This file is too large. Up to 70 MB are possible."
+msgstr "Diese Datei ist zu groß. Möglich sind bis zu 70 MB."
+
+#. Error. The holder that should have the pen has a blade in it
+msgctxt "cut.bladeInPenHolder"
+msgid "there is a blade in the holder for the pen, insert the pen first"
+msgstr "Im Halter für den Stift steckt ein Messer. Setz erst den Stift ein."
+
+#. Error. The holder that should have the blade has a pen in it
+msgctxt "cut.penInBladeHolder"
+msgid "there is a pen in the holder for the blade, insert the blade first"
+msgstr "Im Halter für das Messer steckt ein Stift. Setz erst das Messer ein."
+
+#. Error. Driver: the program Windows uses to talk to the cutter
+msgctxt "usb.otherDriver"
+msgid "the cutter has another driver on Windows"
+msgstr "Der Plotter hat unter Windows einen anderen Treiber"

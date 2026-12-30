@@ -6,6 +6,7 @@ import { objectContours, onlyLines, shapeContours } from './shapes';
 import { nest } from './nest';
 import { guideLine } from './text-path';
 import { cleanFill, sheetAngle } from './hatch';
+import { problem, type Text } from './i18n/message';
 
 export type Edge = 'left' | 'hcenter' | 'right' | 'top' | 'vcenter' | 'bottom' | 'center' | 'inside';
 export type NewObject = Partial<DesignObject> & { type: DesignObject['type'] };
@@ -48,9 +49,8 @@ export interface CommandContext {
   /** Lays out text; supplied by the engine because fonts live on disk */
   layoutText(t: TextParams): Contour[];
 }
-export interface CommandResult { doc: Doc; created: string[]; note?: string }
+export interface CommandResult { doc: Doc; created: string[]; note?: Text }
 
-export class CommandError extends Error {}
 
 export const LAYER_COLORS = ['#d6006d', '#0077c8', '#e07800', '#1a8f4c', '#7a3fd1', '#c0392b', '#00868b', '#5b6470'];
 let counter = 0;
@@ -84,7 +84,7 @@ export function units(objs: DesignObject[]): DesignObject[][] {
 /** The fill of an object whose turning moves into its outline */
 /** The fill for outlines that have the turn of the object baked in */
 export const flat = (o: DesignObject) => (o.fill ? { fill: { ...o.fill, angle: sheetAngle(o, o.fill.angle) } } : {});
-const finite = (m: Matrix) => { if (!Array.isArray(m) || m.length !== 6 || !m.every(Number.isFinite) || Math.abs(m[0] * m[3] - m[1] * m[2]) < 1e-9) throw new CommandError('Ungültige Transformation / invalid transform'); return m; };
+const finite = (m: Matrix) => { if (!Array.isArray(m) || m.length !== 6 || !m.every(Number.isFinite) || Math.abs(m[0] * m[3] - m[1] * m[2]) < 1e-9) throw problem('edit.transform'); return m; };
 const clone = (o: DesignObject, groups: Map<string, string>): DesignObject => {
   let groupId = o.groupId;
   if (groupId) { if (!groups.has(groupId)) groups.set(groupId, newId('g')); groupId = groups.get(groupId); }
@@ -110,7 +110,7 @@ export function applyCommand(doc: Doc, cmd: Command, ctx: CommandContext): Comma
   let objects = doc.objects;
   const pick = (ids: string[], min = 1) => {
     const s = new Set(ids), l = objects.filter((o) => s.has(o.id));
-    if (l.length < min) throw new CommandError(min > 1 ? `Mindestens ${min} Objekte nötig / needs at least ${min} objects` : 'Objekt nicht gefunden / object not found');
+    if (l.length < min) throw min > 1 ? problem('edit.tooFew', { min }) : problem('edit.noObject');
     return l;
   };
   const moveMany = (m: Map<string, Matrix>) => { objects = objects.map((o) => (m.has(o.id) ? { ...o, matrix: mul(m.get(o.id)!, o.matrix) } : o)); };
@@ -140,7 +140,7 @@ export function applyCommand(doc: Doc, cmd: Command, ctx: CommandContext): Comma
     }
     case 'update': {
       pick(cmd.ids);
-      if (cmd.patch.layerId && !doc.layers.some((l) => l.id === cmd.patch.layerId)) throw new CommandError('Ebene nicht gefunden / layer not found');
+      if (cmd.patch.layerId && !doc.layers.some((l) => l.id === cmd.patch.layerId)) throw problem('edit.noLayer');
       const s = new Set(cmd.ids), patch: { name?: string; layerId?: string } = {};
       if (cmd.patch.name !== undefined) patch.name = cmd.patch.name;
       if (cmd.patch.layerId !== undefined) patch.layerId = cmd.patch.layerId;
@@ -171,9 +171,9 @@ export function applyCommand(doc: Doc, cmd: Command, ctx: CommandContext): Comma
     }
     case 'along': {
       const [t] = pick([cmd.id]), [s] = pick([cmd.shape]);
-      if (t.type !== 'text' || s.type === 'image' || s === t) throw new CommandError('Wähle einen Text und eine Linie oder Form / pick a text and a line or shape');
+      if (t.type !== 'text' || s.type === 'image' || s === t) throw problem('edit.textAndPath');
       const d = contoursToPath(objectContours(s)), g = guideLine(d);
-      if (!g) throw new CommandError('Diese Linie ist zu kurz / this line is too short');
+      if (!g) throw problem('edit.lineShort');
       const size = t.text.size * matrixScale(t.matrix), length = polyLength(g.line), k = size / t.text.size;
       const text: TextParams = { ...t.text, size, letterSpacing: t.text.letterSpacing * k, bend: 0, align: 'center', path: { kind: 'own', d, gap: 0 } }, straight = boxOfContours(ctx.layoutText({ ...text, path: undefined }));
       // A text that is longer than the line gets just small enough for it.
@@ -189,13 +189,13 @@ export function applyCommand(doc: Doc, cmd: Command, ctx: CommandContext): Comma
       const [t] = pick([cmd.id]);
       let next: DesignObject;
       if (cmd.type === 'text') {
-        if (t.type !== 'text') throw new CommandError('Kein Textobjekt / not a text object');
+        if (t.type !== 'text') throw problem('edit.notText');
         const text = { ...t.text, ...cmd.patch };
         next = { ...t, text, contours: ctx.layoutText(text) };
         // Another kind of line starts somewhere else, the text itself should stay where it is.
         if (text.path?.kind !== t.text.path?.kind) { const a = objectBox(t), b = objectBox(next); if (a && b) next = { ...next, matrix: mul(translate(a.x + a.w / 2 - b.x - b.w / 2, a.y + a.h / 2 - b.y - b.h / 2), next.matrix) }; }
       } else if (cmd.type === 'shape') {
-        if (t.type !== 'shape') throw new CommandError('Keine Form / not a shape');
+        if (t.type !== 'shape') throw problem('edit.notShape');
         next = { ...t, shape: cmd.shape, contours: shapeContours(cmd.shape) };
       } else {
         const { id, name, layerId, groupId, matrix, fill } = t;
@@ -224,10 +224,10 @@ export function applyCommand(doc: Doc, cmd: Command, ctx: CommandContext): Comma
     case 'boolean': {
       const l = pick(cmd.ids).filter((o) => o.type !== 'image');
       const [first, ...rest] = l;
-      if (!first || (!rest.length && cmd.op !== 'union')) throw new CommandError('Mindestens 2 Objekte nötig / needs at least 2 objects');
-      if (cmd.op !== 'union' && l.some(onlyLines)) throw new CommandError('Einzelne Linien haben keine Fläche. Dafür braucht es geschlossene Formen. / single lines have no area, this needs closed shapes');
+      if (!first || (!rest.length && cmd.op !== 'union')) throw problem('edit.tooFew', { min: 2 });
+      if (cmd.op !== 'union' && l.some(onlyLines)) throw problem('edit.noArea');
       const contours = combineContours(cmd.op, l);
-      if (!contours.length) throw new CommandError('Das Ergebnis wäre leer / the result would be empty');
+      if (!contours.length) throw problem('edit.empty');
       const s = new Set(l.map((o) => o.id)), o: DesignObject = { type: 'path', id: newId('o'), name: first.name, layerId: first.layerId, matrix: IDENTITY, contours, ...flat(first) };
       created.push(o.id);
       objects = objects.flatMap((x) => (x === first ? [o] : s.has(x.id) ? [] : [x]));
@@ -235,11 +235,11 @@ export function applyCommand(doc: Doc, cmd: Command, ctx: CommandContext): Comma
     }
     case 'offset': {
       const l = pick(cmd.ids).filter((o) => o.type !== 'image');
-      if (!Number.isFinite(cmd.distance)) throw new CommandError('Abstand fehlt / distance missing');
-      if (!cmd.distance && l.length && l.every(onlyLines)) throw new CommandError('Einzelne Linien haben keinen Rand, dafür braucht es einen Abstand über 0 / single lines have no edge, this needs a distance above 0');
+      if (!Number.isFinite(cmd.distance)) throw problem('edit.noDistance');
+      if (!cmd.distance && l.length && l.every(onlyLines)) throw problem('edit.noEdge');
       const all = l.length > 1 ? combineContours('union', l) : l.flatMap(objectContours);
       const contours = offsetContours(all, cmd.distance, cmd.sharp ? 'miter' : 'round', cmd.outerOnly);
-      if (!contours.length) throw new CommandError('Das Ergebnis wäre leer / the result would be empty');
+      if (!contours.length) throw problem('edit.empty');
       const o: DesignObject = { type: 'path', id: newId('o'), name: 'Kontur', layerId: l[0].layerId, matrix: IDENTITY, contours };
       created.push(o.id);
       const at = objects.indexOf(l[0]);
@@ -254,7 +254,7 @@ export function applyCommand(doc: Doc, cmd: Command, ctx: CommandContext): Comma
         if (parts.length < 2) return [o];
         return parts.map((contours, i) => { const id = newId('o'); created.push(id); return { type: 'path', id, name: `${o.name || 'Teil'} ${i + 1}`, layerId: o.layerId, matrix: IDENTITY, contours, ...flat(o) }; });
       });
-      if (!created.length) throw new CommandError('Besteht nur aus einem Teil / consists of a single part');
+      if (!created.length) throw problem('edit.onePart');
       return done();
     }
     case 'align': {
@@ -284,7 +284,7 @@ export function applyCommand(doc: Doc, cmd: Command, ctx: CommandContext): Comma
     case 'distribute': {
       const k = cmd.axis === 'x' ? 'x' : 'y', d = k === 'x' ? 'w' : 'h';
       const us = units(pick(cmd.ids, 3)).map((u) => ({ u, b: unionBox(u.map(objectBox))! })).filter((x) => x.b).sort((a, b) => a.b[k] - b.b[k]);
-      if (us.length < 3) throw new CommandError('Mindestens 3 Objekte nötig / needs at least 3 objects');
+      if (us.length < 3) throw problem('edit.tooFew', { min: 3 });
       const last = us[us.length - 1].b, span = last[k] + last[d] - us[0].b[k], gap = (span - us.reduce((s, x) => s + x.b[d], 0)) / (us.length - 1);
       const moves = new Map<string, Matrix>();
       let at = us[0].b[k];
@@ -295,7 +295,7 @@ export function applyCommand(doc: Doc, cmd: Command, ctx: CommandContext): Comma
     case 'grid': {
       const l = pick(cmd.ids), b = unionBox(l.map(objectBox));
       const cols = Math.round(cmd.cols), rows = Math.round(cmd.rows);
-      if (!b || !(cols >= 1 && rows >= 1 && cols * rows * l.length <= 5000)) throw new CommandError('Ungültige Anzahl / invalid count');
+      if (!b || !(cols >= 1 && rows >= 1 && cols * rows * l.length <= 5000)) throw problem('edit.gridCount');
       const add: DesignObject[] = [];
       for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
         if (!r && !c) continue;
@@ -309,7 +309,7 @@ export function applyCommand(doc: Doc, cmd: Command, ctx: CommandContext): Comma
       const us = units(pick(cmd.ids).filter((o) => o.type !== 'image')), { regmarks, regInset } = doc.job, area = regionInDesign(doc.job);
       const res = nest(us.map((u) => u.flatMap((o) => objectContours(o).map((c) => flatten(c, 0.1)))), area, Math.max(0, cmd.gap), regmarks ? regInset + 21 : doc.job.scrap ? 2 : 5, cmd.rotate ? [0, 90, 180, 270] : [0]);
       // Unplaced pieces would stay at their old coordinates, possibly under the new layout.
-      if (res.failed.length) throw new CommandError(`${res.failed.length} Teil(e) passen nicht. Nichts wurde verschoben. / Could not place ${res.failed.length} part(s). Nothing moved.`);
+      if (res.failed.length) throw problem('edit.notPlaced', { n: res.failed.length });
       const moves = new Map<string, Matrix>();
       for (const p of res.placed) for (const o of us[p.index]) moves.set(o.id, mul(translate(p.dx + area.x, p.dy + area.y), rotateAbout(p.angle, 0, 0)));
       moveMany(moves);
@@ -323,18 +323,18 @@ export function applyCommand(doc: Doc, cmd: Command, ctx: CommandContext): Comma
     }
     case 'layer.update': {
       // The force of a blade is far too much for a pen and the other way round.
-      if (!doc.layers.some((l) => l.id === cmd.id)) throw new CommandError('Ebene nicht gefunden / layer not found');
+      if (!doc.layers.some((l) => l.id === cmd.id)) throw problem('edit.noLayer');
       return done({ layers: doc.layers.map((l) => (l.id === cmd.id ? { ...l, ...(cmd.patch.action && (cmd.patch.action === 'pen') !== (l.action === 'pen') ? { settings: undefined } : {}), ...cmd.patch, id: l.id } : l)) });
     }
     case 'layer.delete': {
-      if (!doc.layers.some((l) => l.id === cmd.id)) throw new CommandError('Ebene nicht gefunden / layer not found');
-      if (doc.layers.length < 2) throw new CommandError('Die letzte Ebene bleibt / the last layer cannot be deleted');
+      if (!doc.layers.some((l) => l.id === cmd.id)) throw problem('edit.noLayer');
+      if (doc.layers.length < 2) throw problem('edit.lastLayer');
       objects = objects.filter((o) => o.layerId !== cmd.id);
       return done({ layers: doc.layers.filter((l) => l.id !== cmd.id) });
     }
     case 'layer.move': {
       const l = doc.layers.find((x) => x.id === cmd.id);
-      if (!l) throw new CommandError('Ebene nicht gefunden / layer not found');
+      if (!l) throw problem('edit.noLayer');
       const rest = doc.layers.filter((x) => x !== l);
       rest.splice(Math.max(0, Math.min(rest.length, cmd.index)), 0, l);
       return done({ layers: rest });
@@ -342,11 +342,11 @@ export function applyCommand(doc: Doc, cmd: Command, ctx: CommandContext): Comma
     case 'job': {
       const job = { ...doc.job, ...cmd.patch };
       const { w, h } = job.media;
-      if (!(w >= 10 && h >= 10 && w <= 700 && h <= 10000)) throw new CommandError('Ungültige Materialgröße / invalid material size');
+      if (!(w >= 10 && h >= 10 && w <= 700 && h <= 10000)) throw problem('edit.sheetSize');
       if (job.scrap) {
         const s = job.scrap, x = Math.max(0, s.x), y = Math.max(0, s.y), box = { x, y, w: Math.min(w, s.x + s.w) - x, h: Math.min(h, s.y + s.h) - y };
         if (box.w >= 10 && box.h >= 10) { const b = s.shape && boxOfPts(s.shape); job.scrap = b && b.x >= 0 && b.y >= 0 && b.x + b.w <= w + 0.5 && b.y + b.h <= h + 0.5 ? { ...box, shape: s.shape } : box; }
-        else if (cmd.patch.scrap) throw new CommandError('Das Reststück liegt nicht auf dem Material oder ist kleiner als 10 mm / the scrap is not on the sheet or smaller than 10 mm');
+        else if (cmd.patch.scrap) throw problem('edit.scrap');
         else job.scrap = null;
       }
       return done({ job });

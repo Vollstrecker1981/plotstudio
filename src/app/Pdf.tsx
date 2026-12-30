@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { ImportAnswer } from '../engine/engine';
 import type { PdfPage } from '../engine/pdf';
-import { pickLang, sendFile, t, toast } from './api';
+import { explain, sendFile, t, toast } from './api';
 import { Dialog } from './controls';
 import { select, ui } from './ui';
 
@@ -17,7 +17,7 @@ function goOn(file: File, r: ImportAnswer) {
 export async function takePdf(f: File) {
   const file = /\.pdf$/i.test(f.name) ? f : new File([f], `${f.name || 'PDF'}.pdf`, { type: f.type });
   const slow = setTimeout(() => toast(t('Die PDF wird gelesen. Das kann einen Moment dauern.', 'Reading the PDF. This can take a moment.')), 900);
-  try { goOn(file, await sendFile(file)); } catch (e) { toast(pickLang((e as Error).message), 'error'); } finally { clearTimeout(slow); }
+  try { goOn(file, await sendFile(file)); } catch (e) { toast(explain(e), 'error'); } finally { clearTimeout(slow); }
 }
 
 /** Which page of the PDF should come onto the mat? */
@@ -29,7 +29,7 @@ export function PdfDialog({ file, pages }: { file: File; pages: PdfPage[] }) {
   const add = async (n = page) => {
     if (busy || !n) return;
     setBusy(true); setWrong('');
-    try { const r = await sendFile(file, { page: n }); if (stillOpen(file)) goOn(file, r); } catch (e) { setWrong(pickLang((e as Error).message)); setBusy(false); }
+    try { const r = await sendFile(file, { page: n }); if (stillOpen(file)) goOn(file, r); } catch (e) { setWrong(explain(e)); setBusy(false); }
   };
   const hint = { lines: '', picture: t('Bild zum Nachzeichnen', 'Picture to trace'), empty: t('Nichts zu schneiden', 'Nothing to cut'), unknown: t('Ohne Vorschau', 'No preview') };
   return (

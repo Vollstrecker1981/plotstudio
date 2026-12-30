@@ -7,6 +7,7 @@ import { emptyDoc, newId } from './commands';
 import { fitName, type Slot } from './labels';
 import { artSvg, BLEED, PLATE_PAD, type PatternId, type Plate } from './pattern';
 import { REG } from './plan';
+import { Problem, problem } from './i18n/message';
 
 export type BoxKind = 'tuck' | 'lid' | 'explosion' | 'gable' | 'pillow' | 'polygon' | 'purse' | 'drawer' | 'round' | 'house' | 'pyramid' | 'basket' | 'card' | 'bow' | 'heart' | 'bag';
 export type Window = 'none' | 'rect' | 'circle' | 'heart';
@@ -405,7 +406,7 @@ export const lidOf = (s: BoxSpec) => s.lid ?? Math.max(12, Math.round(s.h * (s.k
 const STEP = 12;
 export function boxPieces(s: BoxSpec): Piece[] {
   const wrong = checkBox(s);
-  if (wrong) throw new Error(`${wrong.de} / ${wrong.en}`);
+  if (wrong) throw new Problem(wrong);
   const lid = lidOf(s), more = over(s);
   if (s.kind === 'tuck') return [tuck(s)];
   if (s.kind === 'gable') return [gable(s)];
@@ -520,11 +521,11 @@ const open = (p: Pt[]): Contour => polyToContour(p, false);
 /** Finished projects, one per sheet. `job` carries material, mat and sheet. */
 export function buildBox(spec: BoxSpec, setup: JobSetup, title: string, lang: Lang = 'de', print?: BoxPrint & { layout: (t: TextParams) => Contour[]; paint: PaintSvg }): Doc[] {
   const job = print ? { ...setup, regmarks: true, scrap: null } : setup, inset = print && job.regInset, pieces = boxPieces(spec), placed = layoutPieces(pieces, job.media, inset), e = 2 * (inset === undefined ? EDGE : inset + PRINT_EDGE);
-  if (!Array.isArray(placed) && print) throw new Error(`Bedruckt passt das Teil „${placed.name.de}“ nicht auf dieses Blatt, weil die Passermarken Platz brauchen. Nimm ein größeres Blatt oder kleinere Maße. / printed, the piece “${placed.name.en}” does not fit this sheet, because the registration marks need room; use a larger sheet or smaller sizes`);
-  if (!Array.isArray(placed)) throw new Error(`Das Teil „${placed.name.de}“ braucht ${Math.ceil(placed.w + e)} × ${Math.ceil(placed.h + e)} mm. Nimm ein größeres Blatt oder kleinere Maße. / the piece “${placed.name.en}” needs ${Math.ceil(placed.w + e)} × ${Math.ceil(placed.h + e)} mm, use a larger sheet or smaller sizes`);
+  if (!Array.isArray(placed) && print) throw problem('box.printTooLarge', { name: placed.name });
+  if (!Array.isArray(placed)) throw problem('box.tooLarge', { name: placed.name, w: Math.ceil(placed.w + e), h: Math.ceil(placed.h + e) });
   const base = emptyDoc(title), layer = (id: string, name: string, color: string, action: 'cut' | 'perforate' | 'print') => ({ id, name, color, action, visible: true, locked: false });
   const word = print?.name?.trim().slice(0, 60), panel = word ? pieces.find((p) => p.panel)?.panel : undefined, name = panel && fitName(word!, nameSlot(panel), print!.layout);
-  if (panel && !name) throw new Error(`„${word}“ lässt sich mit dieser Schrift nicht schreiben / “${word}” cannot be written in this font`);
+  if (panel && !name) throw problem('font.cannotWrite', { text: word! });
   const ink = name ? boxOfPts(name.contours.map((c) => flatten(c, 0.05)))! : undefined;
   /** Pattern and name of a piece, moved and turned like the piece */
   const printed = (piece: Piece, x: number, y: number, groupId: string): DesignObject[] => {

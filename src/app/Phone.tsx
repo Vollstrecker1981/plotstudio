@@ -2,7 +2,7 @@ import { ImagePlus } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { contoursToPath } from '../core/geometry';
 import { qrContours } from '../core/qr';
-import { call, MAC, WIN, pickLang, t, lang, toast } from './api';
+import { call, MAC, WIN, explain, t, lang, toast } from './api';
 import { ui } from './ui';
 import { Dialog } from './controls';
 
@@ -25,7 +25,7 @@ export function PhoneDialog() {
         if (!photo) { setDoor(null); setProblem(t('Der Code ist abgelaufen.', 'The code has expired.')); return; }
         const bytes = Uint8Array.from(atob(photo), (c) => c.charCodeAt(0));
         ui.set({ dialog: { photo: new File([bytes], 'matte.jpg', { type: bytes[0] === 0xff ? 'image/jpeg' : 'image/png' }) } });
-      } catch (e) { if (live) setProblem(pickLang((e as Error).message)); }
+      } catch (e) { if (live) setProblem(explain(e)); }
     })();
     return () => { live = false; void call('phone.close').catch(() => {}); };
   }, [round]);

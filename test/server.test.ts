@@ -9,6 +9,7 @@ import { PNG } from 'pngjs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { WebSocket } from 'ws';
 import { objectBox } from '../src/core/commands';
+import { later } from '../src/core/i18n/message';
 import { allMaterials, findMaterial } from '../src/core/materials';
 import { printSvg } from '../src/engine/render';
 import type { Engine as EngineT } from '../src/engine/engine';
@@ -416,6 +417,16 @@ describe('server and MCP', () => {
     expect(bad.isError).toBe(true); expect(bad.content[0].text).toContain('deeper');
     expect((await call('create_box', { kind: 'lid', w: 300, d: 300, h: 80 })).content[0].text).toContain('larger sheet');
     fresh();
+  });
+
+  it('an assistant reads as plain text what went wrong with the cutter', async () => {
+    const { machine } = engine, { job, state } = machine;
+    machine.job = { ...job, phase: 'error', error: later('marks.notFound', { code: '1' }) }; machine.state = { ...state, problem: later('bluetooth.taken') };
+    try {
+      const r = await ok('machine_status');
+      expect(r.job.error).toMatch(/^Passermarken nicht gefunden.* \/ registration marks/i); expect(r.machine.problem).toMatch(/ \/ /);
+      expect((await ok('get_document')).machine.problem).toBe(r.machine.problem);
+    } finally { machine.job = job; machine.state = state; }
   });
 
   it('an assistant creates stickers', async () => {
