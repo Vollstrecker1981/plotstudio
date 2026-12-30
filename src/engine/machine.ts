@@ -3,8 +3,8 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { BLADES, type Plan } from '../core/plan';
 import type { Pt } from '../core/types';
 import { holderOf, type Plotter } from '../core/machines';
-import { Flow, Tracker } from '../core/progress';
-import { cutLength, encode, homeCommands, INIT, packets, pathCommands, REG_FOUND, regmarkCommands, setupCommands, STATUS, toolCommands, TOOLS, VERSION } from '../core/gpgl';
+import { Flow, Pace, Tracker } from '../core/progress';
+import { cutLength, encode, homeCommands, inCurve, INIT, packing, pathCommands, REG_FOUND, regmarkCommands, setupCommands, STATUS, toolCommands, TOOLS, VERSION } from '../core/gpgl';
 import { findDevice, PermissionError, Simulator, type Transport } from './transport';
 
 export type MachineStatus = 'offline' | 'no-permission' | 'ready' | 'moving' | 'unloaded' | 'paused' | 'cancelled';
@@ -17,6 +17,8 @@ export interface JobState { phase: JobPhase; /** 0..1 of the estimated time */ p
 
 /** How long before the end of a packet the next one is sent, in ms. A pause takes that much longer to begin. */
 const LEAD = 900;
+/** ms of work in one packet */
+const PACKET = 1300;
 const TOOL_NAMES: Record<string, string> = { 0: 'empty', 1: 'ratchet', 2: 'autoblade', 3: 'deepcut', 4: 'kraft', 5: 'rotary', 7: 'pen', 255: 'error' };
 const STATES: Record<string, MachineStatus> = { 0: 'ready', 1: 'moving', 2: 'unloaded', 3: 'paused', 4: 'cancelled' };
 class Cancelled extends Error {}
@@ -28,6 +30,10 @@ export class Machine extends EventEmitter {
   private timer?: NodeJS.Timeout;
   private polling = false;
   private wantCancel = false;
+  /** What is known about the speed of this machine */
+  private pace = new Pace();
+  private paceOf = '';
+  get timing() { return this.pace.facts; }
   /** Moves the progress on while the machine works */
   private live: (() => void) | null = null;
   private wantPause = false;
@@ -81,6 +87,7 @@ export class Machine extends EventEmitter {
         this.link = await this.connect();
         if (!this.link) return this.setState({ status: 'offline', model: '', kind: null, plotter: null, problem: undefined });
         const { model, kind, plotter } = this.link;
+        if (this.paceOf !== `${kind} ${model}`) { this.pace = new Pace(); this.paceOf = `${kind} ${model}`; }
         await this.link.write(INIT);
         this.setState({ model, kind, plotter: plotter?.id ?? null, problem: undefined, version: (await this.ask(VERSION, 3000)) ?? '' });
       }
@@ -199,7 +206,7 @@ export class Machine extends EventEmitter {
       }
       const track = new Tracker(), most = link.plotter?.maxSpeed ?? 30;
       for (const s of plan.steps) track.add({ settings: { ...s.settings, speed: Math.min(most, s.settings.speed) } }, s.paths, (p) => pathCommands(p, origin));
-      const flow = new Flow(track, link.pace ?? 1), show = () => { const { strokes, share } = track.where(0, flow.sent, flow.part()); this.setJob({ progress: share, strokes }); };
+      const speedup = link.pace ?? 1, flow = new Flow(track, this.pace, speedup), show = () => { const { strokes, share } = track.where(flow.done); this.setJob({ progress: share, strokes }); };
       /** The machine has done everything it was sent. */
       const settled = () => { flow.settle(); this.live = null; show(); };
       for (const [i, step] of plan.steps.entries()) {
@@ -218,20 +225,25 @@ export class Machine extends EventEmitter {
         this.setJob({ step: i + 1, label: step.name });
         const auto = this.state.tool === null || this.state.tool === 'autoblade' || this.state.tool === 'empty';
         const cmds = [...toolCommands(step.settings, step.kind, auto, link.plotter), ...pathCommands(step.paths, origin)];
-        let last = '';
-        // About a second and a half of cutting at a time
-        const parts = packets(cmds, 3072, Math.max(20, step.settings.speed * 15));
-        for (const [n, p] of parts.entries()) {
+        let last = '', before = '', held = 0;
+        // A bit more than a second of work at a time, by what is known about this machine
+        const first = flow.sent, index = cmds.map(((n) => (c: string) => (/^[MD]-?\d/.test(c) ? n++ : -1))(first));
+        const parts = packing(cmds, 3072, PACKET * speedup, link.ahead ? 2 * PACKET * speedup : Infinity, (i) => (index[i] < 0 ? 0 : flow.time(index[i], index[i] + 1)));
+        for (let part = parts.next(); !part.done;) {
+          const p = part.value;
+          part = parts.next();
           this.check();
           if (!flow.idle) {
             // The next packet goes out while the one before is still at work. Otherwise the machine runs dry: it stops, and its panel blinks.
-            await this.rest(flow.left() - LEAD * (link.pace ?? 1));
+            await this.rest(flow.left() - LEAD * speedup);
             const s = await this.status();
             this.setState({ status: s });
             if (s !== 'moving') { await this.ready(); settled(); }
           }
           this.check();
-          if (this.wantPause) {
+          // Better to finish a curve than to stop in it, as long as that takes only a few seconds.
+          if (this.wantPause && !(inCurve(before, p) && (held += cutLength(p)) < step.settings.speed * 40)) {
+            held = 0;
             if (!flow.idle) { await this.ready(); settled(); }
             // In the middle of a line a move to the same spot lifts the tool; the next stroke puts it down again.
             if (p[0] === 'D' && last) { await link.write(encode([`M${last}`])); await this.ready(); }
@@ -244,13 +256,14 @@ export class Machine extends EventEmitter {
           let shown = Date.now();
           this.live = () => { const now = Date.now(); if (now - shown < 200) return; shown = now; show(); };
           await link.write(p);
-          if (!link.ahead || !flow.sure || n === parts.length - 1) {
+          if (!link.ahead || part.done || !flow.sure(part.value[0] !== 'D')) {
             // Asking all the time is of no use, so ask only once the packet can be done.
-            await this.rest(flow.sure ? flow.left() * 0.8 : (cutLength(p) / (Math.min(most, Math.max(1, step.settings.speed)) * 10)) * 800 * (link.pace ?? 1));
+            await this.rest(flow.left() * 0.7);
             await this.ready();
             settled();
           }
           last = /[MD]([-\d]+,[-\d]+)\x03$/.exec(p)?.[1] ?? '';
+          before = p;
         }
       }
       await link.write(encode(homeCommands()));

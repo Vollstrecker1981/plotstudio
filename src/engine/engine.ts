@@ -546,7 +546,7 @@ export class Engine extends EventEmitter {
   /** Facts about cutter and computer that somebody can post when asking for help */
   report() {
     const { custom, plotter, offset, search, printer, bluetooth } = this.config;
-    return report({ machine: this.machine.state, job: this.machine.job, running: this.running, doc: (this.open.find((x) => x.id === this.jobTab) ?? this.cur).doc, custom, plotter, offset, search, printer, troubles: this.troubles, hasBluetooth: !!bluetooth });
+    return report({ timing: this.machine.timing, machine: this.machine.state, job: this.machine.job, running: this.running, doc: (this.open.find((x) => x.id === this.jobTab) ?? this.cur).doc, custom, plotter, offset, search, printer, troubles: this.troubles, hasBluetooth: !!bluetooth });
   }
 
   /** USB comes first, Bluetooth only fills in. */

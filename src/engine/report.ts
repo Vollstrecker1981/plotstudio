@@ -25,7 +25,7 @@ function usbCutters(dir = '/sys/bus/usb/devices'): string[] {
 /** Error messages may name files in the person's home. */
 const clean = (s: string, home = homedir()) => (home.length > 1 ? s.replaceAll(home, '~') : s).replace(/\b([0-9A-F]{2}:){5}[0-9A-F]{2}\b/gi, '(address)').replace(/[\x00-\x1f]+/g, ' ').trim();
 
-export interface ReportInput { machine: MachineState; job: JobState; running: string; doc: Doc; custom: Material[]; plotter: string | null; offset: { x: number; y: number }; search: { x: number; y: number }; printer: Printer | null; troubles: Trouble[]; hasBluetooth: boolean }
+export interface ReportInput { /** See Pace.facts */ timing?: string; machine: MachineState; job: JobState; running: string; doc: Doc; custom: Material[]; plotter: string | null; offset: { x: number; y: number }; search: { x: number; y: number }; printer: Printer | null; troubles: Trouble[]; hasBluetooth: boolean }
 /** Plain text that somebody can post. It names neither the person nor the project. In English, so that everyone can help. */
 export function report(q: ReportInput, now = Date.now()): string {
   const { machine: m, doc, job } = q, mat = findMaterial(doc.job.materialId, q.custom), own = mat.group === 'custom', num = (v: number) => String(Math.round(v * 1000) / 1000);
@@ -44,6 +44,7 @@ export function report(q: ReportInput, now = Date.now()): string {
     ['Material', `${own ? 'custom' : mat.name.en}, ${num(doc.job.media.w)} × ${num(doc.job.media.h)} mm, mat ${doc.job.mat}${doc.job.regmarks ? `, registration marks at ${num(doc.job.regInset)} mm` : ''}${doc.job.mirror ? ', mirrored' : ''}`],
     ...settings.map((s): [string, string] => ['Settings', s]),
     ['Correction', `position ${away(q.offset)}, mark search ${away(q.search)}, printer ${q.printer ? `${num(q.printer.x * 100)} % × ${num(q.printer.y * 100)} %` : 'not calibrated'}`],
+    ...(q.timing ? [['Timing', q.timing] as [string, string]] : []),
     ...q.troubles.map((x): [string, string] => ['Problem', `${Math.max(0, Math.round((now - x.at) / 60000))} min ago: ${clean(x.text)}`]),
   ];
   return lines.map(([k, v]) => `${k}: ${v}`).join('\n');

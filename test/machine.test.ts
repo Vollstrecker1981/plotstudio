@@ -205,7 +205,6 @@ describe('machine with simulator', () => {
     const { m, sim } = await run(true), before = (await run(false)).sim;
     expect(m.job).toMatchObject({ phase: 'done', progress: 1, strokes: 18 });
     expect(before.dry).toBe(before.packets);
-    expect(sim.packets).toBe(before.packets);
     // A short job: finding out the pace takes the first few packets.
     expect(sim.dry).toBeLessThan(sim.packets * 0.75);
     expect(sim.most).toBeLessThan(5000 * scale);
@@ -215,7 +214,7 @@ describe('machine with simulator', () => {
     expect(paused.m.job).toMatchObject({ phase: 'done', strokes: 18 });
     const stopped = await run(true, async (m, s) => { await some(s); await m.cancel(); });
     expect(stopped.m.job.phase).toBe('cancelled');
-    expect(stopped.sim.packets).toBeLessThan(sim.packets);
+    expect(sent(stopped.sim.log).length).toBeLessThan(sent(sim.log).length);
   }, 30000);
   it('pause waits for the next path and resume continues', async () => {
     const { m, sim } = await setup(), plan = many();
