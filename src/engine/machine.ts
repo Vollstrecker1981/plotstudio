@@ -229,9 +229,8 @@ export class Machine extends EventEmitter {
         // A bit more than a second of work at a time, by what is known about this machine
         const first = flow.sent, index = cmds.map(((n) => (c: string) => (/^[MD]-?\d/.test(c) ? n++ : -1))(first));
         const parts = packing(cmds, 3072, PACKET * speedup, link.ahead ? 2 * PACKET * speedup : Infinity, (i) => (index[i] < 0 ? 0 : flow.time(index[i], index[i] + 1)));
-        for (let part = parts.next(); !part.done;) {
-          const p = part.value;
-          part = parts.next();
+        const back: string[] = [], take = (): string | undefined => back.pop() ?? (parts.next().value || undefined);
+        for (let p = take(), next = take(); p; p = next, next = take()) {
           this.check();
           if (!flow.idle) {
             // The next packet goes out while the one before is still at work. Otherwise the machine runs dry: it stops, and its panel blinks.
@@ -242,6 +241,8 @@ export class Machine extends EventEmitter {
           }
           this.check();
           // Better to finish a curve than to stop in it, as long as that takes only a few seconds.
+          const lift = this.wantPause && inCurve(before, p) ? p.search(/(?<=\x03)M/) : -1;
+          if (lift > 0) { if (next) back.push(next); next = p.slice(lift); p = p.slice(0, lift); }
           if (this.wantPause && !(inCurve(before, p) && (held += cutLength(p)) < step.settings.speed * 40)) {
             held = 0;
             if (!flow.idle) { await this.ready(); settled(); }
@@ -256,7 +257,7 @@ export class Machine extends EventEmitter {
           let shown = Date.now();
           this.live = () => { const now = Date.now(); if (now - shown < 200) return; shown = now; show(); };
           await link.write(p);
-          if (!link.ahead || part.done || !flow.sure(part.value[0] !== 'D')) {
+          if (!link.ahead || !next || !flow.sure(next[0] !== 'D')) {
             // Asking all the time is of no use, so ask only once the packet can be done.
             await this.rest(flow.left() * 0.7);
             await this.ready();
