@@ -1,10 +1,10 @@
 import { useSyncExternalStore } from 'react';
 import { VERSION } from '../version';
-import type { Lang } from '../core/i18n';
+import { LANGS, type Lang } from '../core/i18n';
 import { app } from './api';
 
 const API = 'https://api.github.com/repos/Vollstrecker1981/plotstudio/releases?per_page=15', KEY = 'plotstudio-update', EVERY = 20 * 36e5;
-/** What is new in a version. The page on GitHub has it in English, German and maybe French, divided by lines of dashes. */
+/** What is new in a version. The page on GitHub has it in English first, then in the other languages in the order of `LANGS`, divided by lines of dashes. Later ones may be missing. */
 export interface News { version: string; text: { en: string } & Partial<Record<Lang, string>> }
 interface Known { at: number; version: string | null; hidden?: string; notes?: News[] }
 export const releasePage = (v: string) => `https://github.com/Vollstrecker1981/plotstudio/releases/tag/v${v}`;
@@ -22,8 +22,8 @@ export function newsSince(list: unknown, than: string): News[] {
   return (Array.isArray(list) ? list as (Release | null)[] : []).flatMap((r) => {
     const version = r?.draft || r?.prerelease ? null : readyVersion(r);
     if (!version || !isNewer(version, than)) return [];
-    const [en, de, fr] = (typeof r?.body === 'string' ? r.body.slice(0, 8000) : '').replace(/\r/g, '').split(/\n\s*-{3,}\s*(?:\n|$)/).map((s) => s.trim());
-    return [{ version, text: { en, ...(de && { de }), ...(fr && { fr }) } }];
+    const [en, ...more] = (typeof r?.body === 'string' ? r.body.slice(0, 3000 * LANGS.length) : '').replace(/\r/g, '').split(/\n\s*-{3,}\s*(?:\n|$)/).map((s) => s.trim());
+    return [{ version, text: { en, ...Object.fromEntries(LANGS.filter((l) => l !== 'en').flatMap((l, i) => (more[i] ? [[l, more[i]]] : []))) } }];
   }).sort((a, b) => (isNewer(a.version, b.version) ? -1 : 1));
 }
 

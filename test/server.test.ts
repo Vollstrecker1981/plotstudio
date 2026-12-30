@@ -335,6 +335,10 @@ describe('projects and tabs', () => {
     expect(names()).toEqual(['Untitled', 'Design']);
     expect(() => e.speak('xx' as 'en')).toThrow();
   });
+  it('takes the language of the system if the saved one comes from a newer version', () => {
+    writeFileSync(join(home, 'config.json'), '{"lang":"xx","unit":"cm"}');
+    try { expect(offline().config).toMatchObject({ lang: null, unit: 'cm' }); } finally { rmSync(join(home, 'config.json')); }
+  });
   it('pastes into another project with layers and groups, in one step', () => {
     const e = offline();
     const [red] = e.dispatch({ type: 'layer.add', layer: { name: 'Rot', color: '#ff0000' } }).created;
@@ -710,6 +714,7 @@ describe('server and MCP', () => {
       for (const accent of ['', 'red', '#fff', '#2a5db0; }', 5]) expect(() => engine.setConfig({ accent: accent as string })).toThrow(/invalid colour/);
       expect(engine.config.accent).toBe('#2a5db0');
       expect(() => engine.setConfig({ unit: 'ell' as never })).toThrow(/unknown unit/);
+      expect(() => engine.setConfig({ lang: 'xx' as never })).toThrow(/unknown language/);
       send('config', { accent: null });
       await until(() => engine.config.accent === null);
     });

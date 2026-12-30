@@ -16,6 +16,7 @@
 export const LANG_NAMES = { de: 'Deutsch', en: 'English', fr: 'Français', es: 'Español' };
 export type Lang = keyof typeof LANG_NAMES;
 export const LANGS = Object.keys(LANG_NAMES) as readonly Lang[];
+export const isLang = (x: unknown): x is Lang => LANGS.includes(x as Lang);
 /** Les langues qui ont leurs propres tables */
 type Translated = Exclude<Lang, 'de' | 'en'>;
 
@@ -82,7 +83,8 @@ function matchTemplate(table: Table, text: string): string | null {
 
 /** La traduction dans les tables, ou null si le texte y manque. */
 function find(lang: Translated, de: string, en: string): string | null {
-  const table = TABLES[lang];
+  const table: Table | undefined = TABLES[lang];
+  if (!table) return null; // a language this version does not know, from the settings of a newer one
   return table.disambig[de + '\u0000' + en] ?? table.words[en] ?? table.words[plain(en)] ?? matchTemplate(table, en);
 }
 
@@ -97,7 +99,7 @@ export function tr(lang: Lang, de: string, en: string): string {
 export function trMsg(lang: Lang, msg: string): string {
   const p = msg.split(' / ');
   if (p.length === 2) return tr(lang, p[0], p[1]);
-  return lang === 'de' || lang === 'en' ? msg : (matchTemplate(TABLES[lang], msg) ?? msg);
+  return !isLang(lang) || lang === 'de' || lang === 'en' ? msg : (matchTemplate(TABLES[lang], msg) ?? msg);
 }
 
 /** Un nom en deux langues tel que les données les portent : `{ de: 'Rot', en: 'Red' }`. */

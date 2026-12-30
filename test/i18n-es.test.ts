@@ -79,6 +79,9 @@ describe('Spanish', () => {
 
   it('falls back to English and tells words with two meanings apart', () => {
     expect(tr('es', 'Unbekannt', 'Something new')).toBe('Something new');
+    // Settings of a newer version may name a language this one does not have.
+    expect(tr('xx' as never, 'Abbrechen', 'Cancel')).toBe('Cancel');
+    expect(trMsg('xx' as never, 'Ebene nicht gefunden / layer not found')).toBe('layer not found');
     expect(tr('es', 'Zurück', 'Back')).toBe('Atrás');
     expect(tr('es', 'Rücken', 'Back')).toBe('Espalda');
     expect(tr('es', 'Zeichenfeder', 'Pen')).toBe('Pluma');
