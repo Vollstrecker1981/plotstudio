@@ -18,6 +18,7 @@ import { forRun, region, regionInDesign, runLayers, within } from '../core/regio
 import { buildBox, FOLD_DASH, type BoxPrint, type BoxSpec } from '../core/boxes';
 import { isInk, patternSvg, type PatternId } from '../core/pattern';
 import { BANNER_FONTS, bannerDocs, bannerPicture, bannerSheets, planBanner, type BannerSpec } from '../core/banner';
+import { cutOut, planStickers, stickerDocs, stickerForm, stickerOutline, type StickerPiece, type StickerShape } from '../core/stickers';
 import { cardDocs, pictureTiles, planCards, printBox, type CardFit, type CardSize } from '../core/cards';
 import { fillBox, planPuzzle, puzzleDocs, type PuzzleSpec } from '../core/puzzle';
 import { buildTiles, hasPrint, MAX_TILES, planTiles } from '../core/tiles';
@@ -208,6 +209,32 @@ export class Engine extends EventEmitter {
     const faces = q.cards.flatMap((c, i) => { const b = c.back ?? q.back, face = { front: paint(c.front), back: b && paint(b), name: c.name?.slice(0, 80) }; return Array.from({ length: counts[i] }, () => face); });
     const sheets = this.openSheets(cardDocs(card, faces, plan, job, String(q.title).slice(0, 150), this.lang));
     return { sheets, mat: job.mat, cards: faces.length, perSheet: plan.places.length };
+  }
+  /** A picture from this computer as a sticker: freed from its background, with its cut line. `size` is the longest side in mm. */
+  readSticker(path: string, shape: StickerShape, size: number, border: number): StickerPiece {
+    const { href, w, h } = this.readPhoto(path), data = Buffer.from(href.slice(href.indexOf(',') + 1), 'base64'), img = /^data:image\/png/.test(href) ? PNG.sync.read(data) : jpeg.decode(data, { useTArray: true, maxMemoryUsageInMB: 1024 });
+    const found = cutOut(img), name = path.replace(/^.*[\\/]/, '').replace(/\.\w+$/, '');
+    try {
+      const f = stickerForm({ w, h, bare: found?.bare, outline: found ? stickerOutline(found.img) : undefined }, shape, size, border);
+      let from = href;
+      if (found && !f.clip) { const png = new PNG({ width: w, height: h }); png.data = Buffer.from(found.img.data); from = `data:image/png;base64,${PNG.sync.write(png).toString('base64')}`; }
+      const clip = f.clip ? ['<clipPath id="c"><path d="' + contoursToPath(f.clip) + '"/></clipPath>', ' clip-path="url(#c)"'] : ['', ''];
+      return { href: paintSvg(`${clip[0]}<g${clip[1]}><image href="${from}" x="${f.at.x}" y="${f.at.y}" width="${f.at.w}" height="${f.at.h}"/></g>`, f.print), print: f.print, cut: f.cut, name };
+    } catch (e) { throw new CommandError((e as Error).message); }
+  }
+  /** Stickers to print and cut, several to a sheet. The pieces come ready painted, with their cut lines. */
+  createStickers(q: { stickers: StickerPiece[]; /** One sheet, as full as it gets. The amounts do not count then. */ fill?: boolean; sheet: { w: number; h: number }; material?: string; title: string }) {
+    const job = this.paperJob({ ...q, material: q.material ?? 'sticker-paper' });
+    if (!Array.isArray(q.stickers) || !q.stickers.length) throw new CommandError('Wähle zuerst Bilder für die Sticker. / choose pictures for the stickers first');
+    const counts = q.stickers.map((s) => Math.round(Number(s.count ?? 1)));
+    if (!counts.every((n) => n >= 1 && n <= 500)) throw new CommandError('Ungültige Anzahl / invalid amount');
+    if (!q.stickers.every((s) => /^data:image\/(png|jpeg);base64,/.test(s.href) && [s.print?.x, s.print?.y, s.print?.w, s.print?.h].every(Number.isFinite) && s.print.w > 0 && s.print.h > 0)) throw new CommandError('Das Bild lässt sich nicht lesen. / the image cannot be read');
+    if (!q.stickers.every((s) => Array.isArray(s.cut) && s.cut.length && s.cut.every((c) => c.closed && c.nodes.length > 1 && c.nodes.every((n) => Number.isFinite(n.x) && Number.isFinite(n.y))))) throw new CommandError('Keine Konturen gefunden / no outlines found');
+    try {
+      const plan = planStickers(q.stickers.map((s) => s.cut), q.fill ? 'fill' : counts, q.sheet, job.regInset), made = q.stickers.map((_, i) => plan.sheets.flat().filter((x) => x.index === i).length);
+      const sheets = this.openSheets(stickerDocs(q.stickers.map((s) => ({ ...s, name: s.name?.slice(0, 80) })), plan, job, String(q.title).slice(0, 150), this.lang));
+      return { sheets, mat: job.mat, stickers: made.reduce((a, b) => a + b, 0), each: made };
+    } catch (e) { throw new CommandError((e as Error).message); }
   }
   /** Spreads a design that is larger than the sheet over several, each in a tab of its own. The original stays as it is. */
   splitDesign(q: { width?: number; overlap?: number; sheet?: Pick<JobSetup, 'mat' | 'media'> }) {

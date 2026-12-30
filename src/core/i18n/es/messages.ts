@@ -109,4 +109,8 @@ export const MSG_ES: Record<string, string> = {
   "go to zero first": "Primero ve al punto cero",
   "single lines have no edge, this needs a distance above 0": "Las líneas sueltas no tienen borde. Para esto hace falta una distancia mayor que 0.",
   "only unchanged projects that an assistant created itself and that are still open; everything else is deleted by the person on the start page": "Solo proyectos sin cambios y todavía abiertos que haya creado un asistente. Todo lo demás lo elimina la persona en la página de inicio.",
+  "the white edge is too wide for this size": "El borde blanco es demasiado ancho para este tamaño.",
+  "a sticker is too large for the sheet, because the registration marks need room too": "Un adhesivo es demasiado grande para la hoja, porque las marcas de registro también necesitan sitio.",
+  "not all pictures fit on one sheet, make the stickers smaller or set the amounts yourself": "No caben todas las imágenes en una hoja. Haz los adhesivos más pequeños o elige tú las cantidades.",
+  "choose pictures for the stickers first": "Primero elige imágenes para los adhesivos.",
 };

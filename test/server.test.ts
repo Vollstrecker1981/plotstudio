@@ -410,9 +410,19 @@ describe('server and MCP', () => {
     expect(await pages()).toBe(2); expect((await http('/print?test=210x297&back')).body).toContain('break-before:page'); fresh();
     await ok('create_cards', { cards: [{ front: file }], w: 60, h: 60 }); expect(await pages()).toBe(1); fresh();
     expect((await call('create_cards', { cards: [{ front: file, count: 500 }] })).isError).toBe(true);
+    // A drawing on white is cut along its outline, a plain picture square. Both come painted, without their background.
+    const art = join(process.env.PLOTSTUDIO_HOME!, 'art.png'), dot = new PNG({ width: 120, height: 120 }); dot.data.fill(255);
+    for (let y = 0; y < 120; y++) for (let x = 0; x < 120; x++) if (Math.hypot(x - 60, y - 60) < 40) dot.data.set([200, 30, 40], (y * 120 + x) * 4);
+    writeFileSync(art, PNG.sync.write(dot));
+    const st = await ok('create_stickers', { stickers: [{ picture: art, count: 3 }, { picture: file, size: 30 }], size: 40 });
+    expect(st).toMatchObject({ sheets: 1, stickers: 4, each: [3, 1] }); expect(st.created).toHaveLength(1); expect(engine.doc.job).toMatchObject({ regmarks: true, materialId: 'sticker-paper' });
+    expect(engine.doc.objects.filter((o) => o.type === 'image').map((o) => Math.round(o.type === 'image' ? o.image.w : 0)).sort()).toEqual([26, 36, 36, 36]);
+    const first = engine.doc.objects.find((o) => o.type === 'image')!, seen = PNG.sync.read(Buffer.from(first.type === 'image' ? first.image.href.split(',')[1] : '', 'base64')); expect(seen.data[3]).toBe(0); fresh();
+    const fill = await ok('create_stickers', { stickers: [{ picture: art }], size: 30, fill: true, material: 'sticker-through' }); expect(fill.stickers).toBeGreaterThan(30); expect(engine.doc.job.materialId).toBe('sticker-through'); fresh();
+    expect((await call('create_stickers', { stickers: [{ picture: art }], size: 250 })).isError).toBe(true);
     // Right after creating, the next tool works without a detour, and both sides can be looked at.
     const raw = async (name: string, args: Record<string, unknown> = {}) => (await client.callTool({ name, arguments: args })) as Res;
-    for (const [name, args] of [['create_cards', { cards: [{ front: file }], backPattern: 'dots' }], ['create_puzzle', { w: 100, h: 80, count: 6 }], ['create_banner', { text: 'A' }], ['create_box', { kind: 'pillow', w: 60, h: 80, d: 20 }]] as const) {
+    for (const [name, args] of [['create_cards', { cards: [{ front: file }], backPattern: 'dots' }], ['create_stickers', { stickers: [{ picture: file }] }], ['create_puzzle', { w: 100, h: 80, count: 6 }], ['create_banner', { text: 'A' }], ['create_box', { kind: 'pillow', w: 60, h: 80, d: 20 }]] as const) {
       expect((await raw(name, args)).isError, name).toBeFalsy(); expect((await raw('render_preview')).isError, name).toBeFalsy(); expect((await raw('check_job')).isError, name).toBeFalsy();
       expect(!!(await raw('render_preview', { back: true })).isError).toBe(name !== 'create_cards'); fresh();
     }

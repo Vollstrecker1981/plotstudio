@@ -257,10 +257,10 @@ dialog.wide { width: min(1040px, calc(100vw - 40px)); max-width: none; } dialog.
 /* Helpers on the start page: their results lie on the cutting mat */
 .home .home-start { margin-bottom: 28px; }
 .update { display: flex; align-items: center; background: var(--mat-soft); color: var(--ink); border-radius: 20px; font-size: 13px; white-space: nowrap; } .update .news-open { width: auto; height: auto; min-height: 28px; font-weight: 600; padding: 5px 2px 5px 12px; border-radius: 20px; } .update .news-open:hover:not(:disabled) { background: none; text-decoration: underline; text-underline-offset: 3px; } .update button:not(.news-open) { display: grid; place-items: center; background: none; width: 28px; height: 28px; padding: 0; border-radius: 50%; } .update button svg { width: 14px; }
-.makers { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 18px; max-width: 1080px; margin-bottom: 48px; }
+.makers { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; max-width: 1080px; margin-bottom: 48px; }
 .makers > button, .makers > button:not(.on):hover:not(:disabled) { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: start; gap: 1px; padding: 0; background: none; text-align: left; font-weight: 400; border-radius: 12px; }
 .makers b { font-size: 16px; font-weight: 650; margin-top: 10px; } .makers small { font-size: 13.5px; color: var(--muted); }
-.on-mat { --g: color-mix(in srgb, var(--mat-ink) 16%, transparent); display: flex; align-items: center; justify-content: center; gap: 18px; width: 100%; height: 176px; padding: 18px 22px; border-radius: 12px; background: linear-gradient(var(--g) 1px, transparent 1px) 0 -1px / 22px 22px, linear-gradient(90deg, var(--g) 1px, transparent 1px) -1px 0 / 22px 22px, var(--mat); }
+.on-mat { --g: color-mix(in srgb, var(--mat-ink) 16%, transparent); display: flex; align-items: center; justify-content: center; gap: 18px; width: 100%; height: 160px; padding: 16px 22px; border-radius: 12px; background: linear-gradient(var(--g) 1px, transparent 1px) 0 -1px / 22px 22px, linear-gradient(90deg, var(--g) 1px, transparent 1px) -1px 0 / 22px 22px, var(--mat); }
 .on-mat svg { flex: 1 1 0; min-width: 0; height: 100%; } .on-mat .net { flex-grow: 1.5; } .makers > button:hover .on-mat { box-shadow: 0 0 0 3px var(--accent); }
 
 /* Box dialog */
@@ -327,7 +327,7 @@ dialog.wide { width: min(1040px, calc(100vw - 40px)); max-width: none; } dialog.
 .pics.three svg { width: 60px; height: 34px; } .makers > button { align-content: start; }
 .puzzle-view { width: 100%; height: 330px; } .puzzle.alone .puzzle-view { height: 420px; } .puzzle-view .card { fill: #f3f6f5; } .puzzle-view .line, .puzzle-view .edge { fill: none; stroke: #16211f; stroke-width: 1.4; vector-effect: non-scaling-stroke; } .puzzle-view .on-photo { stroke: #fff; filter: drop-shadow(0 0 1px #000); }
 .net .cut.inner { fill: none; } .box-sheets .fold.solid { stroke-dasharray: none; } .photo-pick { display: flex; align-items: center; gap: 8px; } .photo-pick img { width: 64px; height: 48px; object-fit: cover; border-radius: 6px; } .photo-pick button:not(.icon-btn) { flex: 1; }
-@media (max-width: 1130px) { .makers { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 720px) { .makers { grid-template-columns: 1fr 1fr; } }
 @media (max-height: 760px) { .box-stage.banner, .box-stage.puzzle { min-height: 380px; } .puzzle-view, .puzzle.alone .puzzle-view { height: 270px; } .box-stage.banner > .banner-view { max-height: 240px; } }
 
 /* Cards */
@@ -345,3 +345,11 @@ dialog.wide { width: min(1040px, calc(100vw - 40px)); max-width: none; } dialog.
 .news { max-height: 46vh; overflow-y: auto; padding-right: 8px; line-height: 1.5; } .news section + section { border-top: 1px solid var(--line); margin-top: 18px; padding-top: 14px; } .news h3, .news h4 { margin: 14px 0 6px; } .news h3:first-child, .news h4:first-child { margin-top: 0; } .news p { margin: 0 0 10px; } .news ul { margin: 0 0 12px; padding-left: 20px; list-style: disc; } .news li { margin: 5px 0; } .news a { color: inherit; } .news + .note { margin-top: 14px; }
 .coffee { border-top: 1px solid var(--line); padding-top: 12px; margin-top: 12px; } .coffee a { color: inherit; }
 .crash { padding: 24px; text-align: center; color: var(--ink); } .crash h1 { font-size: 24px; } .crash p { max-width: 440px; line-height: 1.5; } .crash small { color: var(--muted); }
+
+/* Stickers */
+.sticker-sample { filter: drop-shadow(0 2px 6px rgb(0 0 0 / .25)); } .sticker-sample rect { fill: #f3f6f5; } .sticker-sample .edge { fill: none; stroke: #d6006d; stroke-width: 6.4; stroke-linejoin: round; } .sticker-sample .paper { fill: #fff; stroke: #fff; stroke-width: 5.2; stroke-linejoin: round; }
+.box-stage.stickers:has(.sheet-row) { grid-template-columns: minmax(0, 1fr) 130px; } .stickers > .note { grid-column: 1 / -1; }
+.sheet-row { display: flex; gap: 14px; overflow-x: auto; justify-content: safe center; padding-bottom: 6px; border-radius: 4px; } .sheet-row > svg:not([width]) { flex: none; height: 440px; filter: drop-shadow(0 2px 5px rgb(0 0 0 / .3)); }
+.sheet-row .sheet { fill: #fff; } .sheet-row .mark { fill: none; stroke: #16211f; stroke-width: .5; } .sticker-cut { fill: none; stroke: #d6006d; stroke-width: 1.4; vector-effect: non-scaling-stroke; }
+.card-list.picks { flex-direction: column; flex-wrap: nowrap; align-items: center; align-self: stretch; gap: 14px; max-height: 446px; overflow-y: auto; padding: 10px 0 6px; } .stickers .face { width: 84px; height: 84px; border-radius: 6px; } .stickers .face img { padding: 5px; } .picks .add-card { width: 104px; min-height: 74px; flex: none; }
+@media (max-height: 760px) { .sheet-row > svg:not([width]) { height: 350px; } .card-list.picks { max-height: 356px; } }

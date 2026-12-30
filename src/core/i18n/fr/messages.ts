@@ -97,4 +97,8 @@ export const MSG_FR: Record<string, string> = {
   "choose pictures for the cards first": "Choisissez d’abord des images pour les cartes.",
   "There is a pen in the holder for the blade. Insert the blade. If you have set the pen yourself, set the holder at the top back to “Automatic”.": "Un stylo se trouve dans le porte-outil de la lame. Insérez la lame. Si vous avez indiqué le stylo vous-même, remettez le porte-outil sur « Automatique » en haut.",
   "the cutter does not report this holder": "La machine ne signale pas ce porte-outil.",
+  "the white edge is too wide for this size": "Le bord blanc est trop large pour cette taille.",
+  "a sticker is too large for the sheet, because the registration marks need room too": "Un autocollant est trop grand pour la feuille, car les repères ont aussi besoin de place.",
+  "not all pictures fit on one sheet, make the stickers smaller or set the amounts yourself": "Toutes les images ne tiennent pas sur une feuille. Réduisez les autocollants ou choisissez vous-même les quantités.",
+  "choose pictures for the stickers first": "Choisissez d’abord des images pour les autocollants.",
 };

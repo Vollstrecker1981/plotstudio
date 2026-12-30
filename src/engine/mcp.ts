@@ -16,6 +16,7 @@ import { DEFAULT_FILL, FILL_KINDS } from '../core/hatch';
 import { hasBack, layerSettings } from '../core/plan';
 import { BOXES, findBox, PAPERS, type BoxKind } from '../core/boxes';
 import { BANNER_FONTS, BANNER_HEIGHT, PENNANTS, type PennantShape } from '../core/banner';
+import { MAX_BORDER, MAX_STICKER, MAX_STICKER_SHEETS, MIN_STICKER, STICKER_PEEL, STICKER_SINGLE } from '../core/stickers';
 import { MAX_CARD, MAX_CARD_SHEETS, MIN_CARD } from '../core/cards';
 import { MAX_PIECES, MIN_PIECE } from '../core/puzzle';
 import { motifOutline } from '../core/motifs';
@@ -376,6 +377,15 @@ export function createMcpServer(engine: Engine): McpServer {
     return text({ ok: true, ...engine.createPuzzle({ puzzle: { ...puzzle, d: m && contoursToPath(motifOutline(m)) }, sheet, material, title, photo: photo ? engine.readPhoto(userPath(photo)) : undefined }), created: engine.claimSheets(), id: engine.tab, open: engine.tabs });
   });
 
+  tool('create_stickers', `A sheet of stickers from pictures. Each picture gets a cut line of its own: around the motif if the background is transparent or of one colour (that background is not printed), otherwise square with slightly rounded corners. Everything is laid out to save paper, with registration marks: print first at 100 %, then cut. Opens one new project per sheet (an empty project in front is used up), at most ${MAX_STICKER_SHEETS}. Good pictures are PNG files with a transparent background, about 600 pixels per 5 cm. No white edge or bleed needed in the picture, PlotStudio adds the white edge. For a single picture in the open project use import_file with border instead.`, {
+    stickers: z.array(z.object({ picture: z.string().describe('Path of an upright PNG or JPG on this computer'), count: z.number().int().min(1).max(500).default(1), size: z.number().min(MIN_STICKER).max(MAX_STICKER).optional().describe('Only if this one has another size') })).min(1).max(100),
+    size: z.number().min(MIN_STICKER).max(MAX_STICKER).default(50).describe('Longest side of the finished sticker in mm, white edge included'), border: z.number().min(0).max(MAX_BORDER).default(2).describe('White edge in mm. 0 cuts right at the picture'),
+    shape: z.enum(['contour', 'rect', 'circle']).default('contour'), fill: z.boolean().default(false).describe('Fill one sheet with all pictures in turn, ignoring count'), sheet: paper.sheet,
+    material: z.enum([...STICKER_PEEL, ...STICKER_SINGLE] as [string, ...string[]]).default('sticker-paper').describe(`To peel off, only the top layer is cut: ${STICKER_PEEL.join(', ')}. Single stickers, cut all the way through: ${STICKER_SINGLE.join(', ')}`), title: z.string().max(150).default('Sticker'),
+  }, ({ stickers, size, border, shape, fill, sheet, material, title }) => {
+    const pieces = stickers.map((s) => ({ ...engine.readSticker(userPath(s.picture), shape, s.size ?? size, border), count: s.count }));
+    return text({ ok: true, ...engine.createStickers({ stickers: pieces, fill, sheet, material, title }), created: engine.claimSheets(), id: engine.tab, open: engine.tabs });
+  });
   tool('create_cards', `Cards from pictures: playing cards, memory games, business cards, flash cards. Printed first (the sheets get registration marks: print at 100 %, on both sides turned at the long edge if there is a back), then cut out. Opens one new project per sheet (an empty project in front is used up). At most ${MAX_CARD_SHEETS} sheets at once. Pictures: give them the proportions of the card, w:h, at 300 dpi or more (63 × 88 mm: 744 × 1039 pixels). Such a picture is shown completely, from cut edge to cut edge. Do not add a bleed: PlotStudio puts ${BLEED} mm of mirrored picture around it by itself. Other proportions are cropped evenly on two sides. Keep text and frames at least 3 mm inside the edge, because print and cut can be off by a little.`, {
     cards: z.array(z.object({ front: z.string().describe('Path of an upright PNG or JPG on this computer'), back: z.string().optional().describe('Picture for the back of this card'), count: z.number().int().min(1).max(500).default(1) })).min(1).max(200),
     w: z.number().min(MIN_CARD).max(MAX_CARD).default(63), h: z.number().min(MIN_CARD).max(MAX_CARD).default(88), radius: z.number().min(0).max(50).default(3).describe('Radius of the corners'),

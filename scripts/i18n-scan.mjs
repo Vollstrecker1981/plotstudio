@@ -156,7 +156,7 @@ function readObjectLiteralBackward(src, pos) {
 
 function scanFile(path) {
   const src = readFileSync(path, 'utf8');
-  const rel = relative(ROOT, path);
+  const rel = relative(ROOT, path).replaceAll('\\', '/');
   const lineAt = (pos) => src.slice(0, pos).split('\n').length;
   const ctx = { t: [], tTpl: [], sayCalls: [], dynamic: [], bilingual: [], langObjs: [] };
   scanCode(src, 0, src.length, ctx, rel, lineAt);

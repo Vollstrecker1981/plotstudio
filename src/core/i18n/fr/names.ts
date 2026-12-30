@@ -253,4 +253,6 @@ export const NAMES_FR: Record<string, string> = {
   "Business card": "Carte de visite",
   "Card edge": "Bord de la carte",
   "Front": "Recto",
+  "Sticker paper, cut all the way through": "Papier autocollant, découpé entièrement",
+  "Cuts the backing too. Do a test cut first, sticker paper varies in thickness.": "Découpe aussi le support. Faites d’abord un essai, l’épaisseur du papier autocollant varie.",
 };

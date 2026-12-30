@@ -90,8 +90,7 @@ try {
 
   // Cards: every picture becomes one, the back is the same for all.
   await page.locator('.tabs-bar button').first().click();
-  await page.getByRole('button', { name: /Puzzles und Karten/ }).click();
-  await btn('Karten').click();
+  await page.getByRole('button', { name: /Karten/ }).click();
   assert.equal(await btn('Karten anlegen').isDisabled(), true);
   const many = page.waitForEvent('filechooser'); await page.locator('.add-card').click(); await (await many).setFiles(['b 10', 'b 2', 'b 1'].map((n) => ({ name: `${n}.jpg`, mimeType: 'image/jpeg', buffer: Buffer.from(photo, 'base64') })));
   await page.getByText('3 Karten, 6 passen auf einen Bogen').waitFor();
@@ -114,6 +113,26 @@ try {
   assert.match(await page.evaluate(async () => (await fetch('/print')).text()), /translate\(1\.5 0\) matrix\(-1 0 0 1 210 0\)/);
   await shot('36-karten-rueckseite');
   await page.getByRole('button', { name: 'Fertig' }).click();
+
+  // Stickers: a drawing gets a line around it, a photo is cut square, and the preview follows every change.
+  await page.locator('.tabs-bar button').first().click();
+  await page.locator('.makers').getByRole('button', { name: /^Sticker/ }).click();
+  assert.equal(await btn('Sticker anlegen').isDisabled(), true);
+  const drawn = await page.evaluate(() => { const c = document.createElement('canvas'); c.width = c.height = 300; const g = c.getContext('2d'); g.fillStyle = '#c8202f'; g.arc(150, 150, 100, 0, 7); g.fill(); return c.toDataURL().split(',')[1]; });
+  const art = page.waitForEvent('filechooser'); await page.locator('.add-card').click(); await (await art).setFiles([{ name: 'kreis.png', mimeType: 'image/png', buffer: Buffer.from(drawn, 'base64') }, { name: 'foto.jpg', mimeType: 'image/jpeg', buffer: Buffer.from(photo, 'base64') }]);
+  await page.getByText('Sticker: 2, Bögen: 1').waitFor();
+  await page.getByRole('button', { name: 'kreis: mehr' }).click();
+  await page.getByText('Sticker: 3, Bögen: 1').waitFor();
+  assert.equal(await page.locator('.sheet-row use').count(), 3);
+  await page.getByRole('switch', { name: 'Einen Bogen ganz füllen' }).check({ force: true });
+  await page.waitForFunction(() => document.querySelectorAll('.sheet-row use').length > 12);
+  await btn('Einzeln').click(); await page.getByText('Schneidet ganz durch.').waitFor();
+  await shot('38-sticker');
+  const many2 = await page.locator('.sheet-row use').count();
+  await btn('Sticker anlegen').click();
+  await page.locator('.layers').getByText('Druck', { exact: true }).waitFor();
+  assert.equal(await page.locator('.canvas image[data-id]').count(), many2);
+  await ready();
 
   // A holder the cutter cannot read: the person says what is in it.
   await page.getByRole('button', { name: 'Werkzeughalter 2: leer' }).click();

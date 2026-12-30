@@ -142,4 +142,7 @@ export const TPL_ES: { de: string; en: string; es: string }[] = [
   { de: "„${…}“ möchte jetzt ${…}", en: "“${…}” wants to ${…} now", es: "“${…}” quiere ${…} ahora" },
   { de: "Nur ${…} von ${…} Objekten sind dabei.", en: "Only ${…} of ${…} objects are included.", es: "Objetos incluidos: solo ${…} de ${…}." },
   { de: "Gezeichnet wird nur „${…}“. Setz dafür den passenden Stift ein.", en: "Only “${…}” will be drawn. Insert the matching pen.", es: "Solo se dibujará “${…}”. Coloca el bolígrafo correspondiente." },
+  { de: "Sticker: ${…}, Bögen: ${…}", en: "Stickers: ${…}, sheets: ${…}", es: "Adhesivos: ${…}, hojas: ${…}" },
+  { de: "Ein Sticker muss zwischen ${…} und ${…} mm groß sein.", en: "a sticker has to measure between ${…} and ${…} mm", es: "Un adhesivo tiene que medir entre ${…} y ${…} mm." },
+  { de: "Das passt nicht auf ${…} Bögen. Nimm weniger oder kleinere Sticker.", en: "this does not fit on ${…} sheets, use fewer or smaller stickers", es: "Esto no cabe en ${…} hojas. Usa menos adhesivos o más pequeños." },
 ];

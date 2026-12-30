@@ -140,6 +140,7 @@ export async function startServer(engine: Engine, wanted = DEFAULT_PORT): Promis
       case 'banner': return engine.createBanner(p as Parameters<Engine['createBanner']>[0]);
       case 'banner.picture': return engine.bannerPicture(p as Parameters<Engine['bannerPicture']>[0]);
       case 'puzzle': return engine.createPuzzle(p as Parameters<Engine['createPuzzle']>[0]);
+      case 'stickers': return engine.createStickers(p as Parameters<Engine['createStickers']>[0]);
       case 'cards': return engine.createCards(p as Parameters<Engine['createCards']>[0]);
       case 'motifs': return engine.motifs();
       case 'motif.add': return engine.addMotif(p as Parameters<Engine['addMotif']>[0]);

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type DragEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type DragEvent } from 'react';
 import { ImagePlus, X } from 'lucide-react';
 import { CARD_SIZES, MAX_CARD, MIN_CARD, pictureTiles, planCards, printBox, type CardFit, type CardPlan, type CardSize } from '../core/cards';
 import { INKS, patternSvg, PATTERNS, type PatternId } from '../core/pattern';
@@ -39,9 +39,9 @@ function face(p: Pic, card: CardSize, fit: CardFit): string {
   }
   return c.toDataURL('image/jpeg', 0.92);
 }
-const byName = (a: File, b: File) => a.name.localeCompare(b.name, undefined, { numeric: true });
+export const byName = (a: File, b: File) => a.name.localeCompare(b.name, undefined, { numeric: true });
 
-export function CardsDialog({ top }: { top: ReactNode }) {
+export function CardsDialog() {
   const paper = usePaper(), [size, setSize] = useState<CardSize>(CARD_SIZES[0]), [kind, setKind] = useState<string>('play'), [cards, setCards] = useState<Card[]>([]), [fit, setFit] = useState<CardFit>('fill');
   const [mode, setMode] = useState<BackMode>('none'), [pattern, setPattern] = useState<PatternId>('dots'), [ink, setInk] = useState(INKS[4].hex), [same, setSame] = useState<Pic | null>(null), [wrong, setWrong] = useState(''), [busy, setBusy] = useState(false), [over, setOver] = useState(false);
   const input = useRef<HTMLInputElement>(null), taker = useRef<(f: File[]) => void>(() => {});
@@ -86,11 +86,10 @@ export function CardsDialog({ top }: { top: ReactNode }) {
 
   const scale = Math.min(112 / size.w, 132 / size.h), frame = { width: size.w * scale, height: size.h * scale, borderRadius: size.radius * scale }, shown = (p: Pic) => <img src={p.url} alt="" className={fit} style={fit === 'whole' ? { padding: 3 * scale } : undefined} />;
   return (
-    <Dialog tone="wide" title={t('Puzzles und Karten', 'Puzzles and cards')} onClose={close} actions={<>
+    <Dialog tone="wide" title={t('Karten', 'Cards')} onClose={close} actions={<>
       <p className="note">{!cards.length ? t('Wähle zuerst Bilder für die Karten.', 'Choose pictures for the cards first.') : !plan ? '' : missing ? t(`Bei ${missing} Karten fehlt noch die Rückseite.`, `${missing} cards still need a back.`) : t(`${total} Karten, ${plan.places.length} passen auf einen Bogen, Bögen: ${plan.sheets}`, `${total} cards, ${plan.places.length} fit on a sheet, sheets: ${plan.sheets}`)}</p>
       <button type="button" onClick={close}>{t('Abbrechen', 'Cancel')}</button>
       <button type="button" className="primary" disabled={!cards.length || !plan || busy} onClick={() => void create()}>{t('Karten anlegen', 'Create cards')}</button></>}>
-      {top}
       <input ref={input} type="file" hidden accept="image/jpeg,image/png,image/webp" onChange={(e) => { const f = [...(e.target.files ?? [])]; e.target.value = ''; if (f.length) taker.current(f); }} />
       <div className="box">
         <div className="box-form">

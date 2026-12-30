@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { ImagePlus, Shuffle, X } from 'lucide-react';
 import { BLEED } from '../core/pattern';
 import { cutPuzzle, fillBox, planPuzzle, sheetPaths, type NoseKind, type PuzzlePlan, type PuzzleShape, type PuzzleSpec } from '../core/puzzle';
@@ -8,7 +8,6 @@ import type { Pt } from '../core/types';
 import { call, pickLang, say, t, toast } from './api';
 import { ui } from './ui';
 import { Dialog, Num, Toggle } from './controls';
-import { CardsDialog } from './Cards';
 import { MotifPicker } from './Motifs';
 import { Choice, PaperFields, paperSizes, usePaper } from './Paper';
 
@@ -42,7 +41,7 @@ function crop(photo: Photo, plan: PuzzlePlan): string[] {
 }
 const SIZES: Record<PuzzleShape, { w: number; h: number }> = { rect: { w: 180, h: 130 }, circle: { w: 160, h: 160 }, heart: { w: 170, h: 155 }, motif: { w: 170, h: 170 } };
 
-function PuzzleMaker({ top }: { top: ReactNode }) {
+export function PuzzleDialog() {
   const paper = usePaper(), [q, setQ] = useState<PuzzleSpec>({ shape: 'rect', ...SIZES.rect, count: 24, nose: 'classic', seed: 3 }), [motif, setMotif] = useState<MotifData | null>(null), [photo, setPhoto] = useState<Photo | null>(null), [view, setView] = useState<'edit' | 'motif'>('edit'), [wrong, setWrong] = useState(''), [busy, setBusy] = useState(false), file = useRef<HTMLInputElement>(null);
   const set = (p: Partial<PuzzleSpec>) => { setWrong(''); setQ({ ...q, ...p }); }, close = () => ui.set({ dialog: null }), printed = !!photo;
   const result = useMemo((): PuzzlePlan | string => { try { return planPuzzle(q, paper.size, printed); } catch (e) { return pickLang((e as Error).message); } }, [JSON.stringify(q), paper.size.w, paper.size.h, printed]);
@@ -81,11 +80,10 @@ function PuzzleMaker({ top }: { top: ReactNode }) {
     </Dialog>);
   const cm = (v: number) => (Math.round(v) / 10).toString().replace('.', t(',', '.'));
   return (
-    <Dialog key="edit" tone="wide" title={t('Puzzles und Karten', 'Puzzles and cards')} onClose={close} actions={<>
+    <Dialog key="edit" tone="wide" title={t('Puzzles', 'Puzzles')} onClose={close} actions={<>
       <p className="note">{plan && (plan.sheets.length === 1 ? t(`${plan.count} Teile, je etwa ${cm(plan.cell.w)} × ${cm(plan.cell.h)} cm`, `${plan.count} pieces, about ${cm(plan.cell.w)} × ${cm(plan.cell.h)} cm each`) : t(`${plan.count} Teile auf ${plan.sheets.length} Bögen, je etwa ${cm(plan.cell.w)} × ${cm(plan.cell.h)} cm`, `${plan.count} pieces on ${plan.sheets.length} sheets, about ${cm(plan.cell.w)} × ${cm(plan.cell.h)} cm each`))}</p>
       <button type="button" onClick={close}>{t('Abbrechen', 'Cancel')}</button>
       <button type="button" className="primary" disabled={!plan || busy} onClick={() => void create()}>{t('Puzzle anlegen', 'Create puzzle')}</button></>}>
-      {top}
       <div className="box">
         <div className="box-form">
           <Choice label={t('Form', 'Shape')} options={[['rect', t('Rechteck', 'Rectangle')], ['circle', t('Kreis', 'Circle')], ['heart', t('Herz', 'Heart')], ['motif', motif ? say(motif) : t('Motiv', 'Motif')]]} value={q.shape} onPick={(v) => (v === 'motif' ? setView('motif') : v !== q.shape && set({ shape: v as PuzzleShape, ...SIZES[v as PuzzleShape] }))} />
@@ -117,10 +115,4 @@ function PuzzleMaker({ top }: { top: ReactNode }) {
       </div>
     </Dialog>
   );
-}
-
-/** Puzzles or cards. Both turn pictures of the person into something to play with, so they share one entry. */
-export function PuzzleDialog() {
-  const [part, setPart] = useState('puzzle'), top = <div className="chips sections" role="group" aria-label={t('Was möchtest du machen?', 'What would you like to make?')}>{[['puzzle', t('Puzzles', 'Puzzles')], ['cards', t('Karten', 'Cards')]].map(([k, n]) => <button type="button" key={k} className={k === part ? 'on' : ''} aria-pressed={k === part} onClick={() => setPart(k)}>{n}</button>)}</div>;
-  return part === 'cards' ? <CardsDialog top={top} /> : <PuzzleMaker top={top} />;
 }

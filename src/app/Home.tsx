@@ -8,6 +8,7 @@ import { patternSvg } from '../core/pattern';
 import { findTemplate, type LabelItem } from '../core/labels';
 import { BannerSample } from './Banner';
 import { BoxDrawing } from './Box';
+import { StickerSample } from './Stickers';
 import { PuzzleSample } from './Puzzle';
 import { Motif } from './Labels';
 import { act, app, lang, t } from './api';
@@ -35,6 +36,10 @@ function Makers() {
         <span className="on-mat">{['mama', 'camping'].map((id) => <TeeSample key={id} id={id} />)}</span>
         <b>{t('T-Shirts', 'T-shirts')}</b><small>{t('Vorlagen, Motive, Namen und Nummern', 'Templates, motifs, names and numbers')}</small>
       </button>
+      <button type="button" onClick={() => ui.set({ dialog: 'stickers' })}>
+        <span className="on-mat"><StickerSample /></span>
+        <b>{t('Sticker', 'Stickers')}</b><small>{t('Bögen aus eigenen Bildern, zum Drucken und Schneiden', 'Sheets of your own pictures, to print and cut')}</small>
+      </button>
       <button type="button" onClick={() => ui.set({ dialog: 'labels' })}>
         <span className="on-mat stacked"><BannerSample /><span>{shown().map((i, n) => <Motif key={i.template} m={findTemplate(i.template)!} name={names[n] ?? ''} colour />)}</span></span>
         <b>{t('Etiketten, Schilder und Girlanden', 'Labels, signs and banners')}</b><small>{t('Für Gläser, Geschenke und Feste', 'For jars, gifts and parties')}</small>
@@ -44,8 +49,12 @@ function Makers() {
         <b>{t('Schachteln', 'Boxes')}</b><small>{t('In jeder Größe, zum Falten und Kleben', 'In any size, to fold and glue')}</small>
       </button>
       <button type="button" onClick={() => ui.set({ dialog: 'puzzle' })}>
-        <span className="on-mat"><PuzzleSample /><CardSample /></span>
-        <b>{t('Puzzles und Karten', 'Puzzles and cards')}</b><small>{t('Mit eigenen Bildern, auch beidseitig', 'With your own pictures, also on both sides')}</small>
+        <span className="on-mat"><PuzzleSample /></span>
+        <b>{t('Puzzles', 'Puzzles')}</b><small>{t('Aus einem Foto oder zum Selbstbemalen', 'From a photo or to paint yourself')}</small>
+      </button>
+      <button type="button" onClick={() => ui.set({ dialog: 'cards' })}>
+        <span className="on-mat"><CardSample /></span>
+        <b>{t('Karten', 'Cards')}</b><small>{t('Mit eigenen Bildern, auch beidseitig', 'With your own pictures, also on both sides')}</small>
       </button>
     </div>
   );
