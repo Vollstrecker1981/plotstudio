@@ -65,7 +65,8 @@ export async function connect(radio: Radio, id: string, reply: (d: Buffer) => vo
   const p = (await scan(radio, search, (x) => x.id === id)).get(id);
   if (!p) throw await taken() ? inUse() : problem('bluetooth.notFound');
   await p.connectAsync();
-  p.once('disconnect', lost);
+  let closing = false;
+  p.once('disconnect', () => { if (!closing) lost(); });
   const { characteristics } = await p.discoverSomeServicesAndCharacteristicsAsync([SERVICE], [CONTROL, READ, WRITE]);
   const [control, read, write] = [CONTROL, READ, WRITE].map((u) => characteristics.find((c) => c.uuid.replaceAll('-', '').toLowerCase() === u));
   if (!control || !read || !write) throw problem('bluetooth.notCutter');
@@ -89,6 +90,6 @@ export async function connect(radio: Radio, id: string, reply: (d: Buffer) => vo
   };
   return {
     async write(data) { const size = chunkSize(p.mtu); for (let o = 0; o < data.length; o += size) await send(data.subarray(o, o + size)); },
-    async close() { await p.disconnectAsync(); },
+    async close() { closing = true; await p.disconnectAsync(); },
   };
 }
