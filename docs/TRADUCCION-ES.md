@@ -31,6 +31,7 @@ La prueba rechaza las palabras de la última columna.
 |---|---|---|
 | cutter | máquina (de corte) | cortadora, plóter |
 | computer | equipo | computadora, ordenador |
+| mouse | mouse | ratón |
 | mat | base de corte | tapete, esterilla |
 | blade | cuchilla | navaja |
 | tool holder | portaherramientas | |
@@ -41,6 +42,10 @@ La prueba rechaza las palabras de la última columna.
 | pen | bolígrafo | |
 | pen (tool for drawing paths) | pluma | |
 | carrier | lámina de soporte | |
+| stencil film | lámina para plantillas | |
+| rhinestone template film | lámina para plantillas de strass | |
+| baking paper | papel para hornear | papel de horno |
+| mirrored | en espejo | reflejado |
 | leftover piece | sobrante | |
 | weed, weeding box | depilar, marco de depilado | |
 | registration marks | marcas de registro | |
