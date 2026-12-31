@@ -18,7 +18,8 @@ import { DATA_DIR, ROOT } from './paths';
 import { listBluetooth } from './bluetooth';
 import { hasBack } from '../core/plan';
 import { backShift, backSvg, duplexSheets, printSvg, testSheetSvg } from './render';
-import { problem, textOf } from '../core/i18n/message';
+import { inkscapeState, installInkscape, refreshInkscape, removeInkscape } from './inkscape';
+import { problem, shown, textOf } from '../core/i18n/message';
 
 export const DEFAULT_PORT = 4747;
 const RUNTIME = join(DATA_DIR, 'runtime.json');
@@ -52,6 +53,7 @@ export async function startServer(engine: Engine, wanted = DEFAULT_PORT): Promis
     const path = new URL(req.url ?? '/', 'http://x').pathname;
     if (path === '/health') { res.end('plotstudio'); return; }
     if (path === '/mcp') return mcp(req, res);
+    if (path === '/open-svg' && req.method === 'POST') return openSvg(req, res);
     if (req.method !== 'GET') { res.writeHead(405).end(); return; }
     if (path === '/print') {
       // ?test=210x297 prints a sheet for measuring instead of the design, with &back one for both sides
@@ -74,6 +76,20 @@ export async function startServer(engine: Engine, wanted = DEFAULT_PORT): Promis
     res.setHeader('content-type', MIME[extname(file)] ?? 'application/octet-stream');
     res.setHeader('x-frame-options', 'DENY');
     createReadStream(file).on('error', () => res.end()).pipe(res);
+  }
+
+  /** From the extension for Inkscape: the drawing becomes a new project in its true size. */
+  async function openSvg(req: IncomingMessage, res: ServerResponse) {
+    // A web page cannot send this kind of content here without being asked first, and nobody answers that.
+    if (!/^image\/svg\+xml\b/.test(req.headers['content-type'] ?? '')) { res.writeHead(415).end(); return; }
+    const chunks: Buffer[] = [];
+    let size = 0;
+    for await (const c of req) { size += c.length; if (size > 60e6) { res.writeHead(413).end(); return; } chunks.push(c); }
+    try { await engine.openSvg(new URL(req.url!, 'http://x').searchParams.get('name') ?? '', Buffer.concat(chunks)); } catch (e) { res.writeHead(422, { 'content-type': 'text/plain; charset=utf-8' }).end(shown(engine.speaks, textOf(e))); return; }
+    const front = JSON.stringify({ event: 'front', front: Date.now() });
+    for (const c of wss.clients) c.send(front);
+    engine.emit('front');
+    res.end('ok');
   }
 
   async function mcp(req: IncomingMessage, res: ServerResponse) {
@@ -155,6 +171,8 @@ export async function startServer(engine: Engine, wanted = DEFAULT_PORT): Promis
       case 'tee.blank': return engine.blankShirt(p as Parameters<Engine['blankShirt']>[0]);
       case 'team.picture': return engine.teamPictures(p as Parameters<Engine['teamPictures']>[0]);
       case 'team': return engine.createTeam(p as Parameters<Engine['createTeam']>[0]);
+      case 'inkscape': { const { do: what } = p as { do?: 'install' | 'remove' }; return what === 'install' ? installInkscape(engine.speaks) : what === 'remove' ? removeInkscape() : inkscapeState(); }
+      case 'text.letters': return engine.letters((p as { id: string }).id);
       case 'text.fit': return engine.fitText(p as Parameters<Engine['fitText']>[0]);
       case 'labels.names': return engine.labelNames((p as { items: LabelItem[] }).items);
       case 'import': { const { name, data, options } = p as { name: string; data: string; options?: ImportOptions }; return engine.importFile(name, Buffer.from(data, 'base64'), options); }
@@ -175,7 +193,7 @@ export async function startServer(engine: Engine, wanted = DEFAULT_PORT): Promis
       case 'answer': { const { id, ok } = p as { id: string; ok: boolean }; return engine.answerRequest(id, ok); }
       case 'problem': return engine.problem(String((p as { text?: unknown }).text));
       case 'holder': { const { holder, as } = p as { holder: 1 | 2; as: 'pen' | 'blade' | null }; if (![1, 2].includes(holder) || !['pen', 'blade', null].includes(as)) throw problem('cutter.holder'); return engine.machine.choose(holder, as); }
-      case 'config': { const { simulator, aiCut, lang, theme, accent, snap, showCutFill, unit, matUnit, updates, offset, search, printer, stoneHoles, duplex, bluetooth, plotter } = p as Partial<Config>; return engine.setConfig(JSON.parse(JSON.stringify({ simulator, aiCut, lang, theme, accent, snap, showCutFill, unit, matUnit, updates, offset, search, printer, stoneHoles, duplex, bluetooth, plotter }))); }
+      case 'config': { const { simulator, aiCut, lang, theme, accent, snap, showCutFill, unit, matUnit, updates, offset, search, printer, stoneHoles, duplex, bluetooth, plotter } = p as Partial<Config>; engine.setConfig(JSON.parse(JSON.stringify({ simulator, aiCut, lang, theme, accent, snap, showCutFill, unit, matUnit, updates, offset, search, printer, stoneHoles, duplex, bluetooth, plotter }))); if (lang !== undefined) refreshInkscape(engine.speaks); return; }
       case 'lang': return engine.speak((p as { lang: Lang }).lang);
       case 'material.remember': return engine.rememberSettings();
       case 'material.save': { const m = p as Material; return engine.setConfig({ custom: [...engine.config.custom.filter((x) => x.id !== m.id), m] }); }
@@ -189,6 +207,7 @@ export async function startServer(engine: Engine, wanted = DEFAULT_PORT): Promis
   mkdirSync(DATA_DIR, { recursive: true });
   writeFileSync(RUNTIME, JSON.stringify({ url, pid: process.pid }));
   engine.machine.start();
+  refreshInkscape(engine.speaks);
   return {
     url,
     async close() {

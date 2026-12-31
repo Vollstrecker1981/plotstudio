@@ -1,7 +1,8 @@
 import { Fragment, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent, type PointerEvent as PE } from 'react';
-import { lineColor } from '../core/films';
+import { cutLine, filmDoc, lineColor, showsFilm } from '../core/films';
+import { letterShift, partsOf, wholeText } from '../core/letters';
 import type { Box, Contour, DesignObject, Doc, JobSetup, Layer, Matrix, PathNode, Pt, ShapeParams } from '../core/types';
-import { applyPt, contoursToPath, IDENTITY, invert, mul, rotateAbout, scaleAbout, transformContours, translate } from '../core/geometry';
+import { applyPt, boxOfContours, contoursToPath, IDENTITY, invert, mul, rotateAbout, scaleAbout, transformContours, translate } from '../core/geometry';
 import { objectBox, selectionBox } from '../core/commands';
 import { marquee, marqueeIds } from '../core/marquee';
 import { shapeContours, objectContours } from '../core/shapes';
@@ -14,6 +15,8 @@ import { othersOf, snapLines, snapPoint, type Snap } from '../core/snap';
 import { goTo, headAt } from './Locate';
 import { setScrap } from './Material';
 import { saveStones } from './Stones';
+import { FilmLayers } from './Film';
+import { outlinesOf, setLetters, type Outline } from './Letters';
 import { lengths, UNITS, type Unit } from '../core/units';
 import { app, dispatch, lang, len, MAC, t, unit } from './api';
 import { activeLayer, editStones, expandGroups, run, select, ui, cuttableIds, type UiState } from './ui';
@@ -26,6 +29,8 @@ type Drag =
   | { kind: 'pan'; px: number; py: number; vx: number; vy: number }
   | { kind: 'marquee'; from: Pt; to: Pt; add: string[]; /** Picks single stones instead of objects */ gems?: number[] }
   | { kind: 'gems'; from: Pt; start: Stone[]; picked: number[]; moved: boolean }
+  /** Single letters, held by the mouse */
+  | { kind: 'letters'; from: Pt; at: number[]; moved: boolean }
   | { kind: 'move'; from: Pt; m: Matrix; box: Box; moved: boolean; guides: { x?: number; y?: number }; clicked: string }
   | { kind: 'scale'; box: Box; hx: number; hy: number; m: Matrix }
   | { kind: 'rotate'; c: Pt; from: number; m: Matrix; deg: number }
@@ -39,7 +44,7 @@ const grab = (e: PE) => (e.currentTarget as Element).closest('svg')!.setPointerC
 const outlineWidth = (k: number) => k > 6 ? 2 : 1.4;
 const matEdge = { fill: 'none', stroke: '#fff', strokeWidth: 4.4, strokeOpacity: 0.9, strokeLinejoin: 'round', vectorEffect: 'non-scaling-stroke' } as const;
 
-const Obj = memo(function Obj({ o, layer, k, dim, pen = false, showCutFill, sheet }: { o: DesignObject; layer: Layer; k: number; dim: boolean; pen?: boolean; showCutFill?: boolean; sheet?: { w: number; h: number } }) {
+const Obj = memo(function Obj({ o, layer, k, dim, pen = false, film, sheet }: { o: DesignObject; layer: Layer; k: number; dim: boolean; pen?: boolean; /** Lies on its film, so the line is drawn in the colour of a cut */ film?: boolean; sheet?: { w: number; h: number } }) {
   // Beside the sheet the lines lie on the green mat, where only a light edge makes them visible.
   const off = useMemo(() => { const b = sheet && objectBox(o); return !!b && !within(b, { x: 0, y: 0, ...sheet }); }, [o, sheet]);
   const d = useMemo(() => contoursToPath(o.contours), [o.contours]), [a, b, c, e, x, y] = o.matrix;
@@ -57,14 +62,14 @@ const Obj = memo(function Obj({ o, layer, k, dim, pen = false, showCutFill, shee
       </g>
     );
   }
-  const open = !o.contours.some((c) => c.closed), print = layer.action === 'print', ink = print ? layer.color : lineColor(layer.color);
+  const open = !o.contours.some((c) => c.closed), print = layer.action === 'print', ink = print ? layer.color : film ? cutLine(layer.color) : lineColor(layer.color);
   return (
     <g opacity={dim ? 0.3 : 1}>
       {open && <path data-id={o.id} d={d} transform={tr} fill="none" stroke="transparent" strokeWidth={12} vectorEffect="non-scaling-stroke" />}
       {!open && !print && !(fill && o.fill!.outline === false) && <path data-edge={o.id} d={d} transform={tr} fill="none" stroke="transparent" strokeWidth={8} vectorEffect="non-scaling-stroke" />}
       {off && !(layer.action === 'print' && !open) && <path d={d} transform={tr} {...matEdge} />}
       {fill && <path d={fill} transform={`translate(${x} ${y})`} className="pen-fill" stroke={ink} vectorEffect="non-scaling-stroke" />}
-      <path data-id={o.id} d={d} transform={tr} fillRule="evenodd" fill={!open && (print || (showCutFill && !pen && layer.action === 'cut')) ? ink : 'none'} fillOpacity={print ? 1 : 0.14}
+      <path data-id={o.id} d={d} transform={tr} fillRule="evenodd" fill={!open && print ? ink : 'none'}
         stroke={(print && !open) || (fill && o.fill!.outline === false) ? 'none' : ink} strokeWidth={print ? Math.max(1, k / 2) : outlineWidth(k)} strokeDasharray={layer.action === 'perforate' ? '6 4' : undefined} vectorEffect="non-scaling-stroke" strokeLinejoin="round" strokeLinecap={open ? 'round' : undefined} pointerEvents={open ? 'stroke' : 'all'} />
     </g>
   );
@@ -290,6 +295,36 @@ export function Canvas({ plan }: { plan: Plan | null }) {
     ui.set({ view: { k, x: b.x + b.w / 2 - (r.width + left) / 2 / k, y: b.y + b.h / 2 - (r.height + RULER) / 2 / k } });
   }, [gemObj?.id]);
 
+  // Single letters. Their outlines come from the engine; `shift` shows picked ones where they are held until it replies.
+  const letterObj = design && tool === 'letters' ? wholeText(doc.objects.filter((o) => sel.includes(o.id))) : null, letterParts = useMemo(() => (letterObj ? partsOf(doc.objects, letterObj) : []), [doc.objects, letterObj]);
+  const letterIds = useMemo(() => new Set(letterParts.map((o) => o.id)), [letterParts]), [outlines, setOutlines] = useState<Outline[]>([]), [shift, setShift] = useState<{ at: number[]; d: Pt } | null>(null);
+  // Which letters this object shows makes no difference to where they stand.
+  const textKey = letterObj && JSON.stringify({ ...letterObj.text, only: 0, link: 0 }), pickedLetters = letterObj ? u.letters.filter((i) => outlines.some((l) => l.i === i)) : [];
+  useEffect(() => {
+    if (!letterObj) { setOutlines([]); setShift(null); if (ui.get().tool === 'letters') ui.set({ tool: 'select', letters: [] }); return; }
+    let old = false;
+    void outlinesOf(letterObj).then((l) => { if (!old && l) { setOutlines(l); setShift(null); } });
+    return () => { old = true; };
+  }, [textKey, letterObj?.id]);
+  // A letter in a new colour is a new object, a removed colour takes one away.
+  useEffect(() => { if (letterObj && (letterIds.size !== sel.length || sel.some((i) => !letterIds.has(i)))) ui.set({ sel: [...letterIds] }); }, [letterIds, sel, letterObj]);
+  const partOf = (i: number) => letterParts.find((o) => o.text.only?.includes(i)) ?? letterParts[0];
+  const letterBox = (l: Outline) => { const b = boxOfContours(l.contours)!, m = partOf(l.i).matrix; return ([[b.x, b.y], [b.x + b.w, b.y], [b.x + b.w, b.y + b.h], [b.x, b.y + b.h]] as Pt[]).map(([x, y]) => applyPt(m, x, y)); };
+  /** The letter whose shape is under the pointer, otherwise the closest one whose frame is */
+  const letterAt = (e: { clientX: number; clientY: number }): number | null => {
+    const hit = document.elementsFromPoint(e.clientX, e.clientY).find((el) => el.hasAttribute('data-letter'));
+    if (hit) return Number(hit.getAttribute('data-letter'));
+    const p = at(e), near = outlines.flatMap((l) => { const q = letterBox(l), xs = q.map((c) => c[0]), ys = q.map((c) => c[1]), pad = 4 / view.k; return p[0] > Math.min(...xs) - pad && p[0] < Math.max(...xs) + pad && p[1] > Math.min(...ys) - pad && p[1] < Math.max(...ys) + pad ? [{ i: l.i, d: Math.hypot(p[0] - (Math.min(...xs) + Math.max(...xs)) / 2, p[1] - (Math.min(...ys) + Math.max(...ys)) / 2) }] : []; });
+    return near.sort((a, b) => a.d - b.d)[0]?.i ?? null;
+  };
+  const moveLetters = (at: number[], d: Pt) => {
+    if (!letterObj || !at.length) return;
+    setShift({ at, d });
+    void setLetters(letterObj, at, (l) => { const [x, y] = letterShift(letterObj, d); return { ...l, dx: (l.dx ?? 0) + x, dy: (l.dy ?? 0) + y }; }).then(() => outlinesOf(letterObj)).then((l) => { if (l) setOutlines(l); }).finally(() => setShift(null));
+  };
+  /** While letters are held the text is drawn letter by letter. */
+  const held = useMemo(() => (shift ? letterIds : new Set<string>()), [shift, letterIds]);
+
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
       if ((e.target as Element).closest('input,textarea,select,dialog')) return;
@@ -303,6 +338,14 @@ export function Canvas({ plan }: { plan: Plan | null }) {
         if (picked.length && by) { const l = moveStones(gems, picked, by[0], by[1], gemGap, around); if (l) void putGems(l); }
         if (picked.length && e.key === 'Escape') { e.stopImmediatePropagation(); ui.set({ gems: [] }); }
       }
+      if (letterObj && !e.ctrlKey && !e.metaKey) {
+        const d = e.shiftKey ? 10 : e.altKey ? 0.1 : 1, by = { ArrowLeft: [-d, 0], ArrowRight: [d, 0], ArrowUp: [0, -d], ArrowDown: [0, d] }[e.key] as Pt | undefined;
+        // The keys are meant for letters here. Deleting one is done in the text.
+        if (by || e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); e.stopImmediatePropagation(); }
+        if (by && !shift) moveLetters(pickedLetters, by);
+        if (pickedLetters.length && e.key === 'Escape') { e.stopImmediatePropagation(); ui.set({ letters: [] }); }
+      }
+      if (letterObj && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'a') { e.preventDefault(); e.stopImmediatePropagation(); ui.set({ letters: outlines.map((l) => l.i) }); }
       if (gems && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'a') { e.preventDefault(); e.stopImmediatePropagation(); ui.set({ gems: gems.map((_, i) => i) }); }
       if (nodes && nodeSel && (e.key === 'Delete' || e.key === 'Backspace')) {
         e.stopImmediatePropagation();
@@ -417,6 +460,14 @@ export function Canvas({ plan }: { plan: Plan | null }) {
       if (next.includes(i)) setDrag({ kind: 'gems', from: p, start: gems, picked: next, moved: false });
       return;
     }
+    if (tool === 'letters') {
+      const i = letterAt(e);
+      if (i === null) { if (!e.shiftKey) ui.set({ letters: [] }); return; }
+      const next = e.shiftKey ? pickedLetters.includes(i) ? pickedLetters.filter((x) => x !== i) : [...pickedLetters, i] : pickedLetters.includes(i) ? pickedLetters : [i];
+      ui.set({ letters: next });
+      if (next.includes(i) && !shift) setDrag({ kind: 'letters', from: p, at: next, moved: false });
+      return;
+    }
     if (tool !== 'select' && tool !== 'nodes') { setDrag({ kind: 'shape', tool, from: (tool === 'line' && catchPt(p, e)?.p) || [snapV(p[0]), snapV(p[1])], shape: null, m: IDENTITY }); return; }
     const nd = el.closest('[data-node]')?.getAttribute('data-node')?.split(',');
     if (nd && nodes) { const [ci, ni] = [+nd[0], +nd[1]], n = nodes[ci].nodes[ni]; setNodeSel([ci, ni]); setDrag({ kind: 'node', ci, ni, part: nd[2] as 'n', from: p, start: [n.x, n.y], moved: false }); return; }
@@ -463,6 +514,14 @@ export function Canvas({ plan }: { plan: Plan | null }) {
         const l = moveStones(drag.start, drag.picked, dx, dy, gemGap, around);
         if (l) setLifted(l);
         setDrag({ ...drag, moved: true });
+        break;
+      }
+      case 'letters': {
+        let dx = p[0] - drag.from[0], dy = p[1] - drag.from[1];
+        if (!drag.moved && Math.hypot(dx, dy) * view.k < 3) return;
+        if (e.shiftKey) { if (Math.abs(dx) > Math.abs(dy)) dy = 0; else dx = 0; }
+        setShift({ at: drag.at, d: [dx, dy] });
+        if (!drag.moved) setDrag({ ...drag, moved: true });
         break;
       }
       case 'move': {
@@ -527,6 +586,7 @@ export function Canvas({ plan }: { plan: Plan | null }) {
     setDrag(null);
     setHit(null);
     if (d.kind === 'gems' && d.moved && lifted) void putGems(lifted);
+    if (d.kind === 'letters' && d.moved && shift) moveLetters(d.at, shift.d);
     if (d.kind === 'marquee' && d.gems) {
       const r = marquee(d.from, at(e));
       if (!gems) return;
@@ -560,7 +620,7 @@ export function Canvas({ plan }: { plan: Plan | null }) {
 
   const onMenu = (e: MouseEvent<SVGSVGElement>) => {
     e.preventDefault();
-    if (!design || pen || drag || tool === 'stones') return;
+    if (!design || pen || drag || tool === 'stones' || tool === 'letters') return;
     const o = objectAt(e), p = at(e);
     // Right-clicking inside the frame of the selection means the selection, also between its lines.
     const inside = box && p[0] >= box.x && p[0] <= box.x + box.w && p[1] >= box.y && p[1] <= box.y + box.h;
@@ -583,6 +643,7 @@ export function Canvas({ plan }: { plan: Plan | null }) {
   const live = drag && 'm' in drag && drag.kind !== 'shape' ? drag.m : null;
   const selSet = useMemo(() => new Set(sel), [sel]);
   const sorted = useMemo(() => doc.layers.filter((l) => l.visible).slice().reverse().map((l) => ({ l, pen: isPen(doc, l, custom), objs: doc.objects.filter((o) => o.layerId === l.id) })), [doc, custom]);
+  const pens = useMemo(() => new Set(sorted.filter((x) => x.pen).map((x) => x.l.id)), [sorted]), film = design && !!config?.showCutFill && filmDoc(doc);
   const px = 1 / view.k;
   const outline = box && [[box.x, box.y], [box.x + box.w, box.y], [box.x + box.w, box.y + box.h], [box.x, box.y + box.h]].map(([x, y]) => applyPt(live ?? IDENTITY, x, y));
   const frame = drag?.kind === 'marquee' ? marquee(drag.from, drag.to) : null;
@@ -591,8 +652,8 @@ export function Canvas({ plan }: { plan: Plan | null }) {
     : drag?.kind === 'rotate' ? `${drag.deg.toFixed(1)}°` : drag?.kind === 'scale' ? len(drag.box.w * drag.m[0], drag.box.h * drag.m[3]) : drag?.kind === 'move' && drag.moved ? lengths([drag.box.x + drag.m[4], drag.box.y + drag.m[5]], unit(), lang(), ' · ') : null;
 
   return (
-    <svg ref={ref} className={`canvas tool-${!design && u.placing && !space ? 'draw' : !design && u.parts && !space ? 'select' : space || !design ? 'pan' : tool === 'select' || tool === 'nodes' || (gems && hover && gemAt(hover) >= 0) ? 'select' : 'draw'}`} role="application" aria-label={t('Arbeitsfläche', 'Canvas')}
-      onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={() => { setDrag(null); setLifted(null); }} onPointerLeave={() => { if (gems) setHover(null); }} onContextMenu={onMenu}>
+    <svg ref={ref} className={`canvas tool-${!design && u.placing && !space ? 'draw' : !design && u.parts && !space ? 'select' : space || !design ? 'pan' : tool === 'select' || tool === 'nodes' || tool === 'letters' || (gems && hover && gemAt(hover) >= 0) ? 'select' : 'draw'}`} role="application" aria-label={t('Arbeitsfläche', 'Canvas')}
+      onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={() => { setDrag(null); setLifted(null); setShift(null); }} onPointerLeave={() => { if (gems) setHover(null); }} onContextMenu={onMenu}>
       <g transform={`scale(${view.k}) translate(${-view.x} ${-view.y})`}>
         <Mat key={lang()} wanted={u.scrapping && !design && !doc.job.scrap} print={design ? undefined : asPrinted(doc.job)} inch={app.get().config?.matUnit !== 'cm'} doc={doc} design={design} dense={view.k >= 2} cut={design ? null : plan?.bounds ?? null} />
         {!design && u.photo && u.photo.h === matSize(doc.job.mat).h && !doc.job.regmarks && doc.job.scrap && <g className="mat-photo">
@@ -600,7 +661,8 @@ export function Canvas({ plan }: { plan: Plan | null }) {
           {u.photo.pieces.map((b, i) => <g key={i}>{b.shape ? <path d={ringsPath(b.shape)} vectorEffect="non-scaling-stroke" /> : <rect {...rectOf(b)} vectorEffect="non-scaling-stroke" />}<text x={b.x + 3} y={b.y + 18 * px} fontSize={16 * px}>{i + 1}</text></g>)}
           {doc.job.scrap.shape ? <path d={ringsPath(doc.job.scrap.shape)} className="on" vectorEffect="non-scaling-stroke" /> : <rect {...rectOf(doc.job.scrap)} className="on" vectorEffect="non-scaling-stroke" />}
         </g>}
-        {design ? sorted.map(({ l, objs, pen }) => objs.map((o) => <g key={o.id} transform={live && selSet.has(o.id) ? `matrix(${live.join(' ')})` : undefined}><Obj o={shownGems?.id === o.id ? shownGems : o} layer={l} pen={pen} showCutFill={config?.showCutFill} sheet={doc.job.media} k={view.k} dim={(!!nodeObj && nodeObj.id !== o.id) || (!!gemObj && gemObj.id !== o.id)} /></g>))
+        {film && <FilmLayers doc={doc} pens={pens} moved={selSet} move={live} hidden={held} />}
+        {design ? sorted.map(({ l, objs, pen }) => objs.map((o) => !held.has(o.id) && <g key={o.id} transform={live && selSet.has(o.id) ? `matrix(${live.join(' ')})` : undefined}><Obj o={shownGems?.id === o.id ? shownGems : o} layer={l} pen={pen} film={film && !pen && showsFilm(doc, l)} sheet={doc.job.media} k={view.k} dim={(!!nodeObj && nodeObj.id !== o.id) || (!!gemObj && gemObj.id !== o.id) || (!!letterObj && !letterIds.has(o.id))} /></g>))
           : <><g opacity={0.32} transform={`${asPrinted(doc.job) ?? ''}${doc.job.mirror ? ` matrix(-1 0 0 1 ${doc.job.media.w} 0)` : ''}`}>{sorted.filter(({ l }) => l.action === 'print').map(({ l, objs }) => objs.map((o) => <Obj key={o.id} o={o} layer={l} k={view.k} dim={false} />))}</g>{parts && doc.objects.filter((o) => !parts.includes(o.id) && cuttableIds(doc).includes(o.id)).map((o) => <path key={o.id} className="left-out" transform={doc.job.mirror ? `matrix(-1 0 0 1 ${doc.job.media.w} 0)` : undefined} d={contoursToPath(objectContours(o))} vectorEffect="non-scaling-stroke" />)}{plan && <Toolpath plan={plan} sim={u.sim} strokes={cutting} k={view.k} onMat={!!doc.job.scrap || !!plan.bounds && !within(plan.bounds, { x: 0, y: 0, ...doc.job.media })} />}{testing ? testCells.map((c) => <TestFigure key={`${c.row}-${c.col}`} x={c.x} y={c.y} cross={running === 'position'} label={testCells.length > 1 ? String(c.force) : ''} />) : u.placing === 'test' && <TestFigure x={u.testAt[0]} y={u.testAt[1]} area label="Test" />}</>}
         {drag?.kind === 'shape' && drag.shape && <path d={contoursToPath(shapeContours(drag.shape))} transform={`matrix(${drag.m.join(' ')})`} className="preview" vectorEffect="non-scaling-stroke" />}
         {drag?.kind === 'scrap' && drag.box && <g className="scrap-box"><rect {...rectOf(drag.box)} vectorEffect="non-scaling-stroke" /><text x={drag.box.x + drag.box.w / 2} y={drag.box.y + drag.box.h / 2} textAnchor="middle" fontSize={14 * px}>{len(drag.box.w, drag.box.h)}</text></g>}
@@ -613,6 +675,13 @@ export function Canvas({ plan }: { plan: Plan | null }) {
           {!(drag && drag.kind !== 'marquee') && HANDLES.map(([hx, hy, cur]) => <rect key={`${hx}${hy}`} className="handle" data-handle={`${hx},${hy}`} style={{ cursor: cur }} x={box!.x + (box!.w * (hx + 1)) / 2 - 5 * px} y={box!.y + (box!.h * (hy + 1)) / 2 - 5 * px} width={10 * px} height={10 * px} rx={2 * px} vectorEffect="non-scaling-stroke" />)}
           {!(drag && drag.kind !== 'marquee') && <g><path className="sel-box" d={`M${box!.x + box!.w / 2} ${box!.y}v${-22 * px}`} vectorEffect="non-scaling-stroke" /><circle className="handle" data-handle="rot" style={{ cursor: 'grab' }} cx={box!.x + box!.w / 2} cy={box!.y - 26 * px} r={6 * px} vectorEffect="non-scaling-stroke" /></g>}
         </g>}
+        {letterObj && outlines.map((l) => {
+          const o = partOf(l.i), layer = layers.get(o.layerId), on = pickedLetters.includes(l.i), by = shift?.at.includes(l.i) ? shift.d : null, d = contoursToPath(l.contours);
+          return layer && <g key={l.i} transform={by ? `translate(${by.join(' ')})` : undefined}>
+            <path data-letter={l.i} d={d} transform={`matrix(${o.matrix.join(' ')})`} fillRule="nonzero" fill={shift && film && !pens.has(layer.id) ? layer.color : 'transparent'} stroke={shift ? film ? cutLine(layer.color) : lineColor(layer.color) : 'transparent'} strokeWidth={shift ? outlineWidth(view.k) : 6} vectorEffect="non-scaling-stroke" pointerEvents="all" />
+            {on && <path className="sel-box" d={`M${letterBox(l).map((q) => q.join(' ')).join('L')}Z`} vectorEffect="non-scaling-stroke" />}
+          </g>;
+        })}
         {gems && picked.length > 0 && <path className="gems-on" d={contoursToPath(picked.map((i) => circle(gems[i].p, gems[i].hole / 2 + 2 * px)))} vectorEffect="non-scaling-stroke" />}
         {ghost && <circle className="preview gem-next" cx={ghost.p[0]} cy={ghost.p[1]} r={ghost.hole / 2} vectorEffect="non-scaling-stroke" />}
         {nodes && nodeObj && <g>

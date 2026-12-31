@@ -29,6 +29,7 @@ export const TPL_ES: { de: string; en: string; es: string }[] = [
   { de: "„${…}“ simulieren", en: "Simulate “${…}”", es: "Simular “${…}”" },
   { de: "„${…}“ zeichnen", en: "Draw “${…}”", es: "Dibujar “${…}”" },
   { de: "„${…}“ schneiden", en: "Cut “${…}”", es: "Cortar “${…}”" },
+  { de: "„${…}“ ist Glitzerfolie", en: "“${…}” is glitter film", es: "“${…}” es vinilo con brillantina" },
   { de: "Leere Ebene „${…}“ löschen", en: "Delete empty layer “${…}”", es: "Eliminar la capa vacía “${…}”" },
   { de: "Kein Projekt heißt so ähnlich wie „${…}“.", en: "No project is called anything like “${…}”.", es: "Ningún proyecto tiene un nombre parecido a “${…}”." },
   { de: "${…} öffnen", en: "Open ${…}", es: "Abrir ${…}" },

@@ -24,6 +24,8 @@ export interface AppState {
   job: JobState;
   /** What the machine really does, and for which project */
   anyJob: JobState;
+  /** When another program last opened something here */
+  front?: number;
   jobTab: string | null;
   pausing: boolean;
   request: CutRequest | null;

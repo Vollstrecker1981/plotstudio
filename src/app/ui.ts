@@ -8,7 +8,7 @@ import { forRun, runLayers } from '../core/region';
 import type { ProjectInfo } from '../engine/library';
 import { act, app, plotter, createStore, t, dispatch, download, toast } from './api';
 
-export type Tool = 'select' | 'nodes' | 'stones' | 'text' | 'pen' | ShapeParams['kind'];
+export type Tool = 'select' | 'nodes' | 'stones' | 'letters' | 'text' | 'pen' | ShapeParams['kind'];
 export interface UiState {
   /** The start page is in front of the project */
   home: boolean;
@@ -48,8 +48,10 @@ export interface UiState {
   gemSize: string;
   /** null = like the rest of the object */
   gemColor: string | null;
+  /** While single letters are edited: the picked ones, by their place in the text */
+  letters: number[];
 }
-export const ui = createStore<UiState>({ gems: [], gemSize: 'ss10', gemColor: null, home: false, menu: null, mode: 'design', tool: 'select', sel: [], nest: { gap: 2, rotate: true }, layer: null, view: { x: -20, y: -20, k: 2 }, fit: 0, sim: null, playing: false, scrapping: false, dialog: null, focusText: 0, testAt: [5, 5], placing: null, corners: [], aim: null, stride: 0, colour: null, parts: null, photo: null, tried: [] });
+export const ui = createStore<UiState>({ letters: [], gems: [], gemSize: 'ss10', gemColor: null, home: false, menu: null, mode: 'design', tool: 'select', sel: [], nest: { gap: 2, rotate: true }, layer: null, view: { x: -20, y: -20, k: 2 }, fit: 0, sim: null, playing: false, scrapping: false, dialog: null, focusText: 0, testAt: [5, 5], placing: null, corners: [], aim: null, stride: 0, colour: null, parts: null, photo: null, tried: [] });
 
 /** What a run of the document would do, or of one layer or single objects of it */
 export const workIn = (doc: Doc, layer?: string | null, ids?: string[] | null): Work => { const run = forRun(doc, layer, ids); return workOf(runLayers(run).map((l) => isPen(run, l, app.get().config?.custom))); };
@@ -77,7 +79,7 @@ export function expandGroups(ids: string[]): string[] {
   return objs.filter((o) => s.has(o.id) || (o.groupId && g.has(o.groupId))).map((o) => o.id);
 }
 /** Object selection ends the editing of nodes or stones, which targets a single object even inside a group. */
-export const select = (ids: string[]) => ui.set((s) => ({ sel: expandGroups(ids), tool: s.tool === 'nodes' || s.tool === 'stones' ? 'select' : s.tool }));
+export const select = (ids: string[]) => ui.set((s) => ({ sel: expandGroups(ids), tool: s.tool === 'nodes' || s.tool === 'stones' || s.tool === 'letters' ? 'select' : s.tool }));
 /** Starts setting the stones of one object by hand. */
 export const editStones = (o: DesignObject, gems: number[] = []) => ui.set({ sel: [o.id], tool: 'stones', gems, gemSize: o.stones!.size, gemColor: null });
 

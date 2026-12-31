@@ -537,26 +537,9 @@ try {
   await nestOptions.click();
   await page.keyboard.press('Escape');
 
-  // Only the tint changes. Both the stroke and the interior stay selectable.
-  const circle = canvas.locator('path[data-id]').first();
-  const cutFill = page.getByRole('switch', { name: /Schnittflächen einfärben/ });
-  const appearance = async () => {
-    await btn('Einstellungen').click();
-    await page.getByRole('tab', { name: 'Darstellung' }).click();
-  };
-  assert.equal(await circle.getAttribute('fill'), 'none');
-  await appearance();
-  assert.equal(await cutFill.isChecked(), false);
-  assert.equal(await cutFill.evaluate((input) => input.closest('section').querySelector('h3').textContent), 'Arbeitsfläche');
-  await cutFill.click();
-  await canvas.locator('path[data-id][fill-opacity="0.14"]:not([fill="none"])').first().waitFor();
-  assert.equal(await circle.getAttribute('fill'), await circle.getAttribute('stroke'));
-  await btn('Fertig').click();
-  await appearance();
-  assert.equal(await cutFill.isChecked(), true);
-  await cutFill.click();
-  await canvas.locator('path[data-id][fill="none"]').first().waitFor();
-  await btn('Fertig').click();
+  // The film lies under the lines. Both the stroke and the interior stay selectable.
+  await btn('Als Folie zeigen').click();
+  await canvas.locator('[data-film]').first().waitFor();
   const rear = await canvas.locator('[data-id]').first().boundingBox(), front = await canvas.locator('[data-id]').last().boundingBox();
   const frame = canvas.locator('.sel-box').first();
   await page.mouse.click(rear.x + rear.width, rear.y + rear.height / 2);

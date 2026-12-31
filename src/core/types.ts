@@ -36,6 +36,8 @@ export interface Layer {
   locked: boolean;
   /** Printed on the other side of the sheet. The design shows it as seen through the paper. */
   side?: 'back';
+  /** Film that glitters. It is only seen on the screen. */
+  finish?: 'glitter' | 'plain';
   /** Overrides on top of the chosen material */
   settings?: Partial<CutSettings>;
 }
@@ -50,6 +52,9 @@ export interface PenFill {
   /** Also draw the edge of the shape */
   outline: boolean;
 }
+
+/** What is special about one letter of a text. Its way is a share of the font size, so it keeps its place in larger or smaller text. */
+export interface Letter { dx?: number; dy?: number; scale?: number; /** Degrees */ angle?: number }
 
 export interface TextParams {
   text: string;
@@ -67,6 +72,11 @@ export interface TextParams {
   bridge?: number;
   /** The line the letters stand on; `bend` has no effect then */
   path?: TextPath;
+  /** Single letters that were moved, resized or turned, by their place in the text */
+  letters?: Record<number, Letter>;
+  /** The letters shown by this object. The others belong to objects with the same `link`, on layers of another colour. */
+  only?: number[];
+  link?: string;
 }
 export type TextPath =
   /** Height and length of one wave in mm */

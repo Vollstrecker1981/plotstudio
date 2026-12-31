@@ -1,11 +1,12 @@
 import { regionInDesign } from './region';
-import type { Box, Contour, DesignObject, Doc, JobSetup, Layer, Matrix, PenFill, Pt, ShapeParams, TextParams } from './types';
+import type { Box, Contour, DesignObject, Doc, JobSetup, Layer, Letter, Matrix, PenFill, Pt, ShapeParams, TextParams } from './types';
 import { boxOfPts, applyPt, boxOfContours, contoursToPath, flatten, IDENTITY, insideRings, matrixScale, mul, polyLength, rotateAbout, translate, unionBox } from './geometry';
 import { booleanOp, offsetContours, type BooleanOp } from './boolean';
 import { objectContours, onlyLines, ownContours, shapeContours } from './shapes';
 import { STONE_FILM } from './materials';
 import { cleanStones, findStone, settle, stoneHoles, withHole, type Stones } from './stones';
 import { nest } from './nest';
+import { cleanText, isText, partsOf, patchParts, unite } from './letters';
 import { guideLine } from './text-path';
 import { cleanFill, sheetAngle } from './hatch';
 import { problem, type Text } from './i18n/message';
@@ -32,6 +33,8 @@ export type Command =
   | { type: 'transform'; ids: string[]; matrix: Matrix }
   | { type: 'text'; id: string; patch: Partial<TextParams> }
   | { type: 'shape'; id: string; shape: ShapeParams }
+  /** Single letters of a text by their place in it. `set` moves, resizes or turns them, null makes them plain again. `to` cuts them from the film of another layer, or from one of a colour that gets a layer of its own if there is none. */
+  | { type: 'letters'; id: string; set?: Record<number, Letter | null>; at?: number[]; to?: { layerId: string } | { color: string; name: string } }
   /** Sets a text onto the outline of another object. A plain line is used up, a closed shape stays. */
   | { type: 'along'; id: string; shape: string }
   | { type: 'contours'; id: string; contours: Contour[] }
@@ -102,10 +105,17 @@ function relay(doc: Doc, r: CommandResult): CommandResult {
   return { ...r, doc: { ...r.doc, objects: r.doc.objects.map((o) => (gone.has(o) ? { ...o, stones: cleanStones({ ...o.stones, own: undefined }) } : o)) }, note: r.note ?? { de: 'Der Umriss ist jetzt ein anderer, deshalb sind die Steine neu angeordnet. Rückgängig holt die von Hand gesetzten zurück.', en: 'The outline has changed, so the stones have been laid out again. Undo brings back those set by hand.' } };
 }
 const finite = (m: Matrix) => { if (!Array.isArray(m) || m.length !== 6 || !m.every(Number.isFinite) || Math.abs(m[0] * m[3] - m[1] * m[2]) < 1e-9) throw problem('edit.transform'); return m; };
+function relink(o: DesignObject, links: Map<string, string>): DesignObject {
+  if (!isText(o) || !o.text.link) return o;
+  const k = `text ${o.text.link}`;
+  if (!links.has(k)) links.set(k, newId('t'));
+  return { ...o, text: { ...o.text, link: links.get(k) } };
+}
 const clone = (o: DesignObject, groups: Map<string, string>): DesignObject => {
   let groupId = o.groupId;
   if (groupId) { if (!groups.has(groupId)) groups.set(groupId, newId('g')); groupId = groups.get(groupId); }
-  return { ...o, id: newId('o'), groupId };
+  // The parts of a copied text belong together, but no longer to the first one.
+  return relink({ ...o, id: newId('o'), groupId }, groups);
 };
 
 /** What of a selection may move to a layer. Printed shapes picked together with lines to cut must not become cuts themselves; picked on their own they go anywhere. */
@@ -125,6 +135,9 @@ function combineContours(op: BooleanOp, objects: DesignObject[]): Contour[] {
 export function applyCommand(doc: Doc, cmd: Command, ctx: CommandContext): CommandResult {
   const made = change(doc, cmd, ctx);
   if (made.doc.objects === doc.objects && made.doc.layers === doc.layers) return made;
+  if (made.doc.objects !== doc.objects) made.doc = { ...made.doc, objects: unite(made.doc.objects, ctx.layoutText) };
+  // A part may have joined another one at once.
+  if (made.created.length && cmd.type === 'letters') { const left = new Set(made.doc.objects.map((o) => o.id)); made.created = made.created.filter((id) => left.has(id)); }
   const r = relay(doc, made);
   return { ...r, doc: settle(r.doc) };
 }
@@ -153,7 +166,7 @@ function change(doc: Doc, cmd: Command, ctx: CommandContext): CommandResult {
         const known = from.get(raw.layerId ?? '') ?? raw.layerId, layerId = layers.some((l) => l.id === known) ? known! : (doc.layers.find((l) => l.action !== 'print' && l.visible) ?? doc.layers[0]).id;
         const base = { id: newId('o'), name: raw.name ?? '', layerId, groupId: group(raw.groupId), matrix: finite(raw.matrix ?? IDENTITY), contours: raw.contours ?? [], ...(raw.fill ? { fill: cleanFill(raw.fill) } : {}), ...(raw.stones && raw.type !== 'image' ? { stones: cleanStones(raw.stones) } : {}) };
         created.push(base.id);
-        if (raw.type === 'text') { const text = { ...DEFAULT_TEXT, ...raw.text }; return { ...base, type: 'text', text, contours: ctx.layoutText(text) }; }
+        if (raw.type === 'text') { const text = cleanText({ ...DEFAULT_TEXT, ...raw.text }); return relink({ ...base, type: 'text', text, contours: ctx.layoutText(text) }, groups); }
         if (raw.type === 'shape') return { ...base, type: 'shape', shape: raw.shape!, contours: shapeContours(raw.shape!) };
         if (raw.type === 'image') return { ...base, type: 'image', image: raw.image!, contours: [] };
         return { ...base, type: 'path' };
@@ -207,6 +220,42 @@ function change(doc: Doc, cmd: Command, ctx: CommandContext): CommandResult {
       });
       return { ...done(known ? {} : { layers: [...doc.layers, keep] }), note: { de: 'Die Steine sind jetzt normale Kreise. Zum Bearbeiten liegt das Original in einer ausgeblendeten Ebene.', en: 'The stones are plain circles now. The original is on a hidden layer, so you can still edit it.' } };
     }
+    case 'letters': {
+      const [t] = pick([cmd.id]);
+      if (!isText(t)) throw problem('edit.notText');
+      const lay = (o: DesignObject & { type: 'text' }, text: TextParams): DesignObject => ({ ...o, text, contours: ctx.layoutText(text) }), swap = (by: Map<string, DesignObject[]>) => { objects = objects.flatMap((o) => by.get(o.id) ?? [o]); };
+      if (cmd.set) {
+        const letters: Record<number, Letter> = { ...t.text.letters };
+        for (const [k, l] of Object.entries(cmd.set)) if (l) letters[Number(k)] = l; else delete letters[Number(k)];
+        swap(new Map(partsOf(objects, t).map((o) => [o.id, [lay(o, cleanText({ ...o.text, letters }))]])));
+      }
+      const { to } = cmd, at = new Set(cmd.at ?? []);
+      if (!to || !at.size) return done();
+      const now = objects.find((o) => o.id === t.id) as typeof t, own = doc.layers.find((l) => l.id === t.layerId)!;
+      let layer = doc.layers.find((l) => ('layerId' in to ? l.id === to.layerId : l.action === own.action && l.visible && !l.locked && l.color.toLowerCase() === to.color.toLowerCase())), layers = doc.layers;
+      if (!layer) {
+        if (!('color' in to) || !/^#[0-9a-f]{6}$/i.test(to.color)) throw problem('edit.noLayer');
+        layer = { ...own, id: newId('l'), name: to.name, color: to.color, visible: true, locked: false };
+        layers = doc.layers.flatMap((l) => (l === own ? [l, layer!] : [l]));
+      }
+      const link = now.text.link ?? newId('t'), groupId = now.groupId ?? newId('g'), signs = [...now.text.text.normalize('NFC')], parts = partsOf(objects, now), to2: DesignObject[] = [];
+      const by = new Map(parts.map((o): [string, DesignObject[]] => {
+        const only = o.text.only ?? signs.map((_, i) => i), stay = only.filter((i) => !at.has(i)), go = only.filter((i) => at.has(i));
+        if (o.layerId === layer!.id || !go.length) return [o.id, [{ ...o, groupId, text: { ...o.text, only, link } }]];
+        const rest = stay.some((i) => signs[i].trim()), moved = lay({ ...o, layerId: layer!.id, groupId, ...(rest ? { id: newId('o') } : {}) } as typeof t, cleanText({ ...o.text, only: rest ? go : only, link }));
+        if (!rest) return [o.id, [moved]];
+        to2.push(moved);
+        return [o.id, [lay({ ...o, groupId } as typeof t, cleanText({ ...o.text, only: stay, link }))]];
+      }));
+      const last = parts[parts.length - 1].id;
+      by.set(last, [...by.get(last)!, ...to2]);
+      created.push(...to2.map((o) => o.id));
+      swap(by);
+      // Trying several colours must not leave a pile of empty layers behind. The first one belongs to the project.
+      const left = new Set([...parts.map((o) => o.layerId)].filter((l) => l !== layer!.id && l !== doc.layers[0].id && !objects.some((o) => o.layerId === l)));
+      layers = layers.filter((l) => !left.has(l.id));
+      return done({ layers });
+    }
     case 'draw': {
       const l = pick(cmd.ids).filter((o) => o.type !== 'image'), s = new Set<DesignObject>(l), from = new Set(l.map((o) => o.layerId));
       let to = doc.layers.find((x) => x.action === 'pen' && x.visible && !x.locked), layers = doc.layers;
@@ -229,23 +278,30 @@ function change(doc: Doc, cmd: Command, ctx: CommandContext): CommandResult {
       if (t.type !== 'text' || s.type === 'image' || s === t) throw problem('edit.textAndPath');
       const d = contoursToPath(ownContours(s)), g = guideLine(d);
       if (!g) throw problem('edit.lineShort');
-      const size = t.text.size * matrixScale(t.matrix), length = polyLength(g.line), k = size / t.text.size;
-      const text: TextParams = { ...t.text, size, letterSpacing: t.text.letterSpacing * k, bend: 0, align: 'center', path: { kind: 'own', d, gap: 0 } }, straight = boxOfContours(ctx.layoutText({ ...text, path: undefined }));
+      const size = t.text.size * matrixScale(t.matrix), { only: _o, link: _k, ...whole } = t.text, length = polyLength(g.line), k = size / t.text.size;
+      const text: TextParams = { ...whole, size, letterSpacing: t.text.letterSpacing * k, bend: 0, align: 'center', path: { kind: 'own', d, gap: 0 } }, straight = boxOfContours(ctx.layoutText({ ...text, path: undefined }));
       // A text that is longer than the line gets just small enough for it.
       const wide = straight?.w ?? 0, room = length * (g.closed ? 0.92 : 0.98);
       if (wide > room) { text.size *= room / wide; text.letterSpacing *= room / wide; }
       // Letters with a tail must not reach into the shape they stand on.
       const f = text.size / size, tail = g.closed && straight ? Math.max(0, straight.y + straight.h) * f : 0;
       text.path = { kind: 'own', d, gap: Math.round((tail + text.size * 0.05) * 10) / 10 };
-      const next: DesignObject = { ...t, matrix: IDENTITY, text, contours: ctx.layoutText(text) };
-      return done({ objects: doc.objects.filter((o) => g.closed || o !== s).map((o) => (o === t ? next : o)) });
+      const parts = new Set<DesignObject>(partsOf(doc.objects, t)), next = (o: typeof t): DesignObject => { const own = o.text.link ? { ...text, only: o.text.only, link: o.text.link } : text; return { ...o, matrix: IDENTITY, text: own, contours: ctx.layoutText(own) }; };
+      return done({ objects: doc.objects.filter((o) => g.closed || o !== s).map((o) => (parts.has(o) ? next(o as typeof t) : o)) });
     }
     case 'text': case 'shape': case 'contours': {
       const [t] = pick([cmd.id]);
       let next: DesignObject;
+      if (cmd.type === 'text' && isText(t) && t.text.link) {
+        const parts = partsOf(objects, t), now = new Map(patchParts(parts, cmd.patch).map((p) => [p.id, p.text])), kind = t.text.path?.kind;
+        const all = parts.flatMap((o): DesignObject[] => { const text = now.get(o.id); return text ? [{ ...o, text, contours: ctx.layoutText(text) }] : []; });
+        const a = unionBox(parts.map(objectBox)), b = unionBox(all.map(objectBox)), move = 'path' in cmd.patch && cmd.patch.path?.kind !== kind && a && b ? translate(a.x + a.w / 2 - b.x - b.w / 2, a.y + a.h / 2 - b.y - b.h / 2) : IDENTITY, by = new Map(all.map((o) => [o.id, { ...o, matrix: mul(move, o.matrix) }])), gone = new Set(parts.map((o) => o.id));
+        objects = objects.flatMap((o) => (gone.has(o.id) ? by.get(o.id) ?? [] : [o]));
+        return done();
+      }
       if (cmd.type === 'text') {
         if (t.type !== 'text') throw problem('edit.notText');
-        const text = { ...t.text, ...cmd.patch };
+        const [{ text }] = patchParts([t], cmd.patch);
         next = { ...t, text, contours: ctx.layoutText(text) };
         // Another kind of line starts somewhere else, the text itself should stay where it is.
         if (text.path?.kind !== t.text.path?.kind) { const a = objectBox(t), b = objectBox(next); if (a && b) next = { ...next, matrix: mul(translate(a.x + a.w / 2 - b.x - b.w / 2, a.y + a.h / 2 - b.y - b.h / 2), next.matrix) }; }

@@ -1,3 +1,5 @@
+import type { Doc, Layer } from './types';
+
 /** Heat transfer film as it is sold: a short list of colours with a name each */
 export const FILMS: { hex: string; de: string; en: string }[] = [
   { hex: '#ffffff', de: 'Weiß', en: 'White' }, { hex: '#111111', de: 'Schwarz', en: 'Black' }, { hex: '#8d9396', de: 'Grau', en: 'Grey' }, { hex: '#c5cacc', de: 'Silber', en: 'Silver' },
@@ -21,3 +23,11 @@ export const nearestFilm = (hex: string) => FILMS.reduce((best, f) => (colorGap(
 /** White film would be invisible as a line on the white sheet. */
 export const lineColor = (hex: string) => { const [r, g, b] = rgb(hex); return Math.min(r, g, b) > 225 ? '#8a969c' : hex; };
 export const isDark = (hex: string) => { const [r, g, b] = rgb(hex); return 0.299 * r + 0.587 * g + 0.114 * b < 128; };
+
+/** Whether the film of a layer glitters: as set for the layer, otherwise as the chosen material does */
+export const glitters = (doc: Doc, l: Layer) => (l.finish ? l.finish === 'glitter' : /glitter/.test(doc.job.materialId));
+/** Around something printed the sheet is paper or a sticker, not film in the colour of the line. */
+export const filmDoc = (doc: Doc) => { const seen = new Map(doc.layers.map((l) => [l.id, l.visible ? l.action : null])), on = doc.objects.map((o) => (o.type === 'image' && seen.get(o.layerId) ? 'print' : seen.get(o.layerId))); return !doc.job.regmarks && !on.includes('print') && on.includes('cut'); };
+export const showsFilm = (doc: Doc, l: Layer) => l.visible && l.action === 'cut' && filmDoc(doc);
+/** Colour of the cut line on film, dark on film that is red itself */
+export const cutLine = (film: string) => (colorGap(film, '#e5202b') < 190 ? '#16201d' : '#e5202b');

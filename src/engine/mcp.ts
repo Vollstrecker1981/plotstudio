@@ -22,6 +22,10 @@ import { MAX_CARD, MAX_CARD_SHEETS, MIN_CARD } from '../core/cards';
 import { MAX_PIECES, MIN_PIECE } from '../core/puzzle';
 import { motifOutline } from '../core/motifs';
 import { MAT_KINDS, matSize } from '../core/machines';
+import { isText, partsOf } from '../core/letters';
+import { nearestFilm } from '../core/films';
+import { pick as pickText } from '../core/i18n';
+import { problem } from '../core/i18n/message';
 import { nameTexts, TEMPLATES, TOPICS, type Template } from '../core/labels';
 import type { ShirtPlace } from '../core/types';
 import { searchMotifs } from '../core/motifs';
@@ -272,6 +276,17 @@ export function createMcpServer(engine: Engine): McpServer {
   tool('edit_text', 'Change wording, font or layout of a text object.', { id: z.string(), text: z.string().optional(), font: z.string().optional(), size: z.number().positive().optional(), letterSpacing: z.number().optional(), lineHeight: z.number().positive().optional(), align: z.enum(['left', 'center', 'right']).optional(), bend: z.number().min(-350).max(350).optional(), path: textPath, weld: z.boolean().optional(), bridge: z.number().min(0).max(20).optional().describe('Width in mm of stencil bridges, so that the inside of a, e or o does not fall out when the letters are cut out of a sheet; 0 = none') },
     ({ id, ...patch }) => { engine.dispatch({ type: 'text', id, patch: defined(patch) }); return text({ ok: true, object: show([id])[0] }); });
 
+  tool('edit_letters', 'Move, resize, turn or colour single letters of a text. The wording stays editable with edit_text. A letter in another colour is cut from its own film, so it goes to a layer of that colour; the text is then several objects that share text.link and change together.',
+    { id: z.string().describe('Text'), at: z.array(z.number().int().min(0)).min(1).describe('Places in the text from 0; spaces and line breaks count'), dx: z.number().optional().describe('mm from its usual place, to the right'), dy: z.number().optional().describe('mm from its usual place, down'), scale: z.number().min(0.1).max(10).optional().describe('1 = as large as the rest'), angle: z.number().min(-360).max(360).optional(), color: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional().describe('Film colour'), reset: z.boolean().optional().describe('Back to the usual place, size and angle first') },
+    ({ id, at, dx, dy, scale, angle, color, reset }) => {
+      const o = engine.doc.objects.find((x) => x.id === id);
+      if (!o || !isText(o)) throw problem('edit.notText');
+      const patch = defined({ dx: dx === undefined ? undefined : dx / o.text.size, dy: dy === undefined ? undefined : dy / o.text.size, scale, angle }), set = Object.fromEntries(at.map((i) => [i, { ...(reset ? {} : o.text.letters?.[i]), ...patch }]));
+      const { created } = engine.dispatch({ type: 'letters', id, set, at, ...(color ? { to: { color, name: pickText(engine.speaks, nearestFilm(color)) } } : {}) }), now = engine.doc.objects.filter(isText);
+      const first = now.find((x) => x.id === id) ?? now.find((x) => created.includes(x.id)) ?? now.find((x) => x.text.link && x.text.link === o.text.link);
+      return text({ ok: true, objects: first ? show(partsOf(engine.doc.objects, first).map((x) => x.id)) : [] });
+    });
+
   tool('text_on_line', 'Set a text onto the outline of another object. An open line is used up, a closed shape stays. Fine-tune with edit_text path.', { id: z.string().describe('Text'), line: z.string().describe('Line or shape') }, ({ id, line }) => { engine.dispatch({ type: 'along', id, shape: line }); return text({ ok: true, object: show([id])[0] }); });
 
   tool('delete_objects', 'Delete objects (can be undone).', { ids }, ({ ids: l }) => run({ type: 'delete', ids: expand(l) }), { destructiveHint: true });
@@ -302,7 +317,7 @@ export function createMcpServer(engine: Engine): McpServer {
     }
   });
 
-  tool('set_layer', 'Create a layer (no id) or change one. Settings override the material for this layer only.', { id: z.string().optional(), name: z.string().optional(), color: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(), action: z.enum(['cut', 'perforate', 'pen', 'print']).optional(), visible: z.boolean().optional(), settings: settings.extend({ tool: z.union([z.literal(1), z.literal(2)]).optional().describe('Tool holder: 1 = left (usual), 2 = right. A pen in 2 and the blade in 1 need no swap in between; only for cutters with two holders') }).optional(), delete: z.boolean().optional() },
+  tool('set_layer', 'Create a layer (no id) or change one. Settings override the material for this layer only.', { id: z.string().optional(), name: z.string().optional(), color: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(), action: z.enum(['cut', 'perforate', 'pen', 'print']).optional(), visible: z.boolean().optional(), finish: z.enum(['plain', 'glitter']).optional().describe('Look of the film on the screen'), settings: settings.extend({ tool: z.union([z.literal(1), z.literal(2)]).optional().describe('Tool holder: 1 = left (usual), 2 = right. A pen in 2 and the blade in 1 need no swap in between; only for cutters with two holders') }).optional(), delete: z.boolean().optional() },
     ({ id, delete: del, ...p }) => {
       const patch = defined(p) as Partial<Layer>;
       if (id && del) engine.dispatch({ type: 'layer.delete', id });

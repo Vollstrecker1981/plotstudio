@@ -1,3 +1,4 @@
+import { glitters } from './films';
 import type { Box, DesignObject, Doc, Matrix, Pt, ShirtPlace } from './types';
 import { applyPt, boxOfContours, boxOfPts, contoursToPath, mul, transformContours, translate, unionBox } from './geometry';
 import { objectContours } from './shapes';
@@ -69,7 +70,7 @@ export function pressed(doc: Doc): DesignObject[] {
   return doc.objects.filter((o) => on.has(o.layerId) && o.type !== 'image');
 }
 /** What is seen on the shirt, the top one first. `d` or `image`, in mm from the corner of the design. */
-export interface Film { color: string; d: string; /** Rhinestones: their centres and radius. `d` holds the same as plain circles. */ stones?: { at: Pt[]; r: number }; /** Ink that only darkens what lies under it */ ink?: boolean; image?: { href: string; w: number; h: number; matrix: Matrix; /** Cut out along this line */ clip?: string } }
+export interface Film { color: string; d: string; glitter?: boolean; /** Rhinestones: their centres and radius. `d` holds the same as plain circles. */ stones?: { at: Pt[]; r: number }; /** Ink that only darkens what lies under it */ ink?: boolean; image?: { href: string; w: number; h: number; matrix: Matrix; /** Cut out along this line */ clip?: string } }
 /**
  * The design on the shirt with everything that is printed. Sublimation ink colours the fabric itself, on film for it the colours lie
  * on white. The paper is never seen, so a cut line only shows where the picture ends.
@@ -105,7 +106,7 @@ export function onShirt(doc: Doc, here: DesignObject[], sublimation: boolean): {
       }
     } else {
       const white = on.filter((o) => rim.has(o.id)), rest = on.filter((o) => !rim.has(o.id));
-      if (rest.length) films.push({ color: l.color, d: path(rest) });
+      if (rest.length) films.push({ color: l.color, d: path(rest), ...(glitters(doc, l) ? { glitter: true } : {}) });
       if (white.length) films.push({ color: '#ffffff', d: path(white) });
     }
   }

@@ -3,7 +3,11 @@ import {
   AlignCenterHorizontal, AlignCenterVertical, AlignEndHorizontal, AlignEndVertical, AlignStartHorizontal, AlignStartVertical, AlignHorizontalSpaceAround, AlignVerticalSpaceAround,
   ChevronDown, Combine, Copy, Eye, EyeOff, FlipHorizontal2, FlipVertical2, Grid3x3, Group, LayoutDashboard, Lock, LockOpen, Plus, Route, Split, SquaresExclude, SquaresIntersect, SquaresSubtract, SquareDashedBottom, Trash2, Ungroup, Blocks, Focus, TextAlignStart, TextAlignCenter, TextAlignEnd,
   FolderOpen,
+  CaseSensitive,
 } from 'lucide-react';
+import { canPick, wholeText } from '../core/letters';
+import { glitters, showsFilm } from '../core/films';
+import { editLetters, LetterEditor } from './Letters';
 import type { DesignObject, Doc, Layer, LayerAction, PenFill, ShapeParams, TextParams, TextPath } from '../core/types';
 import { matrixAngle, mul, rotateAbout, scaleAbout, translate } from '../core/geometry';
 import { selectionBox, units, type Edge } from '../core/commands';
@@ -26,7 +30,7 @@ export function DesignPanel({ onOpen }: { onOpen: () => void }) {
   return (
     <aside className="panel" aria-label={t('Eigenschaften', 'Properties')}>
       <Layers />
-      {tool === 'stones' && objs[0]?.stones ? <StoneEditor o={objs[0]} /> : objs.length ? <Selection objs={objs} /> : <><ShirtSection /><StoneTest /><StoneList doc={doc} /><Sheet onOpen={onOpen} /><NestAll doc={doc} /></>}
+      {tool === 'letters' && wholeText(objs) ? <LetterEditor o={wholeText(objs)!} /> : tool === 'stones' && objs[0]?.stones ? <StoneEditor o={objs[0]} /> : objs.length ? <Selection objs={objs} /> : <><ShirtSection /><StoneTest /><StoneList doc={doc} /><Sheet onOpen={onOpen} /><NestAll doc={doc} /></>}
     </aside>
   );
 }
@@ -38,7 +42,7 @@ function NestAll({ doc }: { doc: Doc }) {
 }
 
 function Layers() {
-  const { layers, objects } = app.use().doc!, u = ui.use(), [naming, setNaming] = useState<string | null>(null);
+  const { doc, config } = app.use(), { layers, objects } = doc!, u = ui.use(), [naming, setNaming] = useState<string | null>(null);
   const current = currentLayer(layers, u.layer)!;
   return (
     <section>
@@ -57,6 +61,7 @@ function Layers() {
           );
         })}
       </ul>
+      {config?.showCutFill && showsFilm(doc!, current) && <label className="check"><input type="checkbox" checked={glitters(doc!, current)} onChange={(e) => void dispatch({ type: 'layer.update', id: current.id, patch: { finish: e.target.checked ? 'glitter' : 'plain' } })} />{t(`„${current.name}“ ist Glitzerfolie`, `“${current.name}” is glitter film`)}</label>}
       {layers.length > 1 && !objects.some((o) => o.layerId === current.id) && <button type="button" className="link" onClick={() => void dispatch({ type: 'layer.delete', id: current.id })}>{t(`Leere Ebene „${current.name}“ löschen`, `Delete empty layer “${current.name}”`)}</button>}
     </section>
   );
@@ -113,9 +118,9 @@ function NestButton({ all, label, run }: NonNullable<ReturnType<typeof nesting>>
 function Selection({ objs }: { objs: DesignObject[] }) {
   const doc = app.use().doc!, ids = objs.map((o) => o.id), b = selectionBox(doc, ids), one = objs.length === 1 ? objs[0] : null, groups = units(objs).length;
   // The one text of a label can be changed without taking the label apart.
-  const texts = objs.filter((o) => o.type === 'text'), word = one ?? (groups === 1 && texts.length === 1 ? texts[0] : null);
+  const texts = objs.filter((o) => o.type === 'text'), word = one ?? (groups === 1 ? wholeText(texts) : null);
   const actions = pathActions(objs), ungroup = groups === 1 && !!objs[0].groupId;
-  const guide = objs.length === 2 && texts.length === 1 ? objs.find((o) => o.type !== 'text' && o.type !== 'image' && o.contours.length) : undefined;
+  const guide = objs.length === texts.length + 1 && wholeText(texts) ? objs.find((o) => o.type !== 'text' && o.type !== 'image' && o.contours.length) : undefined;
   const [ratio, setRatio] = useState(true);
   const [gap, setGap] = useState(2), [cols, setCols] = useState(3), [rows, setRows] = useState(3), [off, setOff] = useState(3);
   const hasArrangeActions = groups > 1 || ungroup || actions.split || guide;
@@ -232,6 +237,7 @@ function TextProps({ id, p }: { id: string; p: TextParams }) {
         <div className="btn-row end">{([['left', TextAlignStart], ['center', TextAlignCenter], ['right', TextAlignEnd]] as const).map(([a, I]) => <IconBtn key={a} active={p.align === a} label={{ left: t('Linksbündig', 'Left'), center: t('Zentriert', 'Centred'), right: t('Rechtsbündig', 'Right') }[a]} onClick={() => set({ align: a })}><I /></IconBtn>)}</div>
       </div>
       <Course p={p} set={set} />
+      {o.type === 'text' && !o.stones && canPick(p.text) && <button type="button" onClick={() => editLetters(o)}><CaseSensitive />{t('Buchstaben einzeln bearbeiten', 'Edit single letters')}</button>}
       {!lines && !o.stones && <><Toggle label={t('Buchstaben verschmelzen', 'Weld letters')} hint={pen ? undefined : t('Schreibschrift wird in einem Stück geschnitten', 'Script fonts cut as one piece')} checked={p.weld} onChange={(weld) => set({ weld })} />
       {(!pen || !!p.bridge) && <Toggle label={t('Stege für Schablonen', 'Stencil bridges')} hint={t('Das Innere von a, e und o bleibt hängen', 'The inside of a, e and o stays attached')} checked={!!p.bridge} onChange={(on) => set({ bridge: on ? bridgeFor(p.size) : 0 })} />}
       {!!p.bridge && <Num label={t('Breite der Stege', 'Bridge width')} value={p.bridge} step={0.1} min={0.3} max={20} onChange={(bridge) => set({ bridge })} />}</>}

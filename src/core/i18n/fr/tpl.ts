@@ -32,6 +32,7 @@ export const TPL_FR: { de: string; en: string; fr: string }[] = [
   { de: "„${…}“ zeichnen", en: "Draw “${…}”", fr: "Dessiner « ${…} »" },
   { de: "„${…}“ schneiden", en: "Cut “${…}”", fr: "Découper « ${…} »" },
   { de: "Ebene ${…}", en: "Layer ${…}", fr: "Calque ${…}" },
+  { de: "„${…}“ ist Glitzerfolie", en: "“${…}” is glitter film", fr: "« ${…} » est un film pailleté" },
   { de: "Leere Ebene „${…}“ löschen", en: "Delete empty layer “${…}”", fr: "Supprimer le calque vide « ${…} »" },
   { de: "Kein Projekt heißt so ähnlich wie „${…}“.", en: "No project is called anything like “${…}”.", fr: "Aucun projet ne porte un nom ressemblant à « ${…} »." },
   { de: "${…} öffnen", en: "Open ${…}", fr: "Ouvrir ${…}" },

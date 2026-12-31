@@ -89,7 +89,7 @@ export const MAX_OFFSET = 20;
 /** A picture with its size in pixels */
 interface Picture { href: string; w: number; h: number }
 export interface CutRequest { id: string; kind: 'cut' | TestKind; by: string; at?: Pt; layer?: string; ids?: string[] }
-export interface ImportOptions { layerMode?: 'single' | 'colors'; trace?: Omit<TraceOptions, 'width'>; asImage?: boolean; width?: number; /** With asImage: cut line around the picture at this distance in mm */ border?: number; /** Page of a PDF, from 1 */ page?: number }
+export interface ImportOptions { layerMode?: 'single' | 'colors'; trace?: Omit<TraceOptions, 'width'>; asImage?: boolean; width?: number; /** With asImage: cut line around the picture at this distance in mm */ border?: number; /** Page of a PDF, from 1 */ page?: number; /** Never made smaller, even if it is larger than the sheet */ trueSize?: boolean }
 /** A PDF can come back with a question instead: which page, or how to trace a page that is only a picture (PNG in base64, true width in mm). */
 export interface ImportAnswer { created: string[]; warnings: string[]; pages?: PdfPage[]; picture?: { data: string; width: number } }
 
@@ -499,6 +499,7 @@ export class Engine extends EventEmitter {
   /** What the window shows when the settings follow the system. Only the window knows that. */
   private shown: Lang = 'de';
   private get lang() { return this.config.lang ?? this.shown; }
+  get speaks() { return this.lang; }
   /** The window tells its language. A project that nobody has touched yet gets its names in it. */
   speak(lang: Lang) {
     if (!isLang(lang)) throw problem('settings.language');
@@ -595,6 +596,18 @@ export class Engine extends EventEmitter {
     if (this.config.simulator !== sim || (model && sim) || (bt && !this.config.simulator)) void this.machine.setSource(this.source());
   }
 
+  /** A drawing from Inkscape as a project of its own. If nothing in it can be cut, everything stays as it was. */
+  async openSvg(name: string, data: Buffer) {
+    await this.fonts.ready;
+    const title = name.replace(/\p{Cc}/gu, '').trim().slice(0, 80) || pick(this.lang, UNTITLED), back = this.tab;
+    this.newDoc(title);
+    const tab = this.tab;
+    try { return this.place(`${title.replace(/[\\/]/g, '-')}.svg`, data, { trueSize: true }); } catch (e) { this.showTab(back); this.closeTab(tab); throw e; }
+  }
+
+  /** Outlines of all letters of a text, in its own coordinates */
+  letters(id: string) { const o = this.doc.objects.find((x) => x.id === id); if (o?.type !== 'text') throw problem('edit.notText'); return this.fonts.letters(o.text); }
+
   /** SVG, PDF, DXF and pixel images. Everything lands on the sheet, scaled down only if it would not fit. */
   async importFile(name: string, data: Buffer, o: ImportOptions = {}): Promise<ImportAnswer> {
     if (!/\.pdf$/i.test(name)) return this.place(name, data, o);
@@ -636,11 +649,11 @@ export class Engine extends EventEmitter {
     const box = unionBox((seen.length ? seen : res.items).map((i) => boxOfContours(i.contours)))!;
     const room = regionInDesign({ ...this.doc.job, scrap: null }), mw = room.w - 2 * pad, mh = room.h - 2 * pad, warnings = [...res.warnings];
     if (plain.length < res.items.length) warnings.push('uncut');
-    let k = Math.min(1, mw / box.w, mh / box.h);
+    let k = o.trueSize ? 1 : Math.min(1, mw / box.w, mh / box.h);
     if (!Number.isFinite(k)) k = 1;
     if (k < 1) warnings.push('scaled');
     const inPlace = k === 1 && box.x >= 0 && box.y >= 0 && box.x + box.w <= media.w && box.y + box.h <= media.h && ['svg', 'pdf', 'studio3', 'studio'].includes(ext);
-    const m = inPlace ? translate(0, 0) : mul(translate(room.x + pad + (mw - box.w * k) / 2, pad + (mh - box.h * k) / 2), [k, 0, 0, k, -box.x * k, -box.y * k]);
+    const m = inPlace ? translate(0, 0) : mul(translate(room.x + pad + Math.max(0, mw - box.w * k) / 2, pad + Math.max(0, mh - box.h * k) / 2), [k, 0, 0, k, -box.x * k, -box.y * k]);
     const several = (c: string[]) => !single && (o.layerMode ?? 'colors') === 'colors' && c.length > 1 && c.length <= 12;
     const colors = [...new Set(plain.map((i) => i.color))], split = several(colors), all = [...new Set(prints.map((i) => i.color))], inks = all.slice(0, MAX_INKS), ink = new Map(all.map((c, i) => [c, Math.min(i, MAX_INKS - 1)]));
     if (all.length > inks.length) warnings.push('inks');

@@ -12,13 +12,14 @@ import { cleanPress, pressFilms, pressOf, pressSteps, type Press } from '../core
 import { act, app, call, dispatch, lang, matName, explain, plotter, say, t, toast } from './api';
 import { ui } from './ui';
 import { Dialog, Num, Swatches, Toggle } from './controls';
+import { Glitter } from './Film';
 import { MotifPic, MotifPicker, useMotifs } from './Motifs';
 
 export interface Films { films: Film[]; w: number; h: number }
 function FilmView({ f }: { f: Film }) {
   const id = useId(), style = f.ink ? { mixBlendMode: 'multiply' as const } : undefined, im = f.image;
   if (f.stones) return <Gems color={f.color} d={f.d} stones={f.stones} />;
-  if (!im) return <path d={f.d} fill={f.color} fillRule="evenodd" style={style} />;
+  if (!im) return <><path d={f.d} fill={f.color} fillRule="evenodd" style={style} />{f.glitter && <Glitter d={f.d} id={id} />}</>;
   return <g clipPath={im.clip ? `url(#${id})` : undefined} style={style}>{im.clip && <clipPath id={id}><path d={im.clip} clipRule="evenodd" /></clipPath>}<image href={im.href} width={im.w} height={im.h} preserveAspectRatio="none" transform={`matrix(${im.matrix.join(' ')})`} /></g>;
 }
 function Gems({ color, d, stones }: { color: string; d: string; stones: NonNullable<Film['stones']> }) {

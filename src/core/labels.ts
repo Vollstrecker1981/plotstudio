@@ -1,3 +1,4 @@
+import { charsOf, partsOf, patchParts } from './letters';
 import type { Box, Contour, DesignObject, Doc, JobSetup, Matrix, TextParams } from './types';
 import { boxOfContours, contoursToPath, matrixScale, mul, parsePath, scaleAbout, transformContours, translate, unionBox } from './geometry';
 import { offsetContours } from './boolean';
@@ -114,25 +115,30 @@ export function buildLabels(items: LabelItem[], size: number, layout: Layout, jo
 const named = (list: DesignObject[][], title: string) => list.map((objects, i) => ({ objects, name: list.length > 1 ? `${title} ${i + 1}/${list.length}` : title }));
 
 /** Texts of a project that could be the name, largest first */
-export const nameTexts = (doc: Doc) => doc.objects.filter((o) => o.type === 'text').map((o) => ({ o, b: objectBox(o) })).filter((x) => x.b).sort((p, q) => q.o.text.size * matrixScale(q.o.matrix) - p.o.text.size * matrixScale(p.o.matrix)).map((x) => ({ id: x.o.id, text: x.o.text.text }));
+export const nameTexts = (doc: Doc) => doc.objects.filter((o) => o.type === 'text').filter((o, i, l) => !o.text.link || l.findIndex((x) => x.text.link === o.text.link) === i).map((o) => ({ o, b: objectBox(o) })).filter((x) => x.b).sort((p, q) => q.o.text.size * matrixScale(q.o.matrix) - p.o.text.size * matrixScale(p.o.matrix)).map((x) => ({ id: x.o.id, text: x.o.text.text }));
 /** Any project works as a template: one text is replaced by each name, everything around it is repeated. */
 export function fillProject(doc: Doc, textId: string | undefined, names: string[], layout: Layout, title: string): Doc[] {
   if (!names.length) throw problem('labels.noText');
   const id = textId ?? nameTexts(doc)[0]?.id, field = doc.objects.find((o) => o.id === id);
   if (field?.type !== 'text') throw problem('labels.noTextField');
   // On a sheet with several grouped labels the group around the text is the label.
-  const all = field.groupId ? doc.objects.filter((o) => o.groupId === field.groupId) : doc.objects, own = boxOfContours(field.contours)!;
+  const all = field.groupId ? doc.objects.filter((o) => o.groupId === field.groupId) : doc.objects, parts = partsOf(all, field), own = boxOfContours(parts.flatMap((o) => o.contours))!;
   const labels = names.map((name) => {
-    const groupId = newId('g');
-    const objects = all.map((o): DesignObject => {
-      if (o !== field) return { ...o, id: newId('o'), groupId };
-      let text = { ...field.text, text: name }, b = boxOfContours(layout(text));
+    const groupId = newId('g'), link = newId('t'), old = charsOf(field.text.text).length;
+    // A letter in another colour or size stays that way at its place, for example the initial.
+    const now = new Map(patchParts(parts, { text: name }, charsOf(name).map((_, i) => (i < old ? i : null))).map((p) => [p.id, p.text]));
+    const objects = all.flatMap((o): DesignObject[] => {
+      const mine = now.get(o.id);
+      if (!parts.some((p) => p.id === o.id)) return [ { ...o, id: newId('o'), groupId }];
+      if (!mine) return [];
+      const { only: _o, link: was, ...whole } = mine;
+      let text: TextParams = whole, b = boxOfContours(layout(text));
       if (!b) throw problem('font.cannotWrite', { text: name });
       const k = Math.min(1, own.w / b.w, (own.h * 1.25) / b.h);
       text = { ...text, size: text.size * k, letterSpacing: text.letterSpacing * k };
-      const contours = layout(text);
-      b = boxOfContours(contours)!;
-      return { ...field, id: newId('o'), groupId, name, text, contours, matrix: mul(field.matrix, translate(own.x + own.w / 2 - b.x - b.w / 2, own.y + own.h / 2 - b.y - b.h / 2)) };
+      b = boxOfContours(layout(text))!;
+      if (was) text = { ...text, only: mine.only, link };
+      return [{ ...o, type: 'text', id: newId('o'), groupId, name, text, contours: layout(text), matrix: mul(field.matrix, translate(own.x + own.w / 2 - b.x - b.w / 2, own.y + own.h / 2 - b.y - b.h / 2)) }];
     }), b = unionBox(objects.map(objectBox))!;
     return { objects: objects.map((o) => ({ ...o, matrix: mul(translate(-b.x, -b.y), o.matrix) })), w: b.w, h: b.h };
   });

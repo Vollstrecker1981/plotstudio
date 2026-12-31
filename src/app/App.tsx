@@ -1,6 +1,6 @@
 import { forRun } from '../core/region';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type DragEvent } from 'react';
-import { ChevronDown, Circle, Hammer, Heart, Hexagon, ImageDown, Grid2x2, Maximize, Minus, MousePointer2, PencilRuler, PenTool, Printer, QrCode, Redo2, Save, Settings, Shapes, Spline, Sticker, Square, Star, Type, Undo2, FileCode2, X } from 'lucide-react';
+import { ChevronDown, Circle, Hammer, Heart, Hexagon, ImageDown, Grid2x2, Maximize, Minus, MousePointer2, PencilRuler, PenTool, Printer, QrCode, Redo2, Save, Settings, Shapes, Spline, Sticker, Square, Star, Type, Undo2, FileCode2, X, SwatchBook } from 'lucide-react';
 import { buildPlan } from '../core/plan';
 import { BoxDialog } from './Box';
 import { CardsDialog } from './Cards';
@@ -32,6 +32,7 @@ import { MotifDialog } from './Motifs';
 import { PressDialog, ShirtDialog, TeeDialog } from './Shirt';
 import { BannerDialog } from './Banner';
 import { FillDialog } from './Labels';
+import { filmDoc } from '../core/films';
 import { IconBtn, Menu } from './controls';
 
 const isPixel = (f: File) => /\.(png|jpe?g)$/i.test(f.name) || /^image\/(png|jpeg)$/.test(f.type);
@@ -91,6 +92,8 @@ export function App() {
     else if (was.revision !== s.revision && ui.get().home) ui.set({ home: false });
   }, [s.tab, s.revision]);
   useEffect(() => { if (s.request) ui.set({ home: false }); }, [s.request]);
+  // A drawing came from Inkscape.
+  useEffect(() => { if (s.front) ui.set({ home: false, dialog: null, mode: 'design' }); }, [s.front]);
 
   if (!s.doc) return <main className="boot"><img src="./icon.svg" alt="" width={56} />{s.online ? '' : t('Verbinde mit PlotStudio …', 'Connecting to PlotStudio …')}</main>;
   // A window in front takes files itself. What lands next to its field must not slip into the project behind it.
@@ -103,7 +106,7 @@ export function App() {
         <main className="stage">
           <Canvas plan={plan} />
           {u.mode === 'cut' && s.doc.job.mirror && <p className="badge">{t('Gespiegelte Ansicht, so schneidet der Plotter', 'Mirrored view, as the cutter cuts it')}</p>}
-          <div className="zoom"><IconBtn label={t('Alles zeigen', 'Fit view')} keys="0" onClick={() => ui.set((x) => ({ fit: x.fit + 1 }))}><Maximize /></IconBtn></div>
+          <div className="zoom">{u.mode === 'design' && filmDoc(s.doc) && <IconBtn label={t('Als Folie zeigen', 'Show as film')} keys="F" active={!!s.config?.showCutFill} onClick={toggleFilm}><SwatchBook /></IconBtn>}<IconBtn label={t('Alles zeigen', 'Fit view')} keys="0" onClick={() => ui.set((x) => ({ fit: x.fit + 1 }))}><Maximize /></IconBtn></div>
           {over && <div className="dropzone">{t('Loslassen zum Einfügen', 'Drop to add')}</div>}
         </main>
         <div className="side"><Modes />{u.mode === 'design' ? <DesignPanel onOpen={() => pickFiles(IMPORT)} /> : plan && <CutPanel plan={plan} issues={issues} colour={colour} />}</div>
@@ -206,6 +209,9 @@ function ToolRail() {
   );
 }
 
+/** Cut shapes in the colour of their film, with the cut line on top */
+const toggleFilm = () => void act('config', { showCutFill: !app.get().config?.showCutFill });
+
 function useShortcuts() {
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
@@ -232,6 +238,7 @@ function useShortcuts() {
       if (mod && k === 'y') { stop(); void act('redo'); return; }
       if (k === '0') { ui.set((s) => ({ fit: s.fit + 1 })); return; }
       if (mode !== 'design' || !doc) return;
+      if (k === 'f' && !mod && filmDoc(doc)) { toggleFilm(); return; }
       if (mod) {
         if (k === 'c' && sel.length) copy(sel);
         if (k === 'd' && sel.length) { stop(); void run({ type: 'duplicate', ids: sel, dx: 5, dy: 5 }); }

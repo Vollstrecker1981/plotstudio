@@ -19,7 +19,9 @@ else {
 async function start() {
   const { Engine, startServer, runningUrl } = (await import(pathToFileURL(join(__dirname, '../engine/lib.js')).href)) as typeof import('../src/engine/lib');
   const running = await runningUrl();
-  const own = running ? null : await startServer(new Engine());
+  const engine = running ? null : new Engine(), own = engine && await startServer(engine);
+  // Somebody sent a drawing here from another program.
+  engine?.on('front', () => { if (win?.isMinimized()) win.restore(); win?.show(); win?.focus(); });
   const url = running ?? own!.url;
   // On the Mac copy, paste and quit only work through the menu bar. Closing with ⌘W belongs to the project tabs.
   Menu.setApplicationMenu(process.platform === 'darwin' ? Menu.buildFromTemplate([{ role: 'appMenu' }, { role: 'editMenu' }, { label: 'Fenster / Window', submenu: [{ role: 'minimize' }, { role: 'zoom' }, { role: 'togglefullscreen' }] }]) : null);

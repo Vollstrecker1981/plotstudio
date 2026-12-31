@@ -4,6 +4,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { isAbsolute, join } from 'node:path';
 import { promisify } from 'node:util';
 import opentype, { type Font } from 'opentype.js';
+import { letterMatrix } from '../core/letters';
 import type { Contour, TextParams } from '../core/types';
 import { contoursToPath, parsePath, rotateAbout, transformContours, translate, mul, boxOfContours } from '../core/geometry';
 import { weldNonZero } from '../core/boolean';
@@ -12,7 +13,7 @@ import { trackOf } from '../core/text-path';
 import { ROOT } from './paths';
 import { readPenFont, type PenFont } from './penfonts';
 
-interface Letter { adv: number; /** Moves it closer to the letter before */ kern: number; contours: () => Contour[] }
+interface Glyph { adv: number; /** Moves it closer to the letter before */ kern: number; contours: () => Contour[] }
 export interface FontInfo { name: string; file: string; bundled?: string; /** Letters are single strokes for a pen; the picture shows the name in its own writing */ pen?: { d: string; w: number } }
 const BUNDLED: Record<string, string> = { Pacifico: 'pacifico', Lobster: 'lobster', Fredoka: 'fredoka', 'Allerta Stencil': 'allerta-stencil', 'Bebas Neue': 'bebas-neue', Graduate: 'graduate', 'Alfa Slab One': 'alfa-slab-one', Bangers: 'bangers', 'Permanent Marker': 'permanent-marker', 'Titan One': 'titan-one', 'Lilita One': 'lilita-one' };
 
@@ -126,9 +127,10 @@ export class FontLibrary {
     return f;
   }
 
-  private outlines(t: TextParams): (line: string) => Letter[] {
+  /** `single` takes joined signs like "fi" apart, so that each letter has a shape of its own. */
+  private outlines(t: TextParams, single = false): (line: string) => Glyph[] {
     const font = this.load(t.font), k = t.size / font.unitsPerEm;
-    return (line) => font.stringToGlyphs(line).map((g, i, all) => ({
+    return (line) => (single ? [...line.normalize('NFC')].map((c) => font.charToGlyph(c)) : font.stringToGlyphs(line)).map((g, i, all) => ({
       adv: (g.advanceWidth ?? 0) * k, kern: i ? font.getKerningValue(all[i - 1], g) * k : 0,
       contours: () => parsePath(g.getPath(0, 0, t.size, undefined, font).commands
         .map((c) => (c.type === 'Z' ? 'Z' : c.type === 'C' ? `C${c.x1} ${c.y1} ${c.x2} ${c.y2} ${c.x} ${c.y}` : c.type === 'Q' ? `Q${c.x1} ${c.y1} ${c.x} ${c.y}` : `${c.type}${c.x} ${c.y}`)).join('')).map((c) => ({ ...c, closed: true })),
@@ -138,34 +140,45 @@ export class FontLibrary {
   /** Outlines (single strokes for pen fonts) with the baseline of the first line at y = 0 and the alignment edge at x = 0. */
   layout = (t: TextParams): Contour[] => {
     const pen = this.pen(t.font), out: Contour[] = [];
-    const letters = pen ? (line: string): Letter[] => [...line.normalize('NFC')].map(pen).map((g) => ({ adv: g.adv * t.size, kern: 0, contours: () => transformContours(g.contours, [t.size, 0, 0, t.size, 0, 0]) })) : this.outlines(t);
-    const track = t.path ? trackOf(t.path, t.align, t.size) : null;
-    t.text.slice(0, 5000).split('\n').forEach((line, row) => {
-      const glyphs = letters(line), at: number[] = [];
-      let x = 0;
-      glyphs.forEach((g, i) => {
-        if (i) x += g.kern + t.letterSpacing;
-        at.push(x);
-        x += g.adv;
-      });
-      const shift = t.align === 'center' ? -x / 2 : t.align === 'right' ? -x : 0, y = row * t.size * t.lineHeight;
-      // Bent lines share one circle whose arc length matches the straight line.
-      const on = track?.(x), radius = t.bend && !on ? x / ((t.bend * Math.PI) / 180) : 0;
-      glyphs.forEach((g, i) => {
-        const { adv } = g, cs = g.contours();
-        if (!cs.length) return;
-        let m = translate(at[i] + shift, y);
-        if (on) m = mul(on(at[i] + adv / 2, -y), translate(-adv / 2, 0));
-        else if (radius) {
-          const deg = (((at[i] + adv / 2 - x / 2) / radius) * 180) / Math.PI;
-          m = mul(translate(shift + x / 2, y), mul(rotateAbout(deg, 0, radius), translate(-adv / 2, 0)));
-        }
-        out.push(...transformContours(cs, m));
-      });
-    });
+    this.each(t, (_, cs) => out.push(...cs));
     // Single strokes have no area to weld and no inside to hold.
     if (pen) return out;
     const text = t.weld && out.length && boxOfContours(out) ? weldNonZero(out) : out;
     return t.bridge ? addBridges(text, t.bridge) : text;
   };
+  /** The letters one by one, all of them, also those that belong to another object */
+  letters = (t: TextParams): { i: number; contours: Contour[] }[] => { const out: { i: number; contours: Contour[] }[] = []; this.each({ ...t, letters: t.letters ?? {}, only: undefined }, (i, contours) => out.push({ i, contours })); return out; };
+  private each(t: TextParams, found: (i: number, contours: Contour[]) => void) {
+    const pen = this.pen(t.font), single = !!(t.letters || t.only), only = t.only && new Set(t.only);
+    const letters = pen ? (line: string): Glyph[] => [...line.normalize('NFC')].map(pen).map((g) => ({ adv: g.adv * t.size, kern: 0, contours: () => transformContours(g.contours, [t.size, 0, 0, t.size, 0, 0]) })) : this.outlines(t, single);
+    let first = 0;
+    const track = t.path ? trackOf(t.path, t.align, t.size) : null;
+    t.text.slice(0, 5000).split('\n').forEach((line, row) => {
+      const start = first;
+      first += [...line.normalize('NFC')].length + 1;
+      const glyphs = letters(line), at: number[] = [], own = glyphs.map((_, i) => t.letters?.[start + i]);
+      let x = 0;
+      glyphs.forEach((g, i) => {
+        if (i) x += g.kern + t.letterSpacing;
+        at.push(x);
+        x += g.adv * (own[i]?.scale ?? 1);
+      });
+      const shift = t.align === 'center' ? -x / 2 : t.align === 'right' ? -x : 0, y = row * t.size * t.lineHeight;
+      // Bent lines share one circle whose arc length matches the straight line.
+      const on = track?.(x), radius = t.bend && !on ? x / ((t.bend * Math.PI) / 180) : 0;
+      glyphs.forEach((g, i) => {
+        if (only && !only.has(start + i)) return;
+        const adv = g.adv * (own[i]?.scale ?? 1), cs = g.contours();
+        if (!cs.length) return;
+        let m = translate(at[i] + shift + adv / 2, y);
+        if (on) m = on(at[i] + adv / 2, -y);
+        else if (radius) {
+          const deg = (((at[i] + adv / 2 - x / 2) / radius) * 180) / Math.PI;
+          m = mul(translate(shift + x / 2, y), rotateAbout(deg, 0, radius));
+        }
+        const b = own[i]?.angle ? boxOfContours(cs) : null;
+        found(start + i, transformContours(cs, letterMatrix(own[i], m, g.adv / 2, b && [b.x + b.w / 2, b.y + b.h / 2], t.size)));
+      });
+    });
+  }
 }

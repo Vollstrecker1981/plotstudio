@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 
 import { Cable, Crosshair, Palette, SlidersHorizontal, Sparkles } from 'lucide-react';
 import { leAddress, type BluetoothDevice } from '../core/bluetooth';
 import { PLOTTERS } from '../core/machines';
+import type { InkscapeState } from '../engine/inkscape';
 import type { Config } from '../engine/engine';
 import { VERSION } from '../version';
 import { act, app, MAC, msg, plotter, say, t, toast, USB_ONLY, WIN } from './api';
@@ -125,9 +126,6 @@ function Look({ config }: { config: Config }) {
       <div className="field"><span id="set-theme">{t('Farbschema', 'Theme')}</span><div className="seg" role="radiogroup" aria-labelledby="set-theme">{themes.map(([v, name]) => <label key={name} className={config.theme === v ? 'on' : ''}><input type="radio" name="theme" checked={config.theme === v} onChange={() => set({ theme: v })} />{name}</label>)}</div></div>
       <Tint saved={config.accent} />
     </Card>
-    <Card title={t('Arbeitsfläche', 'Canvas')}>
-      <Toggle label={t('Schnittflächen einfärben', 'Show cut fill')} hint={t('Zeigt geschlossene Schnittlinien beim Gestalten mit einer leichten Füllung in der Ebenenfarbe.', 'Lightly shade closed cut paths in the layer colour in Design.')} checked={config.showCutFill} onChange={(showCutFill) => set({ showCutFill })} />
-    </Card>
     <Card title={t('Schneidematte', 'Cutting mat')}>
       <label className="field"><span>{t('Zahlen auf deiner Matte', 'Numbers on your mat')}</span><select value={config.matUnit} onChange={(e) => set({ matUnit: e.target.value as Config['matUnit'] })}><option value="in">{t('Zoll', 'Inches')}</option><option value="cm">{t('Zentimeter', 'Centimetres')}</option></select></label>
       <p className="note">{t('Nur für die gezeichnete Matte, so wie sie bei deiner links und oben aufgedruckt sind. Die Maßeinheit stellst du unter Allgemein ein.', 'Only for the mat on the screen, as printed on the left and top of yours. The unit for lengths is under General.')}</p>
@@ -159,6 +157,23 @@ function Assistant({ config }: { config: Config }) {
   </>;
 }
 
+/** One click puts an entry into the Extensions menu of Inkscape. */
+function Inkscape() {
+  const [state, setState] = useState<InkscapeState | null>(null), [fresh, setFresh] = useState(false), go = async (what?: 'install' | 'remove') => { const s = await act<InkscapeState>('inkscape', { do: what }); if (s) { setState(s); setFresh(what === 'install'); } };
+  useEffect(() => { void go(); }, []);
+  return (
+    <Card title="Inkscape">
+      <p className="note">{t('Schickt deine Zeichnung aus Inkscape hierher, als neues Projekt in Originalgröße.', 'Sends your drawing from Inkscape to PlotStudio, as a new project in its true size.')}</p>
+      {state === 'installed' ? <>
+        <p className="linked on" role="status"><i />{fresh ? t('Eingerichtet. Starte Inkscape neu.', 'Set up. Restart Inkscape.') : t('Die Erweiterung ist eingerichtet', 'The extension is set up')}</p>
+        <p className="note">{t('In Inkscape: Erweiterungen › PlotStudio › An PlotStudio senden. Ist etwas ausgewählt, kommt nur das an.', 'In Inkscape: Extensions › PlotStudio › Send to PlotStudio. If something is selected, only that is sent.')}</p>
+        <button type="button" className="link" onClick={() => void go('remove')}>{t('Erweiterung entfernen', 'Remove the extension')}</button>
+      </> : state === 'none' ? <><p className="note warn">{t('Inkscape wurde auf diesem Computer nicht gefunden. Installiere es und starte es einmal.', 'Inkscape was not found on this computer. Install it and start it once.')}</p><button type="button" className="link" onClick={() => void go()}>{t('Noch einmal suchen', 'Search again')}</button></>
+        : <button type="button" disabled={!state} onClick={() => void go('install')}>{t('Inkscape-Erweiterung einrichten', 'Set up the Inkscape extension')}</button>}
+    </Card>
+  );
+}
+
 function General({ config }: { config: Config }) {
   return <>
     <Card title={t('Sprache und Einheiten', 'Language and units')}>
@@ -168,6 +183,7 @@ function General({ config }: { config: Config }) {
     <Card title={t('Zeichnen', 'Drawing')}>
       <Toggle label={t('Punkte rasten an Pfaden ein', 'Points snap to paths')} hint={t('Mit der Zeichenfeder, bei Linien und beim Bearbeiten von Punkten. Mit Alt bleibt ein einzelner Punkt frei.', 'With the pen, for lines and when editing nodes. Hold Alt to keep a single point free.')} checked={config.snap} onChange={(snap) => set({ snap })} />
     </Card>
+    <Inkscape />
     <Card title={t('Neue Versionen', 'New versions')}>
       <Toggle label={t('Neue Versionen melden', 'Tell me about new versions')} hint={t('Fragt einmal am Tag bei GitHub nach. Installiert wird nichts.', 'Asks GitHub once a day. Nothing is installed.')} checked={config.updates} onChange={(updates) => set({ updates })} />
     </Card>
