@@ -275,9 +275,15 @@ export function middle(area: Pt[][], r: number): Pt[][] {
   let deg = degree();
   const was = deg;
   edges = edges.filter((e) => { const [end, root] = was[e.a] === 1 ? [e.a, e.b] : [e.b, e.a]; if (was[end] !== 1 || was[root] < 3) return true;
-    // On the way into a corner the outline comes closer all the time, a real stroke keeps its width.
+    // On the way into a corner the outline comes closer all the time. A real stroke, even a short one like the bar of a t, is still wide where it leaves the other one.
     const long = polyLength(e.pts), half = toOutline(places[root], area);
-    return long > 1.5 * half || (long > half && toOutline(cut(e.pts, long / 2).at(-1)!, area) > 0.72 * half);
+    if (long > 1.5 * half) return true;
+    const pts = e.a === root ? e.pts : e.pts.slice().reverse(), tip = pts[pts.length - 1], [x, y] = places[root], d = far(tip, [x, y]);
+    if (d < 1e-6) return false;
+    const ux = (tip[0] - x) / d, uy = (tip[1] - y) / d;
+    let reach = d;
+    while (reach < 3 * half && insideRings(x + ux * reach, y + uy * reach, area)) reach += half / 20;
+    return reach > 1.45 * half && toOutline([x + ux * half, y + uy * half], area) > 0.52 * half;
   });
   deg = degree();
   const alone = places.filter((_, n) => !deg[n]);

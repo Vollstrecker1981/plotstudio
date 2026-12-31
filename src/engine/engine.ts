@@ -169,7 +169,7 @@ export class Engine extends EventEmitter {
   }
   /** A project that starts with a word in stones, ready to be typed over */
   newStones(q: { text?: string } = {}) {
-    const { mat, media } = this.doc.job, text: TextParams = { ...DEFAULT_TEXT, text: String(q.text || this.word('Glitzer')).slice(0, 200), size: 60 }, b = boxOfContours(this.fonts.layout(text));
+    const { mat, media } = this.doc.job, text: TextParams = { ...DEFAULT_TEXT, font: 'Fredoka', text: String(q.text || this.word('Glitzer')).slice(0, 200), size: 60 }, b = boxOfContours(this.fonts.layout(text));
     const k = b ? Math.min(1, (media.w - 20) / b.w, (media.h - 20) / b.h) : 1; text.size *= k;
     const at = b ? translate(media.w / 2 - (b.x + b.w / 2) * k, media.h / 2 - (b.y + b.h / 2) * k) : undefined;
     const { doc, created } = applyCommand({ ...emptyDoc(this.word('Strass')), job: { ...emptyDoc().job, materialId: STONE_FILM, mat, media } }, { type: 'add', objects: [{ type: 'text', text, matrix: at, stones: cleanStones({ layout: 'center' }, this.config.stoneHoles) }] }, { layoutText: this.fonts.layout });

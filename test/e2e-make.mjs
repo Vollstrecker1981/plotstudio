@@ -67,11 +67,11 @@ try {
   await page.keyboard.press('Escape'); await page.locator('.canvas').click({ position: { x: 140, y: 560 } });
   await page.locator('.shirt-btn').click(); await page.locator('.tee-view .gems').waitFor(); await btn('Cap').click();
   await page.getByRole('img', { name: 'So sieht das Cap aus' }).locator('.gems').waitFor(); assert.equal(await page.getByLabel('Shirtgröße').count(), 0); await shot('31-cap');
-  await btn('Fertig').click(); await page.getByText('Vorschau auf dem Cap').waitFor(); await page.locator('.canvas .stone-guide').first().click();
+  await btn('Fertig').click(); await page.getByText('Vorschau auf dem Cap').waitFor(); await page.locator('.canvas .stone-guide').first().click({ position: { x: 5, y: 40 } });
   await btn('Lochgröße testen').click(); await page.getByText('Welches Loch passt?').waitFor();
   await page.getByRole('tab', { name: 'Fertigen' }).click(); await shot('31-lochtest'); await btn('2,6 mm').click();
   await page.locator('.canvas .stones').waitFor(); await page.getByRole('tab', { name: 'Gestalten' }).click();
-  await page.locator('.canvas .stone-guide').click(); assert.equal(await page.getByLabel('Lochgröße').inputValue(), '2,6');
+  await page.locator('.canvas .stone-guide').click({ position: { x: 5, y: 40 } }); assert.equal(await page.getByLabel('Lochgröße').inputValue(), '2,6');
   // They are there for a drawing with the pen, too, and one click makes a template of it.
   await page.getByRole('tab', { name: 'Fertigen' }).click(); await page.locator('.panel.cut select').first().selectOption({ label: 'Nur zeichnen (Stift)' });
   await page.getByRole('tab', { name: 'Gestalten' }).click(); await page.getByText('Ausmalen', { exact: true }).waitFor(); await page.getByText('Strasssteine', { exact: true }).waitFor();

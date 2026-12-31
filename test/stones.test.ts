@@ -52,6 +52,14 @@ describe('rhinestones', () => {
     expect(ring).toHaveLength(1);
     for (const [x, y] of ring[0]) expect(Math.hypot(x, y)).toBeCloseTo(17.5, 0);
   });
+  it('keeps a short bar on both sides of a stroke, so that a t does not read as an l', () => {
+    for (const out of [5, 6, 7]) for (const size of ['ss6', 'ss10']) {
+      const l = layStones(parsePath(`M0 0H8V14H${8 + out}V21H8V60H0V21H${-out}V14H0Z`), cleanStones({ size, layout: 'center' })), xs = l.map((p) => p[0]);
+      expect(Math.min(...xs), `${out} ${size}`).toBeLessThan(0.5); expect(Math.max(...xs), `${out} ${size}`).toBeGreaterThan(7.5);
+    }
+    // The corners of a thick stroke are not such a bar.
+    for (const p of layStones(parsePath('M0 0H12V60H0Z'), cleanStones({ layout: 'center' }))) expect(p[0]).toBeCloseTo(6, 0);
+  });
   it('gives one row to a stroke that is thinner than the stone', () => {
     const l = layStones(parsePath('M0 0H50V2H0Z'), cleanStones({}));
     expect(l.length).toBeGreaterThan(10);
