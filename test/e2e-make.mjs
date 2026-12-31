@@ -86,6 +86,10 @@ try {
   await page.keyboard.press('Delete'); await page.waitForFunction((k) => parseInt(document.querySelector('.stone-count b').textContent) < k - 3, n0);
   await btn('Fertig').click(); await page.getByText('Diese Steine sind von Hand gesetzt.').waitFor(); await shot('34d-von-hand');
   await btn('Neu anordnen').click(); await until(n0); assert.equal(await page.getByText('Diese Steine sind von Hand gesetzt.').count(), 0);
+  // Every spacing that is typed shows up as it was typed, and a limit is said out loud.
+  const space = page.getByLabel(/^Abstand/).first(), was = await space.inputValue(), typed = async (v, shown) => { await space.fill(v); await space.press('Enter'); await page.waitForFunction((x) => [...document.querySelectorAll('.num')].find((n) => n.textContent.startsWith('Abstand')).querySelector('input').value === x, shown); };
+  await typed('0.15', '0,15'); await page.getByText('nur ein sehr schmaler Steg').waitFor(); await typed('0.25', '0,25'); assert.equal(await page.getByText('nur ein sehr schmaler Steg').count(), 0); await typed('0.50', '0,5');
+  await typed('0.05', '0,1'); await page.getByText('Kleinster Wert: 0,1 mm').waitFor(); await shot('34i-abstand'); await typed(was, was); await until(n0);
   // Colours for all stones and for a single one, a size of its own, the list to order from, and plain circles.
   const dyes = (n) => page.waitForFunction((k) => document.querySelectorAll('.canvas path.stones').length === k, n), dye = (name) => page.getByRole('radio', { name, exact: true }).click();
   await btn('Eigene').click(); assert.equal(await page.getByLabel('Durchmesser der Steine').inputValue(), '3,2'); await page.waitForFunction((k) => parseInt(document.querySelector('.stone-count b').textContent) < k, n0); await shot('34e-eigene-groesse');

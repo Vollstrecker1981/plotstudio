@@ -272,7 +272,7 @@ function Fill({ objs }: { objs: DesignObject[] }) {
       {f && <div className="sub">
         <div className="chips" role="group" aria-label={t('Muster', 'Pattern')}>{kinds.map(([k, name]) => <button type="button" key={k} aria-pressed={f.kind === k} className={f.kind === k ? 'on' : ''} onClick={() => set({ kind: k })}>{name}</button>)}</div>
         <div className="row2">
-          <Num label={t('Abstand', 'Distance')} value={f.gap} step={0.1} min={0.2} max={50} onChange={(gap) => set({ gap })} />
+          <Num label={t('Abstand', 'Distance')} value={f.gap} step={0.1} digits={2} min={0.2} max={50} onChange={(gap) => set({ gap })} />
           {f.kind !== 'rings' && <Num label={t('Winkel', 'Angle')} unit="°" value={f.angle} step={15} min={-360} max={360} onChange={(angle) => set({ angle })} />}
         </div>
         <label className="check"><input type="checkbox" checked={f.outline} onChange={(e) => set({ outline: e.target.checked })} />{t('Rand mitzeichnen', 'Draw the edge too')}</label>

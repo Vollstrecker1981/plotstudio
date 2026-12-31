@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as Keys, type ReactNode } from 'react';
 import { typedUnit, UNITS } from '../core/units';
-import { lang, len, say, t, unit as chosen } from './api';
+import { lang, len, say, t, toast, unit as chosen } from './api';
 
 const fmt = (n: number, d: number) => (Math.round(n * 10 ** d) / 10 ** d).toString().replace('.', t(',', '.'));
 
@@ -24,8 +24,10 @@ export function Num({ label, value, onChange, unit = 'mm', min = -Infinity, max 
   const [draft, setDraft] = useState<string | null>(null), u = chosen(), length = unit === 'mm', { mm, digits: more } = UNITS[length ? u : 'mm'];
   const read = (s: string) => { const [n, by] = length ? typedUnit(s, u) : [s, 1]; return evalNumber(n) * by; };
   const commit = (v: number) => { if (Number.isFinite(v)) { const c = Math.max(min, Math.min(max, v)); if (Math.abs(c - value) > 1e-6) onChange(c); } };
+  // A number that jumps to another one without a word looks like a bug.
+  const limit = (v: number) => { const c = v < min - 1e-6 ? min : v > max + 1e-6 ? max : null; if (c === null) return; const x = `${fmt(c / mm, digits + more)}${unit === '°' ? '' : ' '}${length ? UNITS[u][lang()] : unit}`.trim(); toast(c === min ? t(`Kleinster Wert: ${x}`, `Smallest value: ${x}`) : t(`Größter Wert: ${x}`, `Largest value: ${x}`)); };
   // Leaving the field is the only place that applies the draft, otherwise Enter would do it twice.
-  const drop = useRef(false), done = () => { if (draft !== null) { if (!drop.current) commit(read(draft)); setDraft(null); } drop.current = false; };
+  const drop = useRef(false), done = () => { if (draft !== null) { if (!drop.current) { const v = read(draft); limit(v); commit(v); } setDraft(null); } drop.current = false; };
   return (
     <label className="num">
       <span>{label}</span>

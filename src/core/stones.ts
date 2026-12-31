@@ -26,6 +26,8 @@ export const STONES = [
   { id: 'ss6', name: 'SS6', d: 2, hole: 2.5 }, { id: 'ss10', name: 'SS10', d: 2.8, hole: 3.4 }, { id: 'ss16', name: 'SS16', d: 4, hole: 4.4 },
   { id: 'ss20', name: 'SS20', d: 4.7, hole: 5.3 }, { id: 'ss30', name: 'SS30', d: 6.4, hole: 6.9 },
 ];
+/** Film between two holes in mm. Narrower than `THIN_GAP` it may tear. */
+export const MIN_GAP = 0.1, THIN_GAP = 0.2;
 export const DEFAULT_STONES: Stones = { size: 'ss10', hole: 3.4, gap: 0.6, layout: 'rings' };
 /** More would take minutes to lay out, and nobody sets them by hand. */
 export const MAX_STONES = 20000;
@@ -55,7 +57,7 @@ const num = (v: unknown, lo: number, hi: number, or: number) => (typeof v === 'n
 /** Another size brings its own hole, unless one is given. `holes` are those that the person has found out by trying. */
 export function cleanStones(s: Partial<Stones>, holes: Record<string, number> = {}): Stones {
   const { id, hole } = findStone(s.size!), own = Array.isArray(s.own) && { own: s.own.filter((q) => Array.isArray(q) && Number.isFinite(q[0]) && Number.isFinite(q[1])).slice(0, MAX_STONES).map(([x, y, size, d, c]): OwnStone => { const k = findStone(size); return dyed([x, y, k.id, num(d, 1, 15, k.hole)], tone(c)); }) }, color = tone(s.color);
-  return { size: id, hole: num(s.hole, 1, 15, num(holes[id], 1, 15, hole)), gap: num(s.gap, 0.2, 50, DEFAULT_STONES.gap), layout: STONE_LAYOUTS.includes(s.layout!) ? s.layout! : 'rings', ...(color ? { color } : {}), ...own };
+  return { size: id, hole: num(s.hole, 1, 15, num(holes[id], 1, 15, hole)), gap: num(s.gap, MIN_GAP, 50, DEFAULT_STONES.gap), layout: STONE_LAYOUTS.includes(s.layout!) ? s.layout! : 'rings', ...(color ? { color } : {}), ...own };
 }
 
 export const far = (a: Pt, b: Pt) => Math.hypot(a[0] - b[0], a[1] - b[1]);

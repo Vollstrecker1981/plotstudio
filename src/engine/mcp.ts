@@ -13,7 +13,7 @@ import { applyCommand, movable, objectBox, selectionBox, type Command } from '..
 import { contoursToPath, rotateAbout, scaleAbout, translate, mul, parsePath, boxOfContours, IDENTITY } from '../core/geometry';
 import { allMaterials, findMaterial } from '../core/materials';
 import { DEFAULT_FILL, FILL_KINDS } from '../core/hatch';
-import { addStones, cleanStones, countStones, DEFAULT_STONES, far, findStone, holeFor, isStone, MAX_STONES, ownStones, STONE_LAYOUTS, STONES, stonesOf, withSpare } from '../core/stones';
+import { addStones, cleanStones, countStones, DEFAULT_STONES, far, findStone, holeFor, isStone, MAX_STONES, MIN_GAP, ownStones, STONE_LAYOUTS, STONES, stonesOf, THIN_GAP, withSpare } from '../core/stones';
 import { hasBack, layerSettings } from '../core/plan';
 import { BOXES, findBox, PAPERS, type BoxKind } from '../core/boxes';
 import { BANNER_FONTS, BANNER_HEIGHT, PENNANTS, type PennantShape } from '../core/banner';
@@ -219,7 +219,7 @@ export function createMcpServer(engine: Engine): McpServer {
       size: stoneSize.optional().describe(`Stone size: ${STONES.map((s) => `${s.id} = ${s.d} mm`).join(', ')}, or d and the diameter in mm for any other, e.g. d3.2 (1 to 12). Default ${DEFAULT_STONES.size}`),
       color: hex.nullable().optional().describe('Colour of all stones of the object that have none of their own. null = the colour of the layer. Does not matter for the cut'),
       layout: z.enum(STONE_LAYOUTS).optional().describe('rings = filled along the outline (default), rows = filled in straight rows, center = one row in the middle of each stroke, good for lettering, edge = one row on the outline. Open lines always carry one row'),
-      gap: z.number().min(0.2).max(50).optional().describe(`Film between two holes in mm, default ${DEFAULT_STONES.gap}`), hole: z.number().min(1).max(15).optional().describe('Diameter of the holes in mm. Leave it out to use the size the person has found by trying'),
+      gap: z.number().min(MIN_GAP).max(50).optional().describe(`Film between two holes in mm, default ${DEFAULT_STONES.gap}. Under ${THIN_GAP} it may tear`), hole: z.number().min(1).max(15).optional().describe('Diameter of the holes in mm. Leave it out to use the size the person has found by trying'),
       set: z.array(z.object({ x: z.number(), y: z.number(), size: stoneSize.optional(), color: hex.optional() })).max(MAX_STONES).optional().describe('Set single stones by hand, in mm on the sheet, also in another size than the rest. Stones in their way go. Needs one object that has stones already'),
       remove: z.array(z.object({ x: z.number(), y: z.number() })).max(MAX_STONES).optional().describe('Take away the stone nearest to each point'),
       paint: z.array(z.object({ x: z.number(), y: z.number(), color: hex.nullable() })).max(MAX_STONES).optional().describe('Give the stone nearest to each point another colour, null = like the rest'),

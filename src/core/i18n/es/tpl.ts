@@ -114,6 +114,8 @@ export const TPL_ES: { de: string; en: string; es: string }[] = [
   { de: "Der Plotter ist da, aber unter Windows ist für ihn der Treiber „${…}“ eingestellt. Damit erreicht PlotStudio ihn nicht. Solche Treiber richtet meist das Programm Zadig ein, für ein anderes Schneideprogramm.", en: "The cutter is there, but Windows uses the driver “${…}” for it, and PlotStudio cannot reach it that way. Such drivers are usually set up with Zadig, for another cutting program.", es: "La máquina está ahí, pero Windows usa para ella el controlador «${…}», y así PlotStudio no puede acceder a ella. Estos controladores suelen instalarse con Zadig, para otro programa de corte." },
   { de: "Such den Plotter. Er steht meist unter „${…}“ oder „USB-Geräte“.", en: "Find the cutter. It is usually listed under “${…}” or “Universal Serial Bus devices”.", es: "Busca la máquina. Suele estar en «${…}» o en «Dispositivos USB»." },
   { de: "Loch für ${…}", en: "Hole for ${…}", es: "Agujero para ${…}" },
+  { de: "Kleinster Wert: ${…}", en: "Smallest value: ${…}", es: "Valor mínimo: ${…}" },
+  { de: "Größter Wert: ${…}", en: "Largest value: ${…}", es: "Valor máximo: ${…}" },
   { de: "Farbe der ${…} ausgewählten Steine", en: "Colour of the ${…} picked stones", es: "Color de las ${…} piedras seleccionadas" },
   { de: "Größe der ${…} ausgewählten Steine", en: "Size of the ${…} picked stones", es: "Tamaño de las ${…} piedras seleccionadas" },
   { de: "${…} Steine", en: "${…} stones", es: "${…} piedras" },

@@ -900,6 +900,7 @@ export const UI_FR: Record<string, string> = {
   "Order list": "Liste de commande",
   "The stones are plain circles now. The original is on a hidden layer, so you can still edit it.": "Les strass sont maintenant de simples cercles. L’original se trouve sur un calque masqué et reste modifiable.",
   "Crystal": "Cristal",
+  "Only a very thin strip of film is left between the holes. It may tear when you peel it off.": "Entre les trous, il ne reste qu’une bande de film très étroite. Elle peut se déchirer au décollage.",
   "1 stone": "1 strass",
   "Rhinestones": "Strass",
   "Edit single stones": "Modifier les strass un par un",

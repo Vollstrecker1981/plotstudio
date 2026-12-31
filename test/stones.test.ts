@@ -94,7 +94,8 @@ describe('rhinestones', () => {
     const d = run(emptyDoc(), place({ kind: 'heart', w: 60, h: 55 })), { id } = d.objects[0];
     expect(run(d, { type: 'stones', ids: [id], stones: { layout: 'rows', hole: 3.2 } }, { type: 'stones', ids: [id], stones: { size: 'ss16' } }).objects[0].stones).toEqual({ size: 'ss16', hole: 4.4, gap: 0.6, layout: 'rows' });
     expect(cleanStones({ size: 'ss10' }, { ss10: 3.2 }).hole).toBe(3.2);
-    expect(cleanStones({ size: 'nope', hole: NaN, gap: 0, layout: 'x' as never })).toEqual({ size: 'ss10', hole: 3.4, gap: 0.2, layout: 'rings' });
+    expect(cleanStones({ size: 'nope', hole: NaN, gap: 0, layout: 'x' as never })).toEqual({ size: 'ss10', hole: 3.4, gap: 0.1, layout: 'rings' });
+    expect(cleanStones({ gap: 0.15 }).gap).toBe(0.15);
   });
   it('does not take ages for a full sheet', () => {
     const t = performance.now(), l = layStones(parsePath('M0 0H280V280H0Z'), cleanStones({ size: 'ss6' }));

@@ -908,6 +908,7 @@ export const UI_ES: Record<string, string> = {
   "Order list": "Lista de compra",
   "The stones are plain circles now. The original is on a hidden layer, so you can still edit it.": "Las piedras ahora son círculos normales. El original está en una capa oculta y se puede seguir editando.",
   "Crystal": "Cristal",
+  "Only a very thin strip of film is left between the holes. It may tear when you peel it off.": "Entre los agujeros solo queda una tira de vinilo muy estrecha. Puede romperse al despegarla.",
   "1 stone": "1 piedra",
   "Rhinestones": "Strass",
   "Edit single stones": "Editar piedras una a una",

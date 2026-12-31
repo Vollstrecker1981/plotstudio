@@ -4,7 +4,7 @@ import type { DesignObject, Doc } from '../core/types';
 import type { Command } from '../core/commands';
 import { boxOfContours, contoursToPath } from '../core/geometry';
 import { shapeContours } from '../core/shapes';
-import { circle, cleanStones, countStones, findStone, holeFor, layStones, MAX_STONES, otherSize, ownStones, resizeStones, stonesOf, STONE_COLORS, STONES, withSpare, type Stone, type Stones } from '../core/stones';
+import { circle, cleanStones, countStones, findStone, holeFor, layStones, MAX_STONES, MIN_GAP, otherSize, ownStones, resizeStones, stonesOf, STONE_COLORS, STONES, THIN_GAP, withSpare, type Stone, type Stones } from '../core/stones';
 import { listPdf } from '../core/list-pdf';
 import { act, app, dispatch, download, lang, len, say, t, toast } from './api';
 import { editStones, select, ui } from './ui';
@@ -103,14 +103,15 @@ export function StoneSection({ objs }: { objs: DesignObject[] }) {
         {hand ? <>
           <p className="note">{t('Diese Steine sind von Hand gesetzt.', 'These stones are set by hand.')} <button type="button" className="link" onClick={() => put({ own: null })}>{t('Neu anordnen', 'Lay out again')}</button></p>
           {edit}
-          {sizesIn(stones).map((x) => <div className="row2" key={x.id}><Num label={t(`Loch für ${x.name}`, `Hole for ${x.name}`)} value={x.hole} step={0.1} min={1} max={15} onChange={(v) => setHole(x.id, v)} /><button type="button" onClick={() => void testHole(x.id, x.hole)}><Target />{t('Testen', 'Test')}</button></div>)}
+          {sizesIn(stones).map((x) => <div className="row2" key={x.id}><Num label={t(`Loch für ${x.name}`, `Hole for ${x.name}`)} value={x.hole} step={0.1} digits={2} min={1} max={15} onChange={(v) => setHole(x.id, v)} /><button type="button" onClick={() => void testHole(x.id, x.hole)}><Target />{t('Testen', 'Test')}</button></div>)}
         </> : <>
         <Sizes on={[s.size]} onPick={(size) => put({ size, hole: cleanStones({ size }, holes).hole })} />
         {set.some((o) => o.contours.some((c) => c.closed)) && <div className="chips" role="group" aria-label={t('Anordnung der Steine', 'Stone layout')}>{kinds.map(([k, name, hint]) => <button type="button" key={k} title={hint} aria-pressed={s.layout === k} className={s.layout === k ? 'on' : ''} onClick={() => put({ layout: k })}>{name}</button>)}</div>}
         <div className="row2">
-          <Num label={t('Abstand', 'Distance')} value={s.gap} step={0.1} min={0.2} max={50} onChange={(gap) => put({ gap })} />
-          <Num label={t('Lochgröße', 'Hole size')} value={s.hole} step={0.1} min={1} max={15} onChange={(v) => setHole(s.size, v)} />
+          <Num label={t('Abstand', 'Distance')} value={s.gap} step={0.1} digits={2} min={MIN_GAP} max={50} onChange={(gap) => put({ gap })} />
+          <Num label={t('Lochgröße', 'Hole size')} value={s.hole} step={0.1} digits={2} min={1} max={15} onChange={(v) => setHole(s.size, v)} />
         </div>
+        {s.gap < THIN_GAP && <p className="note">{t('Zwischen den Löchern bleibt nur ein sehr schmaler Steg. Er kann beim Abziehen reißen.', 'Only a very thin strip of film is left between the holes. It may tear when you peel it off.')}</p>}
         <button type="button" onClick={() => void testHole(s.size, s.hole)}><Target />{t('Lochgröße testen', 'Test the hole size')}</button>
         </>}
         <Colors label={t('Farbe der Steine', 'Colour of the stones')} value={s.color ?? layer.color} layer={layer} onPick={(c) => put({ color: c === layer.color.toLowerCase() ? null : c })} />
