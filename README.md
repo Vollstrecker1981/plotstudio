@@ -15,7 +15,7 @@ First start: [Linux](#install) · [Mac](#mac-new) · [Windows](#windows-test-ver
 
 ![Designing](docs/img/en/design.jpg)
 
-> **Version 0.21.** Up to 0.1.6 the program was called “Klinge”. Tried on a real Cameo 4: cutting over USB and Bluetooth, test cuts, drawing with a pen, several colours, leftover pieces, printed stickers with registration marks, pausing and cancelling, and control by an AI assistant. Not confirmed there yet: the T-shirt functions with real film and press, sublimation, printed boxes, banners, puzzles, cards, rhinestone templates, switching between pen and blade, and folding the boxes from real card. Make a test cut on scrap with every new material and stay with the machine. Feedback is very welcome.
+> **Version 0.22.** Up to 0.1.6 the program was called “Klinge”. Tried on a real Cameo 4: cutting over USB and Bluetooth, test cuts, drawing with a pen, several colours, leftover pieces, printed stickers with registration marks, pausing and cancelling, and control by an AI assistant. Not confirmed there yet: the T-shirt functions with real film and press, sublimation, printed boxes, banners, puzzles, cards, rhinestone templates, switching between pen and blade, and folding the boxes from real card. Make a test cut on scrap with every new material and stay with the machine. Feedback is very welcome.
 
 ## Watch it in one minute
 
