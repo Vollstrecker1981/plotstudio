@@ -101,7 +101,7 @@ Usa el `.dmg` con `apple-silicon` para una Mac con chip M, o `intel` para una m�
 
 Hazlo solo con un archivo de [esta página](../../releases). Todo el código fuente es abierto, así que también puedes compilar la aplicación tú.
 
-La aplicación se compila y se inicia automáticamente en Macs reales, y **ya se dibujó y cortó un primer trabajo desde una Mac**: por Bluetooth, en una Cameo 5 Alpha real. Otra persona también dibujó con bolígrafo en una Cameo 4 desde una Mac con Intel y macOS 13 (Ventura), por Bluetooth. El USB en Mac y otros modelos todavía no están confirmados. Conecta la máquina por USB o, como novedad, por Bluetooth: abre los ajustes, **Buscar la máquina**, y permite el acceso cuando macOS lo pida. No hay que vincular nada en Configuración del Sistema. Antes cierra Silhouette Studio, y luego [cuéntanos cómo te fue](https://github.com/Vollstrecker1981/plotstudio/issues).
+La aplicación se compila y se inicia automáticamente en Macs reales, y **ya se dibujó y cortó un primer trabajo desde una Mac**: por Bluetooth, en una Cameo 5 Alpha real. Otra persona también dibujó con bolígrafo en una Cameo 4 desde una Mac con Intel y macOS 13 (Ventura), por Bluetooth. También se informó de un primer corte con una Portrait 4 desde macOS 27. El USB en Mac y otros modelos todavía no están confirmados. Conecta la máquina por USB o, como novedad, por Bluetooth: abre los ajustes, **Buscar la máquina**, y permite el acceso cuando macOS lo pida. No hay que vincular nada en Configuración del Sistema. Antes cierra Silhouette Studio, y luego [cuéntanos cómo te fue](https://github.com/Vollstrecker1981/plotstudio/issues).
 
 ### Windows (versión de prueba)
 
@@ -145,7 +145,8 @@ PlotStudio se abre entonces en tu navegador. `npm run app` inicia la ventana de 
 | **Cameo 5 Alpha** | confirmada por una persona con la versión 0.8 por USB: corte de varios materiales y dibujo con bolígrafo. Por Bluetooth desde una Mac: dibujo con bolígrafo y corte de cartulina con la AutoBlade |
 | **Cameo 3** | confirmada por una persona con la versión 0.8.1 por Bluetooth: corte de vinilo con la AutoBlade, también en la base de corte A4 de Silhouette (configurada como 12 × 12 pulgadas) |
 | **Cameo 4 Plus** | corte de prueba confirmado por una persona con la versión 0.10.1 por USB (papel para impresora de 80 g, fuerza 5, velocidad 8) |
-| Cameo 4 Pro, Cameo 5, 5 Plus, 5 Alpha Plus, Cameo Pro MK-II, Portrait 3, Portrait 4 | configuradas según notas publicadas, todavía sin probar en una máquina real |
+| **Portrait 4** | primer corte confirmado por una persona desde una Mac con macOS 27. Todavía no se conocen el material ni los ajustes |
+| Cameo 4 Pro, Cameo 5, 5 Plus, 5 Alpha Plus, Cameo Pro MK-II, Portrait 3 | configuradas según notas publicadas, todavía sin probar en una máquina real |
 | Cameo 1 y 2, Portrait 1 y 2 | todavía no son compatibles |
 
 PlotStudio reconoce el modelo al conectarlo y ajusta el ancho, las bases de corte y los comandos.

@@ -101,7 +101,7 @@ Prenez le `.dmg` avec `apple-silicon` pour un Mac à puce M, ou `intel` pour un 
 
 Ne le faites qu’avec un fichier de [cette page](../../releases). Tout le code source est ouvert, vous pouvez donc aussi compiler l’application vous-même.
 
-L’application est compilée et lancée automatiquement sur de vrais Mac, et **un premier travail a été dessiné et découpé depuis un Mac** : par Bluetooth, sur une vraie Cameo 5 Alpha. Un dessin au stylo a aussi été réalisé sur une Cameo 4 depuis un Mac Intel sous macOS 13 (Ventura), par Bluetooth. L’USB sur Mac et les autres modèles ne sont pas encore confirmés. Branchez le traceur en USB ou, nouveauté, par Bluetooth : ouvrez les réglages, **Rechercher le traceur**, et autorisez l’accès quand macOS le demande. Il n’y a rien à appairer dans les Réglages Système. Quittez Silhouette Studio d’abord et [dites-nous ce que cela a donné](https://github.com/Vollstrecker1981/plotstudio/issues).
+L’application est compilée et lancée automatiquement sur de vrais Mac, et **un premier travail a été dessiné et découpé depuis un Mac** : par Bluetooth, sur une vraie Cameo 5 Alpha. Un dessin au stylo a aussi été réalisé sur une Cameo 4 depuis un Mac Intel sous macOS 13 (Ventura), par Bluetooth. Une première découpe sur une Portrait 4 sous macOS 27 a aussi été signalée. L’USB sur Mac et les autres modèles ne sont pas encore confirmés. Branchez le traceur en USB ou, nouveauté, par Bluetooth : ouvrez les réglages, **Rechercher le traceur**, et autorisez l’accès quand macOS le demande. Il n’y a rien à appairer dans les Réglages Système. Quittez Silhouette Studio d’abord et [dites-nous ce que cela a donné](https://github.com/Vollstrecker1981/plotstudio/issues).
 
 ### Windows (version d’essai)
 
@@ -145,7 +145,8 @@ PlotStudio s’ouvre alors dans votre navigateur. `npm run app` lance la fenêtr
 | **Cameo 5 Alpha** | confirmé par un utilisateur avec la version 0.8 par USB : découpe de plusieurs matériaux et dessin au stylo. Par Bluetooth depuis un Mac : dessin au stylo à bille et découpe de papier cartonné avec l’AutoBlade |
 | **Cameo 3** | confirmé par un utilisateur avec la version 0.8.1 par Bluetooth : découpe de vinyle avec la lame automatique, aussi sur le tapis A4 de Silhouette (réglé sur 30,5 × 30,5 cm) |
 | **Cameo 4 Plus** | test de découpe réussi par un utilisateur par USB (papier 80 g, force 5, vitesse 8) |
-| Cameo 4 Pro, Cameo 5, 5 Plus, 5 Alpha Plus, Cameo Pro MK-II, Portrait 3, Portrait 4 | configurés d’après des notes publiées, pas encore essayés sur une vraie machine |
+| **Portrait 4** | première découpe confirmée par la communauté depuis un Mac sous macOS 27. Matériau et réglages pas encore connus |
+| Cameo 4 Pro, Cameo 5, 5 Plus, 5 Alpha Plus, Cameo Pro MK-II, Portrait 3 | configurés d’après des notes publiées, pas encore essayés sur une vraie machine |
 | Cameo 1 et 2, Portrait 1 et 2 | pas encore pris en charge |
 
 PlotStudio reconnaît le modèle quand vous le branchez et règle la largeur, les tapis et les commandes en conséquence.

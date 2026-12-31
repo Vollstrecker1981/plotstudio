@@ -101,7 +101,7 @@ Take the `.dmg` with `apple-silicon` for a Mac with an M chip, or `intel` for an
 
 Only do this with a file from [this page](../../releases). The whole source code is open, so you can also build the app yourself.
 
-The app is built and started on real Macs automatically, and **a first job has been drawn and cut from a Mac**: over Bluetooth, on a real Cameo 5 Alpha. A user has also drawn with a pen on a Cameo 4 from an Intel Mac with macOS 13 (Ventura), over Bluetooth. USB on the Mac and other models are not confirmed yet. Connect the cutter by USB or, new, by Bluetooth: open Settings, **Find the cutter**, and allow the access when macOS asks. There is nothing to pair in System Settings. Quit Silhouette Studio first and [tell us how it went](https://github.com/Vollstrecker1981/plotstudio/issues).
+The app is built and started on real Macs automatically, and **a first job has been drawn and cut from a Mac**: over Bluetooth, on a real Cameo 5 Alpha. A user has also drawn with a pen on a Cameo 4 from an Intel Mac with macOS 13 (Ventura), over Bluetooth. A first cut on a Portrait 4 from macOS 27 has been reported too. USB on the Mac and other models are not confirmed yet. Connect the cutter by USB or, new, by Bluetooth: open Settings, **Find the cutter**, and allow the access when macOS asks. There is nothing to pair in System Settings. Quit Silhouette Studio first and [tell us how it went](https://github.com/Vollstrecker1981/plotstudio/issues).
 
 ### Windows (test version)
 
@@ -145,7 +145,8 @@ PlotStudio then opens in your browser. `npm run app` starts the app window inste
 | **Cameo 5 Alpha** | confirmed by a user with version 0.8 over USB: cutting several materials and drawing with a pen. Over Bluetooth from a Mac: drawing with a ballpoint pen and cutting card with the AutoBlade |
 | **Cameo 3** | confirmed by a user with version 0.8.1 over Bluetooth: cutting vinyl with the AutoBlade, also on Silhouette's A4 mat (set to 12 × 12 inch) |
 | **Cameo 4 Plus** | test cut confirmed by a user with version 0.10.1 over USB (copy paper 80 g, force 5, speed 8) |
-| Cameo 4 Pro, Cameo 5, 5 Plus, 5 Alpha Plus, Cameo Pro MK-II, Portrait 3, Portrait 4 | set up from published notes, not tried on a real machine yet |
+| **Portrait 4** | first cut confirmed by a user from a Mac with macOS 27. Material and settings are not known yet |
+| Cameo 4 Pro, Cameo 5, 5 Plus, 5 Alpha Plus, Cameo Pro MK-II, Portrait 3 | set up from published notes, not tried on a real machine yet |
 | Cameo 1 and 2, Portrait 1 and 2 | not supported yet |
 
 PlotStudio recognises the model when you connect it and sets width, mats and commands to match.

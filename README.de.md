@@ -101,7 +101,7 @@ Nimm die `.dmg` mit `apple-silicon` für einen Mac mit M-Chip oder `intel` für 
 
 Mach das nur mit einer Datei von [dieser Seite](../../releases). Der ganze Quellcode ist offen, du kannst die App also auch selbst bauen.
 
-Die App wird automatisch auf echten Macs gebaut und gestartet, und **ein erster Auftrag wurde vom Mac aus gezeichnet und geschnitten**: per Bluetooth, an einer echten Cameo 5 Alpha. Aus der Community wurde auch von einem Intel-Mac mit macOS 13 (Ventura) aus per Bluetooth mit Stift auf einer Cameo 4 gezeichnet. USB am Mac und andere Modelle sind noch nicht bestätigt. Schließ den Plotter per USB an oder, neu, per Bluetooth: Einstellungen, **Plotter suchen**, und den Zugriff erlauben, wenn macOS fragt. In den Systemeinstellungen koppeln musst du nichts. Beende vorher Silhouette Studio und [schreib uns](https://github.com/Vollstrecker1981/plotstudio/issues), wie es lief.
+Die App wird automatisch auf echten Macs gebaut und gestartet, und **ein erster Auftrag wurde vom Mac aus gezeichnet und geschnitten**: per Bluetooth, an einer echten Cameo 5 Alpha. Aus der Community wurde auch von einem Intel-Mac mit macOS 13 (Ventura) aus per Bluetooth mit Stift auf einer Cameo 4 gezeichnet. Aus der Community wurde auch ein erster Schnitt mit einem Portrait 4 unter macOS 27 gemeldet. USB am Mac und andere Modelle sind noch nicht bestätigt. Schließ den Plotter per USB an oder, neu, per Bluetooth: Einstellungen, **Plotter suchen**, und den Zugriff erlauben, wenn macOS fragt. In den Systemeinstellungen koppeln musst du nichts. Beende vorher Silhouette Studio und [schreib uns](https://github.com/Vollstrecker1981/plotstudio/issues), wie es lief.
 
 ### Windows (Testversion)
 
@@ -155,7 +155,8 @@ Danach zum Beispiel: *„Mach mir 12 runde Aufkleber mit 4 cm Durchmesser und �
 | **Cameo 5 Alpha** | mit Version 0.8 per USB aus der Community bestätigt: Schneiden verschiedener Materialien und Zeichnen mit Stift. Per Bluetooth vom Mac aus: Zeichnen mit Kugelschreiber und Schneiden von Karton mit dem AutoBlade |
 | **Cameo 3** | mit Version 0.8.1 per Bluetooth aus der Community bestätigt: Schneiden von Vinylfolie mit dem AutoBlade, auch auf der A4-Matte von Silhouette (Einstellung 12 × 12 Zoll) |
 | **Cameo 4 Plus** | Testschnitt von einem Nutzer mit Version 0.10.1 per USB bestätigt (80-g-Papier, Kraft 5, Tempo 8) |
-| Cameo 4 Pro, Cameo 5, 5 Plus, 5 Alpha Plus, Cameo Pro MK-II, Portrait 3, Portrait 4 | eingerichtet nach veröffentlichten Notizen, noch an keiner echten Maschine erprobt |
+| **Portrait 4** | erster Schnitt von einem Mac mit macOS 27 aus der Community bestätigt. Material und Werte sind noch nicht bekannt |
+| Cameo 4 Pro, Cameo 5, 5 Plus, 5 Alpha Plus, Cameo Pro MK-II, Portrait 3 | eingerichtet nach veröffentlichten Notizen, noch an keiner echten Maschine erprobt |
 | Cameo 1 und 2, Portrait 1 und 2 | noch nicht unterstützt |
 
 PlotStudio erkennt das Modell beim Anschließen und stellt Breite, Matten und Befehle darauf ein. Hast du ein noch nicht erprobtes Modell, mach den ersten Schnitt mit einem Reststück und [schreib uns](https://github.com/Vollstrecker1981/plotstudio/issues), wie es lief.
