@@ -8,8 +8,8 @@
 
 | Linux | Mac | Windows |
 |---|---|---|
-| [**AppImage**](https://github.com/Vollstrecker1981/plotstudio/releases/download/v0.20.0/PlotStudio-0.20.0-x86_64.AppImage), alle Systeme | [**Apple Silicon (M-Chip)**](https://github.com/Vollstrecker1981/plotstudio/releases/download/v0.20.0/PlotStudio-0.20.0-mac-apple-silicon.dmg) | [**Testversion**](https://github.com/Vollstrecker1981/plotstudio/releases/download/v0.20.0/PlotStudio-0.20.0-windows.exe) |
-| [**.deb**](https://github.com/Vollstrecker1981/plotstudio/releases/download/v0.20.0/PlotStudio-0.20.0-amd64.deb), Debian, Ubuntu, Mint | [**Intel**](https://github.com/Vollstrecker1981/plotstudio/releases/download/v0.20.0/PlotStudio-0.20.0-mac-intel.dmg) | |
+| [**AppImage**](https://github.com/Vollstrecker1981/plotstudio/releases/download/v0.21.0/PlotStudio-0.21.0-x86_64.AppImage), alle Systeme | [**Apple Silicon (M-Chip)**](https://github.com/Vollstrecker1981/plotstudio/releases/download/v0.21.0/PlotStudio-0.21.0-mac-apple-silicon.dmg) | [**Testversion**](https://github.com/Vollstrecker1981/plotstudio/releases/download/v0.21.0/PlotStudio-0.21.0-windows.exe) |
+| [**.deb**](https://github.com/Vollstrecker1981/plotstudio/releases/download/v0.21.0/PlotStudio-0.21.0-amd64.deb), Debian, Ubuntu, Mint | [**Intel**](https://github.com/Vollstrecker1981/plotstudio/releases/download/v0.21.0/PlotStudio-0.21.0-mac-intel.dmg) | |
 
 Erster Start: [Linux](#installieren) · [Mac](#mac-neu) · [Windows](#windows-testversion). Ältere Versionen liegen auf der [Release-Seite](../../releases).
 
