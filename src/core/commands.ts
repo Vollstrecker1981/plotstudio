@@ -4,7 +4,7 @@ import { boxOfPts, applyPt, boxOfContours, contoursToPath, flatten, IDENTITY, in
 import { booleanOp, offsetContours, type BooleanOp } from './boolean';
 import { objectContours, onlyLines, ownContours, shapeContours } from './shapes';
 import { STONE_FILM } from './materials';
-import { cleanStones, settle, type Stones } from './stones';
+import { cleanStones, findStone, settle, stoneHoles, type Stones } from './stones';
 import { nest } from './nest';
 import { guideLine } from './text-path';
 import { cleanFill, sheetAngle } from './hatch';
@@ -21,7 +21,8 @@ export type Command =
   /** Colour in with the pen; null = only the outline */
   | { type: 'fill'; ids: string[]; fill: Partial<PenFill> | null }
   /** Set with rhinestones; null = the outline again */
-  | { type: 'stones'; ids: string[]; stones: Partial<Stones> | null }
+  | { type: 'stones'; ids: string[]; stones: (Partial<Omit<Stones, 'own'>> & { /** null lays them out again */ own?: Stones['own'] | null }) | null }
+  | { type: 'stones.hole'; size: string; hole: number }
   /** Get ready to cut the holes for the stones and nothing else: they go into template film, all the rest is hidden. */
   | { type: 'template'; name?: string }
   /** Draw with the pen from now on. The layer turns into a pen layer, unless something else on it is still to be cut. */
@@ -74,7 +75,8 @@ export function emptyDoc(name = 'Unbenannt'): Doc {
 
 /** An image has no cutting path, but its transformed rectangle can be selected. */
 export const selectionContours = (o: DesignObject): Contour[] => {
-  if (o.type !== 'image') return ownContours(o);
+  // Stones set by hand may lie beside the outline.
+  if (o.type !== 'image') return o.stones?.own ? [...ownContours(o), ...stoneHoles(o)] : ownContours(o);
   const { w, h } = o.image;
   return [{ closed: true, nodes: ([[0, 0], [w, 0], [w, h], [0, h]] as Pt[]).map(([x, y]) => { const p = applyPt(o.matrix, x, y); return { x: p[0], y: p[1] }; }) }];
 };
@@ -88,7 +90,15 @@ export function units(objs: DesignObject[]): DesignObject[][] {
 }
 
 /** Fill and stones for outlines that have the turn of the object baked in */
-export const flat = (o: DesignObject) => ({ ...(o.fill ? { fill: { ...o.fill, angle: sheetAngle(o, o.fill.angle) } } : {}), ...(o.stones ? { stones: o.stones } : {}) });
+export const flat = (o: DesignObject) => ({ ...(o.fill ? { fill: { ...o.fill, angle: sheetAngle(o, o.fill.angle) } } : {}), ...(o.stones ? { stones: cleanStones({ ...o.stones, own: undefined }) } : {}) });
+/** Stones that were set by hand on an outline that is another one now would lie anywhere, so they are laid out again. */
+function relay(doc: Doc, r: CommandResult): CommandResult {
+  const by = new Map(doc.objects.filter((o) => o.stones?.own).map((o) => [o.id, o]));
+  if (!by.size) return r;
+  const gone = new Set(r.doc.objects.filter((o) => { const was = by.get(o.id); return was && o.stones?.own && o.contours !== was.contours && contoursToPath(o.contours) !== contoursToPath(was.contours); }));
+  if (!gone.size) return r;
+  return { ...r, doc: { ...r.doc, objects: r.doc.objects.map((o) => (gone.has(o) ? { ...o, stones: cleanStones({ ...o.stones, own: undefined }) } : o)) }, note: r.note ?? { de: 'Der Umriss ist jetzt ein anderer, deshalb sind die Steine neu angeordnet. Rückgängig holt die von Hand gesetzten zurück.', en: 'The outline has changed, so the stones have been laid out again. Undo brings back those set by hand.' } };
+}
 const finite = (m: Matrix) => { if (!Array.isArray(m) || m.length !== 6 || !m.every(Number.isFinite) || Math.abs(m[0] * m[3] - m[1] * m[2]) < 1e-9) throw problem('edit.transform'); return m; };
 const clone = (o: DesignObject, groups: Map<string, string>): DesignObject => {
   let groupId = o.groupId;
@@ -111,8 +121,10 @@ function combineContours(op: BooleanOp, objects: DesignObject[]): Contour[] {
 }
 
 export function applyCommand(doc: Doc, cmd: Command, ctx: CommandContext): CommandResult {
-  const r = change(doc, cmd, ctx);
-  return r.doc.objects === doc.objects && r.doc.layers === doc.layers ? r : { ...r, doc: settle(r.doc) };
+  const made = change(doc, cmd, ctx);
+  if (made.doc.objects === doc.objects && made.doc.layers === doc.layers) return made;
+  const r = relay(doc, made);
+  return { ...r, doc: settle(r.doc) };
 }
 function change(doc: Doc, cmd: Command, ctx: CommandContext): CommandResult {
   const created: string[] = [];
@@ -165,7 +177,20 @@ function change(doc: Doc, cmd: Command, ctx: CommandContext): CommandResult {
       const s = new Set(pick(cmd.ids).filter((o) => o.type !== 'image' && o.contours.length).map((o) => o.id));
       if (!s.size) throw problem('stones.picture');
       // Another size brings its own hole.
-      objects = objects.map((o) => { if (!s.has(o.id)) return o; const { stones, ...rest } = o; return (cmd.stones ? { ...rest, stones: cleanStones({ ...stones, ...(cmd.stones.size && cmd.stones.size !== stones?.size ? { hole: undefined } : {}), ...cmd.stones }) } : rest) as DesignObject; });
+      objects = objects.map((o) => {
+        if (!s.has(o.id)) return o;
+        const { stones: was, ...rest } = o;
+        if (!cmd.stones) return rest as DesignObject;
+        const { own: hand, ...set } = cmd.stones, other = !!was && (['size', 'layout', 'gap'] as const).some((k) => set[k] !== undefined && set[k] !== was[k]);
+        // Set by hand they stay, until another size, layout or distance asks for new places.
+        const own = hand === undefined ? other ? undefined : was?.own?.map((q): typeof q => (set.hole && q[2] === was.size ? [q[0], q[1], q[2], set.hole] : q)) : hand ?? undefined;
+        return { ...rest, stones: cleanStones({ ...was, ...(set.size && set.size !== was?.size ? { hole: undefined } : {}), ...set, own }) } as DesignObject;
+      });
+      return done();
+    }
+    case 'stones.hole': {
+      const { id } = findStone(cmd.size);
+      objects = objects.map((o) => (o.stones && (o.stones.size === id || o.stones.own?.some((q) => q[2] === id)) ? { ...o, stones: cleanStones({ ...o.stones, ...(o.stones.size === id ? { hole: cmd.hole } : {}), own: o.stones.own?.map((q): typeof q => (q[2] === id ? [q[0], q[1], id, cmd.hole] : q)) }) } : o));
       return done();
     }
     case 'draw': {

@@ -15,18 +15,18 @@ import { onlyLines } from '../core/shapes';
 import { app, dispatch, len, matName, plotter, t } from './api';
 import { currentLayer, nesting, pathActions, run, select, toLayer, ui } from './ui';
 import { ShirtSection } from './Shirt';
-import { StoneList, StoneSection, StoneTest } from './Stones';
+import { StoneEditor, StoneList, StoneSection, StoneTest } from './Stones';
 import { IconBtn, Num, Reach, Rename, Slider, Toggle } from './controls';
 
 export const ACTIONS: Record<LayerAction, () => string> = { cut: () => t('Schneiden', 'Cut'), perforate: () => t('Perforieren', 'Perforate'), pen: () => t('Zeichnen', 'Draw'), print: () => t('Nur drucken', 'Print only') };
 
 export function DesignPanel({ onOpen }: { onOpen: () => void }) {
-  const doc = app.use().doc!, { sel } = ui.use();
+  const doc = app.use().doc!, { sel, tool } = ui.use();
   const objs = doc.objects.filter((o) => sel.includes(o.id));
   return (
     <aside className="panel" aria-label={t('Eigenschaften', 'Properties')}>
       <Layers />
-      {objs.length ? <Selection objs={objs} /> : <><ShirtSection /><StoneTest /><StoneList doc={doc} /><Sheet onOpen={onOpen} /><NestAll doc={doc} /></>}
+      {tool === 'stones' && objs[0]?.stones ? <StoneEditor o={objs[0]} /> : objs.length ? <Selection objs={objs} /> : <><ShirtSection /><StoneTest /><StoneList doc={doc} /><Sheet onOpen={onOpen} /><NestAll doc={doc} /></>}
     </aside>
   );
 }

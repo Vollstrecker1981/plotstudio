@@ -6,7 +6,7 @@ import { buildPlan } from '../src/core/plan';
 import { allMaterials } from '../src/core/materials';
 import { preflight } from '../src/core/preflight';
 import { objectContours, ownContours, shapeContours } from '../src/core/shapes';
-import { cleanStones, countStones, layStones, middle, stonePoints, STONES } from '../src/core/stones';
+import { addStones, cleanStones, countStones, freeSpot, layStones, middle, moveStones, ownStones, postsAround, resizeStones, stonePoints, STONES, stonesOf, type Stone } from '../src/core/stones';
 import { exportSvg } from '../src/core/svg-export';
 import { buildTiles, planTiles } from '../src/core/tiles';
 import type { Contour, Doc, Pt, ShapeParams } from '../src/core/types';
@@ -132,5 +132,77 @@ describe('rhinestones', () => {
     const docs = buildTiles(d, plan);
     expect(docs.length).toBeGreaterThan(1);
     expect(docs.reduce((s, x) => s + x.objects.flatMap(objectContours).length, 0)).toBe(n);
+  });
+});
+
+describe('stones set by hand', () => {
+  const start = () => run(emptyDoc(), place({ kind: 'heart', w: 60, h: 55 }));
+  const hand = (doc: Doc, l: Stone[]) => run(doc, { type: 'stones', ids: [doc.objects[0].id], stones: { own: ownStones(doc.objects[0], l) } });
+  const film = (l: Stone[]) => { let d = Infinity; for (let i = 0; i < l.length; i++) for (let j = 0; j < i; j++) d = Math.min(d, Math.hypot(l[i].p[0] - l[j].p[0], l[i].p[1] - l[j].p[1]) - (l[i].hole + l[j].hole) / 2); return d; };
+  const big = { size: 'ss30', hole: 6.9 };
+
+  it('keeps every stone where it was when the first one is changed, also on a turned and stretched object', () => {
+    let doc = start();
+    doc = run(doc, { type: 'transform', ids: [doc.objects[0].id], matrix: rotateAbout(30, 90, 90) }, { type: 'transform', ids: [doc.objects[0].id], matrix: scaleAbout(1.4, 1.1, 0, 0) });
+    const l = stonesOf(doc.objects[0]), after = stonesOf(hand(doc, l.slice(1)).objects[0]);
+    expect(after.length).toBe(l.length - 1);
+    after.forEach((q, i) => { expect(q.p[0]).toBeCloseTo(l[i + 1].p[0], 3); expect(q.p[1]).toBeCloseTo(l[i + 1].p[1], 3); });
+  });
+  it('cuts holes of several sizes in one template and counts them apart', () => {
+    const doc = start(), l = stonesOf(doc.objects[0]), r = resizeStones(l, [0], big.size, big.hole, 0.6), next = hand(doc, r.stones);
+    expect(r.stones[r.picked[0]]).toMatchObject(big);
+    expect(r.stones.length).toBeLessThan(l.length);
+    expect(film(stonesOf(next.objects[0]))).toBeGreaterThan(0.29);
+    const widths = objectContours(next.objects[0]).map((c) => Math.round(boxOfContours([c])!.w * 10) / 10);
+    expect(widths.filter((w) => w === 6.9).length).toBe(1);
+    expect(widths.filter((w) => w === 3.4).length).toBe(r.stones.length - 1);
+    expect(countStones(next).map((c) => [c.size, c.count])).toEqual([['ss10', r.stones.length - 1], ['ss30', 1]]);
+  });
+  it('slides a stone to the nearest free place instead of laying it onto another', () => {
+    const posts = [{ p: [0, 0] as Pt, hole: 4, gap: 1 }, { p: [5, 0] as Pt, hole: 4, gap: 1 }];
+    expect(freeSpot([0, 20], 4, 1, posts, 4)).toEqual([0, 20]);
+    const s = freeSpot([2.5, 1], 4, 1, posts, 8)!;
+    for (const q of posts) expect(Math.hypot(s[0] - q.p[0], s[1] - q.p[1])).toBeGreaterThanOrEqual(4.65);
+    expect(s[0]).toBeCloseTo(2.5, 2);
+    expect(s[1]).toBeCloseTo(3.92, 1);
+    expect(freeSpot([2.5, 1], 4, 1, posts, 1)).toBeNull();
+    const l: Stone[] = [{ p: [0, 0], size: 'ss10', hole: 3.4 }, { p: [10, 0], size: 'ss10', hole: 3.4 }], m = moveStones(l, [1], -9, 0, 0.6, [])!;
+    expect(film(m)).toBeGreaterThan(0.38);
+    expect(film(m)).toBeLessThan(0.42);
+  });
+  it('minds the stones of other objects', () => {
+    const doc = run(start(), place({ kind: 'heart', w: 60, h: 55 }, 200, 100)), [a, b] = doc.objects;
+    expect(postsAround(doc, a.id).length).toBe(stonePoints(b).length);
+    expect(postsAround({ ...doc, layers: doc.layers.map((l) => ({ ...l, visible: false })) }, a.id)).toEqual([]);
+  });
+  it('makes room for a stone that is set at an exact place', () => {
+    const doc = start(), l = stonesOf(doc.objects[0]), at = l[10].p, r = addStones(l, [{ p: at, ...big }], 0.6);
+    expect(r.at(-1)).toMatchObject({ p: at, ...big });
+    expect(film(r)).toBeGreaterThan(0.29);
+  });
+  it('keeps them through moving, copying, colours and another hole, and leaves out what gets too close', () => {
+    const doc = start(), id = doc.objects[0].id, next = hand(doc, resizeStones(stonesOf(doc.objects[0]), [0], big.size, big.hole, 0.6).stones), n = stonePoints(next.objects[0]).length;
+    const same = run(next, { type: 'transform', ids: [id], matrix: [1, 0, 0, 1, 5, 5] }, { type: 'update', ids: [id], patch: { name: 'x' } }, { type: 'stones.hole', size: 'ss30', hole: 7 }, { type: 'add', objects: [{ ...next.objects[0], matrix: [1, 0, 0, 1, 220, 200] }] });
+    expect(same.objects.map((o) => stonePoints(o).length)).toEqual([n, n]);
+    expect(stonesOf(same.objects[0]).filter((q) => q.hole === 7).length).toBe(1);
+    expect(same.objects[0].stones!.hole).toBe(3.4);
+    const small = run(next, { type: 'transform', ids: [id], matrix: scaleAbout(0.6, 0.6, 100, 100) }), l = stonesOf(small.objects[0]);
+    expect(l.length).toBeLessThan(n);
+    expect(film(l)).toBeGreaterThan(0.29);
+    expect(stonePoints(run(small, { type: 'transform', ids: [id], matrix: scaleAbout(1 / 0.6, 1 / 0.6, 100, 100) }).objects[0]).length).toBe(n);
+  });
+  it('lays them out again for another outline and says so', () => {
+    const doc = start(), id = doc.objects[0].id, next = hand(doc, stonesOf(doc.objects[0]).slice(5));
+    const r = applyCommand(next, { type: 'shape', id, shape: { kind: 'heart', w: 80, h: 70 } }, ctx);
+    expect(r.doc.objects[0].stones!.own).toBeUndefined();
+    expect(r.note?.en).toContain('Undo');
+    const as = applyCommand(next, { type: 'shape', id, shape: { kind: 'heart', w: 60, h: 55 } }, ctx);
+    expect(as.doc.objects[0].stones!.own?.length).toBe(stonePoints(next.objects[0]).length);
+    expect(as.note).toBeUndefined();
+    expect(run(next, { type: 'stones', ids: [id], stones: { layout: 'edge' } }).objects[0].stones!.own).toBeUndefined();
+    expect(stonePoints(run(next, { type: 'stones', ids: [id], stones: { own: null } }).objects[0]).length).toBe(stonePoints(doc.objects[0]).length);
+  });
+  it('ignores what a damaged file says about them', () => {
+    expect(cleanStones({ own: [[1, 2, 'ss99', 900], [NaN, 1, 'ss6', 2], null] as never }).own).toEqual([[1, 2, 'ss10', 15]]);
   });
 });

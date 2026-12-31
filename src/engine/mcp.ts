@@ -13,7 +13,7 @@ import { applyCommand, movable, objectBox, selectionBox, type Command } from '..
 import { contoursToPath, rotateAbout, scaleAbout, translate, mul, parsePath, boxOfContours, IDENTITY } from '../core/geometry';
 import { allMaterials, findMaterial } from '../core/materials';
 import { DEFAULT_FILL, FILL_KINDS } from '../core/hatch';
-import { cleanStones, DEFAULT_STONES, STONE_LAYOUTS, stonePoints, STONES } from '../core/stones';
+import { addStones, cleanStones, countStones, DEFAULT_STONES, far, holeFor, MAX_STONES, ownStones, STONE_LAYOUTS, STONES, stonesOf } from '../core/stones';
 import { hasBack, layerSettings } from '../core/plan';
 import { BOXES, findBox, PAPERS, type BoxKind } from '../core/boxes';
 import { BANNER_FONTS, BANNER_HEIGHT, PENNANTS, type PennantShape } from '../core/banner';
@@ -60,7 +60,7 @@ export function createMcpServer(engine: Engine): McpServer {
   const describe = (o: DesignObject) => {
     const b = objectBox(o);
     return {
-      id: o.id, type: o.type, name: o.name || undefined, layer: o.layerId, group: o.groupId, penFill: o.fill, stones: o.stones && { ...o.stones, count: stonePoints(o).length },
+      id: o.id, type: o.type, name: o.name || undefined, layer: o.layerId, group: o.groupId, penFill: o.fill, stones: o.stones && { ...o.stones, own: undefined, skip: undefined, byHand: !!o.stones.own || undefined, count: stonesOf(o).length, sizes: o.stones.own && Object.fromEntries(countStones({ ...engine.doc, objects: [o] }).map((c) => [c.size, c.count])) },
       box: b && { x: round(b.x), y: round(b.y), w: round(b.w), h: round(b.h) },
       ...(o.type === 'text' ? { text: o.text } : o.type === 'shape' ? { shape: o.shape } : {}),
     };
@@ -218,7 +218,10 @@ export function createMcpServer(engine: Engine): McpServer {
       size: z.enum(STONES.map((s) => s.id) as [string, ...string[]]).optional().describe(`Stone size: ${STONES.map((s) => `${s.id} = ${s.d} mm`).join(', ')}. Default ${DEFAULT_STONES.size}`),
       layout: z.enum(STONE_LAYOUTS).optional().describe('rings = filled along the outline (default), rows = filled in straight rows, center = one row in the middle of each stroke, good for lettering, edge = one row on the outline. Open lines always carry one row'),
       gap: z.number().min(0.2).max(50).optional().describe(`Film between two holes in mm, default ${DEFAULT_STONES.gap}`), hole: z.number().min(1).max(15).optional().describe('Diameter of the holes in mm. Leave it out to use the size the person has found by trying'),
-    }).nullable().optional().describe('Rhinestones: set shapes, lines or text with stones. What gets cut are the holes of a template from rhinestone-film, not mirrored. The object stays editable and the stones are laid anew after every change; the answer tells their number. null removes them'),
+      set: z.array(z.object({ x: z.number(), y: z.number(), size: z.enum(STONES.map((s) => s.id) as [string, ...string[]]).optional() })).max(MAX_STONES).optional().describe('Set single stones by hand, in mm on the sheet, also in another size than the rest. Stones in their way go. Needs one object that has stones already'),
+      remove: z.array(z.object({ x: z.number(), y: z.number() })).max(MAX_STONES).optional().describe('Take away the stone nearest to each point'),
+      relay: z.boolean().optional().describe('Lay all stones out automatically again, dropping what was set by hand'),
+    }).nullable().optional().describe('Rhinestones: set shapes, lines or text with stones. What gets cut are the holes of a template from rhinestone-film, not mirrored. The object stays editable and the stones are laid anew after every change. Stones set by hand stay when the object moves, turns or is resized, but another outline, text, size, layout or gap lays them anew; the answer tells their number. null removes them'),
   }, (a) => {
     const l = expand(a.ids), b = selectionBox(engine.doc, l), cmds: Command[] = [];
     const go = a.layer ? movable(engine.doc, l, a.layer) : l, moved = new Set(go), stay = l.filter((id) => !moved.has(id));
@@ -226,9 +229,18 @@ export function createMcpServer(engine: Engine): McpServer {
     if (a.name !== undefined) cmds.push({ type: 'update', ids: l, patch: { name: a.name } });
     if (a.penFill !== undefined) cmds.push({ type: 'fill', ids: l, fill: a.penFill && defined(a.penFill) });
     if (a.stones) {
-      const { size, hole } = a.stones, known = new Map(engine.doc.objects.map((o) => [o.id, o.stones?.size]));
+      const { set, remove, relay, ...look } = a.stones, { size, hole } = look, known = new Map(engine.doc.objects.map((o) => [o.id, o.stones?.size]));
       // Each object keeps what is not mentioned, but a new size takes the hole that belongs to it.
-      for (const id of l) { const to = size ?? known.get(id) ?? DEFAULT_STONES.size; cmds.push({ type: 'stones', ids: [id], stones: { ...defined(a.stones), size: to, ...(hole || to === known.get(id) ? {} : { hole: cleanStones({ size: to }, engine.config.stoneHoles).hole }) } }); }
+      for (const id of l) { const to = size ?? known.get(id) ?? DEFAULT_STONES.size; cmds.push({ type: 'stones', ids: [id], stones: { ...defined(look), ...(relay ? { own: null } : {}), size: to, ...(hole || to === known.get(id) ? {} : { hole: cleanStones({ size: to }, engine.config.stoneHoles).hole }) } }); }
+      if (set || remove) {
+        const o = engine.doc.objects.find((x) => x.id === l[0])!;
+        if (l.length > 1 || !o.stones) throw new Error('Single stones can only be set or removed on one object that already has stones.');
+        const now = preview(cmds).doc.objects.find((x) => x.id === o.id)!, { gap, size: usual } = cleanStones(now.stones!);
+        let list = stonesOf(now);
+        for (const q of remove ?? []) { const d = list.map((s) => far(s.p, [q.x, q.y])), at = d.indexOf(Math.min(...d)); if (at >= 0 && d[at] <= list[at].hole) list = list.filter((_, i) => i !== at); }
+        list = addStones(list, (set ?? []).map((q) => ({ p: [q.x, q.y], size: q.size ?? usual, hole: holeFor(engine.doc, q.size ?? usual, engine.config.stoneHoles) })), gap);
+        cmds.push({ type: 'stones', ids: [o.id], stones: { own: ownStones(now, list) } });
+      }
     } else if (a.stones === null) cmds.push({ type: 'stones', ids: l, stones: null });
     if (b) {
       let m = translate(0, 0);

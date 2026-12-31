@@ -194,8 +194,7 @@ export class Engine extends EventEmitter {
     this.setConfig({ stoneHoles: { ...this.config.stoneHoles, [q.size]: q.hole } });
     if (!from || !this.open.some((x) => x.id === from)) return { back: false };
     this.showTab(from);
-    const ids = this.doc.objects.filter((o) => o.stones?.size === q.size).map((o) => o.id);
-    if (ids.length) this.dispatch({ type: 'stones', ids, stones: { hole: q.hole } });
+    this.dispatch({ type: 'stones.hole', size: q.size, hole: q.hole });
     return { back: true };
   }
   /** A picture from this computer with its size in pixels */

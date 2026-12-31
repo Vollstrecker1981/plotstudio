@@ -63,6 +63,30 @@ try {
   const row = await count();
   await btn('SS6').click(); await page.waitForFunction((n) => parseInt(document.querySelector('.stone-count b').textContent) > n, row);
   await btn('Gefüllt').click(); await shot('31-strass');
+  // Single stones by hand: a click sets one, dragging moves it, a larger one takes the room it needs, and typing lays them all out again.
+  await btn('Steine einzeln bearbeiten').click(); await btn('Fertig').waitFor(); await page.waitForTimeout(300);
+  const doc = () => page.evaluate(() => fetch('/health').then(() => document.querySelector('.stone-count').textContent));
+  const holes = () => page.locator('.canvas path.stones').evaluate((p) => { const m = p.getScreenCTM(), out = []; for (const d of p.getAttribute('d').split('M').slice(1)) { const n = d.match(/-?[\d.]+/g).map(Number), x = [], y = []; for (let i = 0; i + 1 < n.length; i += 2) { x.push(n[i]); y.push(n[i + 1]); } const cx = (Math.min(...x) + Math.max(...x)) / 2, cy = (Math.min(...y) + Math.max(...y)) / 2; out.push({ x: m.a * cx + m.e, y: m.d * cy + m.f, r: (m.a * (Math.max(...x) - Math.min(...x))) / 2 }); } return out; });
+  const until = async (n) => { try { await page.waitForFunction((k) => parseInt(document.querySelector('.stone-count b').textContent) === k, n); } catch { throw new Error(`${n} stones expected: ${await doc()}`); } };
+  const laid = await holes(), n0 = laid.length, top = Math.min(...laid.map((q) => q.y)), left = Math.min(...laid.map((q) => q.x)), r0 = laid[0].r;
+  assert.ok(r0 > 5, `stones large enough to grab: ${r0}`); await until(n0);
+  await page.mouse.move(left + 60, top - 8 * r0); await page.locator('.gem-next').waitFor(); await shot('34a-stein-setzen');
+  await page.mouse.click(left + 60, top - 8 * r0); await until(n0 + 1); await page.locator('.gems-on').waitFor();
+  await btn('SS30').click(); await page.getByText(/1 × SS30/).waitFor();
+  let now = await holes(), big = now.reduce((a, b) => (b.r > a.r ? b : a)); assert.ok(big.r > 1.8 * r0);
+  // Pulled right onto another stone it stops beside it.
+  const onto = now.filter((q) => q !== big)[0];
+  await page.mouse.move(big.x, big.y); await page.mouse.down(); await page.mouse.move(onto.x + 2, onto.y - 3 * r0, { steps: 6 }); await page.mouse.move(onto.x + 1, onto.y, { steps: 6 }); await page.mouse.up();
+  await page.waitForTimeout(300); now = await holes(); big = now.reduce((a, b) => (b.r > a.r ? b : a)); assert.equal(now.length, n0 + 1);
+  for (const q of now) if (q !== big) assert.ok(Math.hypot(q.x - big.x, q.y - big.y) > q.r + big.r, 'stones overlap');
+  assert.ok(Math.hypot(big.x - onto.x, big.y - onto.y) < 8 * r0, 'the stone did not follow'); await shot('34b-stein-gross');
+  await page.keyboard.press('Delete'); await until(n0);
+  await page.mouse.move(left - 3 * r0, top - 3 * r0); await page.mouse.down(); await page.mouse.move(left + 12 * r0, top + 60 * r0, { steps: 5 }); await page.mouse.up();
+  await page.getByText(/^Größe der \d+ ausgewählten Steine$/).waitFor(); await shot('34c-steine-rahmen');
+  await page.keyboard.press('Delete'); await page.waitForFunction((k) => parseInt(document.querySelector('.stone-count b').textContent) < k - 3, n0);
+  await btn('Fertig').click(); await page.getByText('Diese Steine sind von Hand gesetzt.').waitFor(); await shot('34d-von-hand');
+  await btn('Neu anordnen').click(); await until(n0); assert.equal(await page.getByText('Diese Steine sind von Hand gesetzt.').count(), 0);
+  await page.locator('.canvas').press('0');
   // On the shirt and on a cap they are seen as stones, not as holes.
   await page.keyboard.press('Escape'); await page.locator('.canvas').click({ position: { x: 140, y: 560 } });
   await page.locator('.shirt-btn').click(); await page.locator('.tee-view .gems').waitFor(); await btn('Cap').click();

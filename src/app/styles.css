@@ -95,6 +95,7 @@ kbd { margin-left: auto; font: inherit; font-size: 12px; color: var(--muted); pa
 .canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; user-select: none; background: var(--desk); outline-offset: -3px; }
 .canvas.tool-pan { cursor: grab; } .canvas.tool-pan:active { cursor: grabbing; } .canvas.tool-draw { cursor: crosshair; }
 .stones { fill-opacity: .5; stroke-width: 1; } .stone-guide { stroke: var(--muted); stroke-width: 1; stroke-dasharray: 3 4; stroke-opacity: .55; }
+.gems-on { fill: var(--sel); fill-opacity: .2; stroke: var(--sel); stroke-width: 2.4; pointer-events: none; }
 .stone-set { display: grid; gap: 10px; } .stone-count { display: flex; align-items: center; gap: 7px; margin: 0; } .stone-count svg { width: 17px; height: 17px; color: var(--accent); } .stone-count span { color: var(--muted); font-size: 13px; }
 .stone-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 7px; } .stone-list li { display: flex; align-items: center; gap: 9px; } .stone-list i { width: 11px; height: 11px; border-radius: 50%; flex: none; box-shadow: inset 0 0 0 1px rgb(0 0 0 / .25); } .stone-list span { flex: 1; } .stone-list small { color: var(--muted); margin-left: 7px; }
 .stone-sample path { fill: #fff; fill-opacity: .92; }

@@ -464,6 +464,13 @@ describe('server and MCP', () => {
     const [set] = (await ok('add_shape', { shape: { kind: 'heart', w: 60, h: 55 } })).created;
     expect((await ok('edit_objects', { ids: [set.id], stones: { size: 'ss16', layout: 'rows' } })).objects[0].stones).toMatchObject({ size: 'ss16', hole: 4.4, layout: 'rows', count: expect.any(Number) });
     expect((await ok('edit_objects', { ids: [set.id], stones: { gap: 1 } })).objects[0].stones).toMatchObject({ size: 'ss16', gap: 1, layout: 'rows' });
+    // Single stones, in another size too
+    const was = (await ok('edit_objects', { ids: [set.id], stones: { relay: true } })).objects[0], far = { x: was.box.x + was.box.w + 30, y: was.box.y };
+    const one = (await ok('edit_objects', { ids: [set.id], stones: { set: [{ ...far, size: 'ss30' }] } })).objects[0].stones;
+    expect(one).toMatchObject({ byHand: true, count: was.stones.count + 1, sizes: { ss30: 1, ss16: was.stones.count } });
+    expect(one.own).toBeUndefined();
+    expect((await ok('edit_objects', { ids: [set.id], stones: { remove: [far] } })).objects[0].stones).toMatchObject({ byHand: true, count: was.stones.count });
+    expect((await ok('edit_objects', { ids: [set.id], stones: { relay: true } })).objects[0].stones.byHand).toBeUndefined();
     expect((await ok('edit_objects', { ids: [set.id], stones: null })).objects[0].stones).toBeUndefined();
     expect((await ok('create_stone_test', { size: 'ss6' })).sizes).toHaveLength(5);
     const p = await ok('create_puzzle', { w: 150, h: 100, count: 12, shape: 'heart' });

@@ -1,21 +1,22 @@
 import { Fragment, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent, type PointerEvent as PE } from 'react';
 import { lineColor } from '../core/films';
 import type { Box, Contour, DesignObject, Doc, JobSetup, Layer, Matrix, PathNode, Pt, ShapeParams } from '../core/types';
-import { applyPt, contoursToPath, IDENTITY, mul, rotateAbout, scaleAbout, transformContours, translate } from '../core/geometry';
+import { applyPt, contoursToPath, IDENTITY, invert, mul, rotateAbout, scaleAbout, transformContours, translate } from '../core/geometry';
 import { objectBox, selectionBox } from '../core/commands';
 import { marquee, marqueeIds } from '../core/marquee';
 import { shapeContours, objectContours } from '../core/shapes';
 import { fillPaths } from '../core/hatch';
-import { stoneHoles } from '../core/stones';
+import { circle, cleanStones, far, freeSpot, holeFor, MAX_STONES, moveStones, ownStones, postsAround, stoneHoles, stonesOf, type Stone } from '../core/stones';
 import { isPen, REG, printScale, type Plan } from '../core/plan';
 import { matSize } from '../core/machines';
 import { markPaths, region, regionInDesign, shapeInDesign, within } from '../core/region';
 import { othersOf, snapLines, snapPoint, type Snap } from '../core/snap';
 import { goTo, headAt } from './Locate';
 import { setScrap } from './Material';
+import { saveStones } from './Stones';
 import { lengths, UNITS, type Unit } from '../core/units';
 import { app, dispatch, lang, len, MAC, t, unit } from './api';
-import { activeLayer, expandGroups, run, select, ui, cuttableIds, type UiState } from './ui';
+import { activeLayer, editStones, expandGroups, run, select, ui, cuttableIds, type UiState } from './ui';
 
 const RULER = 22;
 type PendingTransform = [id: string, matrix: Matrix][];
@@ -23,7 +24,8 @@ type Drag =
   | { kind: 'test'; dx: number; dy: number }
   | { kind: 'scrap'; from: Pt; box: Box | null }
   | { kind: 'pan'; px: number; py: number; vx: number; vy: number }
-  | { kind: 'marquee'; from: Pt; to: Pt; add: string[] }
+  | { kind: 'marquee'; from: Pt; to: Pt; add: string[]; /** Picks single stones instead of objects */ gems?: number[] }
+  | { kind: 'gems'; from: Pt; start: Stone[]; picked: number[]; moved: boolean }
   | { kind: 'move'; from: Pt; m: Matrix; box: Box; moved: boolean; guides: { x?: number; y?: number }; clicked: string }
   | { kind: 'scale'; box: Box; hx: number; hy: number; m: Matrix }
   | { kind: 'rotate'; c: Pt; from: number; m: Matrix; deg: number }
@@ -31,10 +33,6 @@ type Drag =
   | { kind: 'node'; ci: number; ni: number; part: 'n' | 'hi' | 'ho'; from: Pt; start: Pt; moved: boolean }
   | { kind: 'pen'; from: Pt };
 
-const invert = (m: Matrix): Matrix => {
-  const d = m[0] * m[3] - m[1] * m[2];
-  return [m[3] / d, -m[1] / d, -m[2] / d, m[0] / d, (m[2] * m[5] - m[3] * m[4]) / d, (m[1] * m[4] - m[0] * m[5]) / d];
-};
 const grab = (e: PE) => (e.currentTarget as Element).closest('svg')!.setPointerCapture(e.pointerId);
 
 // Design and Make share screen-space strokes even though the machine follows flattened paths.
@@ -270,11 +268,42 @@ export function Canvas({ plan }: { plan: Plan | null }) {
   useEffect(() => setNodeSel(null), [nodeObj?.id]);
   const saveNodes = useCallback((c: Contour[]) => { if (nodeObj) { setNodes(c); void dispatch({ type: 'contours', id: nodeObj.id, contours: transformContours(c, invert(nodeObj.matrix)) }); } }, [nodeObj]);
 
+  // Stones set by hand. `lifted` shows them where they are held until the engine replies.
+  const gemObj = design && tool === 'stones' && sel.length === 1 ? doc.objects.find((o) => o.id === sel[0] && o.stones) : undefined;
+  const [lifted, setLifted] = useState<Stone[] | null>(null), gems = useMemo(() => (gemObj ? lifted ?? stonesOf(gemObj) : null), [gemObj, lifted]);
+  const around = useMemo(() => (gemObj ? postsAround(doc, gemObj.id) : []), [doc, gemObj?.id]), gemGap = gemObj ? cleanStones(gemObj.stones!).gap : 0, picked = gems ? u.gems.filter((i) => i < gems.length) : [];
+  const shownGems = useMemo(() => (gemObj && lifted ? { ...gemObj, stones: { ...gemObj.stones!, skip: undefined, own: ownStones(gemObj, lifted) } } : gemObj), [gemObj, lifted]);
+  const putGems = useCallback(async (l: Stone[]) => { if (!gemObj) return; setLifted(l); try { await saveStones(gemObj, l); } finally { setLifted((now) => (now === l ? null : now)); } }, [gemObj]);
+  const gemAt = (p: Pt) => { let best = -1, d = Infinity; gems?.forEach((q, i) => { const f = far(p, q.p); if (f < d && f <= Math.max(q.hole / 2, 6 / view.k)) { best = i; d = f; } }); return best; };
+  /** Where a click would set a stone */
+  const gemSpot = (p: Pt): Stone | null => {
+    if (!gems || gems.length >= MAX_STONES) return null;
+    const hole = holeFor(doc, u.gemSize, config?.stoneHoles), at = freeSpot(p, hole, gemGap, [...around, ...gems.map((q) => ({ p: q.p, hole: q.hole, gap: gemGap }))], hole);
+    return at && { p: at, size: u.gemSize, hole };
+  };
+  useEffect(() => { if (tool === 'stones' && !gemObj) ui.set({ tool: 'select', gems: [] }); setLifted(null); setHover(null); }, [tool, gemObj?.id]);
+  // Stones of a few pixels could not be grabbed, so the view comes closer once.
+  useEffect(() => {
+    const b = gemObj && objectBox(gemObj), r = ref.current!.getBoundingClientRect();
+    if (!b || cleanStones(gemObj.stones!).hole * ui.get().view.k >= 14) return;
+    const left = RULER + parseFloat(getComputedStyle(ref.current!).getPropertyValue('--rail-width')), k = Math.max(ui.get().view.k, Math.min(12, (r.width - left - 60) / b.w, (r.height - RULER - 60) / b.h));
+    ui.set({ view: { k, x: b.x + b.w / 2 - (r.width + left) / 2 / k, y: b.y + b.h / 2 - (r.height + RULER) / 2 / k } });
+  }, [gemObj?.id]);
+
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
       if ((e.target as Element).closest('input,textarea,select,dialog')) return;
       if (e.code === 'Space') { e.preventDefault(); setSpace(true); }
       if (pen && (e.key === 'Enter' || e.key === 'Escape')) { e.stopImmediatePropagation(); void finishPen(pen, false); }
+      if (gems && !e.ctrlKey && !e.metaKey) {
+        const d = e.shiftKey ? 10 : e.altKey ? 0.1 : 1, by = { ArrowLeft: [-d, 0], ArrowRight: [d, 0], ArrowUp: [0, -d], ArrowDown: [0, d] }[e.key], gone = e.key === 'Delete' || e.key === 'Backspace';
+        // Without a picked stone these keys would move or delete the whole object.
+        if (by || gone) { e.preventDefault(); e.stopImmediatePropagation(); }
+        if (picked.length && gone) { ui.set({ gems: [] }); void putGems(gems.filter((_, i) => !picked.includes(i))); }
+        if (picked.length && by) { const l = moveStones(gems, picked, by[0], by[1], gemGap, around); if (l) void putGems(l); }
+        if (picked.length && e.key === 'Escape') { e.stopImmediatePropagation(); ui.set({ gems: [] }); }
+      }
+      if (gems && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'a') { e.preventDefault(); e.stopImmediatePropagation(); ui.set({ gems: gems.map((_, i) => i) }); }
       if (nodes && nodeSel && (e.key === 'Delete' || e.key === 'Backspace')) {
         e.stopImmediatePropagation();
         const [ci, ni] = nodeSel;
@@ -286,7 +315,7 @@ export function Canvas({ plan }: { plan: Plan | null }) {
     const up = (e: KeyboardEvent) => { if (e.code === 'Space') setSpace(false); };
     addEventListener('keydown', down, true); addEventListener('keyup', up);
     return () => { removeEventListener('keydown', down, true); removeEventListener('keyup', up); };
-  }, [pen, nodes, nodeSel, saveNodes, finishPen, sel]);
+  });
 
   const at = (e: { clientX: number; clientY: number }): Pt => { const r = ref.current!.getBoundingClientRect(); return [(e.clientX - r.left) / view.k + view.x, (e.clientY - r.top) / view.k + view.y]; };
   const snapV = (v: number) => (view.k > 5 ? Math.round(v * 2) / 2 : Math.round(v));
@@ -379,6 +408,15 @@ export function Canvas({ plan }: { plan: Plan | null }) {
       if (ids.length) ui.set((s) => ({ focusText: s.focusText + 1 }));
       return;
     }
+    if (tool === 'stones') {
+      if (!gems) return;
+      const i = gemAt(p);
+      if (i < 0) { setDrag({ kind: 'marquee', from: p, to: p, add: [], gems: e.shiftKey ? picked : [] }); return; }
+      const next = e.shiftKey ? picked.includes(i) ? picked.filter((x) => x !== i) : [...picked, i] : picked.includes(i) ? picked : [i];
+      ui.set({ gems: next, ...(next.includes(i) ? { gemSize: gems[i].size } : {}) });
+      if (next.includes(i)) setDrag({ kind: 'gems', from: p, start: gems, picked: next, moved: false });
+      return;
+    }
     if (tool !== 'select' && tool !== 'nodes') { setDrag({ kind: 'shape', tool, from: (tool === 'line' && catchPt(p, e)?.p) || [snapV(p[0]), snapV(p[1])], shape: null, m: IDENTITY }); return; }
     const nd = el.closest('[data-node]')?.getAttribute('data-node')?.split(',');
     if (nd && nodes) { const [ci, ni] = [+nd[0], +nd[1]], n = nodes[ci].nodes[ni]; setNodeSel([ci, ni]); setDrag({ kind: 'node', ci, ni, part: nd[2] as 'n', from: p, start: [n.x, n.y], moved: false }); return; }
@@ -412,13 +450,21 @@ export function Canvas({ plan }: { plan: Plan | null }) {
   const onMove = (e: PE<SVGSVGElement>) => {
     const p = at(e);
     if (!drag && (tool === 'pen' || tool === 'line')) { const s = space ? null : catchPt(p, e, drawn()); setHit(s); if (pen) setHover(s?.p ?? p); }
-    else if (pen) setHover(p);
+    else if (pen || gems) setHover(p);
     if (!drag) return;
     switch (drag.kind) {
       case 'test': placeTest(at(e)[0] - drag.dx, at(e)[1] - drag.dy); break;
       case 'scrap': { const q = onMedia(at(e)), f = drag.from; setDrag({ ...drag, box: { x: Math.min(f[0], q[0]), y: Math.min(f[1], q[1]), w: Math.abs(q[0] - f[0]), h: Math.abs(q[1] - f[1]) } }); break; }
       case 'pan': ui.set({ view: { ...view, x: drag.vx - (e.clientX - drag.px) / view.k, y: drag.vy - (e.clientY - drag.py) / view.k } }); break;
       case 'marquee': setDrag({ ...drag, to: p }); break;
+      case 'gems': {
+        const dx = p[0] - drag.from[0], dy = p[1] - drag.from[1];
+        if (!gemObj || (!drag.moved && Math.hypot(dx, dy) * view.k < 3)) return;
+        const l = moveStones(drag.start, drag.picked, dx, dy, gemGap, around);
+        if (l) setLifted(l);
+        setDrag({ ...drag, moved: true });
+        break;
+      }
       case 'move': {
         let dx = p[0] - drag.from[0], dy = p[1] - drag.from[1];
         if (!drag.moved && Math.hypot(dx, dy) * view.k < 3) return;
@@ -480,7 +526,14 @@ export function Canvas({ plan }: { plan: Plan | null }) {
     // End the gesture before any asynchronous command. Later moves belong to the next gesture.
     setDrag(null);
     setHit(null);
-    if (d.kind === 'marquee') {
+    if (d.kind === 'gems' && d.moved && lifted) void putGems(lifted);
+    if (d.kind === 'marquee' && d.gems) {
+      const r = marquee(d.from, at(e));
+      if (!gems) return;
+      if (r.w * view.k > 3 || r.h * view.k > 3) ui.set({ gems: [...new Set([...d.gems, ...gems.flatMap((q, i) => (q.p[0] >= r.x && q.p[0] <= r.x + r.w && q.p[1] >= r.y && q.p[1] <= r.y + r.h ? [i] : []))])] });
+      else if (picked.length > 1) ui.set({ gems: [] });
+      else { const s = gemSpot(d.from); if (s) { ui.set({ gems: [gems.length] }); void putGems([...gems, s]); } }
+    } else if (d.kind === 'marquee') {
       const r = marquee(d.from, at(e));
       if (r.w * view.k > 3) select([...d.add, ...marqueeIds(doc, r)]);
     }
@@ -507,7 +560,7 @@ export function Canvas({ plan }: { plan: Plan | null }) {
 
   const onMenu = (e: MouseEvent<SVGSVGElement>) => {
     e.preventDefault();
-    if (!design || pen || drag) return;
+    if (!design || pen || drag || tool === 'stones') return;
     const o = objectAt(e), p = at(e);
     // Right-clicking inside the frame of the selection means the selection, also between its lines.
     const inside = box && p[0] >= box.x && p[0] <= box.x + box.w && p[1] >= box.y && p[1] <= box.y + box.h;
@@ -523,6 +576,7 @@ export function Canvas({ plan }: { plan: Plan | null }) {
     }
     const o = objectAt(e);
     if (o?.type === 'text') ui.set((s) => ({ focusText: s.focusText + 1 }));
+    else if (o?.stones && stonesOf(o).some((q) => far(p, q.p) <= q.hole / 2)) editStones(o, [stonesOf(o).findIndex((q) => far(p, q.p) <= q.hole / 2)]);
     else if (o && o.type !== 'image' && tool === 'select') ui.set({ tool: 'nodes', sel: [o.id] });
   };
 
@@ -532,12 +586,13 @@ export function Canvas({ plan }: { plan: Plan | null }) {
   const px = 1 / view.k;
   const outline = box && [[box.x, box.y], [box.x + box.w, box.y], [box.x + box.w, box.y + box.h], [box.x, box.y + box.h]].map(([x, y]) => applyPt(live ?? IDENTITY, x, y));
   const frame = drag?.kind === 'marquee' ? marquee(drag.from, drag.to) : null;
-  const hud = frame && frame.w * view.k > 3 ? (frame.crossing ? t('Berühren reicht', 'Inside or touching') : t('Ganz im Rahmen', 'Fully inside'))
+  const ghost = gems && !drag && !space && hover && picked.length < 2 && gemAt(hover) < 0 ? gemSpot(hover) : null;
+  const hud = frame && !(drag as { gems?: number[] }).gems && frame.w * view.k > 3 ? (frame.crossing ? t('Berühren reicht', 'Inside or touching') : t('Ganz im Rahmen', 'Fully inside'))
     : drag?.kind === 'rotate' ? `${drag.deg.toFixed(1)}°` : drag?.kind === 'scale' ? len(drag.box.w * drag.m[0], drag.box.h * drag.m[3]) : drag?.kind === 'move' && drag.moved ? lengths([drag.box.x + drag.m[4], drag.box.y + drag.m[5]], unit(), lang(), ' · ') : null;
 
   return (
-    <svg ref={ref} className={`canvas tool-${!design && u.placing && !space ? 'draw' : !design && u.parts && !space ? 'select' : space || !design ? 'pan' : tool === 'select' || tool === 'nodes' ? 'select' : 'draw'}`} role="application" aria-label={t('Arbeitsfläche', 'Canvas')}
-      onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={() => setDrag(null)} onContextMenu={onMenu}>
+    <svg ref={ref} className={`canvas tool-${!design && u.placing && !space ? 'draw' : !design && u.parts && !space ? 'select' : space || !design ? 'pan' : tool === 'select' || tool === 'nodes' || (gems && hover && gemAt(hover) >= 0) ? 'select' : 'draw'}`} role="application" aria-label={t('Arbeitsfläche', 'Canvas')}
+      onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={() => { setDrag(null); setLifted(null); }} onPointerLeave={() => { if (gems) setHover(null); }} onContextMenu={onMenu}>
       <g transform={`scale(${view.k}) translate(${-view.x} ${-view.y})`}>
         <Mat key={lang()} wanted={u.scrapping && !design && !doc.job.scrap} print={design ? undefined : asPrinted(doc.job)} inch={app.get().config?.matUnit !== 'cm'} doc={doc} design={design} dense={view.k >= 2} cut={design ? null : plan?.bounds ?? null} />
         {!design && u.photo && u.photo.h === matSize(doc.job.mat).h && !doc.job.regmarks && doc.job.scrap && <g className="mat-photo">
@@ -545,7 +600,7 @@ export function Canvas({ plan }: { plan: Plan | null }) {
           {u.photo.pieces.map((b, i) => <g key={i}>{b.shape ? <path d={ringsPath(b.shape)} vectorEffect="non-scaling-stroke" /> : <rect {...rectOf(b)} vectorEffect="non-scaling-stroke" />}<text x={b.x + 3} y={b.y + 18 * px} fontSize={16 * px}>{i + 1}</text></g>)}
           {doc.job.scrap.shape ? <path d={ringsPath(doc.job.scrap.shape)} className="on" vectorEffect="non-scaling-stroke" /> : <rect {...rectOf(doc.job.scrap)} className="on" vectorEffect="non-scaling-stroke" />}
         </g>}
-        {design ? sorted.map(({ l, objs, pen }) => objs.map((o) => <g key={o.id} transform={live && selSet.has(o.id) ? `matrix(${live.join(' ')})` : undefined}><Obj o={o} layer={l} pen={pen} showCutFill={config?.showCutFill} sheet={doc.job.media} k={view.k} dim={!!nodeObj && nodeObj.id !== o.id} /></g>))
+        {design ? sorted.map(({ l, objs, pen }) => objs.map((o) => <g key={o.id} transform={live && selSet.has(o.id) ? `matrix(${live.join(' ')})` : undefined}><Obj o={shownGems?.id === o.id ? shownGems : o} layer={l} pen={pen} showCutFill={config?.showCutFill} sheet={doc.job.media} k={view.k} dim={(!!nodeObj && nodeObj.id !== o.id) || (!!gemObj && gemObj.id !== o.id)} /></g>))
           : <><g opacity={0.32} transform={`${asPrinted(doc.job) ?? ''}${doc.job.mirror ? ` matrix(-1 0 0 1 ${doc.job.media.w} 0)` : ''}`}>{sorted.filter(({ l }) => l.action === 'print').map(({ l, objs }) => objs.map((o) => <Obj key={o.id} o={o} layer={l} k={view.k} dim={false} />))}</g>{parts && doc.objects.filter((o) => !parts.includes(o.id) && cuttableIds(doc).includes(o.id)).map((o) => <path key={o.id} className="left-out" transform={doc.job.mirror ? `matrix(-1 0 0 1 ${doc.job.media.w} 0)` : undefined} d={contoursToPath(objectContours(o))} vectorEffect="non-scaling-stroke" />)}{plan && <Toolpath plan={plan} sim={u.sim} strokes={cutting} k={view.k} onMat={!!doc.job.scrap || !!plan.bounds && !within(plan.bounds, { x: 0, y: 0, ...doc.job.media })} />}{testing ? testCells.map((c) => <TestFigure key={`${c.row}-${c.col}`} x={c.x} y={c.y} cross={running === 'position'} label={testCells.length > 1 ? String(c.force) : ''} />) : u.placing === 'test' && <TestFigure x={u.testAt[0]} y={u.testAt[1]} area label="Test" />}</>}
         {drag?.kind === 'shape' && drag.shape && <path d={contoursToPath(shapeContours(drag.shape))} transform={`matrix(${drag.m.join(' ')})`} className="preview" vectorEffect="non-scaling-stroke" />}
         {drag?.kind === 'scrap' && drag.box && <g className="scrap-box"><rect {...rectOf(drag.box)} vectorEffect="non-scaling-stroke" /><text x={drag.box.x + drag.box.w / 2} y={drag.box.y + drag.box.h / 2} textAnchor="middle" fontSize={14 * px}>{len(drag.box.w, drag.box.h)}</text></g>}
@@ -558,6 +613,8 @@ export function Canvas({ plan }: { plan: Plan | null }) {
           {!(drag && drag.kind !== 'marquee') && HANDLES.map(([hx, hy, cur]) => <rect key={`${hx}${hy}`} className="handle" data-handle={`${hx},${hy}`} style={{ cursor: cur }} x={box!.x + (box!.w * (hx + 1)) / 2 - 5 * px} y={box!.y + (box!.h * (hy + 1)) / 2 - 5 * px} width={10 * px} height={10 * px} rx={2 * px} vectorEffect="non-scaling-stroke" />)}
           {!(drag && drag.kind !== 'marquee') && <g><path className="sel-box" d={`M${box!.x + box!.w / 2} ${box!.y}v${-22 * px}`} vectorEffect="non-scaling-stroke" /><circle className="handle" data-handle="rot" style={{ cursor: 'grab' }} cx={box!.x + box!.w / 2} cy={box!.y - 26 * px} r={6 * px} vectorEffect="non-scaling-stroke" /></g>}
         </g>}
+        {gems && picked.length > 0 && <path className="gems-on" d={contoursToPath(picked.map((i) => circle(gems[i].p, gems[i].hole / 2 + 2 * px)))} vectorEffect="non-scaling-stroke" />}
+        {ghost && <circle className="preview gem-next" cx={ghost.p[0]} cy={ghost.p[1]} r={ghost.hole / 2} vectorEffect="non-scaling-stroke" />}
         {nodes && nodeObj && <g>
           <path d={contoursToPath(nodes)} className="node-line" vectorEffect="non-scaling-stroke" />
           {nodes.map((c, ci) => c.nodes.map((n, ni) => { const on = nodeSel?.[0] === ci && nodeSel[1] === ni; return <g key={`${ci}-${ni}`}>

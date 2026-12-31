@@ -1,8 +1,10 @@
 import type { Contour, DesignObject, Doc, Matrix, Pt } from './types';
-import { boxOfPts, contoursToPath, flatten, insideRings, matrixAngle, mul, polyLength, rotateAbout, simplify, transformContours } from './geometry';
+import { applyPt, boxOfPts, contoursToPath, flatten, insideRings, invert, matrixAngle, mul, polyLength, rotateAbout, simplify, transformContours } from './geometry';
 import { clipLinesOutside, closedRings, commonRings, offsetRings, pieces, ringsArea } from './boolean';
 
 export const STONE_LAYOUTS = ['rings', 'rows', 'center', 'edge'] as const;
+/** A stone set by hand: its place in the object, its size and its hole */
+export type OwnStone = [x: number, y: number, size: string, hole: number];
 export interface Stones {
   /** Id of the size, e.g. ss10 */
   size: string;
@@ -14,6 +16,8 @@ export interface Stones {
   layout: (typeof STONE_LAYOUTS)[number];
   /** Places left empty because a stone of another object is there. `settle` keeps this up to date. */
   skip?: number[];
+  /** Set by hand instead of laid out. As soon as the outline changes, the stones are laid out again. */
+  own?: OwnStone[];
 }
 /** The usual sizes. The holes are starting values from tables for template film; stones and film differ, so there is a sheet to try them. */
 export const STONES = [
@@ -27,11 +31,11 @@ export const findStone = (id: string) => STONES.find((s) => s.id === id) ?? STON
 const num = (v: unknown, lo: number, hi: number, or: number) => (typeof v === 'number' && Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : or);
 /** Another size brings its own hole, unless one is given. `holes` are those that the person has found out by trying. */
 export function cleanStones(s: Partial<Stones>, holes: Record<string, number> = {}): Stones {
-  const { id, hole } = findStone(s.size!);
-  return { size: id, hole: num(s.hole, 1, 15, num(holes[id], 1, 15, hole)), gap: num(s.gap, 0.2, 50, DEFAULT_STONES.gap), layout: STONE_LAYOUTS.includes(s.layout!) ? s.layout! : 'rings' };
+  const { id, hole } = findStone(s.size!), own = Array.isArray(s.own) && { own: s.own.filter((q) => Array.isArray(q) && Number.isFinite(q[0]) && Number.isFinite(q[1])).slice(0, MAX_STONES).map(([x, y, size, d]): OwnStone => { const k = findStone(size); return [x, y, k.id, num(d, 1, 15, k.hole)]; }) };
+  return { size: id, hole: num(s.hole, 1, 15, num(holes[id], 1, 15, hole)), gap: num(s.gap, 0.2, 50, DEFAULT_STONES.gap), layout: STONE_LAYOUTS.includes(s.layout!) ? s.layout! : 'rings', ...own };
 }
 
-const far = (a: Pt, b: Pt) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+export const far = (a: Pt, b: Pt) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 const CIRCLE = 0.5522847498;
 export const circle = ([x, y]: Pt, r: number): Contour => {
   const k = r * CIRCLE;
@@ -42,18 +46,25 @@ export const circle = ([x, y]: Pt, r: number): Contour => {
 };
 
 const made = new Map<string, Pt[]>();
-/** The centres of the stones on the sheet, without those that a neighbour leaves no room for */
-export function stonePoints(o: DesignObject): Pt[] {
-  const l = allPoints(o), skip = o.stones?.skip;
-  if (!skip?.length) return l;
-  const s = new Set(skip);
-  return l.filter((_, i) => !s.has(i));
+export interface Stone { p: Pt; size: string; hole: number }
+const known = new WeakMap<DesignObject, Stone[]>();
+/** The stones on the sheet, without those that a neighbour leaves no room for */
+export function stonesOf(o: DesignObject): Stone[] {
+  let l = known.get(o);
+  if (!l) { const s = new Set(o.stones?.skip); known.set(o, (l = allStones(o).filter((_, i) => !s.has(i)))); }
+  return l;
+}
+/** Their centres */
+export const stonePoints = (o: DesignObject): Pt[] => stonesOf(o).map((q) => q.p);
+function allStones(o: DesignObject): Stone[] {
+  if (!o.stones || o.type === 'image') return [];
+  const { size, hole, own } = cleanStones(o.stones);
+  return own ? own.map(([x, y, size, hole]) => ({ p: applyPt(o.matrix, x, y), size, hole })) : allPoints(o).map((p) => ({ p, size, hole }));
 }
 /** Stretching an object sets them anew, so that the holes keep their size. */
 function allPoints(o: DesignObject): Pt[] {
-  if (!o.stones || o.type === 'image') return [];
   // Turning takes the stones along instead of setting them anew. The place does not matter either.
-  const s = cleanStones(o.stones), [a, b, c, d, x, y] = o.matrix, deg = matrixAngle(o.matrix), back = mul(rotateAbout(-deg, 0, 0), [a, b, c, d, 0, 0]), key = `${JSON.stringify(s)} ${back.map((v) => v.toFixed(6)).join(' ')} ${contoursToPath(o.contours)}`;
+  const s = cleanStones(o.stones!), [a, b, c, d, x, y] = o.matrix, deg = matrixAngle(o.matrix), back = mul(rotateAbout(-deg, 0, 0), [a, b, c, d, 0, 0]), key = `${JSON.stringify(s)} ${back.map((v) => v.toFixed(6)).join(' ')} ${contoursToPath(o.contours)}`;
   let l = made.get(key);
   if (l) made.delete(key); else l = layStones(transformContours(o.contours, back), s);
   made.set(key, l);
@@ -65,25 +76,29 @@ const drawn = new WeakMap<DesignObject, Contour[]>();
 /** The holes of the template on the sheet */
 export function stoneHoles(o: DesignObject): Contour[] {
   let l = drawn.get(o);
-  if (!l) { const r = cleanStones(o.stones!).hole / 2; drawn.set(o, (l = stonePoints(o).map((p) => circle(p, r)))); }
+  if (!l) drawn.set(o, (l = stonesOf(o).map((q) => circle(q.p, q.hole / 2))));
   return l;
 }
 
+/** How much of the wanted film has to stay between two stones, and what still holds where a hole has grown a little */
+const NEAR = 0.65, TIGHT = 0.5;
 /** Where objects meet, the earlier one keeps its stones and the later one leaves out those that would not fit. Moved away, it has them all again. */
 export function settle(doc: Doc): Doc {
   const shown = new Set(doc.layers.filter((l) => l.visible).map((l) => l.id)), l = doc.objects.filter((o) => o.stones && o.type !== 'image' && shown.has(o.layerId));
   if (!l.length) return doc;
-  const wide = Math.max(...l.map((o) => { const s = cleanStones(o.stones!); return s.hole + s.gap; })), cells = new Map<string, { p: Pt; r: number; gap: number; i: number }[]>(), out = new Map<string, number[]>();
+  const wide = Math.max(...l.map((o) => { const s = cleanStones(o.stones!); return s.gap + (s.own ?? []).reduce((d, q) => Math.max(d, q[3]), s.own ? 1 : s.hole); })), cells = new Map<string, { p: Pt; r: number; gap: number; i: number }[]>(), out = new Map<string, number[]>();
   l.forEach((o, i) => {
-    const s = cleanStones(o.stones!), r = s.hole / 2, all = allPoints(o), kept: [string, { p: Pt; r: number; gap: number; i: number }][] = [];
+    const s = cleanStones(o.stones!), all = allStones(o), kept: [string, { p: Pt; r: number; gap: number; i: number }][] = [];
     let skip: number[] = [];
-    all.forEach((p, k) => {
-      const x = Math.floor(p[0] / wide), y = Math.floor(p[1] / wide);
-      for (let u = x - 1; u <= x + 1; u++) for (let v = y - 1; v <= y + 1; v++) if (cells.get(`${u} ${v}`)?.some((q) => q.i !== i && far(p, q.p) < r + q.r + 0.65 * Math.min(s.gap, q.gap))) { skip.push(k); return; }
-      kept.push([`${x} ${y}`, { p, r, gap: s.gap, i }]);
+    all.forEach(({ p, hole }, k) => {
+      const r = hole / 2, x = Math.floor(p[0] / wide), y = Math.floor(p[1] / wide);
+      for (let u = x - 1; u <= x + 1; u++) for (let v = y - 1; v <= y + 1; v++) if (cells.get(`${u} ${v}`)?.some((q) => (s.own || q.i !== i) && far(p, q.p) < r + q.r + (q.i === i ? TIGHT : NEAR) * Math.min(s.gap, q.gap) - 1e-3)) { skip.push(k); return; }
+      const it = { p, r, gap: s.gap, i }, at = `${x} ${y}`;
+      // Those set by hand can also get too close to each other, when their object is made smaller.
+      if (s.own) { const c = cells.get(at); if (c) c.push(it); else cells.set(at, [it]); } else kept.push([at, it]);
     });
     // A few stones left of a whole line, say the inner one of a double frame, would only look like a mistake.
-    if (all.length > 5 && kept.length < 0.2 * all.length) skip = all.map((_, k) => k);
+    if (!s.own && all.length > 5 && kept.length < 0.2 * all.length) skip = all.map((_, k) => k);
     else for (const [at, it] of kept) { const c = cells.get(at); if (c) c.push(it); else cells.set(at, [it]); }
     if (skip.join() !== (o.stones!.skip ?? []).join()) out.set(o.id, skip);
   });
@@ -94,12 +109,77 @@ export interface StoneCount { size: string; layerId: string; count: number }
 /** How many stones of which size a design needs. The colour of the layer stands for the colour of the stones. */
 export function countStones(doc: Doc): StoneCount[] {
   const out = new Map<string, StoneCount>();
-  for (const l of doc.layers) for (const o of doc.objects) if (l.visible && o.stones && o.layerId === l.id) {
-    const { size } = cleanStones(o.stones), k = `${size} ${l.id}`, c = out.get(k) ?? { size, layerId: l.id, count: 0 };
-    c.count += stonePoints(o).length; out.set(k, c);
+  for (const l of doc.layers) for (const { id } of STONES) for (const o of doc.objects) if (l.visible && o.stones && o.layerId === l.id) {
+    const n = stonesOf(o).filter((q) => q.size === id).length, k = `${id} ${l.id}`, c = out.get(k) ?? { size: id, layerId: l.id, count: 0 };
+    if (n) { c.count += n; out.set(k, c); }
   }
   return [...out.values()];
 }
+
+/** Stones on the sheet as the list that an object keeps */
+export function ownStones(o: DesignObject, l: Stone[]): OwnStone[] {
+  const m = invert(o.matrix), r = (v: number) => Math.round(v * 1e5) / 1e5;
+  return l.map((q) => { const [x, y] = applyPt(m, q.p[0], q.p[1]); return [r(x), r(y), q.size, q.hole]; });
+}
+/** What stands in the way of a stone: its neighbours in the object and in others */
+export interface Post { p: Pt; hole: number; gap: number }
+export function postsAround(doc: Doc, id: string): Post[] {
+  const shown = new Set(doc.layers.filter((l) => l.visible).map((l) => l.id));
+  return doc.objects.flatMap((o) => { if (!o.stones || o.id === id || !shown.has(o.layerId)) return []; const { gap } = cleanStones(o.stones); return stonesOf(o).map((q) => ({ p: q.p, hole: q.hole, gap })); });
+}
+const room = (hole: number, gap: number, q: Post) => (hole + q.hole) / 2 + NEAR * Math.min(gap, q.gap) + 1e-3;
+/** The place next to `p` where a hole has room: right there, or touching what is in the way. Null if there is none within `reach`. */
+export function freeSpot(p: Pt, hole: number, gap: number, posts: Post[], reach: number): Pt | null {
+  const need = (q: Post) => room(hole, gap, q);
+  if (!posts.some((q) => far(p, q.p) < need(q))) return p;
+  const l = posts.map((q) => ({ p: q.p, r: need(q) })).filter((q) => far(p, q.p) < reach + 2 * q.r), spots: Pt[] = [];
+  for (let i = 0; i < l.length; i++) {
+    const a = l[i], d = far(p, a.p), u: Pt = d > 1e-6 ? [(p[0] - a.p[0]) / d, (p[1] - a.p[1]) / d] : [1, 0];
+    spots.push([a.p[0] + u[0] * a.r, a.p[1] + u[1] * a.r]);
+    for (let k = 0; k < i; k++) {
+      const b = l[k], e = far(a.p, b.p);
+      if (e > a.r + b.r || e < 1e-6) continue;
+      const t = (e * e + a.r * a.r - b.r * b.r) / (2 * e), hh = a.r * a.r - t * t;
+      if (hh < 0) continue;
+      const h = Math.sqrt(hh), v: Pt = [(b.p[0] - a.p[0]) / e, (b.p[1] - a.p[1]) / e];
+      for (const s of [h, -h]) spots.push([a.p[0] + v[0] * t - v[1] * s, a.p[1] + v[1] * t + v[0] * s]);
+    }
+  }
+  spots.sort((a, b) => far(p, a) - far(p, b));
+  return spots.find((s) => far(p, s) <= reach && !l.some((q) => far(s, q.p) < q.r - 1e-6)) ?? null;
+}
+/** The hole for a size in this project: the one it has here already, else the one that was found by trying */
+export function holeFor(doc: Doc, size: string, holes?: Record<string, number>): number {
+  for (const o of doc.objects) if (o.stones) { const q = o.stones.own ? o.stones.own.find((x) => x[2] === size)?.[3] : o.stones.size === size ? o.stones.hole : undefined; if (q) return q; }
+  return cleanStones({ size }, holes).hole;
+}
+/** Moves the picked stones. They slide along what is in the way; null if one finds no place at all. */
+export function moveStones(l: Stone[], picked: number[], dx: number, dy: number, gap: number, around: Post[]): Stone[] | null {
+  const on = new Set(picked), posts = [...around, ...l.filter((_, i) => !on.has(i)).map((q) => ({ p: q.p, hole: q.hole, gap }))], out = [...l];
+  // Without anything in the way they keep their distances, and thousands move at once.
+  const next = picked.map((i): Pt => [l[i].p[0] + dx, l[i].p[1] + dy]);
+  if (picked.every((i, k) => !posts.some((q) => far(next[k], q.p) < room(l[i].hole, gap, q)))) { picked.forEach((i, k) => { out[i] = { ...l[i], p: next[k] }; }); return out; }
+  for (const i of picked) {
+    const q = l[i], p = freeSpot([q.p[0] + dx, q.p[1] + dy], q.hole, gap, posts, q.hole * 3);
+    if (!p) return null;
+    out[i] = { ...q, p }; posts.push({ p, hole: q.hole, gap });
+  }
+  return out;
+}
+/** The picked stones stay, and those in their way go. */
+function makeRoom(l: Stone[], picked: number[], gap: number): { stones: Stone[]; picked: number[] } {
+  const on = new Set(picked), keep = new Set<number>();
+  const free = (i: number, by: Iterable<number>) => { for (const k of by) if (far(l[i].p, l[k].p) < (l[i].hole + l[k].hole) / 2 + TIGHT * gap - 1e-3) return false; return true; };
+  for (const i of picked) if (free(i, keep)) keep.add(i);
+  const first = [...keep];
+  l.forEach((_, i) => { if (!on.has(i) && free(i, first)) keep.add(i); });
+  const order = l.map((_, i) => i).filter((i) => keep.has(i));
+  return { stones: order.map((i) => l[i]), picked: order.flatMap((i, k) => (on.has(i) ? [k] : [])) };
+}
+/** Gives the picked stones another size. */
+export const resizeStones = (l: Stone[], picked: number[], size: string, hole: number, gap: number) => { const on = new Set(picked); return makeRoom(l.map((q, i) => (on.has(i) ? { ...q, size, hole } : q)), picked, gap); };
+/** Sets stones exactly where they are wanted. */
+export const addStones = (l: Stone[], add: Stone[], gap: number) => makeRoom([...l, ...add], add.map((_, i) => l.length + i), gap).stones;
 
 /** Keeps the stones apart. A place too close to an earlier one stays empty. */
 class Board {
@@ -120,7 +200,7 @@ class Board {
 }
 
 export function layStones(cs: Contour[], s: Stones): Pt[] {
-  const p = s.hole + s.gap, r = s.hole / 2, board = new Board(s.hole + 0.65 * s.gap), put = (l: Pt[]) => { for (const q of l) board.put(q); };
+  const p = s.hole + s.gap, r = s.hole / 2, board = new Board(s.hole + NEAR * s.gap), put = (l: Pt[]) => { for (const q of l) board.put(q); };
   for (const area of pieces(closedRings(cs, 0.02))) {
     const ring = (l: Pt[][]) => { for (const x of l) put(spread(x, p, true)); };
     if (s.layout === 'edge') { ring(area); continue; }

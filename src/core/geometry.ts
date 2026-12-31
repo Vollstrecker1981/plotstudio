@@ -19,6 +19,10 @@ export function rotateAbout(deg: number, cx: number, cy: number): Matrix {
   return [c, s, -s, c, cx - c * cx + s * cy, cy - s * cx - c * cy];
 }
 export const applyPt = (m: Matrix, x: number, y: number): Pt => [m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5]];
+export const invert = (m: Matrix): Matrix => {
+  const d = m[0] * m[3] - m[1] * m[2];
+  return [m[3] / d, -m[1] / d, -m[2] / d, m[0] / d, (m[2] * m[5] - m[3] * m[4]) / d, (m[1] * m[4] - m[0] * m[5]) / d];
+};
 export const matrixAngle = (m: Matrix) => (Math.atan2(m[1], m[0]) * 180) / Math.PI;
 export const matrixScale = (m: Matrix) => Math.sqrt(Math.abs(m[0] * m[3] - m[1] * m[2]));
 
