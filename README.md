@@ -17,6 +17,14 @@ First start: [Linux](#install) · [Mac](#mac-new) · [Windows](#windows-test-ver
 
 > **Version 0.19.** Up to 0.1.6 the program was called “Klinge”. Tried on a real Cameo 4: cutting over USB and Bluetooth, test cuts, drawing with a pen, several colours, leftover pieces, printed stickers with registration marks, pausing and cancelling, and control by an AI assistant. Not confirmed there yet: the T-shirt functions with real film and press, sublimation, printed boxes, banners, puzzles, cards, rhinestone templates, switching between pen and blade, and folding the boxes from real card. Make a test cut on scrap with every new material and stay with the machine. Feedback is very welcome.
 
+## Watch it in one minute
+
+| [![Your picture on a dark shirt](https://i.ytimg.com/vi/iTKNPs4d1Y0/maxresdefault.jpg)](https://www.youtube.com/watch?v=iTKNPs4d1Y0) | [![Your own stickers](https://i.ytimg.com/vi/uahxPxLw1ME/maxresdefault.jpg)](https://www.youtube.com/watch?v=uahxPxLw1ME) | [![Rhinestone template](https://i.ytimg.com/vi/p-s56y5rmM8/maxresdefault.jpg)](https://www.youtube.com/watch?v=p-s56y5rmM8) |
+|:-:|:-:|:-:|
+| [Your picture on a dark shirt](https://www.youtube.com/watch?v=iTKNPs4d1Y0) | [Your own stickers](https://www.youtube.com/watch?v=uahxPxLw1ME) | [Rhinestone template](https://www.youtube.com/watch?v=p-s56y5rmM8) |
+
+More on the [YouTube channel](https://www.youtube.com/@PlotStudio-software).
+
 ## What PlotStudio can do
 
 | | |

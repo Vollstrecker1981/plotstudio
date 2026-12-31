@@ -17,6 +17,14 @@ Erster Start: [Linux](#installieren) · [Mac](#mac-neu) · [Windows](#windows-te
 
 > **Stand: Version 0.19.** Bis 0.1.6 hieß das Programm „Klinge“. An einer echten Cameo 4 erprobt sind Schneiden per USB und Bluetooth, Testschnitt, Zeichnen mit Stift, mehrere Farben, Reststücke, gedruckte Aufkleber mit Passermarken, Anhalten und Abbrechen und die Bedienung per KI. Die T-Shirt-Funktionen mit echter Folie und Presse, Sublimation, bedruckte Schachteln, Girlanden, Puzzles, Karten, Strass-Schablonen und der Wechsel zwischen Stift und Messer sind dort noch nicht bestätigt. Mach bei jedem neuen Material einen Testschnitt auf einem Reststück und bleib daneben stehen. Rückmeldungen sind sehr willkommen.
 
+## In einer Minute gezeigt
+
+| [![Bild aufs dunkle Shirt](https://i.ytimg.com/vi/Z7vmuD6twjE/maxresdefault.jpg)](https://www.youtube.com/watch?v=Z7vmuD6twjE) | [![Eigene Sticker](https://i.ytimg.com/vi/fauy-5CqEXg/maxresdefault.jpg)](https://www.youtube.com/watch?v=fauy-5CqEXg) | [![Strass-Schablone](https://i.ytimg.com/vi/EDDWO02LDU4/maxresdefault.jpg)](https://www.youtube.com/watch?v=EDDWO02LDU4) |
+|:-:|:-:|:-:|
+| [Bild aufs dunkle Shirt](https://www.youtube.com/watch?v=Z7vmuD6twjE) | [Eigene Sticker](https://www.youtube.com/watch?v=fauy-5CqEXg) | [Strass-Schablone](https://www.youtube.com/watch?v=EDDWO02LDU4) |
+
+Mehr davon gibt es auf dem [YouTube-Kanal](https://www.youtube.com/@PlotStudio-software).
+
 ## Was PlotStudio kann
 
 | | |
