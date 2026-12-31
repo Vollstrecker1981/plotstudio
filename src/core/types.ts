@@ -137,7 +137,7 @@ export interface JobSetup {
   shirt?: ShirtSetup;
 }
 export type ShirtPlace = 'chest' | 'left' | 'back' | 'neck' | 'sleeve';
-export interface ShirtSetup { size: string; place: ShirtPlace; color: string; /** Distance from the collar in mm, if it is not the usual one */ top?: number }
+export interface ShirtSetup { /** A cap instead of a shirt. Size, place and distance then wait until it is a shirt again. */ item?: 'cap'; size: string; place: ShirtPlace; color: string; /** Distance from the collar in mm, if it is not the usual one */ top?: number }
 
 export interface Doc {
   version: 1;

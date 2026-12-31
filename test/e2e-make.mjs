@@ -63,6 +63,11 @@ try {
   const row = await count();
   await btn('SS6').click(); await page.waitForFunction((n) => parseInt(document.querySelector('.stone-count b').textContent) > n, row);
   await btn('Gefüllt').click(); await shot('31-strass');
+  // On the shirt and on a cap they are seen as stones, not as holes.
+  await page.keyboard.press('Escape'); await page.locator('.canvas').click({ position: { x: 140, y: 560 } });
+  await page.locator('.shirt-btn').click(); await page.locator('.tee-view .gems').waitFor(); await btn('Cap').click();
+  await page.getByRole('img', { name: 'So sieht das Cap aus' }).locator('.gems').waitFor(); assert.equal(await page.getByLabel('Shirtgröße').count(), 0); await shot('31-cap');
+  await btn('Fertig').click(); await page.getByText('Vorschau auf dem Cap').waitFor(); await page.locator('.canvas .stone-guide').first().click();
   await btn('Lochgröße testen').click(); await page.getByText('Welches Loch passt?').waitFor();
   await page.getByRole('tab', { name: 'Fertigen' }).click(); await shot('31-lochtest'); await btn('2,6 mm').click();
   await page.locator('.canvas .stones').waitFor(); await page.getByRole('tab', { name: 'Gestalten' }).click();

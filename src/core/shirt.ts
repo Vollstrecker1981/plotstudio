@@ -1,6 +1,7 @@
 import type { Box, DesignObject, Doc, Matrix, Pt, ShirtPlace } from './types';
 import { applyPt, boxOfContours, boxOfPts, contoursToPath, mul, transformContours, translate, unionBox } from './geometry';
 import { objectContours } from './shapes';
+import { circle, cleanStones, findStone, stonePoints } from './stones';
 
 /** Typical measures of a T-shirt lying flat, in mm: width under the arms and length from the collar seam */
 export interface ShirtSize { id: string; kids: boolean; w: number; h: number }
@@ -49,19 +50,32 @@ export function shirtSpot(z: ShirtSize, place: ShirtPlace, d: { w: number; h: nu
   if (place === 'sleeve') return { x: 0.55 * z.w, y: 0.355 * z.w, angle: -40 };
   return { x: place === 'left' ? 0.2 * z.w : 0, y: collar(z, isBack(place)) + top + d.h / 2, angle: 0 };
 }
+/** A cap from the front in mm, with the button at 0 / 0 */
+export const CAP = {
+  crown: 'M-94 122C-98 62-66 4 0 4S98 62 94 122C62 110-62 110-94 122Z',
+  brim: 'M-94 122C-62 110 62 110 94 122C106 130 113 144 112 157C74 134-74 134-112 157C-113 144-106 130-94 122Z',
+  /** Seams of the panels, eyelets, and the stitching of the brim */
+  seams: 'M0 4V113M0 4C-34 18-56 62-58 115M0 4C34 18 56 62 58 115M-101 134C-66 118 66 118 101 134M-107 144C-70 125 70 125 107 144',
+  holes: [[-34, 38], [34, 38]] as Pt[], button: { rx: 9, ry: 4.5 },
+  box: { x: -122, y: -8, w: 244, h: 174 } as Box,
+};
+/** The front of a cap takes about 110 × 55 mm. */
+export const capWidth = (d: { w: number; h: number }) => r5(Math.min(110, (55 * d.w) / d.h));
+/** The design stands a little above the brim. */
+export const capSpot = (d: { w: number; h: number }) => ({ x: 0, y: 101 - Math.max(d.h, 40) / 2, angle: 0 });
 /** Everything of the design that ends up on a shirt */
 export function pressed(doc: Doc): DesignObject[] {
   const on = new Set(doc.layers.filter((l) => l.visible).map((l) => l.id));
   return doc.objects.filter((o) => on.has(o.layerId) && o.type !== 'image');
 }
 /** What is seen on the shirt, the top one first. `d` or `image`, in mm from the corner of the design. */
-export interface Film { color: string; d: string; /** Ink that only darkens what lies under it */ ink?: boolean; image?: { href: string; w: number; h: number; matrix: Matrix; /** Cut out along this line */ clip?: string } }
+export interface Film { color: string; d: string; /** Rhinestones: their centres and radius. `d` holds the same as plain circles. */ stones?: { at: Pt[]; r: number }; /** Ink that only darkens what lies under it */ ink?: boolean; image?: { href: string; w: number; h: number; matrix: Matrix; /** Cut out along this line */ clip?: string } }
 /**
  * The design on the shirt with everything that is printed. Sublimation ink colours the fabric itself, on film for it the colours lie
  * on white. The paper is never seen, so a cut line only shows where the picture ends.
  */
 export function onShirt(doc: Doc, here: DesignObject[], sublimation: boolean): { films: Film[]; x: number; y: number; w: number; h: number } | null {
-  const layers = doc.layers.filter((l) => l.visible), kind = new Map(layers.map((l) => [l.id, l.action])), solid = here.filter((o) => o.type !== 'image'), lines = solid.filter((o) => kind.get(o.layerId) !== 'print');
+  const layers = doc.layers.filter((l) => l.visible), kind = new Map(layers.map((l) => [l.id, l.action])), solid = here.filter((o) => o.type !== 'image'), lines = solid.filter((o) => kind.get(o.layerId) !== 'print' && !o.stones);
   const corners = (o: DesignObject & { type: 'image' }) => ([[0, 0], [o.image.w, 0], [o.image.w, o.image.h], [0, o.image.h]] as Pt[]).map(([x, y]) => applyPt(o.matrix, x, y));
   const edge = new Map<string, DesignObject[]>(), rim = new Set<string>();
   for (const o of here) if (o.type === 'image' && kind.get(o.layerId) === 'print') {
@@ -69,12 +83,17 @@ export function onShirt(doc: Doc, here: DesignObject[], sublimation: boolean): {
     const around = own.length ? own : lines.filter((l) => { const c = boxOfContours(objectContours(l)); return c && c.x < x && c.x + c.w > x && c.y < y && c.y + c.h > y && c.w > b.w / 3; });
     edge.set(o.id, around); for (const l of around) rim.add(l.id);
   }
-  const printed = edge.size > 0 || solid.some((o) => kind.get(o.layerId) === 'print'), shown = (o: DesignObject) => o.type === 'image' ? edge.has(o.id) : !(sublimation && printed && kind.get(o.layerId) !== 'print');
+  const printed = edge.size > 0 || solid.some((o) => kind.get(o.layerId) === 'print'), shown = (o: DesignObject) => o.type === 'image' ? edge.has(o.id) : !!o.stones || !(sublimation && printed && kind.get(o.layerId) !== 'print');
   const seen = here.filter(shown), box = unionBox(seen.map((o) => (o.type !== 'image' ? boxOfContours(objectContours(o)) : boxOfContours(edge.get(o.id)!.flatMap(objectContours)) ?? boxOfPts([corners(o)]))));
   if (!box) return null;
-  const move: Matrix = translate(-box.x, -box.y), path = (l: DesignObject[]) => contoursToPath(transformContours(l.flatMap(objectContours), move)), prints: Film[] = [], films: Film[] = [];
+  const move: Matrix = translate(-box.x, -box.y), path = (l: DesignObject[]) => contoursToPath(transformContours(l.flatMap(objectContours), move)), prints: Film[] = [], films: Film[] = [], gems: Film[] = [];
   for (const l of layers) {
-    const on = seen.filter((o) => o.layerId === l.id);
+    const on = seen.filter((o) => o.layerId === l.id && !o.stones), set = seen.filter((o) => o.layerId === l.id && o.stones);
+    // What is seen are the stones, a little smaller than the holes of the template.
+    for (const size of new Set(set.map((o) => cleanStones(o.stones!).size))) {
+      const r = findStone(size).d / 2, at = set.filter((o) => cleanStones(o.stones!).size === size).flatMap(stonePoints).map(([x, y]) => applyPt(move, x, y));
+      gems.push({ color: l.color, d: contoursToPath(at.map((p) => circle(p, r))), stones: { at, r } });
+    }
     if (l.action === 'print') {
       for (const o of [...on].reverse()) {
         if (o.type === 'image') prints.push({ color: '#ffffff', d: '', ink: true, image: { ...o.image, matrix: mul(move, o.matrix), ...(edge.get(o.id)!.length ? { clip: path(edge.get(o.id)!) } : {}) } });
@@ -86,7 +105,29 @@ export function onShirt(doc: Doc, here: DesignObject[], sublimation: boolean): {
       if (white.length) films.push({ color: '#ffffff', d: path(white) });
     }
   }
-  return { films: [...prints, ...films].filter((f) => f.d || f.image), ...box };
+  return { films: [...gems, ...prints, ...films].filter((f) => f.d || f.image), ...box };
+}
+/** The cut of the stones as four paths to lay over their colour: facets towards the light, facets away from it, the flat top, and a few sparkles */
+export function facets({ at, r }: { at: Pt[]; r: number }) {
+  const n = (v: number) => v.toFixed(2), LIGHT = -2.2, fine = at.length <= 6000;
+  let light = '', dark = '', top = '', spark = '';
+  at.forEach(([x, y], i) => {
+    // Every stone lies a little differently, that is what makes them glitter.
+    const turn = ((i * 7919) % 97) / 97 * (Math.PI / 4), p = (k: number, f: number) => `${n(x + Math.cos(turn + k * Math.PI / 4) * r * f)} ${n(y + Math.sin(turn + k * Math.PI / 4) * r * f)}`;
+    if (fine) {
+      for (let k = 0; k < 8; k++) {
+        const c = Math.cos(turn + (k + 0.5) * Math.PI / 4 - LIGHT), d = `M${p(k, 0.55)}L${p(k, 0.98)}L${p(k + 1, 0.98)}L${p(k + 1, 0.55)}Z`;
+        if (c > 0.45) light += d; else if (c < -0.3) dark += d;
+      }
+      top += `M${[0, 1, 2, 3, 4, 5, 6, 7].map((k) => p(k, 0.55)).join('L')}Z`;
+    } else top += `M${p(0, 0.5)}L${p(2, 0.5)}L${p(4, 0.5)}L${p(6, 0.5)}Z`;
+  });
+  const stars = Math.min(5, Math.ceil(at.length / 30)), s = Math.max(6.5, r * 4.6), q = s * 0.09;
+  for (let k = 0; k < stars; k++) {
+    const [x, y] = at[Math.floor(((k + 0.5) / stars) * at.length)];
+    spark += `M${n(x)} ${n(y - s)}L${n(x + q)} ${n(y - q)}L${n(x + s)} ${n(y)}L${n(x + q)} ${n(y + q)}L${n(x)} ${n(y + s)}L${n(x - q)} ${n(y + q)}L${n(x - s)} ${n(y)}L${n(x - q)} ${n(y - q)}Z`;
+  }
+  return { light, dark, top, spark };
 }
 export const pressBox = (l: DesignObject[]): Box | null => unionBox(l.map((o) => boxOfContours(objectContours(o))));
 /** Names of the parts of a jersey end with the size they are made for, "Emma (XS)". That is how a sheet knows its shirts, also when it was made earlier or something was copied. */

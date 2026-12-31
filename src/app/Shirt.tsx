@@ -5,7 +5,7 @@ import { scaleAbout, translate } from '../core/geometry';
 import { fullMats, MATS, sheetLimit } from '../core/machines';
 import { findMaterial } from '../core/materials';
 import { FILMS, isDark, nearestFilm, SHIRT_COLORS } from '../core/films';
-import { DEFAULT_SHIRT, findShirt, isBack, onShirt, PLACES, pressBox, SHIRTS, shirtShape, shirtSpot, usualTop, usualWidth, wearers, withSize, type Film, type Wearer } from '../core/shirt';
+import { CAP, capSpot, capWidth, DEFAULT_SHIRT, facets, findShirt, isBack, onShirt, PLACES, pressBox, SHIRTS, shirtShape, shirtSpot, usualTop, usualWidth, wearers, withSize, type Film, type Wearer } from '../core/shirt';
 import { findTee, TEE_FIELDS, TEE_FONTS, TEES, teeSpec, type Role, type TeePicture, type TeeSpec } from '../core/tees';
 import { parsePlayers, type Player } from '../core/team';
 import { cleanPress, pressFilms, pressOf, pressSteps, type Press } from '../core/press';
@@ -17,9 +17,28 @@ import { MotifPic, MotifPicker, useMotifs } from './Motifs';
 export interface Films { films: Film[]; w: number; h: number }
 function FilmView({ f }: { f: Film }) {
   const id = useId(), style = f.ink ? { mixBlendMode: 'multiply' as const } : undefined, im = f.image;
+  if (f.stones) return <Gems color={f.color} d={f.d} stones={f.stones} />;
   if (!im) return <path d={f.d} fill={f.color} fillRule="evenodd" style={style} />;
   return <g clipPath={im.clip ? `url(#${id})` : undefined} style={style}>{im.clip && <clipPath id={id}><path d={im.clip} clipRule="evenodd" /></clipPath>}<image href={im.href} width={im.w} height={im.h} preserveAspectRatio="none" transform={`matrix(${im.matrix.join(' ')})`} /></g>;
 }
+function Gems({ color, d, stones }: { color: string; d: string; stones: NonNullable<Film['stones']> }) {
+  const g = useMemo(() => facets(stones), [stones]);
+  return <g className="gems"><path d={d} fill={color} /><path d={g.dark} fill="#000" fillOpacity=".34" /><path d={g.light} fill="#fff" fillOpacity=".5" /><path d={g.top} fill="#fff" fillOpacity=".22" /><path d={g.spark} fill="#fff" /></g>;
+}
+const Art = ({ art, at, children }: { art: Films; at: { x: number; y: number; angle: number }; children?: ReactNode }) => <g transform={`translate(${at.x} ${at.y}) rotate(${at.angle}) translate(${-art.w / 2} ${-art.h / 2})`}>{[...art.films].reverse().map((f, i) => <FilmView key={i} f={f} />)}{children}</g>;
+/** A cap from the front, in true proportion as well */
+function CapView({ color, art, label }: { color: string; art: Films | null; label?: string }) {
+  const line = isDark(color) ? 'rgb(255 255 255 / .28)' : 'rgb(0 0 0 / .22)', v = CAP.box;
+  return (
+    <svg className="shirt" viewBox={`${v.x} ${v.y} ${v.w} ${v.h}`} role={label ? 'img' : undefined} aria-label={label} aria-hidden={label ? undefined : true}>
+      <g fill={color} stroke="rgb(0 0 0 / .3)" strokeWidth=".9"><ellipse cy="3" {...CAP.button} /><path d={CAP.crown} /><path d={CAP.brim} /></g>
+      <path d={CAP.brim} fill="rgb(0 0 0 / .12)" />
+      <g fill="none" stroke={line} strokeWidth=".8"><path d={CAP.seams} />{CAP.holes.map(([x, y]) => <circle key={x} cx={x} cy={y} r="2.2" />)}</g>
+      {art && <Art art={art} at={capSpot(art)} />}
+    </svg>
+  );
+}
+const Wear = ({ s, ...p }: { s: ShirtSetup; art: Films | null; close?: boolean; label?: string }) => (s.item === 'cap' ? <CapView color={s.color} art={p.art} label={p.label} /> : <ShirtView size={s.size} place={s.place} color={s.color} top={s.top} {...p} />);
 /** A shirt with the design on it, everything in true proportion. `close` shows only the upper part. */
 export function ShirtView({ size, place, color, art, top, close, label, children }: { size: string; place: ShirtPlace; color: string; art: Films | null; top?: number; close?: boolean; label?: string; children?: ReactNode }) {
   const z = findShirt(size) ?? findShirt(DEFAULT_SHIRT)!, s = useMemo(() => shirtShape(z, isBack(place)), [z, place]), at = art && shirtSpot(z, place, art, top), line = isDark(color) ? 'rgb(255 255 255 / .28)' : 'rgb(0 0 0 / .22)';
@@ -29,7 +48,7 @@ export function ShirtView({ size, place, color, art, top, close, label, children
       {s.inside && <><path d={s.inside} fill={color} /><path d={s.inside} fill="rgb(0 0 0 / .28)" /></>}
       <path d={s.outline} fill={color} stroke="rgb(0 0 0 / .3)" strokeWidth={z.w / 260} />
       <path d={s.band + s.seams + s.hem} fill="none" stroke={line} strokeWidth={z.w / 260} />
-      {art && at && <g transform={`translate(${at.x} ${at.y}) rotate(${at.angle}) translate(${-art.w / 2} ${-art.h / 2})`}>{[...art.films].reverse().map((f, i) => <FilmView key={i} f={f} />)}{children}</g>}
+      {art && at && <Art art={art} at={at}>{children}</Art>}
     </svg>
   );
 }
@@ -190,20 +209,21 @@ function useDesign(doc: Doc, who?: Wearer): (Films & { x: number; y: number }) |
   }, [doc.objects, doc.layers, who, sublimation]);
 }
 const useWearers = (doc: Doc) => useMemo(() => wearers(doc), [doc.objects]);
-const shirtOf = (doc: Doc): ShirtSetup => doc.job.shirt ?? { size: DEFAULT_SHIRT, place: 'chest', color: SHIRT_COLORS[0].hex };
+/** Stones are mostly set on dark fabric, and only there you see them sparkle. */
+const shirtOf = (doc: Doc): ShirtSetup => doc.job.shirt ?? { size: DEFAULT_SHIRT, place: 'chest', color: SHIRT_COLORS[doc.objects.some((o) => o.stones) ? 1 : 0].hex };
 /** Only in projects that are pressed onto something */
 export function ShirtSection() {
-  const doc = app.use().doc!, team = useWearers(doc), art = useDesign(doc, team[0]), own = shirtOf(doc), s = team.length ? { ...own, size: team[0].size } : own;
-  if (!doc.job.shirt && findMaterial(doc.job.materialId, app.get().config?.custom).group !== 'htv') return null;
+  const doc = app.use().doc!, team = useWearers(doc), art = useDesign(doc, team[0]), own = shirtOf(doc), s: ShirtSetup = team.length ? { ...own, item: undefined, size: team[0].size } : own, cap = s.item === 'cap';
+  if (!doc.job.shirt && findMaterial(doc.job.materialId, app.get().config?.custom).group !== 'htv' && !doc.objects.some((o) => o.stones)) return null;
   return (
     <section>
-      <header><h3>{t('T-Shirt', 'T-shirt')}</h3></header>
-      <button type="button" className="shirt-btn" onClick={() => ui.set({ dialog: 'shirt' })}><ShirtView close size={s.size} place={s.place} color={s.color} top={s.top} art={art} /><span><b>{t('Vorschau auf dem Shirt', 'Preview on the shirt')}</b><small>{team.length ? t(`${team.length} Shirts`, `${team.length} shirts`) : s.size}, {say(PLACES[s.place])}{!team.length && art && `, ${Math.round(art.w)} mm`}</small></span></button>
+      <header><h3>{cap ? t('Cap', 'Cap') : t('T-Shirt', 'T-shirt')}</h3></header>
+      <button type="button" className="shirt-btn" onClick={() => ui.set({ dialog: 'shirt' })}><Wear close s={s} art={art} /><span><b>{cap ? t('Vorschau auf dem Cap', 'Preview on the cap') : t('Vorschau auf dem Shirt', 'Preview on the shirt')}</b><small>{cap ? art && `${Math.round(art.w)} mm` : <>{team.length ? t(`${team.length} Shirts`, `${team.length} shirts`) : s.size}, {say(PLACES[s.place])}{!team.length && art && `, ${Math.round(art.w)} mm`}</>}</small></span></button>
     </section>
   );
 }
 export function ShirtDialog() {
-  const doc = app.use().doc!, team = useWearers(doc), [whose, setWhose] = useState(''), who = team.find((w) => w.id === whose) ?? team[0], art = useDesign(doc, who), own = shirtOf(doc), s = who ? { ...own, size: who.size } : own, z = findShirt(s.size) ?? findShirt(DEFAULT_SHIRT)!, close = () => ui.set({ dialog: null }), usual = usualWidth(z, s.place);
+  const doc = app.use().doc!, team = useWearers(doc), [whose, setWhose] = useState(''), who = team.find((w) => w.id === whose) ?? team[0], art = useDesign(doc, who), own = shirtOf(doc), s: ShirtSetup = who ? { ...own, item: undefined, size: who.size } : own, cap = s.item === 'cap', z = findShirt(s.size) ?? findShirt(DEFAULT_SHIRT)!, close = () => ui.set({ dialog: null }), usual = cap && art ? capWidth(art) : usualWidth(z, s.place);
   const crowd = !!who && !!art && team.some((w) => { const b = w !== who && pressBox(w.objects); return b && b.x < art.x + art.w - 0.5 && art.x < b.x + b.w - 0.5 && b.y < art.y + art.h - 0.5 && art.y < b.y + b.h - 0.5; });
   const set = (p: Partial<ShirtSetup>) => void dispatch({ type: 'job', patch: { shirt: { ...own, ...p } } });
   const setSize = (size: string) => (who ? void dispatch(...who.objects.filter((o) => o.groupId === who.id).map((o) => ({ type: 'update' as const, ids: [o.id], patch: { name: withSize(o.name, size) } }))) : set({ size }));
@@ -215,29 +235,30 @@ export function ShirtDialog() {
     void dispatch({ type: 'transform', ids, matrix: scaleAbout(k, k, art.x, art.y) }, { type: 'transform', ids, matrix: translate(slide(art.x, art.w * k, m.w), slide(art.y, art.h * k, m.h)) });
   };
   return (
-    <Dialog tone="wide" title={t('Vorschau auf dem Shirt', 'Preview on the shirt')} onClose={close} actions={<button type="button" className="primary" onClick={close}>{t('Fertig', 'Done')}</button>}>
+    <Dialog tone="wide" title={cap ? t('Vorschau auf dem Cap', 'Preview on the cap') : t('Vorschau auf dem Shirt', 'Preview on the shirt')} onClose={close} actions={<button type="button" className="primary" onClick={close}>{t('Fertig', 'Done')}</button>}>
       <div className="tee">
-        <div className="tee-view"><ShirtView size={s.size} place={s.place} color={s.color} top={s.top} art={art} label={t('So sieht das Shirt aus', 'How the shirt will look')} /></div>
+        <div className="tee-view"><Wear s={s} art={art} label={cap ? t('So sieht das Cap aus', 'How the cap will look') : t('So sieht das Shirt aus', 'How the shirt will look')} /></div>
         <div className="tee-form">
           {who && <Part title={t(`${team.length} Shirts auf diesem Bogen`, `${team.length} shirts on this sheet`)}>
             <div className="chips wearers" role="group" aria-label={t('Shirt ansehen', 'Shirt to look at')}>{team.map((w) => <button type="button" key={w.id} className={w === who ? 'on' : ''} aria-pressed={w === who} onClick={() => setWhose(w.id)}>{w.label} <small>{w.size}</small></button>)}</div>
           </Part>}
-          <Part title={t('Shirt', 'Shirt')}>
-            <Swatches free list={SHIRT_COLORS} value={s.color} label={t('Farbe des Shirts', 'Shirt colour')} onPick={(color) => set({ color })} />
-            <Sizes value={s.size} onPick={setSize} />
+          <Part title={cap ? t('Cap', 'Cap') : t('Shirt', 'Shirt')}>
+            {!who && <div className="chips" role="group" aria-label={t('Worauf kommt das Motiv?', 'What does the design go on?')}>{([[undefined, t('T-Shirt', 'T-shirt')], ['cap', t('Cap', 'Cap')]] as const).map(([item, label]) => <button type="button" key={label} className={s.item === item ? 'on' : ''} aria-pressed={s.item === item} onClick={() => set({ item })}>{label}</button>)}</div>}
+            <Swatches free list={SHIRT_COLORS} value={s.color} label={t('Farbe des Stoffs', 'Fabric colour')} onPick={(color) => set({ color })} />
+            {!cap && <Sizes value={s.size} onPick={setSize} />}
           </Part>
           {doc.job.materialId === 'sublimation' && isDark(s.color) && <p className="note warn">{t('Auf dunklem Stoff ist Sublimation kaum zu sehen. Dafür gibt es sublimierbare Flexfolie in Weiß, die zuerst aufs Shirt kommt.', 'Sublimation hardly shows on dark fabric. For that there is white film for sublimation, which goes onto the shirt first.')}</p>}
-          <Part title={t('Stelle', 'Place')}>
+          {!cap && <Part title={t('Stelle', 'Place')}>
             <Places value={s.place} onPick={(place) => set({ place, top: undefined })} />
             {s.place !== 'sleeve' && <Num label={t('Abstand vom Kragen', 'Distance from the collar')} value={s.top ?? usualTop(z, s.place)} digits={0} step={5} min={0} max={600} onChange={(top) => set({ top })} />}
-          </Part>
+          </Part>}
           {art ? <Part title={t('Motiv', 'Design')}>
             <Num label={t('Breite', 'Width')} value={art.w} digits={0} step={5} min={10} max={1000} onChange={resize} />
             {!who && Math.abs(art.w - usual) > 10 && <p className="note">{t(`Üblich sind hier etwa ${usual} mm.`, `About ${usual} mm is usual here.`)} <button type="button" className="link" onClick={() => resize(usual)}>{t('Übernehmen', 'Use that')}</button></p>}
             {(art.w > doc.job.media.w || art.h > doc.job.media.h) && <p className="note warn">{t('So passt das Motiv nicht mehr auf das Material.', 'The design no longer fits the material at this size.')}</p>}
             {crowd && <p className="note warn">{t('In dieser Größe überdeckt es ein anderes Shirt auf dem Bogen. Schieb die beiden auseinander.', 'At this size it covers another shirt on the sheet. Move the two apart.')}</p>}
           </Part> : <p className="note">{t('Das Projekt ist noch leer. Sobald ein Motiv da ist, liegt es hier auf dem Shirt.', 'The project is still empty. Your design will show up here on the shirt.')}</p>}
-          <p className="note">{t('Die Maße sind typische Werte. Miss bei einem eigenen Shirt lieber nach. Die Folienfarben änderst du an den Ebenen.', 'The measures are typical values, so better check your own shirt. Change film colours in the layers.')}</p>
+          <p className="note">{t('Die Maße sind typische Werte. Miss lieber an deinem eigenen Stück nach. Die Farben änderst du an den Ebenen.', 'The measures are typical values, so better measure your own piece. Change the colours in the layers.')}</p>
         </div>
       </div>
     </Dialog>
