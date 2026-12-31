@@ -15,7 +15,7 @@ Primer inicio: [Linux](#instalar) · [Mac](#mac-nuevo) · [Windows](#windows-ver
 
 ![Diseñar](docs/img/en/design.jpg)
 
-> **Versión 0.20.** Hasta la 0.1.6 el programa se llamaba “Klinge”. Probado en una Cameo 4 real: corte por USB y Bluetooth, cortes de prueba, dibujo con bolígrafo, varios colores, sobrantes, adhesivos impresos con marcas de registro, pausa y cancelación, y control por un asistente de IA. Todavía sin confirmar en ella: las funciones para camisetas con vinilo y prensa reales, la sublimación, las cajas impresas, las guirnaldas, los rompecabezas, las tarjetas, las plantillas para strass, el cambio entre bolígrafo y cuchilla, y el plegado de las cajas en cartulina real. Haz un corte de prueba en un sobrante con cada material nuevo y quédate junto a la máquina. Tus comentarios son muy bienvenidos.
+> **Versión 0.21.** Hasta la 0.1.6 el programa se llamaba “Klinge”. Probado en una Cameo 4 real: corte por USB y Bluetooth, cortes de prueba, dibujo con bolígrafo, varios colores, sobrantes, adhesivos impresos con marcas de registro, pausa y cancelación, y control por un asistente de IA. Todavía sin confirmar en ella: las funciones para camisetas con vinilo y prensa reales, la sublimación, las cajas impresas, las guirnaldas, los rompecabezas, las tarjetas, las plantillas para strass, el cambio entre bolígrafo y cuchilla, y el plegado de las cajas en cartulina real. Haz un corte de prueba en un sobrante con cada material nuevo y quédate junto a la máquina. Tus comentarios son muy bienvenidos.
 
 ## En vídeo, un minuto cada uno
 
