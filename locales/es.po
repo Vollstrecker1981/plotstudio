@@ -209,6 +209,111 @@ msgctxt "banner.tooLarge"
 msgid "“{name}” is {w} × {h} mm and does not fit this sheet, use a larger sheet or less height"
 msgstr "“{name}” mide {w} × {h} mm y no cabe en esta hoja. Usa una hoja más grande o menos altura."
 
+#. Error. A kind of paper box that this version does not know
+msgctxt "box.unknown"
+msgid "There is no such box."
+msgstr "Esa caja no existe."
+
+#. Paper boxes. Shown while the person sets width, depth and height
+msgctxt "box.size"
+msgid "Every size has to be between 15 and 500 mm."
+msgstr "Cada medida tiene que estar entre 15 y 500 mm."
+
+#. Paper boxes. How thick the paper or card is
+msgctxt "box.paper"
+msgid "The paper thickness has to be between 0.05 and 2 mm."
+msgstr "El grosor del papel tiene que estar entre 0,05 y 2 mm."
+
+#. Paper boxes. Lid: the separate part that slips over the box
+msgctxt "box.lid"
+msgid "The lid has to be at least 8 mm high and not higher than the box."
+msgstr "La tapa tiene que medir al menos 8 mm de alto y no puede ser más alta que la caja."
+
+#. Paper boxes. Gable box: with a roof and a handle, for gifts
+msgctxt "box.gableDeep"
+msgid "A gable box must not be deeper than it is wide, or the roof collides inside."
+msgstr "En la caja con techo y asa, la profundidad no puede ser mayor que el ancho; si no, el techo choca por dentro."
+
+#. Paper boxes. Handbag box: round like a handbag, with two handles
+msgctxt "box.purseNarrow"
+msgid "A handbag box has to be at least 45 mm wide, or no finger fits through the handle."
+msgstr "La caja bolso tiene que medir al menos 45 mm de ancho; si no, no cabe ningún dedo por el asa."
+
+#. Paper boxes. Handbag box: round like a handbag. Its two handles meet above the box
+msgctxt "box.purseDeep"
+msgid "A handbag box must not be deeper than it is high, or the handles do not meet at the top."
+msgstr "En la caja bolso, la profundidad no puede ser mayor que el alto; si no, las asas no se juntan arriba."
+
+#. Paper boxes. Card wallet: a flat box for cards and vouchers
+msgctxt "box.cardThick"
+msgid "The thickness of a card wallet has to be between 3 and 30 mm."
+msgstr "El grosor del tarjetero tiene que estar entre 3 y 30 mm."
+
+#. Paper boxes. Card wallet: a flat box for cards and vouchers
+msgctxt "box.cardSmall"
+msgid "A card wallet has to be at least 40 mm wide and 30 mm high."
+msgstr "El tarjetero tiene que medir al menos 40 mm de ancho y 30 mm de alto."
+
+#. Paper boxes. Heart box: a heart to fill, open at the top
+msgctxt "box.heartNarrow"
+msgid "A heart box has to be at least 50 mm wide."
+msgstr "La caja corazón tiene que medir al menos 50 mm de ancho."
+
+#. Paper boxes. Bag: a gift bag with a scalloped flap
+msgctxt "box.bagNarrow"
+msgid "The bag has to be at least 40 mm wide and not deeper than wide, or the sides collide inside."
+msgstr "La bolsa tiene que medir al menos 40 mm de ancho y no puede ser más profunda que ancha; si no, los lados chocan por dentro."
+
+#. Paper boxes. Bag: a gift bag with a scalloped flap
+msgctxt "box.bagLow"
+msgid "The bag has to be at least 25 mm higher than deep, or it does not close at the top."
+msgstr "El alto de la bolsa tiene que superar la profundidad en al menos 25 mm; si no, no se cierra arriba."
+
+#. Paper boxes. Bow: a bow made of paper on top of the box
+msgctxt "box.bowSmall"
+msgid "For the bow the box has to be at least 45 mm wide and 20 mm deep."
+msgstr "Para el lazo, la caja tiene que medir al menos 45 mm de ancho y 20 mm de profundidad."
+
+#. Paper boxes. Little house: a box with a pitched roof
+msgctxt "box.houseNarrow"
+msgid "The little house has to be at least 30 mm wide."
+msgstr "La casita tiene que medir al menos 30 mm de ancho."
+
+#. Paper boxes. Pyramid: four sides tied together at the top with a ribbon
+msgctxt "box.pyramidLow"
+msgid "The pyramid has to be at least 30 mm wide and higher, so that it closes at the top."
+msgstr "La pirámide tiene que medir al menos 30 mm de ancho y ser más alta para que se pueda cerrar arriba."
+
+#. Paper boxes. Across: the diameter of a round box
+msgctxt "box.roundSmall"
+msgid "Below 30 mm across the paper does not bend into a clean circle."
+msgstr "Con menos de 30 mm de diámetro, el papel no se curva en un círculo limpio."
+
+#. Paper boxes. Pillow box: flat with curved ends
+msgctxt "box.pillowThick"
+msgid "A pillow box can be at most half as thick as it is wide, or the paper tears when folded."
+msgstr "El grosor de la caja almohada puede ser como máximo la mitad del ancho; si no, el papel se rompe al doblarlo."
+
+#. Paper boxes. Pillow box: flat with curved ends
+msgctxt "box.pillowShort"
+msgid "The pillow box is too short for its thickness."
+msgstr "La caja almohada es demasiado corta para su grosor."
+
+#. Paper boxes. Corners of a box in the shape of a polygon
+msgctxt "box.corners"
+msgid "Five to eight corners are possible."
+msgstr "Se pueden hacer de cinco a ocho esquinas."
+
+#. Paper boxes. Sides of a box in the shape of a polygon. Corners and width are settings
+msgctxt "box.sidesNarrow"
+msgid "The sides get too narrow to glue. Use fewer corners or more width."
+msgstr "Los lados quedan demasiado angostos para pegarlos. Usa menos esquinas o más ancho."
+
+#. Paper boxes. Layers: smaller boxes inside an exploding box, not the layers of a drawing
+msgctxt "box.layers"
+msgid "The box is too small for that many layers."
+msgstr "La caja es demasiado pequeña para tantas capas."
+
 #. Error. {name}: a piece of a paper box. Registration marks: printed marks the cutter looks for
 msgctxt "box.printTooLarge"
 msgid "printed, the piece “{name}” does not fit this sheet, because the registration marks need room; use a larger sheet or smaller sizes"

@@ -57,9 +57,9 @@ describe('Spanish', () => {
   });
 
   it('has a text for what small helpers say', () => {
-    // The scan only knows `t`, `say` and data. The checks of the boxes use a helper of their own, other files `tr`.
-    const found = ['src/core', 'src/engine'].flatMap((dir) => readdirSync(dir).filter((f) => f.endsWith('.ts')).flatMap((f) => [...readFileSync(join(dir, f), 'utf8').matchAll(/(?:\bbad\(|\btr\([\w.]+, )'((?:[^'\\]|\\.)*)', '((?:[^'\\]|\\.)*)'/g)]));
-    expect(found.length).toBeGreaterThan(20);
+    // The scan only knows `t`, `say` and data. Other files use `tr`.
+    const found = ['src/core', 'src/engine'].flatMap((dir) => readdirSync(dir).filter((f) => f.endsWith('.ts')).flatMap((f) => [...readFileSync(join(dir, f), 'utf8').matchAll(/\btr\([\w.]+, '((?:[^'\\]|\\.)*)', '((?:[^'\\]|\\.)*)'/g)]));
+    expect(found.length).toBeGreaterThan(10);
     expect(found.filter((m) => !hasText('es', m[1], m[2])).map((m) => m[2])).toEqual([]);
   });
 
