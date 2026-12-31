@@ -144,7 +144,7 @@ function ProjectTools() {
       <Menu align="at" label={t('Projekt', 'Project')} button={<ChevronDown />}>
         <button type="button" role="menuitem" onClick={() => saveProject()}><Save />{t('Als Datei speichern', 'Save as file')}<kbd>{ctrl('S')}</kbd></button>
         <hr />
-        <button type="button" role="menuitem" onClick={() => pickFiles(IMPORT)}><ImageDown />{t('Motiv importieren', 'Import artwork')}<kbd>{ctrl('I')}</kbd></button>
+        <button type="button" role="menuitem" onClick={() => pickFiles(IMPORT)}><ImageDown />{t('Importieren (SVG, PDF, PNG …)', 'Import (SVG, PDF, PNG …)')}<kbd>{ctrl('I')}</kbd></button>
         <button type="button" role="menuitem" disabled={!doc.objects.length} onClick={() => ui.set({ dialog: 'split' })}><Grid2x2 />{t('Auf mehrere Bögen teilen', 'Split over several sheets')}</button>
         <button type="button" role="menuitem" onClick={() => void exp('svg')}><FileCode2 />{t('Als SVG exportieren', 'Export as SVG')}</button>
         <button type="button" role="menuitem" onClick={() => void exp('gpgl')}><FileCode2 />{t('Schneidedaten exportieren', 'Export cutting data')}</button>
@@ -201,7 +201,7 @@ function ToolRail() {
       <IconBtn label={t('Motive', 'Motifs')} onClick={() => ui.set({ dialog: 'motif' })}><Sticker /></IconBtn>
       {b('pen', t('Zeichenfeder', 'Pen'), 'P', <PenTool />)}
       <hr />
-      <IconBtn label={t('Motiv importieren', 'Import artwork')} keys={ctrl('I', '+')} onClick={() => pickFiles(IMPORT)}><ImageDown /></IconBtn>
+      <IconBtn label={t('Importieren (SVG, PDF, PNG …)', 'Import (SVG, PDF, PNG …)')} keys={ctrl('I', '+')} onClick={() => pickFiles(IMPORT)}><ImageDown /></IconBtn>
     </nav>
   );
 }

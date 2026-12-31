@@ -123,6 +123,7 @@ export const TPL_FR: { de: string; en: string; fr: string }[] = [
   { de: "Der Plotter ist da, aber unter Windows ist für ihn der Treiber „${…}“ eingestellt. Damit erreicht PlotStudio ihn nicht. Solche Treiber richtet meist das Programm Zadig ein, für ein anderes Schneideprogramm.", en: "The cutter is there, but Windows uses the driver “${…}” for it, and PlotStudio cannot reach it that way. Such drivers are usually set up with Zadig, for another cutting program.", fr: "Le traceur est là, mais Windows utilise pour lui le pilote « ${…} », et PlotStudio ne peut pas l’atteindre ainsi. Ces pilotes sont en général installés avec Zadig, pour un autre programme de découpe." },
   { de: "Such den Plotter. Er steht meist unter „${…}“ oder „USB-Geräte“.", en: "Find the cutter. It is usually listed under “${…}” or “Universal Serial Bus devices”.", fr: "Cherchez le traceur. Il se trouve en général sous « ${…} » ou « Périphériques USB »." },
   { de: "Loch für ${…}", en: "Hole for ${…}", fr: "Trou pour ${…}" },
+  { de: "Farbe der ${…} ausgewählten Steine", en: "Colour of the ${…} picked stones", fr: "Couleur des ${…} strass sélectionnés" },
   { de: "Größe der ${…} ausgewählten Steine", en: "Size of the ${…} picked stones", fr: "Taille des ${…} strass sélectionnés" },
   { de: "${…} Steine", en: "${…} stones", fr: "${…} strass" },
   { de: "${…} bekommt ab jetzt Löcher mit ${…}.", en: "${…} now gets holes of ${…}.", fr: "${…} a maintenant des trous de ${…}." },

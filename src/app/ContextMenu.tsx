@@ -1,4 +1,4 @@
-import { Gem, BringToFront, ClipboardPaste, Combine, Copy, CopyPlus, Group, ImageDown, LayoutDashboard, Maximize, PenLine, Scissors, SendToBack, Spline, Split, SquareDashedBottom, SquareDashedMousePointer, SquaresSubtract, Trash2, Type, Ungroup } from 'lucide-react';
+import { Gem, BringToFront, CircleDashed, ClipboardPaste, Combine, Copy, CopyPlus, Group, ImageDown, LayoutDashboard, Maximize, PenLine, Scissors, SendToBack, Spline, Split, SquareDashedBottom, SquareDashedMousePointer, SquaresSubtract, Trash2, Type, Ungroup } from 'lucide-react';
 import { units } from '../core/commands';
 import { app, ctrl, dispatch, t } from './api';
 import { editStones, canPaste, copy, cuttableIds, nesting, paste, pathActions, removeSelected, run, select, selectAll, toLayer, ui, workIn } from './ui';
@@ -16,7 +16,7 @@ export function ContextMenu({ onImport }: { onImport: () => void }) {
     {canPaste() && item(<ClipboardPaste />, t('Einfügen', 'Paste'), () => void paste(), ctrl('V'))}
     {doc.objects.length > 0 && item(<SquareDashedMousePointer />, t('Alles auswählen', 'Select all'), selectAll, ctrl('A'))}
     {nest}
-    {item(<ImageDown />, t('Motiv importieren', 'Import artwork'), onImport, ctrl('I'))}
+    {item(<ImageDown />, t('Importieren (SVG, PDF, PNG …)', 'Import (SVG, PDF, PNG …)'), onImport, ctrl('I'))}
     {item(<Maximize />, t('Alles zeigen', 'Fit view'), () => ui.set((s) => ({ fit: s.fit + 1 })), '0')}
   </>);
   const groups = units(objs).length, actions = pathActions(objs), can = new Set(cuttableIds(doc)), cut = ids.filter((i) => can.has(i)), work = workIn(doc, null, cut);
@@ -25,6 +25,7 @@ export function ContextMenu({ onImport }: { onImport: () => void }) {
     {one?.type === 'text' && item(<Type />, t('Text bearbeiten', 'Edit text'), () => ui.set((s) => ({ focusText: s.focusText + 1 })))}
     {one && actions.outline && one.type !== 'text' && item(<Spline />, t('Punkte bearbeiten', 'Edit nodes'), () => ui.set({ tool: 'nodes' }), 'A')}
     {one?.stones && item(<Gem />, t('Steine einzeln bearbeiten', 'Edit single stones'), () => editStones(one))}
+    {objs.some((o) => o.stones) && item(<CircleDashed />, t('In Kreise umwandeln', 'Turn into circles'), () => void run({ type: 'stones.circles', ids }))}
     {actions.weld && item(<Combine />, t('Verschmelzen', 'Weld'), () => void run({ type: 'boolean', op: 'union', ids }))}
     {actions.combineAreas && item(<SquaresSubtract />, t('Oberes ausstanzen', 'Subtract the upper one'), () => void run({ type: 'boolean', op: 'subtract', ids }))}
     {groups > 1 && item(<Group />, t('Gruppieren', 'Group'), () => void dispatch({ type: 'group', ids }), ctrl('G'))}

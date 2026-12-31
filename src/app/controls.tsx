@@ -71,7 +71,7 @@ export function Toggle({ label, checked, onChange, hint }: { label: string; chec
 }
 
 export function Swatches({ list, value, label, onPick, free }: { list: { hex: string; de: string; en: string }[]; value: string; label: string; onPick: (hex: string) => void; free?: boolean }) {
-  const at = list.findIndex((c) => c.hex === value.toLowerCase()), own = at < 0;
+  const at = list.findIndex((c) => c.hex === value.toLowerCase()), own = !!value && at < 0;
   // One stop for the Tab key, arrows go on from there. A focus ring on another colour would look like a second choice.
   const keys = (e: Keys<HTMLDivElement>) => {
     const d = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key], l = [...e.currentTarget.querySelectorAll<HTMLElement>('[role=radio]')], i = l.indexOf(e.target as HTMLElement);
@@ -81,7 +81,7 @@ export function Swatches({ list, value, label, onPick, free }: { list: { hex: st
   return (
     <div className="swatches" role="radiogroup" aria-label={label} onKeyDown={keys}>
       {list.map((c, i) => <button type="button" key={c.hex} role="radio" tabIndex={i === Math.max(0, at) ? 0 : -1} aria-checked={c.hex === value.toLowerCase()} title={say(c)} aria-label={say(c)} style={{ background: c.hex }} onClick={() => onPick(c.hex)} />)}
-      {free && <label className={own ? 'free on' : 'free'} title={t('Andere Farbe', 'Another colour')} style={own ? { background: value } : undefined}><input type="color" value={value} aria-label={t('Andere Farbe', 'Another colour')} onChange={(e) => onPick(e.target.value)} /></label>}
+      {free && <label className={own ? 'free on' : 'free'} title={t('Andere Farbe', 'Another colour')} style={own ? { background: value } : undefined}><input type="color" value={value || '#000000'} aria-label={t('Andere Farbe', 'Another colour')} onChange={(e) => onPick(e.target.value)} /></label>}
     </div>
   );
 }

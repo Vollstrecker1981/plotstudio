@@ -39,7 +39,7 @@ Aus dem Quellcode: `"command": "node", "args": ["/pfad/zu/plotstudio/dist/engine
 | `create_stickers` | Stickerbogen aus eigenen Bildern: Schnittlinie um jedes Motiv (oder eckig, rund), weißer Rand, platzsparend angeordnet mit Passermarken, auf Wunsch ein ganzer Bogen (`fill`). Zeigt ein Bild oder eine PDF mehrere Motive, wird jedes ein Sticker (`apart`), aufgedruckte Strichellinien verschwinden. Zum Abziehen oder einzeln je nach `material`, ein neues Projekt je Bogen |
 | `create_cards` | Karten aus eigenen Bildern (im Seitenverhältnis der Karte, ohne Beschnitt, der entsteht von selbst) mit Druckbogen und Passermarken, auf Wunsch mit Rückseite (`back` je Karte oder für alle, oder `backPattern`), ein neues Projekt je Bogen |
 | `split_design` | Großes Motiv auf mehrere Bögen teilen, je Bogen ein neues Projekt |
-| `edit_objects`, `edit_text`, `delete_objects` | Ändern und löschen. `penFill` malt eine Fläche mit dem Stift aus, `stones` besetzt sie mit Strasssteinen, `set` und `remove` darin setzen oder entfernen einzelne, auch in anderen Größen |
+| `edit_objects`, `edit_text`, `delete_objects` | Ändern und löschen. `penFill` malt eine Fläche mit dem Stift aus, `stones` besetzt sie mit Strasssteinen, `set` und `remove` darin setzen oder entfernen einzelne, auch in anderen Größen, `color` und `paint` färben, `circles` macht normale Kreise daraus. Wie viele Steine welcher Größe und Farbe gebraucht werden, steht in `get_document` unter `stonesToBuy` |
 | `create_stone_test` | Bogen mit fünf Lochgrößen, um das passende Loch für die Steine zu finden |
 | `combine`, `offset_outline`, `arrange` | Verschmelzen, Konturen, Ausrichten, Raster, Platz sparen |
 | `set_layer` | Ebenen und ihre Aktion |

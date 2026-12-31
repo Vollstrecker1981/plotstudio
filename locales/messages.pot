@@ -1071,6 +1071,11 @@ msgctxt "stones.picture"
 msgid "pictures cannot be set with stones, trace them first"
 msgstr ""
 
+#. Error. Stones: rhinestones that would be turned into plain circles
+msgctxt "stones.none"
+msgid "there are no rhinestones here to turn into circles"
+msgstr ""
+
 #. Error. Size of the holes in a template for rhinestones
 msgctxt "stones.hole"
 msgid "invalid hole size"

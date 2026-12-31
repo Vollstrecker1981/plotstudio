@@ -72,7 +72,7 @@ Ein kleiner Dienst auf dem eigenen Rechner besitzt das Dokument und die Maschine
 - [ ] Kleine Matte (A4) an der Cameo: wählbar (0.9), Lage des Schnitts zu bestätigen. Die echte A4-Matte läuft an der Cameo 3 mit der Einstellung 12 × 12 (zwei Schnitte, Community)
 - [x] Beiträge aus der Community: Bluetooth LE am Mac und zwei Halter (Melkaz), Französisch und Cameo 4 Plus (petitwilly). Neue Texte brauchen eine französische und eine spanische Fassung in `src/core/i18n/fr/` und `es/`, sonst schlagen `test/i18n.test.ts` und `test/i18n-es.test.ts` fehl
 - [ ] Windows: Testversion gebaut (USB über den Druckertreiber von Windows, ohne Treibertausch), an einem echten Plotter zu bestätigen. Liegt als Testversion im Release. Mit Zadig getauschte Treiber werden erkannt und das Zurückstellen erklärt (0.17), an einem echten Gerät zu prüfen. Signieren über die SignPath Foundation prüfen, wenn es keine Testversion mehr ist. Bluetooth vielleicht über `ble.ts` (noble kann auch Windows)
-- [ ] Importknopf: Dateiarten nennen (SVG, PDF, PNG …), SVG wurde trotz vorhandenem Import nicht gefunden
+- [x] Importknopf (0.21): Dateiarten nennen (SVG, PDF, PNG …), SVG wurde trotz vorhandenem Import nicht gefunden
 - [x] Mac: Schnitt am echten Plotter (Cameo 5 Alpha, per Bluetooth; Cameo 4 mit Stift vom Intel-Mac, per Bluetooth; Portrait 4 mit macOS 27, Verbindung noch unbekannt); per USB noch zu bestätigen
 - [x] Mac: Bluetooth LE (`src/engine/ble.ts`, eigener Prozess `ble-helper.ts`), an einer echten Cameo 5 Alpha gezeichnet und geschnitten
 - [ ] Schachteln an echtem Karton falten und kleben (Schleifenbox gebaut, Boden danach zum Kleben geändert)
@@ -110,6 +110,10 @@ Ein kleiner Dienst auf dem eigenen Rechner besitzt das Dokument und die Maschine
 - [x] Schnitt außerhalb der Passermarken (0.19): eigene Meldung statt „liegt auf den Marken“, ein Klick verschiebt oder verkleinert das Motiv samt Druck
 - [x] Strass lesbar (0.19.1): Kurze Striche wie der Querbalken des t bleiben in der einzelnen Reihe erhalten. Strass beginnt mit Fredoka, weil verbundene Schreibschrift in einer Reihe schlecht lesbar ist
 - [x] Steine einzeln bearbeiten (0.20, Wunsch aus Reddit), auch mehrere Größen in einer Schablone: Beim ersten Eingriff wird die Anordnung zur Liste `own` im Objekt, jeder Stein mit eigener Größe und eigenem Loch. Klick setzt, Ziehen verschiebt, Rahmen wählt mehrere, Entf löscht. Ein Stein rutscht neben das, was im Weg ist, deshalb gibt es keine zu engen Stellen; wird ein Stein größer, weichen die Nachbarn. Verschieben, Drehen und Skalieren erhalten die Handarbeit. Ein anderer Text oder Umriss ordnet neu an, PlotStudio sagt das, und Rückgängig holt sie zurück
+- [x] Strass, zweiter Wunschzettel (0.21): Farbe für alle Steine (`color`) und für einzelne (fünfter Wert in `own`), ohne Einfluss auf den Schnitt. Eigene Größen heißen nach dem Durchmesser (`d3.2`). Bestellliste als PDF (`src/core/list-pdf.ts`, ohne Bibliothek) und zum Kopieren, mit 10 % Reserve. In Kreise umwandeln, das Original bleibt in einer ausgeblendeten Ebene
+- [ ] Strass: strahlenförmige Füllung, freihändig gezeichnete Linien
+- [ ] Bibliothek für eigene Motive, auch mit Strass
+- [ ] Partnerlinks: Amazon erlaubt sie weder in installierter Software noch in PDFs, höchstens auf einer eigenen Webseite
 - [x] Gedrucktes auf dem Shirt (0.19): Die Vorschau zeigt Bilder an der Schnittlinie ausgeschnitten. Bei Sublimation mischen sich die Farben mit dem Stoff, auf sublimierbarer Flexfolie liegen sie auf Weiß. Neues Material „Flexfolie, sublimierbar“: erst Folie ohne Passermarken schneiden und pressen, dann das Übertragungspapier drucken. Schnittwerte geschätzt, in der Praxis zu prüfen
 - [x] Passermarken über USB (0.16): Die usb-Bibliothek behält abgelaufene Anfragen, und diese verschluckten die Antwort der Suche (`patient` in `src/engine/transport.ts`). An der Cameo 4 bestätigt
 - [ ] Druckbogen als PDF speichern (0.15), in Originalgröße und beidseitig, für den Copyshop

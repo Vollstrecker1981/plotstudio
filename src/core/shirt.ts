@@ -1,7 +1,7 @@
 import type { Box, DesignObject, Doc, Matrix, Pt, ShirtPlace } from './types';
 import { applyPt, boxOfContours, boxOfPts, contoursToPath, mul, transformContours, translate, unionBox } from './geometry';
 import { objectContours } from './shapes';
-import { circle, findStone, stonesOf } from './stones';
+import { circle, findStone, stoneColors } from './stones';
 
 /** Typical measures of a T-shirt lying flat, in mm: width under the arms and length from the collar seam */
 export interface ShirtSize { id: string; kids: boolean; w: number; h: number }
@@ -90,10 +90,13 @@ export function onShirt(doc: Doc, here: DesignObject[], sublimation: boolean): {
   for (const l of layers) {
     const on = seen.filter((o) => o.layerId === l.id && !o.stones), set = seen.filter((o) => o.layerId === l.id && o.stones);
     // What is seen are the stones, a little smaller than the holes of the template.
-    const all = set.flatMap(stonesOf);
-    for (const size of new Set(all.map((q) => q.size))) {
-      const r = findStone(size).d / 2, at = all.filter((q) => q.size === size).map((q) => applyPt(move, q.p[0], q.p[1]));
-      gems.push({ color: l.color, d: contoursToPath(at.map((p) => circle(p, r))), stones: { at, r } });
+    const all = set.flatMap(stoneColors);
+    for (const color of new Set(all.map((c) => c.color))) {
+      const same = all.filter((c) => c.color === color).flatMap((c) => c.stones);
+      for (const size of new Set(same.map((q) => q.size))) {
+        const r = findStone(size).d / 2, at = same.filter((q) => q.size === size).map((q) => applyPt(move, q.p[0], q.p[1]));
+        gems.push({ color: color ?? l.color, d: contoursToPath(at.map((p) => circle(p, r))), stones: { at, r } });
+      }
     }
     if (l.action === 'print') {
       for (const o of [...on].reverse()) {

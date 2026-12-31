@@ -162,7 +162,7 @@ export const explain = (e: unknown) => say(textOf(e));
 /** One length or several, given in millimetres: "12 × 5.5 mm" */
 export const len = (...mm: number[]) => lengths(mm, unit(), lang());
 
-export function download(name: string, data: string, type: string) {
+export function download(name: string, data: string | Uint8Array<ArrayBuffer>, type: string) {
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([data], { type }));
   a.download = name;

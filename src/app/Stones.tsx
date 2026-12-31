@@ -1,13 +1,14 @@
-import { useMemo } from 'react';
-import { Check, Gem, SquarePen, Target, Trash2 } from 'lucide-react';
+import { useMemo, useState } from 'react';
+import { Check, Copy, FileDown, Gem, SquarePen, Target, Trash2 } from 'lucide-react';
 import type { DesignObject, Doc } from '../core/types';
 import type { Command } from '../core/commands';
 import { boxOfContours, contoursToPath } from '../core/geometry';
 import { shapeContours } from '../core/shapes';
-import { circle, cleanStones, countStones, findStone, holeFor, layStones, MAX_STONES, ownStones, resizeStones, stonesOf, STONES, type Stone, type Stones } from '../core/stones';
-import { act, app, dispatch, lang, len, t, toast } from './api';
+import { circle, cleanStones, countStones, findStone, holeFor, layStones, MAX_STONES, otherSize, ownStones, resizeStones, stonesOf, STONE_COLORS, STONES, withSpare, type Stone, type Stones } from '../core/stones';
+import { listPdf } from '../core/list-pdf';
+import { act, app, dispatch, download, lang, len, say, t, toast } from './api';
 import { editStones, select, ui } from './ui';
-import { Num, Toggle } from './controls';
+import { Num, Swatches, Toggle } from './controls';
 
 const amount = (n: number) => n.toLocaleString(lang());
 /** Starts a project with a word in stones and puts the cursor into it. */
@@ -26,29 +27,53 @@ const testHole = async (size: string, hole: number) => { if (await act('stones.t
 // One hole fits all stones of a size, so it changes in the whole project and is kept for the next one.
 const setHole = (size: string, hole: number) => { void dispatch({ type: 'stones.hole', size, hole }); void act('config', { stoneHoles: { ...app.get().config?.stoneHoles, [size]: hole } }); };
 /** The sizes that are there, with how many of each */
-const sizesIn = (l: Stone[]) => STONES.map((x) => ({ ...x, n: l.filter((q) => q.size === x.id).length, hole: l.find((q) => q.size === x.id)?.hole ?? x.hole })).filter((x) => x.n);
+const sizesIn = (l: Stone[]) => [...new Set(l.map((q) => q.size))].map((id) => { const x = findStone(id), same = l.filter((q) => q.size === id); return { ...x, name: nameOf(id), n: same.length, hole: same[0].hole }; }).sort((a, b) => a.d - b.d);
+/** SS10, or the diameter in the unit of the window */
+const usual = (id: string) => STONES.some((s) => s.id === id), nameOf = (id: string) => (usual(id) ? findStone(id).name : len(findStone(id).d));
+
+function Sizes({ on, onPick }: { on: string[]; onPick: (id: string) => void }) {
+  const { doc } = app.use(), other = on.find((id) => !usual(id)), known = other ?? doc!.objects.flatMap((o) => (o.stones ? stonesOf(o).map((q) => q.size) : [])).find((id) => !usual(id));
+  return <>
+    <div className="chips" role="group" aria-label={t('Größe der Steine', 'Stone size')}>
+      {STONES.map((x) => <button type="button" key={x.id} title={len(x.d)} aria-pressed={on.includes(x.id)} className={on.includes(x.id) ? 'on' : ''} onClick={() => onPick(x.id)}>{x.name}</button>)}
+      <button type="button" title={t('Für alle anderen Steine, zum Beispiel SS8 oder SS34', 'For all other stones, for example SS8 or SS34')} aria-pressed={!!other} className={other ? 'on' : ''} onClick={() => { if (!other) onPick(known ?? 'd3.2'); }}>{t('Eigene', 'Custom')}</button>
+    </div>
+    {other && on.length === 1 && <Num label={t('Durchmesser der Steine', 'Diameter of the stones')} value={findStone(other).d} step={0.1} min={1} max={12} onChange={(d) => onPick(otherSize(d))} />}
+  </>;
+}
+/** The layer comes first if its colour is none of the usual ones, so that there is a way back to it. */
+function Colors({ value, layer, label, onPick }: { value: string; layer: { name: string; color: string }; label: string; onPick: (hex: string) => void }) {
+  const own = layer.color.toLowerCase(), list = STONE_COLORS.some((c) => c.hex === own) ? STONE_COLORS : [{ hex: own, de: layer.name, en: layer.name }, ...STONE_COLORS];
+  return <div className="field stack"><span>{label}</span><Swatches free list={list} value={value} label={label} onPick={(c) => onPick(c.toLowerCase())} /></div>;
+}
 function Count({ stones }: { stones: Stone[] }) {
   const l = sizesIn(stones), n = stones.length;
-  return <p className="stone-count" role="status"><Gem /><b>{n === 1 ? t('1 Stein', '1 stone') : t(`${amount(n)} Steine`, `${amount(n)} stones`)}</b><span>{l.length === 1 ? `${l[0].name}, ${len(l[0].d)}` : l.map((x) => `${amount(x.n)} × ${x.name}`).join(', ')}</span></p>;
+  return <p className="stone-count" role="status"><Gem /><b>{n === 1 ? t('1 Stein', '1 stone') : t(`${amount(n)} Steine`, `${amount(n)} stones`)}</b><span>{l.length === 1 ? (usual(l[0].id) ? `${l[0].name}, ${len(l[0].d)}` : l[0].name) : l.map((x) => `${amount(x.n)} × ${x.name}`).join(', ')}</span></p>;
 }
 
 /** Takes the place of the properties while single stones are set, moved or deleted on the canvas. */
 export function StoneEditor({ o }: { o: DesignObject }) {
-  const { doc, config } = app.use(), { gems, gemSize } = ui.use(), l = stonesOf(o), picked = gems.filter((i) => i < l.length), n = picked.length;
+  const { doc, config } = app.use(), { gems, gemSize, gemColor } = ui.use(), layer = doc!.layers.find((x) => x.id === o.layerId)!, l = stonesOf(o), picked = gems.filter((i) => i < l.length), n = picked.length;
   const size = (id: string) => {
     ui.set({ gemSize: id });
     if (!n) return;
     const r = resizeStones(l, picked, id, holeFor(doc!, id, config?.stoneHoles), cleanStones(o.stones!).gap);
     ui.set({ gems: r.picked }); void saveStones(o, r.stones);
   };
-  const on = n ? new Set(picked.map((i) => l[i].size)) : new Set([gemSize]);
+  const rest = (o.stones!.color ?? layer.color).toLowerCase(), color = (hex: string) => {
+    const own = hex === rest ? o.stones!.color : hex;
+    ui.set({ gemColor: own ?? null });
+    if (n) void saveStones(o, l.map((q, i) => (picked.includes(i) ? { p: q.p, size: q.size, hole: q.hole, ...(own ? { color: own } : {}) } : q)));
+  };
+  const on = n ? [...new Set(picked.map((i) => l[i].size))] : [gemSize], colors = new Set(picked.map((i) => l[i].color ?? rest));
   return (
     <section className="stone-set">
       <header><h3>{t('Steine einzeln bearbeiten', 'Edit single stones')}</h3></header>
       <p className="note">{t('Ein Klick setzt einen Stein, Ziehen verschiebt ihn. Im Rahmen wählst du mehrere aus.', 'Click to set a stone, drag to move it. Draw a frame to pick several.')}</p>
       <Count stones={l} />
       <div className="field stack"><span>{n > 1 ? t(`Größe der ${n} ausgewählten Steine`, `Size of the ${n} picked stones`) : n ? t('Größe des ausgewählten Steins', 'Size of the picked stone') : t('Größe für neue Steine', 'Size for new stones')}</span>
-        <div className="chips" role="group" aria-label={t('Größe der Steine', 'Stone size')}>{STONES.map((x) => <button type="button" key={x.id} title={len(x.d)} aria-pressed={on.has(x.id)} className={on.has(x.id) ? 'on' : ''} onClick={() => size(x.id)}>{x.name}</button>)}</div></div>
+        <Sizes on={on} onPick={size} /></div>
+      <Colors label={n > 1 ? t(`Farbe der ${n} ausgewählten Steine`, `Colour of the ${n} picked stones`) : n ? t('Farbe des ausgewählten Steins', 'Colour of the picked stone') : t('Farbe für neue Steine', 'Colour for new stones')} value={n ? (colors.size === 1 ? [...colors][0] : '') : gemColor ?? rest} layer={layer} onPick={color} />
       <div className="row2">
         <button type="button" disabled={!n} onClick={() => { ui.set({ gems: [] }); void saveStones(o, l.filter((_, i) => !picked.includes(i))); }}><Trash2 />{t('Löschen', 'Delete')}</button>
         <button type="button" className="primary" onClick={() => ui.set({ tool: 'select', gems: [] })}><Check />{t('Fertig', 'Done')}</button>
@@ -67,7 +92,7 @@ export function StoneSection({ objs }: { objs: DesignObject[] }) {
     ['center', t('Eine Reihe', 'Single row'), t('In der Mitte der Striche, gut für Schrift', 'Along the middle of the strokes, good for lettering')], ['rings', t('Gefüllt', 'Filled'), t('Reihen, die dem Umriss folgen', 'Rows that follow the outline')],
     ['rows', t('In Reihen', 'In rows'), t('Gerade, versetzte Reihen', 'Straight, staggered rows')], ['edge', t('Nur am Rand', 'Outline only'), t('Eine Reihe auf dem Umriss', 'One row on the outline')],
   ];
-  const hand = set.some((o) => o.stones!.own), stones = set.flatMap(stonesOf), one = objs.length === 1 ? set[0] : undefined;
+  const layer = doc!.layers.find((x) => x.id === (set[0] ?? l[0]).layerId)!, hand = set.some((o) => o.stones!.own), stones = set.flatMap(stonesOf), one = objs.length === 1 ? set[0] : undefined;
   const edit = one && <button type="button" onClick={() => editStones(one)}><SquarePen />{t('Steine einzeln bearbeiten', 'Edit single stones')}</button>;
   return (
     <section className="stone-set">
@@ -80,7 +105,7 @@ export function StoneSection({ objs }: { objs: DesignObject[] }) {
           {edit}
           {sizesIn(stones).map((x) => <div className="row2" key={x.id}><Num label={t(`Loch für ${x.name}`, `Hole for ${x.name}`)} value={x.hole} step={0.1} min={1} max={15} onChange={(v) => setHole(x.id, v)} /><button type="button" onClick={() => void testHole(x.id, x.hole)}><Target />{t('Testen', 'Test')}</button></div>)}
         </> : <>
-        <div className="chips" role="group" aria-label={t('Größe der Steine', 'Stone size')}>{STONES.map((x) => <button type="button" key={x.id} title={len(x.d)} aria-pressed={s.size === x.id} className={s.size === x.id ? 'on' : ''} onClick={() => put({ size: x.id, hole: cleanStones({ size: x.id }, holes).hole })}>{x.name}</button>)}</div>
+        <Sizes on={[s.size]} onPick={(size) => put({ size, hole: cleanStones({ size }, holes).hole })} />
         {set.some((o) => o.contours.some((c) => c.closed)) && <div className="chips" role="group" aria-label={t('Anordnung der Steine', 'Stone layout')}>{kinds.map(([k, name, hint]) => <button type="button" key={k} title={hint} aria-pressed={s.layout === k} className={s.layout === k ? 'on' : ''} onClick={() => put({ layout: k })}>{name}</button>)}</div>}
         <div className="row2">
           <Num label={t('Abstand', 'Distance')} value={s.gap} step={0.1} min={0.2} max={50} onChange={(gap) => put({ gap })} />
@@ -88,6 +113,7 @@ export function StoneSection({ objs }: { objs: DesignObject[] }) {
         </div>
         <button type="button" onClick={() => void testHole(s.size, s.hole)}><Target />{t('Lochgröße testen', 'Test the hole size')}</button>
         </>}
+        <Colors label={t('Farbe der Steine', 'Colour of the stones')} value={s.color ?? layer.color} layer={layer} onPick={(c) => put({ color: c === layer.color.toLowerCase() ? null : c })} />
         {!hand && edit}
       </>}
     </section>
@@ -98,11 +124,11 @@ export function StoneSection({ objs }: { objs: DesignObject[] }) {
 export function StoneTest() {
   const { doc, config } = app.use(), q = doc!.job.stoneTest;
   if (!q) return null;
-  const pick = async (hole: number) => { const r = await act<{ back: boolean }>('stones.hole', { size: q.size, hole }); if (r) toast(t(`${findStone(q.size).name} bekommt ab jetzt Löcher mit ${len(hole)}.`, `${findStone(q.size).name} now gets holes of ${len(hole)}.`)); };
+  const pick = async (hole: number) => { const r = await act<{ back: boolean }>('stones.hole', { size: q.size, hole }); if (r) toast(t(`${nameOf(q.size)} bekommt ab jetzt Löcher mit ${len(hole)}.`, `${nameOf(q.size)} now gets holes of ${len(hole)}.`)); };
   return (
     <section className="stone-set">
       <header><h3>{t('Welches Loch passt?', 'Which hole fits?')}</h3></header>
-      <p className="note">{t(`Schneide den Bogen und leg in jede Spalte Steine der Größe ${findStone(q.size).name}. Gut ist das Loch, in das der Stein leicht fällt, ohne darin zu kippen.`, `Cut the sheet and put stones of size ${findStone(q.size).name} into each column. The right hole is the one that the stone drops into easily without tilting.`)}</p>
+      <p className="note">{t(`Schneide den Bogen und leg in jede Spalte Steine der Größe ${nameOf(q.size)}. Gut ist das Loch, in das der Stein leicht fällt, ohne darin zu kippen.`, `Cut the sheet and put stones of size ${nameOf(q.size)} into each column. The right hole is the one that the stone drops into easily without tilting.`)}</p>
       <div className="chips" role="group" aria-label={t('Lochgröße', 'Hole size')}>{q.holes.map((h) => <button type="button" key={h} aria-pressed={config?.stoneHoles[q.size] === h} className={config?.stoneHoles[q.size] === h ? 'on' : ''} onClick={() => void pick(h)}>{len(h)}</button>)}</div>
     </section>
   );
@@ -110,12 +136,29 @@ export function StoneTest() {
 
 /** What to buy or count out, for the whole project */
 export function StoneList({ doc }: { doc: Doc }) {
-  const list = useMemo(() => countStones(doc), [doc]);
+  const list = useMemo(() => countStones(doc), [doc]), [times, setTimes] = useState(1);
   if (!list.length) return null;
+  const rows = list.map((c) => {
+    const l = doc.layers.find((x) => x.id === c.layerId), known = STONE_COLORS.find((x) => x.hex === c.color);
+    return { ...c, hex: c.color ?? l!.color, size: nameOf(c.size), d: findStone(c.size).d, name: l ? l.name : known ? say(known) : c.color!, count: c.count * times };
+  });
+  const total = rows.reduce((n, r) => n + r.count, 0), spare = rows.reduce((n, r) => n + withSpare(r.count), 0);
+  const pdf = () => download(`${doc.name} ${t('Strasssteine', 'Rhinestones')}.pdf`, listPdf({
+    title: t('Bestellliste für Strasssteine', 'Order list for rhinestones'), sub: `${doc.name}${times > 1 ? `, ${times} ×` : ''}, ${new Date().toLocaleDateString(lang())}`,
+    head: [t('Größe', 'Size'), t('Durchmesser', 'Diameter'), t('Farbe', 'Colour'), t('Anzahl', 'Number'), t('Mit 10 % Reserve', 'With 10% spare')],
+    rows: rows.map((r) => ({ color: r.hex, cells: [r.size, len(r.d), r.name, amount(r.count), amount(withSpare(r.count))] })), total: [t('Zusammen', 'Total'), '', '', amount(total), amount(spare)],
+    note: t('Ein paar Steine gehen immer verloren, deshalb die Reserve.', 'A few stones always get lost, hence the spare ones.'), foot: 'PlotStudio, github.com/Vollstrecker1981/plotstudio',
+  }) as Uint8Array<ArrayBuffer>, 'application/pdf');
+  const copy = () => void navigator.clipboard.writeText(rows.map((r) => `${amount(withSpare(r.count))} × ${r.size}${r.size === len(r.d) ? '' : ` (${len(r.d)})`}, ${r.name}`).join('\n')).then(() => toast(t('Kopiert, mit 10 % Reserve', 'Copied, with 10% spare')));
   return (
-    <section>
+    <section className="stone-set">
       <header><h3>{t('Strasssteine', 'Rhinestones')}</h3></header>
-      <ul className="stone-list">{list.map((c) => { const l = doc.layers.find((x) => x.id === c.layerId)!; return <li key={c.size + c.layerId}><i style={{ background: l.color }} /><span>{findStone(c.size).name}<small>{l.name}</small></span><b>{amount(c.count)}</b></li>; })}</ul>
+      <ul className="stone-list">{rows.map((r) => <li key={`${r.size}${r.color ?? r.layerId}`}><i style={{ background: r.hex }} /><span>{r.size}<small>{r.name}</small></span><b>{amount(r.count)}</b></li>)}</ul>
+      <Num label={t('Für wie viele Stücke?', 'For how many pieces?')} value={times} unit="" digits={0} min={1} max={9999} onChange={(v) => setTimes(Math.round(v))} />
+      <div className="row2">
+        <button type="button" onClick={pdf}><FileDown />{t('Bestellliste', 'Order list')}</button>
+        <button type="button" onClick={copy}><Copy />{t('Kopieren', 'Copy')}</button>
+      </div>
     </section>
   );
 }

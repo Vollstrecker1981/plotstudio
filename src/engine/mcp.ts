@@ -13,7 +13,7 @@ import { applyCommand, movable, objectBox, selectionBox, type Command } from '..
 import { contoursToPath, rotateAbout, scaleAbout, translate, mul, parsePath, boxOfContours, IDENTITY } from '../core/geometry';
 import { allMaterials, findMaterial } from '../core/materials';
 import { DEFAULT_FILL, FILL_KINDS } from '../core/hatch';
-import { addStones, cleanStones, countStones, DEFAULT_STONES, far, holeFor, MAX_STONES, ownStones, STONE_LAYOUTS, STONES, stonesOf } from '../core/stones';
+import { addStones, cleanStones, countStones, DEFAULT_STONES, far, findStone, holeFor, isStone, MAX_STONES, ownStones, STONE_LAYOUTS, STONES, stonesOf, withSpare } from '../core/stones';
 import { hasBack, layerSettings } from '../core/plan';
 import { BOXES, findBox, PAPERS, type BoxKind } from '../core/boxes';
 import { BANNER_FONTS, BANNER_HEIGHT, PENNANTS, type PennantShape } from '../core/banner';
@@ -47,7 +47,7 @@ const round = (n: number) => Math.round(n * 100) / 100;
 const ids = z.array(z.string()).min(1).describe('Object ids; members of a group may be addressed by the group id');
 const settings = z.object({ force: z.number().min(1).max(33), speed: z.number().min(1).max(30), passes: z.number().int().min(1).max(10), depth: z.number().int().min(0).max(10).nullable(), bladeOffset: z.number().min(0).max(2), overcut: z.number().min(0).max(5) }).partial();
 
-const hex = z.string().regex(/^#[0-9a-f]{6}$/i), PLACE_IDS = Object.keys(PLACES) as [ShirtPlace, ...ShirtPlace[]];
+const hex = z.string().regex(/^#[0-9a-f]{6}$/i), stoneSize = z.string().refine(isStone, 'Unknown stone size'), PLACE_IDS = Object.keys(PLACES) as [ShirtPlace, ...ShirtPlace[]];
 const textPath = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('wave'), height: z.number().min(-500).max(500), length: z.number().min(5).max(5000) }),
   z.object({ kind: z.literal('circle'), d: z.number().min(5).max(5000), bottom: z.boolean().optional() }),
@@ -60,7 +60,7 @@ export function createMcpServer(engine: Engine): McpServer {
   const describe = (o: DesignObject) => {
     const b = objectBox(o);
     return {
-      id: o.id, type: o.type, name: o.name || undefined, layer: o.layerId, group: o.groupId, penFill: o.fill, stones: o.stones && { ...o.stones, own: undefined, skip: undefined, byHand: !!o.stones.own || undefined, count: stonesOf(o).length, sizes: o.stones.own && Object.fromEntries(countStones({ ...engine.doc, objects: [o] }).map((c) => [c.size, c.count])) },
+      id: o.id, type: o.type, name: o.name || undefined, layer: o.layerId, group: o.groupId, penFill: o.fill, stones: o.stones && { ...o.stones, own: undefined, skip: undefined, byHand: !!o.stones.own || undefined, count: stonesOf(o).length, sizes: o.stones.own && stonesOf(o).reduce<Record<string, number>>((n, q) => ({ ...n, [q.size]: (n[q.size] ?? 0) + 1 }), {}) },
       box: b && { x: round(b.x), y: round(b.y), w: round(b.w), h: round(b.h) },
       ...(o.type === 'text' ? { text: o.text } : o.type === 'shape' ? { shape: o.shape } : {}),
     };
@@ -115,6 +115,7 @@ export function createMcpServer(engine: Engine): McpServer {
     return text({
       name: doc.name, job: doc.job, mat: matSize(doc.job.mat, engine.plotter), cutter: { name: engine.plotter.name, widthMm: engine.plotter.width, mats: [...engine.plotter.mats, 'none'], maxSpeed: engine.plotter.maxSpeed, testedWithPlotStudio: !!engine.plotter.tested },
       layers: doc.layers.map((l) => ({ ...l, effectiveSettings: l.action === 'print' ? undefined : layerSettings(doc, l, config.custom) })),
+      stonesToBuy: doc.objects.some((o) => o.stones) ? countStones(doc).map((c) => ({ size: findStone(c.size).name, mm: findStone(c.size).d, color: c.color ?? doc.layers.find((l) => l.id === c.layerId)!.color, layer: c.layerId, count: c.count, withSpare: withSpare(c.count) })) : undefined,
       objectCount: doc.objects.length, objects: doc.objects.slice(0, 200).map(describe),
       machine: { ...plain(machine.state), job: machine.job.phase },
     });
@@ -215,11 +216,14 @@ export function createMcpServer(engine: Engine): McpServer {
       angle: z.number().min(-360).max(360).optional().describe(`Degrees, default ${DEFAULT_FILL.angle}`), outline: z.boolean().optional().describe('Also draw the edge, default true'),
     }).nullable().optional().describe('Fill closed shapes with pen lines. Stays editable and only works on layers with action "pen"; null removes it'),
     stones: z.object({
-      size: z.enum(STONES.map((s) => s.id) as [string, ...string[]]).optional().describe(`Stone size: ${STONES.map((s) => `${s.id} = ${s.d} mm`).join(', ')}. Default ${DEFAULT_STONES.size}`),
+      size: stoneSize.optional().describe(`Stone size: ${STONES.map((s) => `${s.id} = ${s.d} mm`).join(', ')}, or d and the diameter in mm for any other, e.g. d3.2 (1 to 12). Default ${DEFAULT_STONES.size}`),
+      color: hex.nullable().optional().describe('Colour of all stones of the object that have none of their own. null = the colour of the layer. Does not matter for the cut'),
       layout: z.enum(STONE_LAYOUTS).optional().describe('rings = filled along the outline (default), rows = filled in straight rows, center = one row in the middle of each stroke, good for lettering, edge = one row on the outline. Open lines always carry one row'),
       gap: z.number().min(0.2).max(50).optional().describe(`Film between two holes in mm, default ${DEFAULT_STONES.gap}`), hole: z.number().min(1).max(15).optional().describe('Diameter of the holes in mm. Leave it out to use the size the person has found by trying'),
-      set: z.array(z.object({ x: z.number(), y: z.number(), size: z.enum(STONES.map((s) => s.id) as [string, ...string[]]).optional() })).max(MAX_STONES).optional().describe('Set single stones by hand, in mm on the sheet, also in another size than the rest. Stones in their way go. Needs one object that has stones already'),
+      set: z.array(z.object({ x: z.number(), y: z.number(), size: stoneSize.optional(), color: hex.optional() })).max(MAX_STONES).optional().describe('Set single stones by hand, in mm on the sheet, also in another size than the rest. Stones in their way go. Needs one object that has stones already'),
       remove: z.array(z.object({ x: z.number(), y: z.number() })).max(MAX_STONES).optional().describe('Take away the stone nearest to each point'),
+      paint: z.array(z.object({ x: z.number(), y: z.number(), color: hex.nullable() })).max(MAX_STONES).optional().describe('Give the stone nearest to each point another colour, null = like the rest'),
+      circles: z.boolean().optional().describe('Turn the stones into plain circles for good. The editable original is kept on a hidden layer'),
       relay: z.boolean().optional().describe('Lay all stones out automatically again, dropping what was set by hand'),
     }).nullable().optional().describe('Rhinestones: set shapes, lines or text with stones. What gets cut are the holes of a template from rhinestone-film, not mirrored. The object stays editable and the stones are laid anew after every change. Stones set by hand stay when the object moves, turns or is resized, but another outline, text, size, layout or gap lays them anew; the answer tells their number. null removes them'),
   }, (a) => {
@@ -229,18 +233,21 @@ export function createMcpServer(engine: Engine): McpServer {
     if (a.name !== undefined) cmds.push({ type: 'update', ids: l, patch: { name: a.name } });
     if (a.penFill !== undefined) cmds.push({ type: 'fill', ids: l, fill: a.penFill && defined(a.penFill) });
     if (a.stones) {
-      const { set, remove, relay, ...look } = a.stones, { size, hole } = look, known = new Map(engine.doc.objects.map((o) => [o.id, o.stones?.size]));
+      const { set, remove, paint, circles, relay, ...look } = a.stones, { size, hole } = look, known = new Map(engine.doc.objects.map((o) => [o.id, o.stones?.size]));
       // Each object keeps what is not mentioned, but a new size takes the hole that belongs to it.
       for (const id of l) { const to = size ?? known.get(id) ?? DEFAULT_STONES.size; cmds.push({ type: 'stones', ids: [id], stones: { ...defined(look), ...(relay ? { own: null } : {}), size: to, ...(hole || to === known.get(id) ? {} : { hole: cleanStones({ size: to }, engine.config.stoneHoles).hole }) } }); }
-      if (set || remove) {
+      if (set || remove || paint) {
         const o = engine.doc.objects.find((x) => x.id === l[0])!;
-        if (l.length > 1 || !o.stones) throw new Error('Single stones can only be set or removed on one object that already has stones.');
+        if (l.length > 1 || !o.stones) throw new Error('Single stones can only be set, removed or painted on one object that already has stones.');
         const now = preview(cmds).doc.objects.find((x) => x.id === o.id)!, { gap, size: usual } = cleanStones(now.stones!);
         let list = stonesOf(now);
-        for (const q of remove ?? []) { const d = list.map((s) => far(s.p, [q.x, q.y])), at = d.indexOf(Math.min(...d)); if (at >= 0 && d[at] <= list[at].hole) list = list.filter((_, i) => i !== at); }
-        list = addStones(list, (set ?? []).map((q) => ({ p: [q.x, q.y], size: q.size ?? usual, hole: holeFor(engine.doc, q.size ?? usual, engine.config.stoneHoles) })), gap);
+        const nearest = (q: { x: number; y: number }) => { let best = -1, d = Infinity; list.forEach((s, i) => { const f = far(s.p, [q.x, q.y]); if (f < d && f <= s.hole) { best = i; d = f; } }); return best; }, usually = now.stones!.color;
+        for (const q of remove ?? []) { const at = nearest(q); if (at >= 0) list = list.filter((_, i) => i !== at); }
+        for (const q of paint ?? []) { const at = nearest(q), color = q.color ?? usually; if (at >= 0) list = list.map((s, i) => (i === at ? { p: s.p, size: s.size, hole: s.hole, ...(color ? { color } : {}) } : s)); }
+        list = addStones(list, (set ?? []).map((q) => ({ p: [q.x, q.y], size: q.size ?? usual, hole: holeFor(engine.doc, q.size ?? usual, engine.config.stoneHoles), ...(q.color ?? usually ? { color: q.color ?? usually } : {}) })), gap);
         cmds.push({ type: 'stones', ids: [o.id], stones: { own: ownStones(now, list) } });
       }
+      if (circles) cmds.push({ type: 'stones.circles', ids: l });
     } else if (a.stones === null) cmds.push({ type: 'stones', ids: l, stones: null });
     if (b) {
       let m = translate(0, 0);

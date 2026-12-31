@@ -305,7 +305,7 @@ try {
   const png = await page.evaluate(() => { const c = document.createElement('canvas'); c.width = 600; c.height = 500; const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, 600, 500); g.fillStyle = '#e0452f'; g.beginPath(); g.ellipse(300, 260, 190, 170, 0, 0, 7); g.fill(); g.fillStyle = '#fff'; for (const [x, y] of [[230, 220], [370, 210], [300, 310], [200, 310], [390, 320]]) { g.beginPath(); g.arc(x, y, 28, 0, 7); g.fill(); } g.fillStyle = '#2b7a3d'; g.fillRect(285, 40, 30, 70); return c.toDataURL().split(',')[1]; });
   writeFileSync(join(home, 'pilz.png'), Buffer.from(png, 'base64'));
   const n = await objects(), chooser = page.waitForEvent('filechooser');
-  await page.getByRole('navigation').getByRole('button', { name: 'Motiv importieren' }).click();
+  await page.getByRole('navigation').getByRole('button', { name: 'Importieren (SVG, PDF, PNG …)' }).click();
   await (await chooser).setFiles(join(home, 'pilz.png'));
   await page.getByText('Nach Farben').click();
   await page.waitForTimeout(400);
@@ -318,7 +318,7 @@ try {
   const scan = scanPage(), bring = async (name, data) => {
     writeFileSync(join(home, name), data);
     const c = page.waitForEvent('filechooser');
-    await page.getByRole('navigation').getByRole('button', { name: 'Motiv importieren' }).click();
+    await page.getByRole('navigation').getByRole('button', { name: 'Importieren (SVG, PDF, PNG …)' }).click();
     await (await c).setFiles(join(home, name));
   };
   const template = makePdf([{ content: 'BT /F1 24 Tf 60 700 Td (Anleitung) Tj ET' }, { content: `1 g ${rect(0, 0, 210, 297)} f 1 0 0 RG ${rect(30, 40, 120, 80)} S 0 0 1 rg ${rect(60, 60, 30, 30)} f` }, scan.page, { content: '' }], scan.objects);

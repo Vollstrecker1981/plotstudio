@@ -70,7 +70,7 @@ function Sheet({ onOpen }: { onOpen: () => void }) {
       <SheetSize />
       {(tool === 'pen' || (tool === 'line' && config?.snap !== false)) && <p className="note">{tool === 'pen' && t('Ein Klick setzt einen Punkt, Ziehen macht eine Kurve daraus, Enter beendet. ', 'Click to set a point, drag to make it a curve, Enter to finish. ')}{config?.snap !== false && t('Nahe an einem Pfad rastet der Punkt ein, mit Alt bleibt er frei.', 'Near a path the point snaps to it, hold Alt to keep it free.')}</p>}
       {doc!.objects.length ? <p className="note">{t('Wähle ein Objekt, um es zu bearbeiten. Mit gedrückter Leertaste verschiebst du die Ansicht, mit dem Mausrad zoomst du.', 'Select an object to edit it. Hold space to pan, use the wheel to zoom.')}</p>
-        : <><p className="note">{t('Zieh eine Datei auf die Matte oder wähle links ein Werkzeug.', 'Drop a file onto the mat, or pick a tool on the left.')}</p><button type="button" onClick={onOpen}><FolderOpen />{t('Datei öffnen', 'Open file')}</button></>}
+        : <><p className="note">{t('Zieh eine Datei (SVG, PDF, PNG …) auf die Matte oder wähle links ein Werkzeug.', 'Drop a file (SVG, PDF, PNG …) onto the mat, or pick a tool on the left.')}</p><button type="button" onClick={onOpen}><FolderOpen />{t('Datei öffnen', 'Open file')}</button></>}
       {job.regmarks && <p className="note">{t('Halte die drei Ecken mit den Passermarken frei.', 'Keep the three corners with the registration marks clear.')}</p>}
     </section>
   );

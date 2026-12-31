@@ -1,7 +1,7 @@
 // Banners and puzzles. Drives the built app in a real browser against the virtual Cameo. Usage: npm run build && npm run test:e2e [screenshot dir]
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -86,6 +86,21 @@ try {
   await page.keyboard.press('Delete'); await page.waitForFunction((k) => parseInt(document.querySelector('.stone-count b').textContent) < k - 3, n0);
   await btn('Fertig').click(); await page.getByText('Diese Steine sind von Hand gesetzt.').waitFor(); await shot('34d-von-hand');
   await btn('Neu anordnen').click(); await until(n0); assert.equal(await page.getByText('Diese Steine sind von Hand gesetzt.').count(), 0);
+  // Colours for all stones and for a single one, a size of its own, the list to order from, and plain circles.
+  const dyes = (n) => page.waitForFunction((k) => document.querySelectorAll('.canvas path.stones').length === k, n), dye = (name) => page.getByRole('radio', { name, exact: true }).click();
+  await btn('Eigene').click(); assert.equal(await page.getByLabel('Durchmesser der Steine').inputValue(), '3,2'); await page.waitForFunction((k) => parseInt(document.querySelector('.stone-count b').textContent) < k, n0); await shot('34e-eigene-groesse');
+  await btn('SS6').click(); await until(n0);
+  await dye('Rot'); await page.locator('.canvas path.stones[fill="#d4202f"]').waitFor();
+  await btn('Steine einzeln bearbeiten').click(); await btn('Fertig').waitFor(); await page.waitForTimeout(300);
+  const first = (await holes())[0]; await page.mouse.click(first.x, first.y); await page.getByText('Farbe des ausgewählten Steins').waitFor(); await dye('Gold'); await dyes(2); await shot('34f-steinfarbe');
+  assert.equal(await page.getByRole('radio', { name: 'Gold', exact: true }).getAttribute('aria-checked'), 'true');
+  await btn('Fertig').click(); await page.locator('.canvas').press('0'); await page.keyboard.press('Escape'); await page.locator('.canvas').click({ position: { x: 140, y: 560 } });
+  await page.locator('.stone-list li').nth(1).waitFor(); await page.getByLabel('Für wie viele Stücke?').fill('3'); await page.keyboard.press('Enter');
+  await page.waitForFunction((k) => [...document.querySelectorAll('.stone-list b')].map((b) => Number(b.textContent.replace(/\D/g, ''))).sort((x, y) => y - x).join() === [3 * (k - 1), 3].join(), n0); await shot('34g-bestellliste');
+  const [order] = await Promise.all([page.waitForEvent('download'), btn('Bestellliste').click()]); assert.match(order.suggestedFilename(), /\.pdf$/); assert.equal(readFileSync(await order.path()).subarray(0, 5).toString(), '%PDF-');
+  await page.locator('.canvas .stone-guide').first().click({ position: { x: 5, y: 40 }, button: 'right' }); await page.getByRole('menuitem', { name: 'In Kreise umwandeln' }).click(); await dyes(0);
+  await page.getByText(/^Die Steine sind jetzt normale Kreise/).waitFor(); await shot('34h-kreise'); await page.keyboard.press('Control+z'); await dyes(2);
+  await page.keyboard.press('Escape'); await page.locator('.canvas .stone-guide').first().click({ position: { x: 5, y: 40 } }); await btn('Neu anordnen').click(); await dyes(1);
   await page.locator('.canvas').press('0');
   // On the shirt and on a cap they are seen as stones, not as holes.
   await page.keyboard.press('Escape'); await page.locator('.canvas').click({ position: { x: 140, y: 560 } });

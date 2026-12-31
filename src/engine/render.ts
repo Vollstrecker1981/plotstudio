@@ -2,6 +2,7 @@ import { lineColor } from '../core/films';
 import { pick, type Lang } from '../core/i18n';
 import { existsSync } from 'node:fs';
 import { Resvg } from '@resvg/resvg-js';
+import { circle, stoneColors } from '../core/stones';
 import type { Template } from '../core/labels';
 import type { DesignObject, Doc, Matrix, Pt } from '../core/types';
 import { contoursToPath, IDENTITY, matrixScale, unionBox } from '../core/geometry';
@@ -47,15 +48,14 @@ export function paintSvg(inner: string, box: { x: number; y: number; w: number; 
 /** As on the screen, the first layer of the list lies on top. */
 function objects(doc: Doc, only: (action: string, side?: 'back') => boolean, /** Width of cut lines in mm, for pictures that keep to the scale. Nothing tints the print then. */ line?: number): string {
   const width = (m: Matrix) => (line ? line / matrixScale(m) : 1.6), tint = !line || !doc.layers.some((l) => l.visible && l.action === 'print' && doc.objects.some((o) => o.layerId === l.id));
-  return doc.layers.filter((l) => l.visible && only(l.action, l.side)).reverse().map((l) => doc.objects.filter((o) => o.layerId === l.id).map((x) => {
-    const o: DesignObject = x.stones ? { id: x.id, name: x.name, layerId: x.layerId, type: 'path', matrix: IDENTITY, contours: objectContours(x) } : x;
+  return doc.layers.filter((l) => l.visible && only(l.action, l.side)).reverse().map((l) => doc.objects.filter((o) => o.layerId === l.id).flatMap((x): [DesignObject, string][] => (x.stones ? stoneColors(x).map(({ color, stones }) => [{ id: x.id, name: x.name, layerId: x.layerId, type: 'path', matrix: IDENTITY, contours: stones.map((q) => circle(q.p, q.hole / 2)) }, color ?? l.color]) : [[x, l.color]])).map(([o, color]) => {
     const t = `transform="matrix(${o.matrix.join(' ')})"`;
     if (o.type === 'image') return `<image href="${esc(o.image.href)}" width="${o.image.w}" height="${o.image.h}" preserveAspectRatio="none" ${t}/>`;
     const fill = l.action === 'pen' ? fillPaths(o) : [], d = contoursToPath(fill.length && o.fill!.outline === false ? o.contours.filter((c) => !c.closed) : o.contours);
-    if (l.action === 'print' && onlyLines(o)) return `<path d="${d}" fill="none" stroke="${esc(l.color)}" stroke-width="${0.5 / matrixScale(o.matrix)}" stroke-linecap="round" stroke-linejoin="round" ${t}/>`;
-    if (fill.length) return `<path d="${fill.map((p) => `M${p.map((q) => q.map((v) => v.toFixed(2)).join(' ')).join('L')}`).join('')}" fill="none" stroke="${esc(l.color)}" stroke-opacity=".7" stroke-width=".4"/><path d="${d}" fill="none" stroke="${esc(l.color)}" stroke-width="1.6" vector-effect="non-scaling-stroke" ${t}/>`;
-    return l.action === 'print' ? `<path d="${d}" fill="${esc(l.color)}" fill-rule="evenodd" ${t}/>`
-      : `<path d="${d}" fill="${l.action === 'cut' && tint ? esc(lineColor(l.color)) : 'none'}" fill-opacity=".12" fill-rule="evenodd" stroke="${esc(lineColor(l.color))}" stroke-width="${width(o.matrix)}" vector-effect="non-scaling-stroke" ${l.action === 'perforate' ? 'stroke-dasharray="6 3"' : ''} ${t}/>`;
+    if (l.action === 'print' && onlyLines(o)) return `<path d="${d}" fill="none" stroke="${esc(color)}" stroke-width="${0.5 / matrixScale(o.matrix)}" stroke-linecap="round" stroke-linejoin="round" ${t}/>`;
+    if (fill.length) return `<path d="${fill.map((p) => `M${p.map((q) => q.map((v) => v.toFixed(2)).join(' ')).join('L')}`).join('')}" fill="none" stroke="${esc(color)}" stroke-opacity=".7" stroke-width=".4"/><path d="${d}" fill="none" stroke="${esc(color)}" stroke-width="1.6" vector-effect="non-scaling-stroke" ${t}/>`;
+    return l.action === 'print' ? `<path d="${d}" fill="${esc(color)}" fill-rule="evenodd" ${t}/>`
+      : `<path d="${d}" fill="${l.action === 'cut' && tint ? esc(lineColor(color)) : 'none'}" fill-opacity=".12" fill-rule="evenodd" stroke="${esc(lineColor(color))}" stroke-width="${width(o.matrix)}" vector-effect="non-scaling-stroke" ${l.action === 'perforate' ? 'stroke-dasharray="6 3"' : ''} ${t}/>`;
   }).join('')).join('');
 }
 

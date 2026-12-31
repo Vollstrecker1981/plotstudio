@@ -3,10 +3,10 @@ import { applyPt, boxOfPts, contoursToPath, flatten, insideRings, invert, matrix
 import { clipLinesOutside, closedRings, commonRings, offsetRings, pieces, ringsArea } from './boolean';
 
 export const STONE_LAYOUTS = ['rings', 'rows', 'center', 'edge'] as const;
-/** A stone set by hand: its place in the object, its size and its hole */
-export type OwnStone = [x: number, y: number, size: string, hole: number];
+/** A stone set by hand: its place in the object, its size, its hole, and its colour if that is not the one of the rest */
+export type OwnStone = [x: number, y: number, size: string, hole: number, color?: string];
 export interface Stones {
-  /** Id of the size, e.g. ss10 */
+  /** Id of the size, e.g. ss10, or the diameter in mm for others, e.g. d3.2 */
   size: string;
   /** Diameter of the holes in mm, a little more than the stone */
   hole: number;
@@ -14,6 +14,8 @@ export interface Stones {
   gap: number;
   /** rings = filled along the outline, rows = filled in straight rows, center = one row in the middle, edge = one row on the outline. Lines that are not closed always carry one row. */
   layout: (typeof STONE_LAYOUTS)[number];
+  /** Colour of the stones. Without one they have the colour of the layer. It never matters for the cut. */
+  color?: string;
   /** Places left empty because a stone of another object is there. `settle` keeps this up to date. */
   skip?: number[];
   /** Set by hand instead of laid out. As soon as the outline changes, the stones are laid out again. */
@@ -27,12 +29,33 @@ export const STONES = [
 export const DEFAULT_STONES: Stones = { size: 'ss10', hole: 3.4, gap: 0.6, layout: 'rings' };
 /** More would take minutes to lay out, and nobody sets them by hand. */
 export const MAX_STONES = 20000;
-export const findStone = (id: string) => STONES.find((s) => s.id === id) ?? STONES[1];
+const others = new Map<string, (typeof STONES)[number]>();
+/** Any other size is known by its diameter. Its hole is as much wider as that of the usual ones. */
+export const isStone = (id: unknown): id is string => typeof id === 'string' && (STONES.some((s) => s.id === id) || /^d\d{1,2}(\.\d)?$/.test(id));
+export const otherSize = (d: number) => `d${Math.round(Math.max(1, Math.min(12, d)) * 10) / 10}`;
+export function findStone(id: string) {
+  const s = STONES.find((x) => x.id === id) ?? others.get(id);
+  if (s || !isStone(id)) return s ?? STONES[1];
+  const to = otherSize(Number(id.slice(1))), d = Number(to.slice(1)), made = { id: to, name: `${d} mm`, d, hole: Math.round(d * 10 + 5) / 10 };
+  others.set(id, made);
+  return made;
+}
+/** What stones are commonly sold in */
+export const STONE_COLORS: { hex: string; de: string; en: string }[] = [
+  { hex: '#e3edf2', de: 'Kristall', en: 'Crystal' }, { hex: '#c5cacc', de: 'Silber', en: 'Silver' }, { hex: '#c39a3b', de: 'Gold', en: 'Gold' }, { hex: '#111111', de: 'Schwarz', en: 'Black' },
+  { hex: '#d4202f', de: 'Rot', en: 'Red' }, { hex: '#f48fb8', de: 'Rosa', en: 'Pink' }, { hex: '#e0287d', de: 'Pink', en: 'Magenta' }, { hex: '#7a4bb5', de: 'Lila', en: 'Purple' },
+  { hex: '#1f62c4', de: 'Blau', en: 'Blue' }, { hex: '#6cbbea', de: 'Hellblau', en: 'Light blue' }, { hex: '#1ba7a6', de: 'Türkis', en: 'Turquoise' }, { hex: '#1f7a45', de: 'Grün', en: 'Green' },
+  { hex: '#7bc043', de: 'Hellgrün', en: 'Light green' }, { hex: '#ffc629', de: 'Gelb', en: 'Yellow' }, { hex: '#f07a1c', de: 'Orange', en: 'Orange' },
+];
+const tone = (v: unknown) => (typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v) ? v.toLowerCase() : undefined);
+const dyed = (q: [number, number, string, number], color?: string): OwnStone => (color ? [...q, color] : q);
+/** The same stone with another hole */
+export const withHole = (q: OwnStone, hole: number): OwnStone => { const r: OwnStone = [...q]; r[3] = hole; return r; };
 const num = (v: unknown, lo: number, hi: number, or: number) => (typeof v === 'number' && Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : or);
 /** Another size brings its own hole, unless one is given. `holes` are those that the person has found out by trying. */
 export function cleanStones(s: Partial<Stones>, holes: Record<string, number> = {}): Stones {
-  const { id, hole } = findStone(s.size!), own = Array.isArray(s.own) && { own: s.own.filter((q) => Array.isArray(q) && Number.isFinite(q[0]) && Number.isFinite(q[1])).slice(0, MAX_STONES).map(([x, y, size, d]): OwnStone => { const k = findStone(size); return [x, y, k.id, num(d, 1, 15, k.hole)]; }) };
-  return { size: id, hole: num(s.hole, 1, 15, num(holes[id], 1, 15, hole)), gap: num(s.gap, 0.2, 50, DEFAULT_STONES.gap), layout: STONE_LAYOUTS.includes(s.layout!) ? s.layout! : 'rings', ...own };
+  const { id, hole } = findStone(s.size!), own = Array.isArray(s.own) && { own: s.own.filter((q) => Array.isArray(q) && Number.isFinite(q[0]) && Number.isFinite(q[1])).slice(0, MAX_STONES).map(([x, y, size, d, c]): OwnStone => { const k = findStone(size); return dyed([x, y, k.id, num(d, 1, 15, k.hole)], tone(c)); }) }, color = tone(s.color);
+  return { size: id, hole: num(s.hole, 1, 15, num(holes[id], 1, 15, hole)), gap: num(s.gap, 0.2, 50, DEFAULT_STONES.gap), layout: STONE_LAYOUTS.includes(s.layout!) ? s.layout! : 'rings', ...(color ? { color } : {}), ...own };
 }
 
 export const far = (a: Pt, b: Pt) => Math.hypot(a[0] - b[0], a[1] - b[1]);
@@ -46,7 +69,7 @@ export const circle = ([x, y]: Pt, r: number): Contour => {
 };
 
 const made = new Map<string, Pt[]>();
-export interface Stone { p: Pt; size: string; hole: number }
+export interface Stone { p: Pt; size: string; hole: number; /** Without one it has the colour of the layer. */ color?: string }
 const known = new WeakMap<DesignObject, Stone[]>();
 /** The stones on the sheet, without those that a neighbour leaves no room for */
 export function stonesOf(o: DesignObject): Stone[] {
@@ -58,8 +81,8 @@ export function stonesOf(o: DesignObject): Stone[] {
 export const stonePoints = (o: DesignObject): Pt[] => stonesOf(o).map((q) => q.p);
 function allStones(o: DesignObject): Stone[] {
   if (!o.stones || o.type === 'image') return [];
-  const { size, hole, own } = cleanStones(o.stones);
-  return own ? own.map(([x, y, size, hole]) => ({ p: applyPt(o.matrix, x, y), size, hole })) : allPoints(o).map((p) => ({ p, size, hole }));
+  const { size, hole, color, own } = cleanStones(o.stones), dye = (c = color) => (c ? { color: c } : {});
+  return own ? own.map(([x, y, size, hole, c]) => ({ p: applyPt(o.matrix, x, y), size, hole, ...dye(c) })) : allPoints(o).map((p) => ({ p, size, hole, ...dye() }));
 }
 /** Stretching an object sets them anew, so that the holes keep their size. */
 function allPoints(o: DesignObject): Pt[] {
@@ -105,21 +128,31 @@ export function settle(doc: Doc): Doc {
   if (!out.size) return doc;
   return { ...doc, objects: doc.objects.map((o) => { const skip = out.get(o.id); if (!skip) return o; const { skip: _, ...stones } = o.stones!; return { ...o, stones: skip.length ? { ...stones, skip } : stones }; }) };
 }
-export interface StoneCount { size: string; layerId: string; count: number }
-/** How many stones of which size a design needs. The colour of the layer stands for the colour of the stones. */
-export function countStones(doc: Doc): StoneCount[] {
-  const out = new Map<string, StoneCount>();
-  for (const l of doc.layers) for (const { id } of STONES) for (const o of doc.objects) if (l.visible && o.stones && o.layerId === l.id) {
-    const n = stonesOf(o).filter((q) => q.size === id).length, k = `${id} ${l.id}`, c = out.get(k) ?? { size: id, layerId: l.id, count: 0 };
-    if (n) { c.count += n; out.set(k, c); }
-  }
-  return [...out.values()];
+/** Stones by their colour, for everything that shows them */
+export function stoneColors(o: DesignObject): { color?: string; stones: Stone[] }[] {
+  const out = new Map<string | undefined, Stone[]>();
+  for (const q of stonesOf(o)) { const l = out.get(q.color); if (l) l.push(q); else out.set(q.color, [q]); }
+  return [...out].map(([color, stones]) => ({ color, stones }));
 }
+/** Either a colour of their own, or the layer that stands for it: people name it after the stones they have. */
+export interface StoneCount { size: string; layerId?: string; color?: string; count: number }
+/** How many stones of which size and colour a design needs */
+export function countStones(doc: Doc): StoneCount[] {
+  const kinds = new Map<string, Map<string, StoneCount>>();
+  for (const l of doc.layers) if (l.visible) for (const o of doc.objects) if (o.stones && o.layerId === l.id) for (const { size, color } of stonesOf(o)) {
+    const key = color ?? l.id, of = kinds.get(key) ?? new Map<string, StoneCount>(), c = of.get(size);
+    if (c) c.count++; else of.set(size, { size, ...(color ? { color } : { layerId: l.id }), count: 1 });
+    kinds.set(key, of);
+  }
+  return [...kinds.values()].flatMap((m) => [...m.values()].sort((a, b) => findStone(a.size).d - findStone(b.size).d));
+}
+/** Some get lost, and some fall into the wrong hole. */
+export const withSpare = (n: number) => Math.ceil(Math.round(n * 1100) / 1000);
 
 /** Stones on the sheet as the list that an object keeps */
 export function ownStones(o: DesignObject, l: Stone[]): OwnStone[] {
   const m = invert(o.matrix), r = (v: number) => Math.round(v * 1e5) / 1e5;
-  return l.map((q) => { const [x, y] = applyPt(m, q.p[0], q.p[1]); return [r(x), r(y), q.size, q.hole]; });
+  return l.map((q) => { const [x, y] = applyPt(m, q.p[0], q.p[1]); return dyed([r(x), r(y), q.size, q.hole], q.color === o.stones?.color ? undefined : q.color); });
 }
 /** What stands in the way of a stone: its neighbours in the object and in others */
 export interface Post { p: Pt; hole: number; gap: number }

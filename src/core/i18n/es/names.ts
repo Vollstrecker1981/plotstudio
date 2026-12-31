@@ -391,6 +391,7 @@ export const NAMES_ES: Record<string, string> = {
   "Rhinestone template film": "Lámina para plantillas de strass",
   "Estimated values, make a test cut first. Load with the backing down.": "Valores estimados, haz primero un corte de prueba. Carga con el respaldo hacia abajo.",
   "The holes for the stones are cut into rhinestone template film, not into the material for the shirt. Card will do to try it out.": "Los agujeros para las piedras se cortan en lámina para plantillas de strass, no en el material de la camiseta. Para probar también sirve cartulina.",
+  "Rhinestones to edit": "Strass para editar",
   "Hole test": "Prueba de agujeros",
   "Glitter": "Brillo",
   "Rhinestones": "Strass",

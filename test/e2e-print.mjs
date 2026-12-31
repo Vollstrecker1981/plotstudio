@@ -78,7 +78,7 @@ try {
   // Printed sticker with a cut line, then the same for sublimation
   await page.getByRole('tab', { name: 'Gestalten' }).click();
   const n = await objects(), motif = await paint('katze.png', 500, 400, `g.fillStyle='#fff';g.fillRect(0,0,500,400);g.fillStyle='#e0852f';g.beginPath();g.ellipse(250,230,170,120,0,0,7);g.fill();g.fillStyle='#2b5fae';g.fillRect(110,60,60,120);`);
-  await choose(() => page.getByRole('navigation').getByRole('button', { name: 'Motiv importieren' }).click(), motif);
+  await choose(() => page.getByRole('navigation').getByRole('button', { name: 'Importieren (SVG, PDF, PNG …)' }).click(), motif);
   await page.getByText('Drucken und schneiden').click();
   await page.getByLabel('Weißer Rand').waitFor();
   await page.waitForTimeout(300);
@@ -89,7 +89,7 @@ try {
   // A coloured background can go, or stay.
   const dark = await paint('nacht.png', 500, 400, `g.fillStyle='#060407';g.fillRect(0,0,500,400);g.fillStyle='#e0852f';g.beginPath();g.ellipse(250,230,170,120,0,0,7);g.fill();g.fillStyle='#060407';g.fillRect(225,205,50,50);`), alpha = [];
   for (const bare of [true, false]) {
-    await choose(() => page.getByRole('navigation').getByRole('button', { name: 'Motiv importieren' }).click(), dark);
+    await choose(() => page.getByRole('navigation').getByRole('button', { name: 'Importieren (SVG, PDF, PNG …)' }).click(), dark);
     await page.getByText('Drucken und schneiden').click();
     await page.getByText('Hintergrund entfernen').waitFor();
     if (!bare) await page.getByText('Hintergrund entfernen').click();

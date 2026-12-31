@@ -6,7 +6,9 @@ import { buildPlan } from '../src/core/plan';
 import { allMaterials } from '../src/core/materials';
 import { preflight } from '../src/core/preflight';
 import { objectContours, ownContours, shapeContours } from '../src/core/shapes';
-import { addStones, cleanStones, countStones, freeSpot, layStones, middle, moveStones, ownStones, postsAround, resizeStones, stonePoints, STONES, stonesOf, type Stone } from '../src/core/stones';
+import { addStones, cleanStones, countStones, freeSpot, layStones, middle, moveStones, findStone, isStone, otherSize, ownStones, postsAround, resizeStones, stoneColors, stonePoints, STONES, stonesOf, withSpare, type Stone } from '../src/core/stones';
+import { listPdf } from '../src/core/list-pdf';
+import { onShirt } from '../src/core/shirt';
 import { exportSvg } from '../src/core/svg-export';
 import { buildTiles, planTiles } from '../src/core/tiles';
 import type { Contour, Doc, Pt, ShapeParams } from '../src/core/types';
@@ -204,5 +206,58 @@ describe('stones set by hand', () => {
   });
   it('ignores what a damaged file says about them', () => {
     expect(cleanStones({ own: [[1, 2, 'ss99', 900], [NaN, 1, 'ss6', 2], null] as never }).own).toEqual([[1, 2, 'ss10', 15]]);
+  });
+});
+
+describe('colours, other sizes and the list to order from', () => {
+  const start = () => run(emptyDoc(), place({ kind: 'heart', w: 60, h: 55 }));
+  const paint = (d: Doc, color: string | null) => run(d, { type: 'stones', ids: [d.objects[0].id], stones: { color } });
+  const one = (d: Doc, i: number, color: string) => run(d, { type: 'stones', ids: [d.objects[0].id], stones: { own: ownStones(d.objects[0], stonesOf(d.objects[0]).map((q, k) => (k === i ? { ...q, color } : q))) } });
+
+  it('colours a whole shape or a single stone without moving any or changing the cut', () => {
+    const d = start(), n = stonePoints(d.objects[0]).length, red = paint(d, '#D4202F'), two = one(red, 4, '#c39a3b');
+    expect(countStones(red)).toEqual([{ size: 'ss10', color: '#d4202f', count: n }]);
+    expect(stoneColors(two.objects[0]).map((c) => [c.color, c.stones.length])).toEqual([['#d4202f', n - 1], ['#c39a3b', 1]]);
+    expect(stonePoints(two.objects[0]).every(([x, y], i) => Math.hypot(x - stonePoints(d.objects[0])[i][0], y - stonePoints(d.objects[0])[i][1]) < 1e-3)).toBe(true);
+    expect(buildPlan(two).steps).toHaveLength(1); expect(buildPlan(two).steps[0].paths).toHaveLength(n);
+    expect(onShirt(two, two.objects, false)!.films.map((f) => [f.color, f.stones!.at.length])).toEqual([['#d4202f', n - 1], ['#c39a3b', 1]]);
+    // The rest follows another colour, the single one keeps its own.
+    expect(countStones(paint(two, '#111111')).map((c) => [c.color, c.count])).toEqual([['#111111', n - 1], ['#c39a3b', 1]]);
+    expect(countStones(paint(two, null)).map((c) => [c.color ?? c.layerId, c.count])).toEqual([['cut', n - 1], ['#c39a3b', 1]]);
+  });
+  it('keeps colours through moving, another hole and another size of single stones', () => {
+    const d = one(start(), 4, '#c39a3b'), id = d.objects[0].id, gold = (x: Doc) => stonesOf(x.objects[0]).filter((q) => q.color === '#c39a3b');
+    expect(gold(run(d, { type: 'transform', ids: [id], matrix: rotateAbout(20, 90, 90) }, { type: 'stones.hole', size: 'ss10', hole: 3.2 }))).toMatchObject([{ hole: 3.2 }]);
+    expect(gold(run(d, { type: 'stones', ids: [id], stones: { hole: 3.3 } }))).toMatchObject([{ hole: 3.3 }]);
+    expect(resizeStones(stonesOf(d.objects[0]), [4], 'ss30', 6.9, 0.6).stones.find((q) => q.size === 'ss30')!.color).toBe('#c39a3b');
+    expect(cleanStones({ color: 'red;', own: [[1, 2, 'ss6', 2, 'url(x)']] })).toEqual({ size: 'ss10', hole: 3.4, gap: 0.6, layout: 'rings', own: [[1, 2, 'ss6', 2]] });
+  });
+  it('takes stones of any diameter', () => {
+    expect(findStone('d3.2')).toMatchObject({ id: 'd3.2', d: 3.2, hole: 3.7 }); expect(findStone('d99').d).toBe(12); expect(otherSize(3.175)).toBe('d3.2');
+    expect(['ss6', 'd7', 'd7.1', 'd', 'd1.23', 'ss7', 3, 'd3.2x'].map(isStone)).toEqual([true, true, true, false, false, false, false, false]);
+    const d = start(), id = d.objects[0].id, own = run(d, { type: 'stones', ids: [id], stones: { size: 'd7.1' } });
+    expect(own.objects[0].stones).toMatchObject({ size: 'd7.1', hole: 7.6 }); expect(near(stonePoints(own.objects[0]))).toBeGreaterThan(7.6);
+    expect(countStones(own)).toMatchObject([{ size: 'd7.1' }]);
+    expect(run(own, { type: 'stones.hole', size: 'd7.1', hole: 7.4 }).objects[0].stones!.hole).toBe(7.4);
+  });
+  it('turns the holes into circles and keeps the original on a hidden layer', () => {
+    const d = start(), n = stonePoints(d.objects[0]).length, r = applyCommand(d, { type: 'stones.circles', ids: [d.objects[0].id] }, ctx), made = r.doc.objects.find((o) => o.id === r.created[0])!;
+    expect(made).toMatchObject({ type: 'path', layerId: 'cut' }); expect(made.stones).toBeUndefined(); expect(made.contours).toHaveLength(n);
+    expect(buildPlan(r.doc).steps.flatMap((s) => s.paths)).toHaveLength(n); expect(r.note?.en).toContain('hidden');
+    const kept = r.doc.objects.find((o) => o.stones)!; expect(kept.type).toBe('shape'); expect(r.doc.layers.find((l) => l.id === kept.layerId)!.visible).toBe(false); expect(countStones(r.doc)).toEqual([]);
+    // A second time they join the same layer. Shown again, the stones are all there.
+    const again = run(r.doc, place({ kind: 'star', points: 5, r: 30, inner: 0.4 }, 230, 200)), star = again.objects.at(-1)!.id, both = run(again, { type: 'stones.circles', ids: [star] });
+    expect(both.layers).toHaveLength(r.doc.layers.length); expect(both.objects.filter((o) => o.stones)).toHaveLength(2);
+    expect(stonePoints(run(r.doc, { type: 'delete', ids: [made.id] }, { type: 'layer.update', id: kept.layerId, patch: { visible: true } }).objects[0])).toHaveLength(n);
+    expect(() => run(r.doc, { type: 'stones.circles', ids: [made.id] })).toThrow();
+  });
+  it('writes a list that a PDF reader can open, over as many pages as it takes', async () => {
+    const { getDocument } = await import('pdfjs-dist/legacy/build/pdf.mjs');
+    const rows = Array.from({ length: 60 }, (_, i) => ({ color: '#d4202f', cells: [`SS${i}`, '2,8 mm', i ? 'Rot (groß) \\ „Süß“ €' : 'ein sehr langer Name für eine Ebene, der nie im Leben in die Spalte passt', '1.234', '1\u202f358'] }));
+    const data = listPdf({ title: 'Bestellliste für Strasssteine', sub: 'Größe ü 漢', head: ['Größe', 'Durchmesser', 'Farbe', 'Anzahl', 'Mit 10 % Reserve'], rows, total: ['Zusammen', '', '', '1', '2'], note: 'Hinweis', foot: 'PlotStudio' });
+    const doc = await getDocument({ data }).promise, text: string[] = [];
+    for (let i = 1; i <= doc.numPages; i++) text.push(...(await (await doc.getPage(i)).getTextContent()).items.map((x) => ('str' in x ? x.str : '')));
+    expect(doc.numPages).toBe(3); expect(text).toContain('Bestellliste für Strasssteine'); expect(text).toContain('Rot (groß) \\ „Süß“ €'); expect(text).toContain('SS59'); expect(text.some((x) => x.endsWith('…'))).toBe(true);
+    expect([withSpare(1), withSpare(10), withSpare(100), withSpare(0)]).toEqual([2, 11, 110, 0]);
   });
 });

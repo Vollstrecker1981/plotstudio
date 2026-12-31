@@ -10,7 +10,7 @@ import jpeg from 'jpeg-js';
 import { PNG } from 'pngjs';
 import type { JobSetup, Doc, MatKind, Matrix, Pt, ShirtSetup, TextParams } from '../core/types';
 import { findMaterial, STONE_FILM } from '../core/materials';
-import { cleanStones, findStone, STONES } from '../core/stones';
+import { cleanStones, findStone, isStone } from '../core/stones';
 import { LANGS, isLang, pick, tr, type Lang } from '../core/i18n';
 import { applyCommand, DEFAULT_TEXT, emptyDoc, newId, type Command, type NewObject } from '../core/commands';
 import { boxOfContours, boxOfPts, contoursToPath, mul, polyToContour, transformContours, translate, unionBox } from '../core/geometry';
@@ -478,7 +478,7 @@ export class Engine extends EventEmitter {
     let doc = this.doc;
     const created: string[] = [], notes: Text[] = [];
     for (const c of Array.isArray(cmds) ? cmds : [cmds]) {
-      const r = applyCommand(doc, c.type === 'draw' && !c.name ? { ...c, name: this.word('Stift') } : c.type === 'template' ? { ...c, name: this.word('Strass') } : c, { layoutText: this.fonts.layout });
+      const r = applyCommand(doc, c.type === 'draw' && !c.name ? { ...c, name: this.word('Stift') } : c.type === 'template' ? { ...c, name: this.word('Strass') } : c.type === 'stones.circles' ? { ...c, name: this.word('Strass zum Bearbeiten') } : c, { layoutText: this.fonts.layout });
       doc = r.doc; created.push(...r.created);
       if (r.note) notes.push(r.note);
     }
@@ -579,7 +579,7 @@ export class Engine extends EventEmitter {
     if (p.duplex && ![p.duplex.x, p.duplex.y].every((v) => Number.isFinite(v) && Math.abs(v) <= MAX_OFFSET)) throw problem('settings.offset');
     if (p.printer && !isPrinter(p.printer)) throw problem('settings.printer');
     if (p.simulator !== undefined && p.simulator !== sim && this.machine.busy) throw problem('cutter.busy');
-    if (p.stoneHoles && !Object.entries(p.stoneHoles).every(([k, v]) => STONES.some((s) => s.id === k) && v >= 1 && v <= 15)) throw problem('stones.hole');
+    if (p.stoneHoles && !Object.entries(p.stoneHoles).every(([k, v]) => isStone(k) && v >= 1 && v <= 15)) throw problem('stones.hole');
     if (p.lang != null && !isLang(p.lang)) throw problem('settings.language');
     if (p.unit !== undefined && !Object.hasOwn(UNITS, p.unit)) throw problem('settings.unit');
     if (p.accent != null && !isColor(p.accent)) throw problem('edit.colour');
@@ -787,7 +787,7 @@ export function isDoc(d: unknown): d is Doc {
 }
 
 const UNTITLED = { de: 'Unbenannt', en: 'Untitled' };
-const WORDS: Record<string, string> = { ...Object.fromEntries(FILMS.map((f) => [f.de, f.en])), Motiv: 'Design', Lochtest: 'Hole test', Strass: 'Rhinestones', Glitzer: 'Glitter', Druck: 'Print', Kontur: 'Outline', Schrift: 'Lettering', 'Weiße Schrift': 'White lettering', Rand: 'Border', Schwarz: 'Black', Weiß: 'White', Grau: 'Grey', Braun: 'Brown', Rot: 'Red', Gelb: 'Yellow', Grün: 'Green', Türkis: 'Turquoise', Blau: 'Blue', Violett: 'Purple', Falzen: 'Fold', 'Innenlinien': 'Inner lines', Puzzlerand: 'Puzzle edge', Kartenrand: 'Card edge', Vorderseite: 'Front', 'Rückseite': 'Back', Bild: 'Picture', Muster: 'Pattern', Stift: 'Pen', 'Ohne Schnitt': 'Not cut', Name: 'Name' };
+const WORDS: Record<string, string> = { ...Object.fromEntries(FILMS.map((f) => [f.de, f.en])), Motiv: 'Design', Lochtest: 'Hole test', Strass: 'Rhinestones', 'Strass zum Bearbeiten': 'Rhinestones to edit', Glitzer: 'Glitter', Druck: 'Print', Kontur: 'Outline', Schrift: 'Lettering', 'Weiße Schrift': 'White lettering', Rand: 'Border', Schwarz: 'Black', Weiß: 'White', Grau: 'Grey', Braun: 'Brown', Rot: 'Red', Gelb: 'Yellow', Grün: 'Green', Türkis: 'Turquoise', Blau: 'Blue', Violett: 'Purple', Falzen: 'Fold', 'Innenlinien': 'Inner lines', Puzzlerand: 'Puzzle edge', Kartenrand: 'Card edge', Vorderseite: 'Front', 'Rückseite': 'Back', Bild: 'Picture', Muster: 'Pattern', Stift: 'Pen', 'Ohne Schnitt': 'Not cut', Name: 'Name' };
 /** Readable layer names for imported colours; people can rename them. */
 function colorName(hex: string): string {
   const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255), hi = Math.max(r, g, b), lo = Math.min(r, g, b), d = hi - lo;

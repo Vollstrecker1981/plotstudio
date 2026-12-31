@@ -6,7 +6,7 @@ import { objectBox, selectionBox } from '../core/commands';
 import { marquee, marqueeIds } from '../core/marquee';
 import { shapeContours, objectContours } from '../core/shapes';
 import { fillPaths } from '../core/hatch';
-import { circle, cleanStones, far, freeSpot, holeFor, MAX_STONES, moveStones, ownStones, postsAround, stoneHoles, stonesOf, type Stone } from '../core/stones';
+import { circle, cleanStones, far, freeSpot, holeFor, MAX_STONES, moveStones, ownStones, postsAround, stoneColors, stonesOf, type Stone } from '../core/stones';
 import { isPen, REG, printScale, type Plan } from '../core/plan';
 import { matSize } from '../core/machines';
 import { markPaths, region, regionInDesign, shapeInDesign, within } from '../core/region';
@@ -48,13 +48,12 @@ const Obj = memo(function Obj({ o, layer, k, dim, pen = false, showCutFill, shee
   const tr = `matrix(${o.matrix.join(' ')})`;
   if (o.type === 'image') return <image data-id={o.id} href={o.image.href} width={o.image.w} height={o.image.h} preserveAspectRatio="none" transform={tr} opacity={dim ? 0.35 : 1} />;
   // The stones lie on the outline that they follow. It stays the part to click and to edit.
-  const holes = useMemo(() => (o.stones ? stoneHoles({ ...o, matrix: [a, b, c, e, 0, 0] }) : null), [o.stones, o.contours, a, b, c, e]);
+  const holes = useMemo(() => (o.stones ? stoneColors({ ...o, matrix: [a, b, c, e, 0, 0] }).map((g) => ({ color: g.color, d: contoursToPath(g.stones.map((q) => circle(q.p, q.hole / 2))) })) : null), [o.stones, o.contours, a, b, c, e]);
   if (holes) {
-    const path = contoursToPath(holes), ink = layer.action === 'print' ? layer.color : lineColor(layer.color);
     return (
       <g opacity={dim ? 0.3 : 1}>
         <path data-id={o.id} d={d} transform={tr} fill="none" className="stone-guide" vectorEffect="non-scaling-stroke" pointerEvents="all" />
-        <g transform={`translate(${x} ${y})`}><path data-edge={o.id} d={path} className="stones" fill={ink} stroke={ink} vectorEffect="non-scaling-stroke" pointerEvents="all" /></g>
+        <g transform={`translate(${x} ${y})`}>{holes.map((g) => { const c = g.color ?? layer.color, ink = layer.action === 'print' ? c : lineColor(c); return <path key={g.color ?? ''} data-edge={o.id} d={g.d} className="stones" fill={ink} stroke={ink} vectorEffect="non-scaling-stroke" pointerEvents="all" />; })}</g>
       </g>
     );
   }
@@ -279,7 +278,8 @@ export function Canvas({ plan }: { plan: Plan | null }) {
   const gemSpot = (p: Pt): Stone | null => {
     if (!gems || gems.length >= MAX_STONES) return null;
     const hole = holeFor(doc, u.gemSize, config?.stoneHoles), at = freeSpot(p, hole, gemGap, [...around, ...gems.map((q) => ({ p: q.p, hole: q.hole, gap: gemGap }))], hole);
-    return at && { p: at, size: u.gemSize, hole };
+    const color = u.gemColor ?? gemObj!.stones!.color;
+    return at && { p: at, size: u.gemSize, hole, ...(color ? { color } : {}) };
   };
   useEffect(() => { if (tool === 'stones' && !gemObj) ui.set({ tool: 'select', gems: [] }); setLifted(null); setHover(null); }, [tool, gemObj?.id]);
   // Stones of a few pixels could not be grabbed, so the view comes closer once.
@@ -413,7 +413,7 @@ export function Canvas({ plan }: { plan: Plan | null }) {
       const i = gemAt(p);
       if (i < 0) { setDrag({ kind: 'marquee', from: p, to: p, add: [], gems: e.shiftKey ? picked : [] }); return; }
       const next = e.shiftKey ? picked.includes(i) ? picked.filter((x) => x !== i) : [...picked, i] : picked.includes(i) ? picked : [i];
-      ui.set({ gems: next, ...(next.includes(i) ? { gemSize: gems[i].size } : {}) });
+      ui.set({ gems: next, ...(next.includes(i) ? { gemSize: gems[i].size, gemColor: gems[i].color ?? null } : {}) });
       if (next.includes(i)) setDrag({ kind: 'gems', from: p, start: gems, picked: next, moved: false });
       return;
     }

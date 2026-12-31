@@ -81,6 +81,7 @@ export function Home({ onOpen }: { onOpen: () => void }) {
         <div className="home-start">
           <button type="button" className="primary" onClick={() => void newProject()}><FilePlus2 />{t('Neues Projekt', 'New project')}</button>
           <button type="button" onClick={onOpen}><FolderOpen />{t('Datei öffnen', 'Open file')}</button>
+          <small>{t('SVG, PDF, DXF, PNG, JPG oder Silhouette Studio', 'SVG, PDF, DXF, PNG, JPG or Silhouette Studio')}</small>
         </div>
         <Makers />
         {list && list.length > 0 && <>

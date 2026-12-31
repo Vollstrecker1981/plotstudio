@@ -4,7 +4,7 @@ import { boxOfPts, applyPt, boxOfContours, contoursToPath, flatten, IDENTITY, in
 import { booleanOp, offsetContours, type BooleanOp } from './boolean';
 import { objectContours, onlyLines, ownContours, shapeContours } from './shapes';
 import { STONE_FILM } from './materials';
-import { cleanStones, findStone, settle, stoneHoles, type Stones } from './stones';
+import { cleanStones, findStone, settle, stoneHoles, withHole, type Stones } from './stones';
 import { nest } from './nest';
 import { guideLine } from './text-path';
 import { cleanFill, sheetAngle } from './hatch';
@@ -21,7 +21,9 @@ export type Command =
   /** Colour in with the pen; null = only the outline */
   | { type: 'fill'; ids: string[]; fill: Partial<PenFill> | null }
   /** Set with rhinestones; null = the outline again */
-  | { type: 'stones'; ids: string[]; stones: (Partial<Omit<Stones, 'own'>> & { /** null lays them out again */ own?: Stones['own'] | null }) | null }
+  | { type: 'stones'; ids: string[]; stones: (Partial<Omit<Stones, 'own' | 'color'>> & { /** null = the colour of the layer */ color?: string | null; /** null lays them out again */ own?: Stones['own'] | null }) | null }
+  /** Turns the holes into plain circles. What they came from stays on a hidden layer, ready to be edited. */
+  | { type: 'stones.circles'; ids: string[]; name?: string }
   | { type: 'stones.hole'; size: string; hole: number }
   /** Get ready to cut the holes for the stones and nothing else: they go into template film, all the rest is hidden. */
   | { type: 'template'; name?: string }
@@ -181,17 +183,29 @@ function change(doc: Doc, cmd: Command, ctx: CommandContext): CommandResult {
         if (!s.has(o.id)) return o;
         const { stones: was, ...rest } = o;
         if (!cmd.stones) return rest as DesignObject;
-        const { own: hand, ...set } = cmd.stones, other = !!was && (['size', 'layout', 'gap'] as const).some((k) => set[k] !== undefined && set[k] !== was[k]);
+        const { own: hand, color, ...set } = cmd.stones, other = !!was && (['size', 'layout', 'gap'] as const).some((k) => set[k] !== undefined && set[k] !== was[k]);
         // Set by hand they stay, until another size, layout or distance asks for new places.
-        const own = hand === undefined ? other ? undefined : was?.own?.map((q): typeof q => (set.hole && q[2] === was.size ? [q[0], q[1], q[2], set.hole] : q)) : hand ?? undefined;
-        return { ...rest, stones: cleanStones({ ...was, ...(set.size && set.size !== was?.size ? { hole: undefined } : {}), ...set, own }) } as DesignObject;
+        const own = hand === undefined ? other ? undefined : was?.own?.map((q): typeof q => (set.hole && q[2] === was.size ? withHole(q, set.hole) : q)) : hand ?? undefined;
+        return { ...rest, stones: cleanStones({ ...was, ...(set.size && set.size !== was?.size ? { hole: undefined } : {}), ...set, ...(color === undefined ? {} : { color: color ?? undefined }), own }) } as DesignObject;
       });
       return done();
     }
     case 'stones.hole': {
       const { id } = findStone(cmd.size);
-      objects = objects.map((o) => (o.stones && (o.stones.size === id || o.stones.own?.some((q) => q[2] === id)) ? { ...o, stones: cleanStones({ ...o.stones, ...(o.stones.size === id ? { hole: cmd.hole } : {}), own: o.stones.own?.map((q): typeof q => (q[2] === id ? [q[0], q[1], id, cmd.hole] : q)) }) } : o));
+      objects = objects.map((o) => (o.stones && (o.stones.size === id || o.stones.own?.some((q) => q[2] === id)) ? { ...o, stones: cleanStones({ ...o.stones, ...(o.stones.size === id ? { hole: cmd.hole } : {}), own: o.stones.own?.map((q): typeof q => (q[2] === id ? withHole(q, cmd.hole) : q)) }) } : o));
       return done();
+    }
+    case 'stones.circles': {
+      const l = pick(cmd.ids).filter((o) => o.stones && stoneHoles(o).length);
+      if (!l.length) throw problem('stones.none');
+      const name = cmd.name ?? 'Strass zum Bearbeiten', known = doc.layers.find((x) => x.name === name && !x.visible && !x.locked), keep: Layer = known ?? { id: newId('l'), name, color: doc.layers.find((x) => x.id === l[0].layerId)!.color, action: 'cut', visible: false, locked: false };
+      objects = objects.flatMap((o): DesignObject[] => {
+        if (!l.includes(o)) return [o];
+        const { groupId, ...rest } = o, id = newId('o');
+        created.push(id);
+        return [{ ...rest, layerId: keep.id } as DesignObject, { type: 'path', id, name: o.name, layerId: o.layerId, ...(groupId ? { groupId } : {}), matrix: IDENTITY, contours: stoneHoles(o) }];
+      });
+      return { ...done(known ? {} : { layers: [...doc.layers, keep] }), note: { de: 'Die Steine sind jetzt normale Kreise. Zum Bearbeiten liegt das Original in einer ausgeblendeten Ebene.', en: 'The stones are plain circles now. The original is on a hidden layer, so you can still edit it.' } };
     }
     case 'draw': {
       const l = pick(cmd.ids).filter((o) => o.type !== 'image'), s = new Set<DesignObject>(l), from = new Set(l.map((o) => o.layerId));
