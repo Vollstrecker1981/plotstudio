@@ -70,6 +70,25 @@ describe('an error on its way to the window', () => {
     const names = LANGS.map((l) => /[“„«]\s?(.+?)\s?[”“»]/.exec(all[l])![1]);
     expect(new Set(names).size).toBe(4);
   });
+  it('says in every language why the size of a box cannot work', async () => {
+    const wrong: [string, object][] = [
+      ['unknown', { kind: 'nope' }], ['size', { w: 5 }], ['paper', { paper: 3 }], ['lid', { lid: 50 }],
+      ['gableDeep', { kind: 'gable', d: 70 }], ['purseNarrow', { kind: 'purse', w: 40 }], ['purseDeep', { kind: 'purse' }],
+      ['cardThick', { kind: 'card', d: 40 }], ['cardSmall', { kind: 'card', w: 30, d: 6 }], ['heartNarrow', { kind: 'heart', w: 40 }],
+      ['bagNarrow', { kind: 'bag', w: 30 }], ['bagLow', { kind: 'bag' }], ['bowSmall', { kind: 'bow', w: 40 }],
+      ['houseNarrow', { kind: 'house', w: 20 }], ['pyramidLow', { kind: 'pyramid', h: 20 }], ['roundSmall', { kind: 'round', w: 20 }],
+      ['pillowThick', { kind: 'pillow' }], ['pillowShort', { kind: 'pillow', d: 30 }], ['corners', { kind: 'polygon', sides: 9 }],
+      ['sidesNarrow', { kind: 'polygon', w: 30, sides: 8 }], ['layers', { kind: 'explosion', w: 40, layers: 3 }],
+    ];
+    for (const [id, b] of wrong) {
+      const { text } = await box(b);
+      expect(text.msg?.id).toBe(`box.${id}`);
+      expect(new Set(Object.values(inAll(text))).size, id).toBe(4);
+      for (const l of LANGS) expect(inUnit(shown(l, text), 'in', l), id).not.toMatch(/\bmm\b/);
+      // Both ends of a range
+      if (id === 'size') for (const l of LANGS) expect(inUnit(shown(l, text), 'in', l)).toMatch(/0[.,]59 .*19[.,]69/);
+    }
+  });
   it('has its lengths in the unit of the person', async () => {
     const { text } = await box({ w: 300, d: 300, h: 80 });
     for (const l of LANGS) { const s = inUnit(shown(l, text), 'in', l); expect(s).toMatch(/18[.,]43 × 18[.,]43/); expect(s).not.toMatch(/\bmm\b/); }

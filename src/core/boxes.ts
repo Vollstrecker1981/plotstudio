@@ -7,13 +7,12 @@ import { emptyDoc, newId } from './commands';
 import { fitName, type Slot } from './labels';
 import { artSvg, BLEED, PLATE_PAD, type PatternId, type Plate } from './pattern';
 import { REG } from './plan';
-import { Problem, problem } from './i18n/message';
+import { later, Problem, problem, type Text } from './i18n/message';
 
 export type BoxKind = 'tuck' | 'lid' | 'explosion' | 'gable' | 'pillow' | 'polygon' | 'purse' | 'drawer' | 'round' | 'house' | 'pyramid' | 'basket' | 'card' | 'bow' | 'heart' | 'bag';
 export type Window = 'none' | 'rect' | 'circle' | 'heart';
 /** Inside sizes in mm */
 export interface BoxSpec { kind: BoxKind; w: number; d: number; h: number; /** Paper thickness */ paper: number; window?: Window; /** Height of the lid */ lid?: number; /** Corners of a polygon box */ sides?: number; /** Boxes inside each other in an explosion box */ layers?: number }
-type Text = { de: string; en: string };
 interface Kind { id: BoxKind; name: Text; hint: Text; start: { w: number; d: number; h: number }; /** Sizes the person can set */ fields: ('w' | 'd' | 'h' | 'lid' | 'sides' | 'layers')[]; window?: boolean; /** How to put it together */ how: Text }
 export const BOXES: Kind[] = [
   { id: 'tuck', name: { de: 'Faltschachtel', en: 'Tuck box' }, hint: { de: 'Oben und unten zum Einstecken', en: 'Tucks in at the top and bottom' }, start: { w: 55, d: 32, h: 85 }, fields: ['w', 'd', 'h'], window: true, how: { de: 'Klebe den langen Streifen innen an die letzte Seite. Boden und Deckel steckst du nur ein.', en: 'Glue the long strip inside the last side. Bottom and lid just tuck in.' } },
@@ -376,29 +375,29 @@ function prism(name: Text, sides: number, w: number, h: number, win?: Window, si
 
 /** Why a size cannot work, in words that help */
 export function checkBox(s: BoxSpec): Text | null {
-  const kind = findBox(s.kind), bad = (de: string, en: string) => ({ de, en });
-  if (!kind) return bad('Diese Schachtel gibt es nicht.', 'There is no such box.');
+  const kind = findBox(s.kind);
+  if (!kind) return later('box.unknown');
   const square = !kind.fields.includes('d'), sizes = square ? [s.w, s.h] : s.kind === 'card' ? [s.w, s.h] : s.kind === 'heart' ? [s.w, s.d] : [s.w, s.d, s.h];
-  if (!sizes.every((v) => v >= 15 && v <= 500)) return bad('Jedes Maß muss zwischen 15 und 500 mm liegen.', 'Every size has to be between 15 and 500 mm.');
-  if (!(s.paper >= 0.05 && s.paper <= 2)) return bad('Die Papierstärke muss zwischen 0,05 und 2 mm liegen.', 'The paper thickness has to be between 0.05 and 2 mm.');
-  if (kind.fields.includes('lid') && !(lidOf(s) >= 8 && lidOf(s) <= s.h)) return bad('Der Deckel muss mindestens 8 mm hoch sein und darf nicht höher sein als die Schachtel.', 'The lid has to be at least 8 mm high and not higher than the box.');
-  if (s.kind === 'gable' && s.w < s.d) return bad('Bei der Tragebox darf die Tiefe nicht größer sein als die Breite, sonst stößt das Dach innen an.', 'A gable box must not be deeper than it is wide, or the roof collides inside.');
-  if (s.kind === 'purse' && s.w < 45) return bad('Die Henkelbox muss mindestens 45 mm breit sein, sonst passt kein Finger durch den Griff.', 'A handbag box has to be at least 45 mm wide, or no finger fits through the handle.');
-  if (s.kind === 'purse' && s.d > s.h) return bad('Bei der Henkelbox darf die Tiefe nicht größer sein als die Höhe, sonst treffen sich die Griffe oben nicht.', 'A handbag box must not be deeper than it is high, or the handles do not meet at the top.');
-  if (s.kind === 'card' && !(s.d >= 3 && s.d <= 30)) return bad('Bei der Gutscheinbox muss die Dicke zwischen 3 und 30 mm liegen.', 'The thickness of a card wallet has to be between 3 and 30 mm.');
-  if (s.kind === 'card' && (s.w < 40 || s.h < 30)) return bad('Die Gutscheinbox muss mindestens 40 mm breit und 30 mm hoch sein.', 'A card wallet has to be at least 40 mm wide and 30 mm high.');
-  if (s.kind === 'heart' && s.w < 50) return bad('Die Herzbox muss mindestens 50 mm breit sein.', 'A heart box has to be at least 50 mm wide.');
-  if (s.kind === 'bag' && (s.w < 40 || s.d > s.w)) return bad('Die Tüte muss mindestens 40 mm breit sein und darf nicht tiefer als breit sein, sonst stoßen die Seiten innen zusammen.', 'The bag has to be at least 40 mm wide and not deeper than wide, or the sides collide inside.');
-  if (s.kind === 'bag' && s.h < s.d + 25) return bad('Die Tüte muss mindestens 25 mm höher als tief sein, sonst lässt sie sich oben nicht schließen.', 'The bag has to be at least 25 mm higher than deep, or it does not close at the top.');
-  if (s.kind === 'bow' && (s.w < 45 || s.d < 20)) return bad('Für die Schleife braucht die Box mindestens 45 mm Breite und 20 mm Tiefe.', 'For the bow the box has to be at least 45 mm wide and 20 mm deep.');
-  if (s.kind === 'house' && s.w < 30) return bad('Das Häuschen muss mindestens 30 mm breit sein.', 'The little house has to be at least 30 mm wide.');
-  if (s.kind === 'pyramid' && (s.w < 30 || s.h < s.w * 0.6)) return bad('Die Pyramide braucht mindestens 30 mm Breite und muss höher sein, damit sie sich oben schließen lässt.', 'The pyramid has to be at least 30 mm wide and higher, so that it closes at the top.');
-  if (s.kind === 'round' && s.w < 30) return bad('Unter 30 mm Durchmesser lässt sich das Papier nicht sauber rund biegen.', 'Below 30 mm across the paper does not bend into a clean circle.');
-  if (s.kind === 'pillow' && s.d > s.w / 2) return bad('Eine Kissenschachtel darf höchstens halb so dick wie breit sein, sonst reißt das Papier beim Falten.', 'A pillow box can be at most half as thick as it is wide, or the paper tears when folded.');
-  if (s.kind === 'pillow' && s.h < s.d * 1.5) return bad('Die Kissenschachtel ist zu kurz für ihre Dicke.', 'The pillow box is too short for its thickness.');
-  if (s.kind === 'polygon' && ![5, 6, 7, 8].includes(s.sides ?? 6)) return bad('Möglich sind fünf bis acht Ecken.', 'Five to eight corners are possible.');
-  if (s.kind === 'polygon' && sideOf(s.w, s.sides ?? 6) < 16) return bad('Die Seiten werden zu schmal zum Kleben. Nimm weniger Ecken oder mehr Breite.', 'The sides get too narrow to glue. Use fewer corners or more width.');
-  if (s.kind === 'explosion' && !([1, 2, 3].includes(s.layers ?? 1) && s.w - STEP * ((s.layers ?? 1) - 1) >= 25)) return bad('Für so viele Lagen ist die Box zu klein.', 'The box is too small for that many layers.');
+  if (!sizes.every((v) => v >= 15 && v <= 500)) return later('box.size');
+  if (!(s.paper >= 0.05 && s.paper <= 2)) return later('box.paper');
+  if (kind.fields.includes('lid') && !(lidOf(s) >= 8 && lidOf(s) <= s.h)) return later('box.lid');
+  if (s.kind === 'gable' && s.w < s.d) return later('box.gableDeep');
+  if (s.kind === 'purse' && s.w < 45) return later('box.purseNarrow');
+  if (s.kind === 'purse' && s.d > s.h) return later('box.purseDeep');
+  if (s.kind === 'card' && !(s.d >= 3 && s.d <= 30)) return later('box.cardThick');
+  if (s.kind === 'card' && (s.w < 40 || s.h < 30)) return later('box.cardSmall');
+  if (s.kind === 'heart' && s.w < 50) return later('box.heartNarrow');
+  if (s.kind === 'bag' && (s.w < 40 || s.d > s.w)) return later('box.bagNarrow');
+  if (s.kind === 'bag' && s.h < s.d + 25) return later('box.bagLow');
+  if (s.kind === 'bow' && (s.w < 45 || s.d < 20)) return later('box.bowSmall');
+  if (s.kind === 'house' && s.w < 30) return later('box.houseNarrow');
+  if (s.kind === 'pyramid' && (s.w < 30 || s.h < s.w * 0.6)) return later('box.pyramidLow');
+  if (s.kind === 'round' && s.w < 30) return later('box.roundSmall');
+  if (s.kind === 'pillow' && s.d > s.w / 2) return later('box.pillowThick');
+  if (s.kind === 'pillow' && s.h < s.d * 1.5) return later('box.pillowShort');
+  if (s.kind === 'polygon' && ![5, 6, 7, 8].includes(s.sides ?? 6)) return later('box.corners');
+  if (s.kind === 'polygon' && sideOf(s.w, s.sides ?? 6) < 16) return later('box.sidesNarrow');
+  if (s.kind === 'explosion' && !([1, 2, 3].includes(s.layers ?? 1) && s.w - STEP * ((s.layers ?? 1) - 1) >= 25)) return later('box.layers');
   return null;
 }
 export const lidOf = (s: BoxSpec) => s.lid ?? Math.max(12, Math.round(s.h * (s.kind === 'explosion' ? 0.3 : 0.5)));
