@@ -187,7 +187,7 @@ describe('Spanish', () => {
     // One way to talk to the person: tú
     expect(having('usted|ustedes|vosotros|vosotras|vos|vuestr[oa]s?|os|haga|elija|seleccione|coloque|haced|elegid|poned|elegí|hacé|poné|podés|tenés|querés')).toEqual([]);
     // The word list of docs/TRADUCCION-ES.md
-    expect(having('cortadoras?|pl[oó]ters?|computadoras?|ordenador(es)?|tapetes?|esterillas?|navajas?|ficheros?|vinil(es)?')).toEqual([]);
+    expect(having('cortadoras?|pl[oó]ters?|computadoras?|ordenador(es)?|tapetes?|esterillas?|navajas?|ficheros?|vinil(es)?|rat[oó]n(es)?|papel de horno|reflejad[oa]s?')).toEqual([]);
     // Inches only name the numbers printed on the mat.
     expect(having('pulgadas?|pulg|°F').sort()).toEqual(['Pulgadas', 'pulg.', 'pulgadas']);
   });
