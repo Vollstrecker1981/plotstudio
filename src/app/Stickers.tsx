@@ -3,7 +3,7 @@ import { ImagePlus, X } from 'lucide-react';
 import { contoursToPath } from '../core/geometry';
 import { findMaterial } from '../core/materials';
 import { REG } from '../core/plan';
-import { canvas, dots, onCanvas, scaled } from './raster';
+import { canvas, dots, onCanvas, scaled, isPicture, loadImage, openPicture, PICTURES } from './raster';
 import { cleanView, cutOut, MAX_BORDER, MAX_STICKER, MAX_ZOOM, MIN_STICKER, NO_VIEW, planStickers, STICKER_PEEL, STICKER_SINGLE, stickerForm, stickerOutline, type StickerForm, type StickerLook, type StickerPiece, type StickerPlan, type StickerShape, type StickerView } from '../core/stickers';
 import { motifSheet } from '../core/motifsheet';
 import type { Raster } from '../core/trace';
@@ -28,23 +28,17 @@ function picOf(whole: HTMLCanvasElement, free: HTMLCanvasElement | null, bare: b
   const small = scaled(free ?? whole, SMALL), outline = free ? stickerOutline(dots(small)) : undefined;
   return { whole, free, name, look: { w: small.width, h: small.height, outline, bare }, url: free ? scaled(whole, 320).toDataURL('image/png') : scaled(whole, 320).toDataURL('image/jpeg', 0.85), freeUrl: scaled(small, 320).toDataURL('image/png') };
 }
-function read(url: string, name: string): Promise<Source | null> {
-  return new Promise((done) => {
-    const im = new Image();
-    im.onload = () => {
-      const whole = scaled(im, 2400), found = cutOut(dots(whole)), sheet = found && motifSheet(found.img);
-      const parts = (sheet?.parts ?? []).map((r, n) => { const c = onCanvas(r); return picOf(c, c, true, `${name} ${n + 1}`); });
-      done({ id: ++ids, one: picOf(whole, sheet && onCanvas(sheet.clean), !!found?.bare, name), parts, sure: !!sheet?.sure });
-    };
-    im.onerror = () => done(null);
-    im.src = url;
-  });
+function read(im: HTMLImageElement | null, name: string): Source | null {
+  if (!im) return null;
+  const whole = scaled(im, 2400), found = cutOut(dots(whole)), sheet = found && motifSheet(found.img);
+  const parts = (sheet?.parts ?? []).map((r, n) => { const c = onCanvas(r); return picOf(c, c, true, `${name} ${n + 1}`); });
+  return { id: ++ids, one: picOf(whole, sheet && onCanvas(sheet.clean), !!found?.bare, name), parts, sure: !!sheet?.sure };
 }
 /** A file has one picture, a PDF as many as it has pages with one. */
 async function readFile(file: File): Promise<Source[]> {
   const name = file.name.replace(/\.[^.]+$/, ''), found: (Source | null)[] = [];
-  if (isPdf(file)) { const l = await pdfPictures(file); for (const [n, url] of l.entries()) found.push(await read(url, l.length > 1 ? `${name} S${n + 1}` : name)); }
-  else { const url = URL.createObjectURL(file); found.push(await read(url, name)); URL.revokeObjectURL(url); }
+  if (isPdf(file)) { const l = await pdfPictures(file); for (const [n, url] of l.entries()) found.push(read(await loadImage(url), l.length > 1 ? `${name} S${n + 1}` : name)); }
+  else found.push(read(await openPicture(file, 2400), name));
   return found.filter((s) => s !== null);
 }
 const split = (s: Source, apart: boolean): Sticker[] => (apart && s.parts.length ? s.parts : [s.one]).map((pic) => ({ id: ++ids, from: s, pic, count: 1 }));
@@ -95,7 +89,7 @@ function StickerMaker({ top, list, setList }: { top: ReactNode; list: Sticker[];
   const laid = typeof plan === 'string' ? null : plan, problem = wrong || (laid ? '' : plan as string), total = laid?.sheets.reduce((n, s) => n + s.length, 0) ?? 0, square = shape === 'contour' ? list.filter((s) => !s.pic.look.outline?.length).length : 0;
 
   const load = async (files: File[]) => {
-    const good = files.filter((f) => /^image\/(png|jpeg|webp)$/.test(f.type) || isPdf(f)).sort(byName), found: Source[] = [];
+    const good = files.filter((f) => isPicture(f) || isPdf(f)).sort(byName), found: Source[] = [];
     let trouble = good.length < files.length ? UNREAD() : '';
     setBusy(true);
     // One after the other, otherwise many large photos would fill the memory at once.
@@ -148,7 +142,7 @@ function StickerMaker({ top, list, setList }: { top: ReactNode; list: Sticker[];
       <p className="note">{!list.length ? t('Wähle zuerst Bilder für die Sticker.', 'Choose pictures for the stickers first.') : laid ? t(`Sticker: ${total}, Bögen: ${laid.sheets.length}`, `Stickers: ${total}, sheets: ${laid.sheets.length}`) : ''}</p>
       <button type="button" onClick={close}>{t('Abbrechen', 'Cancel')}</button>
       <button type="button" className="primary" disabled={!list.length || !laid || busy} onClick={() => void create()}>{t('Sticker anlegen', 'Create stickers')}</button></>}>
-      <input ref={input} type="file" hidden multiple accept="image/jpeg,image/png,image/webp,application/pdf" onChange={(e) => { const f = [...(e.target.files ?? [])]; e.target.value = ''; if (f.length) void load(f); }} />
+      <input ref={input} type="file" hidden multiple accept={`${PICTURES},application/pdf`} onChange={(e) => { const f = [...(e.target.files ?? [])]; e.target.value = ''; if (f.length) void load(f); }} />
       {top}
       <div className="box">
         <div className="box-form">

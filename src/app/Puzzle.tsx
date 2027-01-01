@@ -10,6 +10,7 @@ import { ui } from './ui';
 import { Dialog, Num, Toggle } from './controls';
 import { MotifPicker } from './Motifs';
 import { Choice, PaperFields, paperSizes, usePaper } from './Paper';
+import { openPicture, PICTURES, scaled } from './raster';
 
 interface Photo { img: HTMLCanvasElement; url: string }
 const ringPath = (r: Pt[][]) => contoursToPath(r.map((p) => polyToContour(p, true))), linePath = (l: Pt[][]) => contoursToPath(l.map((p) => polyToContour(p, false)));
@@ -47,20 +48,15 @@ export function PuzzleDialog() {
   const result = useMemo((): PuzzlePlan | string => { try { return planPuzzle(q, paper.size, printed); } catch (e) { return explain(e); } }, [JSON.stringify(q), paper.size.w, paper.size.h, printed]);
   const whole = useMemo(() => { try { const c = cutPuzzle(q); return { edge: ringPath(c.outline), lines: linePath(c.lines.map((l) => l.line)), box: boxOfPts(c.outline)! }; } catch { return null; } }, [q.shape, q.d, q.w, q.h, q.count, q.nose, q.seed]);
   const plan = typeof result === 'string' ? null : result, problem = wrong || (plan ? '' : result as string), at = photo && whole && fillBox(whole.box, { w: photo.img.width, h: photo.img.height });
-  const load = (f: File) => {
-    const url = URL.createObjectURL(f), im = new Image();
-    im.onload = () => {
-      const k = Math.min(1, 5000 / Math.max(im.width, im.height)), c = document.createElement('canvas'), small = document.createElement('canvas'), s = Math.min(1, 1000 / Math.max(im.width, im.height));
-      c.width = Math.round(im.width * k); c.height = Math.round(im.height * k); c.getContext('2d')!.drawImage(im, 0, 0, c.width, c.height);
-      small.width = Math.max(1, Math.round(im.width * s)); small.height = Math.max(1, Math.round(im.height * s)); small.getContext('2d')!.drawImage(im, 0, 0, small.width, small.height);
-      URL.revokeObjectURL(url);
-      setPhoto({ img: c, url: small.toDataURL('image/jpeg', 0.85) }); setWrong('');
-      if (!paperSizes.includes(paper.sheet[0])) paper.printable();
-      // A rectangle takes the shape of the photo, so that nothing of it is lost.
-      if (q.shape === 'rect') { const long = Math.max(q.w, q.h), r = im.width / im.height; setQ((o) => ({ ...o, w: Math.round(r >= 1 ? long : Math.max(30, long * r)), h: Math.round(r >= 1 ? Math.max(30, long / r) : long) })); }
-    };
-    im.onerror = () => { URL.revokeObjectURL(url); setWrong(t('Das Foto lässt sich nicht lesen. Speichere es als JPG.', 'The photo cannot be read. Save it as JPG.')); };
-    im.src = url;
+  const load = async (f: File) => {
+    const im = await openPicture(f, 3600);
+    if (!im) { setWrong(t('Das Foto lässt sich nicht lesen. Speichere es als JPG.', 'The photo cannot be read. Save it as JPG.')); return; }
+    const c = scaled(im, 5000), g = c.getContext('2d')!;
+    g.globalCompositeOperation = 'destination-over'; g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
+    setPhoto({ img: c, url: scaled(c, 1000).toDataURL('image/jpeg', 0.85) }); setWrong('');
+    if (!paperSizes.includes(paper.sheet[0])) paper.printable();
+    // A rectangle takes the shape of the photo, so that nothing of it is lost.
+    setQ((o) => { if (o.shape !== 'rect') return o; const long = Math.max(o.w, o.h), r = im.width / im.height; return { ...o, w: Math.round(r >= 1 ? long : Math.max(30, long * r)), h: Math.round(r >= 1 ? Math.max(30, long / r) : long) }; });
   };
   useEffect(() => { if (file.current) file.current.value = ''; }, [photo]);
   const create = async () => {
@@ -96,7 +92,7 @@ export function PuzzleDialog() {
           <button type="button" onClick={() => set({ seed: Math.floor(Math.random() * 1e6) })}><Shuffle />{t('Neues Muster', 'New pattern')}</button>
           <div className="field stack"><span>{t('Foto', 'Photo')}</span>
             {photo ? <div className="photo-pick"><img src={photo.url} alt="" /><button type="button" onClick={() => file.current?.click()}>{t('Tauschen', 'Replace')}</button><button type="button" className="icon-btn" aria-label={t('Foto entfernen', 'Remove the photo')} onClick={() => setPhoto(null)}><X /></button></div> : <button type="button" onClick={() => file.current?.click()}><ImagePlus />{t('Foto wählen', 'Choose a photo')}</button>}
-            <input ref={file} type="file" hidden accept="image/jpeg,image/png,image/webp" onChange={(e) => { if (e.target.files?.[0]) load(e.target.files[0]); }} />
+            <input ref={file} type="file" hidden accept={PICTURES} onChange={(e) => { if (e.target.files?.[0]) void load(e.target.files[0]); }} />
           </div>
           <div className="toggles">
             <Toggle label={t('Rahmen', 'Frame')} checked={!!q.frame} onChange={(frame) => set({ frame })} hint={t('Mit einer Bodenplatte zum Unterkleben', 'With a base plate to glue underneath')} />

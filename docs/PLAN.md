@@ -116,18 +116,19 @@ Ein kleiner Dienst auf dem eigenen Rechner besitzt das Dokument und die Maschine
 - [x] Buchstaben einzeln (0.22): `letters` im Text, Wege als Anteil der Schriftgröße. Ein Buchstabe in anderer Farbe muss aus anderer Folie geschnitten werden, deshalb liegt er auf einer anderen Ebene: Der Text besteht dann aus mehreren Objekten mit demselben `link`, jedes zeigt `only` seine Buchstaben (`src/core/letters.ts`). Liegen alle wieder auf einer Ebene, wird es wieder ein Objekt
 - [x] Korrekturen (0.22.1): Ein neues Projekt übernimmt den Druckbogen nicht mehr, eine Zeichnung aus Inkscape kommt ohne fremdes Material, ohne Spiegelung und ohne leere Ebene an, helles Creme heißt „Beige“
 - [x] Inkscape-Erweiterung (0.22): `assets/inkscape`, eingerichtet mit einem Klick, schickt an `/open-svg` nur auf diesem Computer. Mit Inkscape 1.2 unter Linux geprüft. Flatpak, Snap, Windows und Mac: Ordner nach Dokumentation, dort noch zu prüfen
-- [ ] Vormerken: eigene Steine (Farbe und Größe) in der Bibliothek, „Als neues Material“ leichter zu finden
-- [ ] SVG auch in den Assistenten (Sticker, Karten, Puzzles) annehmen, oder dort sagen, dass es über Importieren geht. Dünnes Papier als eigenes Material mit kleiner Tiefe prüfen
+- [x] Eigene Steine (0.24): `stoneKinds` in den Einstellungen, Name mit Größe und Farbe, ein Klick setzt beides, der Name steht in der Bestellliste. Neues Material beginnt direkt in der Materialliste
+- [x] SVG in den Assistenten (0.24): `openPicture` in `src/app/raster.ts` malt Zeichnungen mit genug Punkten, `svgPng` dasselbe für Assistenten
+- [ ] Dünnes Papier als eigenes Material mit kleiner Tiefe prüfen
 - [x] Stickdateien (DST, 0.23): Die erste Naht einer Applikation wird zur Schnittlinie in echter Größe, Fadenwege zwischen Außen- und Innenkontur fallen weg, Nähte werden geschlossen. Was von der Stickerei am Ende zu sehen ist, liegt als Vorlage auf einer Ebene „Stickerei“ (Nur drucken). Eine Kontur darum landet auf der Schnittebene und kann Strass tragen
 - [x] Stickdateien (0.23.1): Schnitt kleiner oder größer als die erste Naht, Standard 0 genau darauf (aus der Community bestätigt). Gezählt wird immer ab der Naht, Löcher in Buchstaben gehen mit
 - [ ] Stickdateien: weitere Formate (PES, JEF, EXP) nur bei Bedarf
 - [x] Ebenen (0.23): Ein Klick wählt nur, „Auswahl auf … legen“ verschiebt ausdrücklich, Objekte sind unter ihrer Ebene aufklappbar
 - [ ] Strass: strahlenförmige Füllung, freihändig gezeichnete Linien
-- [ ] Bibliothek für eigene Motive, auch mit Strass
+- [x] Eigene Motive (0.24): jedes ein kleines Projekt im Ordner `motifs`, mit Ebenen, Größe und Strass. Merken per Rechtsklick, Einfügen über „Motive“, Thema „Eigene“
 - [ ] Partnerlinks: Amazon erlaubt sie weder in installierter Software noch in PDFs, höchstens auf einer eigenen Webseite
 - [x] Gedrucktes auf dem Shirt (0.19): Die Vorschau zeigt Bilder an der Schnittlinie ausgeschnitten. Bei Sublimation mischen sich die Farben mit dem Stoff, auf sublimierbarer Flexfolie liegen sie auf Weiß. Neues Material „Flexfolie, sublimierbar“: erst Folie ohne Passermarken schneiden und pressen, dann das Übertragungspapier drucken. Schnittwerte geschätzt, in der Praxis zu prüfen
 - [x] Passermarken über USB (0.16): Die usb-Bibliothek behält abgelaufene Anfragen, und diese verschluckten die Antwort der Suche (`patient` in `src/engine/transport.ts`). An der Cameo 4 bestätigt
-- [ ] Druckbogen als PDF speichern (0.15), in Originalgröße und beidseitig, für den Copyshop
+- [x] Druckbogen als PDF (0.24): `src/engine/print-pdf.ts`, ohne Bibliothek. Formen bleiben Formen, JPEGs werden unverändert übernommen, Rückseite als zweite Seite. Der gemessene Versatz der Rückseite gilt nur für den eigenen Drucker und fehlt hier absichtlich. Auf Papier beim Copyshop noch nicht geprüft
 - [ ] Mehrere Drucker mit eigener Kalibrierung und eigenem Versatz der Rückseite (0.15)
 - [ ] Kartenvorlagen mit Name, Bild, Text und Werten, auch aus einer Liste, einige in Schwarz-Weiß
 - [ ] Karten 1: fertige Kartenbögen aus anderen Programmen schneiden, etwa aus Proxxied (PDF und Silhouette-Export). Der Silhouette-Export von Proxxied ist laut deren Seite ein SVG mit Passermarken und Schnittlinien. Zuerst eine Beispieldatei ansehen: Sind Marken, Bilder und Schnittlinien getrennt, wo sitzen die Marken? Ziel: öffnen, drucken, schneiden, ohne Silhouette Studio

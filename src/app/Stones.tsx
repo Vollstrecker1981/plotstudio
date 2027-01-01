@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { Check, Copy, FileDown, Gem, SquarePen, Target, Trash2 } from 'lucide-react';
 import type { DesignObject, Doc } from '../core/types';
 import type { Command } from '../core/commands';
+import type { StoneKind } from '../engine/engine';
 import { boxOfContours, contoursToPath } from '../core/geometry';
 import { shapeContours } from '../core/shapes';
 import { circle, cleanStones, countStones, findStone, holeFor, layStones, MAX_STONES, MIN_GAP, otherSize, ownStones, resizeStones, stonesOf, STONE_COLORS, STONES, THIN_GAP, withSpare, type Stone, type Stones } from '../core/stones';
@@ -46,6 +47,19 @@ function Colors({ value, layer, label, onPick }: { value: string; layer: { name:
   const own = layer.color.toLowerCase(), list = STONE_COLORS.some((c) => c.hex === own) ? STONE_COLORS : [{ hex: own, de: layer.name, en: layer.name }, ...STONE_COLORS];
   return <div className="field stack"><span>{label}</span><Swatches free list={list} value={value} label={label} onPick={(c) => onPick(c.toLowerCase())} /></div>;
 }
+/** Stones from the drawer at home: size and colour in one click, under the name on their bag. Nothing but a link as long as there are none. */
+function Kinds({ size, color, onPick }: { /** What is set now, empty if it differs */ size?: string; color?: string; onPick: (k: StoneKind) => void }) {
+  const list = app.use().config?.stoneKinds ?? [], now = list.find((k) => k.size === size && k.color === color), [name, setName] = useState<string | null>(null), save = (stoneKinds: StoneKind[]) => act('config', { stoneKinds });
+  const known = STONE_COLORS.find((c) => c.hex === color);
+  return <div className="stone-kinds">
+    {list.length > 0 && <div className="chips" role="group" aria-label={t('Meine Steine', 'My stones')}>{list.map((k, i) => <button type="button" key={i} title={`${nameOf(k.size)}, ${len(findStone(k.size).d)}`} aria-pressed={k === now} className={k === now ? 'on' : ''} onClick={() => onPick(k)}><i style={{ background: k.color }} />{k.name}</button>)}</div>}
+    {name !== null ? <form className="naming" onSubmit={(e) => { e.preventDefault(); if (!name.trim() || !size || !color) return; setName(null); void save([...list, { name: name.trim(), size, color }]); }}>
+      <label className="field stack"><span>{t('Name des Steins', 'Name of the stone')}</span><input autoFocus value={name} maxLength={60} onFocus={(e) => e.target.select()} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => { if (e.key === 'Escape') setName(null); }} /></label>
+      <div className="acts"><button type="submit" className="primary" disabled={!name.trim()}>{t('Merken', 'Keep')}</button><button type="button" onClick={() => setName(null)}>{t('Verwerfen', 'Discard')}</button></div>
+    </form> : now ? <button type="button" className="link" onClick={() => void save(list.filter((k) => k !== now))}>{t(`„${now.name}“ entfernen`, `Remove “${now.name}”`)}</button>
+      : size && color && <button type="button" className="link" title={t('Größe und Farbe stehen dann in jedem Projekt mit einem Klick bereit', 'Size and colour are then one click away in every project')} onClick={() => setName(`${known ? `${say(known)} ` : ''}${nameOf(size)}`)}>{t('Diesen Stein merken', 'Keep this stone')}</button>}
+  </div>;
+}
 function Count({ stones }: { stones: Stone[] }) {
   const l = sizesIn(stones), n = stones.length;
   return <p className="stone-count" role="status"><Gem /><b>{n === 1 ? t('1 Stein', '1 stone') : t(`${amount(n)} Steine`, `${amount(n)} stones`)}</b><span>{l.length === 1 ? (usual(l[0].id) ? `${l[0].name}, ${len(l[0].d)}` : l[0].name) : l.map((x) => `${amount(x.n)} × ${x.name}`).join(', ')}</span></p>;
@@ -65,6 +79,13 @@ export function StoneEditor({ o }: { o: DesignObject }) {
     ui.set({ gemColor: own ?? null });
     if (n) void saveStones(o, l.map((q, i) => (picked.includes(i) ? { p: q.p, size: q.size, hole: q.hole, ...(own ? { color: own } : {}) } : q)));
   };
+  const take = (k: StoneKind) => {
+    const own = k.color === rest ? o.stones!.color : k.color;
+    ui.set({ gemSize: k.size, gemColor: own ?? null });
+    if (!n) return;
+    const r = resizeStones(l, picked, k.size, holeFor(doc!, k.size, config?.stoneHoles), cleanStones(o.stones!).gap);
+    ui.set({ gems: r.picked }); void saveStones(o, r.stones.map((q, i) => (r.picked.includes(i) ? { p: q.p, size: q.size, hole: q.hole, ...(own ? { color: own } : {}) } : q)));
+  };
   const on = n ? [...new Set(picked.map((i) => l[i].size))] : [gemSize], colors = new Set(picked.map((i) => l[i].color ?? rest));
   return (
     <section className="stone-set">
@@ -74,6 +95,7 @@ export function StoneEditor({ o }: { o: DesignObject }) {
       <div className="field stack"><span>{n > 1 ? t(`Größe der ${n} ausgewählten Steine`, `Size of the ${n} picked stones`) : n ? t('Größe des ausgewählten Steins', 'Size of the picked stone') : t('Größe für neue Steine', 'Size for new stones')}</span>
         <Sizes on={on} onPick={size} /></div>
       <Colors label={n > 1 ? t(`Farbe der ${n} ausgewählten Steine`, `Colour of the ${n} picked stones`) : n ? t('Farbe des ausgewählten Steins', 'Colour of the picked stone') : t('Farbe für neue Steine', 'Colour for new stones')} value={n ? (colors.size === 1 ? [...colors][0] : '') : gemColor ?? rest} layer={layer} onPick={color} />
+      <Kinds size={on.length === 1 ? on[0] : undefined} color={n ? (colors.size === 1 ? [...colors][0] : undefined) : gemColor ?? rest} onPick={(k) => take(k)} />
       <div className="row2">
         <button type="button" disabled={!n} onClick={() => { ui.set({ gems: [] }); void saveStones(o, l.filter((_, i) => !picked.includes(i))); }}><Trash2 />{t('Löschen', 'Delete')}</button>
         <button type="button" className="primary" onClick={() => ui.set({ tool: 'select', gems: [] })}><Check />{t('Fertig', 'Done')}</button>
@@ -115,6 +137,7 @@ export function StoneSection({ objs }: { objs: DesignObject[] }) {
         <button type="button" onClick={() => void testHole(s.size, s.hole)}><Target />{t('Lochgröße testen', 'Test the hole size')}</button>
         </>}
         <Colors label={t('Farbe der Steine', 'Colour of the stones')} value={s.color ?? layer.color} layer={layer} onPick={(c) => put({ color: c === layer.color.toLowerCase() ? null : c })} />
+        {!hand && <Kinds size={s.size} color={(s.color ?? layer.color).toLowerCase()} onPick={(k) => put({ size: k.size, hole: cleanStones({ size: k.size }, holes).hole, color: k.color === layer.color.toLowerCase() ? null : k.color })} />}
         {!hand && edit}
       </>}
     </section>
@@ -137,11 +160,12 @@ export function StoneTest() {
 
 /** What to buy or count out, for the whole project */
 export function StoneList({ doc }: { doc: Doc }) {
-  const list = useMemo(() => countStones(doc), [doc]), [times, setTimes] = useState(1);
+  const kinds = app.use().config?.stoneKinds ?? [], list = useMemo(() => countStones(doc), [doc]), [times, setTimes] = useState(1);
   if (!list.length) return null;
+  const kindOf = (size: string, color: string) => kinds.find((k) => k.size === size && k.color === color.toLowerCase());
   const rows = list.map((c) => {
     const l = doc.layers.find((x) => x.id === c.layerId), known = STONE_COLORS.find((x) => x.hex === c.color);
-    return { ...c, hex: c.color ?? l!.color, size: nameOf(c.size), d: findStone(c.size).d, name: l ? l.name : known ? say(known) : c.color!, count: c.count * times };
+    return { ...c, hex: c.color ?? l!.color, size: nameOf(c.size), d: findStone(c.size).d, name: kindOf(c.size, c.color ?? l!.color)?.name ?? (l ? l.name : known ? say(known) : c.color!), count: c.count * times };
   });
   const total = rows.reduce((n, r) => n + r.count, 0), spare = rows.reduce((n, r) => n + withSpare(r.count), 0);
   const pdf = () => download(`${doc.name} ${t('Strasssteine', 'Rhinestones')}.pdf`, listPdf({

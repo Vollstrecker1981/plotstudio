@@ -1100,3 +1100,18 @@ msgstr ""
 msgctxt "stones.hole"
 msgid "invalid hole size"
 msgstr ""
+
+#. Error
+msgctxt "motif.empty"
+msgid "nothing is selected to keep"
+msgstr ""
+
+#. Error
+msgctxt "motif.name"
+msgid "the motif needs a name"
+msgstr ""
+
+#. Error
+msgctxt "stones.kind"
+msgid "name, size or colour of the stone is not valid"
+msgstr ""

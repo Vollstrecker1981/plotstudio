@@ -30,7 +30,7 @@ Aus dem Quellcode: `"command": "node", "args": ["/pfad/zu/plotstudio/dist/engine
 | `set_job` | Material, Blattgröße, Matte, Spiegeln, Entgittern, Passermarken, Farbe für Farbe (`separate`) mit Passkreuzen (`colorMarks`), Reststück (`scrap`). `remember` merkt sich Kraft und Tempo für dieses Material |
 | `add_text`, `add_shape`, `add_path`, `import_file` | Inhalte anlegen oder importieren |
 | `create_tshirt` | T-Shirt aus einer Vorlage oder Namen und Nummern für ein Team, mit einer Ebene je Folie |
-| `motifs` | Motive in der Sammlung suchen und einfügen |
+| `motifs` | Motive in der Sammlung suchen und einfügen, eigene Motive merken (`own: save`), auflisten (`own: list`) und einfügen |
 | `text_on_line` | Text an eine Linie oder Form setzen |
 | `create_labels` | Etiketten und Schilder aus fertigen Motiven oder aus einem eigenen Projekt, als neuer Druckbogen |
 | `create_box` | Schachtel zum Falten und Kleben nach Innenmaßen, auf Wunsch mit Muster und Namen bedruckt (`print`), ein neues Projekt je Bogen |
@@ -49,7 +49,7 @@ Aus dem Quellcode: `"command": "node", "args": ["/pfad/zu/plotstudio/dist/engine
 | `test_advice` | Nächste Werte aus dem Ergebnis eines Testschnitts vorschlagen |
 | `machine_status`, `control_job` | Zustand, Anhalten, Abbrechen |
 | `projects` | Projekte auflisten, öffnen, neu beginnen. Mit `discard` räumt der Assistent Projekte weg, die er gerade selbst angelegt hat und die niemand geändert hat; alle anderen löschst nur du. Alle Werkzeuge arbeiten im vordersten Tab. Wechselst du ihn, ändert der Assistent erst wieder etwas, wenn er den neuen Entwurf gelesen hat |
-| `project_file`, `undo` | Speichern, Exportieren, Öffnen, Rückgängig |
+| `project_file`, `undo` | Speichern, Exportieren (SVG, Druckbogen als PDF), Öffnen, Rückgängig |
 | `report` | Angaben zu Plotter und System für eine Fehlermeldung |
 
 ## Sicherheit

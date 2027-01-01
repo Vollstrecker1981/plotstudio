@@ -12,7 +12,7 @@ import type { JobSetup, Doc, MatKind, Matrix, Pt, ShirtSetup, TextParams } from 
 import { findMaterial, STONE_FILM } from '../core/materials';
 import { cleanStones, findStone, isStone } from '../core/stones';
 import { LANGS, isLang, pick, tr, type Lang } from '../core/i18n';
-import { applyCommand, DEFAULT_TEXT, emptyDoc, newId, type Command, type NewObject } from '../core/commands';
+import { applyCommand, DEFAULT_TEXT, emptyDoc, newId, objectBox, type Command, type NewObject } from '../core/commands';
 import { boxOfContours, boxOfPts, contoursToPath, mul, polyToContour, transformContours, translate, unionBox } from '../core/geometry';
 import { buildPlan, buildTestPlan, regSize, shiftPlan, type Printer, type TestCell, type TestKind, wrongTool } from '../core/plan';
 import { forRun, region, regionInDesign, runLayers, within } from '../core/region';
@@ -35,7 +35,8 @@ import { importStudio } from '../core/studio-import';
 import { readPdf, readPdfPictures, type PdfPage } from './pdf';
 import { trace, type TraceOptions, type Raster } from '../core/trace';
 import { FontLibrary } from './fonts';
-import { paintMotif, paintSvg } from './render';
+import { paintMotif, paintSvg, svgPng } from './render';
+import { upright } from './photo';
 import { buildLabels, countLabels, fillProject, fitName, MAX_NAMES, namePath, type LabelItem } from '../core/labels';
 import { report, type Trouble } from './report';
 import { Library, readJson, writeText } from './library';
@@ -69,6 +70,8 @@ export interface Config {
   matUnit: 'in' | 'cm';
   /** Holes for rhinestones that the person has found out by trying, by size */
   stoneHoles: Record<string, number>;
+  /** Rhinestones the person has at home, under a name of their own */
+  stoneKinds: StoneKind[];
   /** Ask GitHub once a day whether there is a newer version */
   updates: boolean;
   /** Position correction in mm, found with the measuring cross */
@@ -89,6 +92,8 @@ export interface Config {
   plotter: string | null;
 }
 export const MAX_OFFSET = 20;
+/** `color` as #rrggbb, `size` as in STONES or an own diameter like d3.2 */
+export interface StoneKind { name: string; size: string; color: string }
 /** A picture with its size in pixels */
 interface Picture { href: string; w: number; h: number }
 export interface CutRequest { id: string; kind: 'cut' | TestKind; by: string; at?: Pt; layer?: string; ids?: string[] }
@@ -97,7 +102,7 @@ export interface ImportOptions { layerMode?: 'single' | 'colors'; trace?: Omit<T
 export interface ImportAnswer { created: string[]; warnings: string[]; pages?: PdfPage[]; picture?: { data: string; width: number } }
 
 const cleanChoices = (v: unknown): Choices => [0, 1].map((i) => { const c = Array.isArray(v) ? v[i] as Partial<Choice> | null : null; return c && (c.as === 'pen' || c.as === 'blade') && typeof c.reported === 'string' ? { as: c.as, reported: c.reported } : null; }) as Choices;
-const DEFAULTS: Config = { custom: [], simulator: false, aiCut: 'ask', lang: null, theme: null, accent: null, snap: true, showCutFill: false, unit: 'mm', matUnit: 'in', updates: true, offset: { x: 0, y: 0 }, search: { x: 0, y: 0 }, printer: null, stoneHoles: {}, duplex: null, holders: [null, null], bluetooth: null, gentle: false, plotter: null };
+const DEFAULTS: Config = { custom: [], simulator: false, aiCut: 'ask', lang: null, theme: null, accent: null, snap: true, showCutFill: false, unit: 'mm', matUnit: 'in', updates: true, offset: { x: 0, y: 0 }, search: { x: 0, y: 0 }, printer: null, stoneHoles: {}, stoneKinds: [], duplex: null, holders: [null, null], bluetooth: null, gentle: false, plotter: null };
 const writeJson = (dir: string, name: string, data: unknown) => writeText(dir, name, JSON.stringify(data));
 
 /** What comes from outside, brought into range */
@@ -119,6 +124,8 @@ const MAX_INKS = 200;
 /** The one owner of the document. Windows and AI clients are equal guests that send commands. */
 export class Engine extends EventEmitter {
   readonly library: Library;
+  /** Motifs the person keeps for other projects, each a small project of its own */
+  readonly ownMotifs: Library;
   private open: Tab[] = [];
   private cur: Tab;
   /** Project that the machine is or was working on; the others can be edited meanwhile */
@@ -200,12 +207,15 @@ export class Engine extends EventEmitter {
     this.dispatch({ type: 'stones.hole', size: q.size, hole: q.hole });
     return { back: true };
   }
-  /** A picture from this computer with its size in pixels */
+  /** Phones note how they were held instead of turning the photo. Here it gets turned, so that everything shows it the same way. */
+  private turned(data: Buffer): Buffer { const r = data[0] === 0xff && data[1] === 0xd8 ? upright(data) : null; return r ? Buffer.from(jpeg.encode({ width: r.width, height: r.height, data: r.data }, 95).data) : data; }
+  /** A picture from this computer with its size in pixels. Drawings become one with plenty of dots. */
   readPhoto(path: string) {
-    const ext = /\.(png|jpe?g)$/i.exec(path)?.[1].toLowerCase();
+    const ext = /\.(png|jpe?g|svg)$/i.exec(path)?.[1].toLowerCase();
     if (!ext) throw problem('import.pictureType');
     if (statSync(path).size > 40e6) throw problem('import.pictureLarge');
-    const data = readFileSync(path), img = ext === 'png' ? PNG.sync.read(data) : jpeg.decode(data, { useTArray: true, maxMemoryUsageInMB: 1024 });
+    if (ext === 'svg') { const r = svgPng(readFileSync(path, 'utf8')); return { href: `data:image/png;base64,${r.png.toString('base64')}`, w: r.w, h: r.h }; }
+    const data = this.turned(readFileSync(path)), img = ext === 'png' ? PNG.sync.read(data) : jpeg.decode(data, { useTArray: true, maxMemoryUsageInMB: 1024 });
     return { href: `data:image/${ext === 'png' ? 'png' : 'jpeg'};base64,${data.toString('base64')}`, w: img.width, h: img.height };
   }
   /** A jigsaw puzzle, one project per sheet. `pictures` are ready cut to size, `photo` is a whole picture as a data URL. */
@@ -309,6 +319,31 @@ export class Engine extends EventEmitter {
     });
     return this.addOnNewLayers(cmds, films.map((f, i) => ({ type: 'path', name, layerId: String(i), groupId, contours: f.contours, matrix } as NewObject)));
   }
+  /** Keeps objects with their layers, stones and sizes for every other project. */
+  keepMotif(q: { ids: string[]; name: string }): string {
+    const s = new Set(q.ids), objects = this.doc.objects.filter((o) => s.has(o.id)), used = new Set(objects.map((o) => o.layerId)), name = String(q.name ?? '').replace(/\p{Cc}/gu, '').trim().slice(0, 100);
+    if (!objects.length) throw problem('motif.empty');
+    if (!name) throw problem('motif.name');
+    const id = Library.id(), blank = emptyDoc(name);
+    this.ownMotifs.save(id, { ...blank, layers: this.doc.layers.filter((l) => used.has(l.id)).map((l) => ({ ...l, visible: true, locked: false })), objects, job: { ...blank.job, media: this.doc.job.media } });
+    return id;
+  }
+  renameMotif(id: string, name: string) {
+    const doc = this.ownMotifs.read(id), to = name.replace(/\p{Cc}/gu, '').trim().slice(0, 100);
+    if (!doc) throw problem('edit.noMotif');
+    if (!to) throw problem('motif.name');
+    this.ownMotifs.save(id, { ...doc, name: to });
+  }
+  /** Puts a kept motif into the middle of the sheet, in the size it was kept in unless `width` says otherwise. */
+  addOwnMotif(q: { id: string; width?: number }): string[] {
+    const doc = this.ownMotifs.read(q.id);
+    if (!doc) throw problem('edit.noMotif');
+    const b = unionBox(doc.objects.map((o) => objectBox(o)).filter((x) => x !== null)), { media } = this.doc.job;
+    if (!b) throw problem('motif.empty');
+    const k = q.width && b.w ? Math.max(1, Math.min(2000, q.width)) / b.w : 1, ctx = { layoutText: this.fonts.layout }, { doc: added, created } = applyCommand(this.doc, { type: 'add', objects: doc.objects, layers: doc.layers }, ctx);
+    this.commit(applyCommand(added, { type: 'transform', ids: created, matrix: [k, 0, 0, k, media.w / 2 - (b.x + b.w / 2) * k, media.h / 2 - (b.y + b.h / 2) * k] }, ctx).doc);
+    return created;
+  }
   private filmMat = () => { const now = this.doc.job.mat; return now === 'none' ? this.plotter.mats[0] : now; };
   /** Outlines of a shirt design for the preview, and how wide this cutter can make it */
   teePicture(q: TeeSpec) {
@@ -359,6 +394,7 @@ export class Engine extends EventEmitter {
     this.config = { ...DEFAULTS, ...readJson<Partial<Config>>(join(CONFIG_DIR, 'config.json')) };
     if (!isLang(this.config.lang)) this.config.lang = null; // from a newer version
     this.library = new Library(join(DATA_DIR, 'projects'), isDoc);
+    this.ownMotifs = new Library(join(DATA_DIR, 'motifs'), isDoc);
     const session = opts.restore === false ? null : readJson<Session>(join(DATA_DIR, 'session.json'));
     for (const id of Array.isArray(session?.open) ? session.open : []) { const doc = this.library.read(id); if (doc) this.open.push(tabOf(doc, id, false)); }
     if (!session && opts.restore !== false) { const d = this.beforeTabs(); if (d) this.open.push(tabOf(d)); }
@@ -586,6 +622,7 @@ export class Engine extends EventEmitter {
     if (p.printer && !isPrinter(p.printer)) throw problem('settings.printer');
     if (p.simulator !== undefined && p.simulator !== sim && this.machine.busy) throw problem('cutter.busy');
     if (p.stoneHoles && !Object.entries(p.stoneHoles).every(([k, v]) => isStone(k) && v >= 1 && v <= 15)) throw problem('stones.hole');
+    if (p.stoneKinds && !(Array.isArray(p.stoneKinds) && p.stoneKinds.length <= 100 && p.stoneKinds.every((k) => typeof k?.name === 'string' && k.name.trim() && k.name.length <= 60 && isStone(k.size) && isColor(k.color)))) throw problem('stones.kind');
     if (p.lang != null && !isLang(p.lang)) throw problem('settings.language');
     if (p.unit !== undefined && !Object.hasOwn(UNITS, p.unit)) throw problem('settings.unit');
     if (p.accent != null && !isColor(p.accent)) throw problem('edit.colour');
@@ -635,6 +672,7 @@ export class Engine extends EventEmitter {
     else if (ext === 'dst') res = importDst(data);
     else if (ext === 'studio3' || ext === 'studio') res = importStudio(data);
     else if (['png', 'jpg', 'jpeg'].includes(ext)) {
+      if (ext !== 'png') data = this.turned(data);
       const img = ext === 'png' ? PNG.sync.read(data) : jpeg.decode(data, { useTArray: true, maxMemoryUsageInMB: 1024 });
       const width = o.width ?? Math.min(100, media.w - 2 * pad);
       if (o.asImage) {

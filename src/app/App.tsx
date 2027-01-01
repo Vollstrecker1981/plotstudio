@@ -1,6 +1,6 @@
 import { forRun } from '../core/region';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type DragEvent } from 'react';
-import { ChevronDown, Circle, Hammer, Heart, Hexagon, ImageDown, Grid2x2, Maximize, Minus, MousePointer2, PencilRuler, PenTool, Printer, QrCode, Redo2, Save, Settings, Shapes, Spline, Sticker, Square, Star, Type, Undo2, FileCode2, X, SwatchBook } from 'lucide-react';
+import { ChevronDown, FileDown, Circle, Hammer, Heart, Hexagon, ImageDown, Grid2x2, Maximize, Minus, MousePointer2, PencilRuler, PenTool, Printer, QrCode, Redo2, Save, Settings, Shapes, Spline, Sticker, Square, Star, Type, Undo2, FileCode2, X, SwatchBook } from 'lucide-react';
 import { buildPlan } from '../core/plan';
 import { BoxDialog } from './Box';
 import { CardsDialog } from './Cards';
@@ -12,7 +12,7 @@ import { MachineCard } from './MachineCard';
 import { findPlotter } from '../core/machines';
 import { preflight, type Issue } from '../core/preflight';
 import { translate } from '../core/geometry';
-import { act, app, call, ctrl, dispatch, download, importFile, lang, t, toast, toasts } from './api';
+import { act, app, call, ctrl, dispatch, download, importFile, savePrint, lang, t, toast, toasts } from './api';
 import { UpdateDialog } from './News';
 import { checkForUpdate, hideUpdate, useUpdate } from './updates';
 import { closeTab, copy, newProject, paste, removeSelected, resetFor, run, saveProject, select, selectAll, showTab, ui, nextColour, type Tool } from './ui';
@@ -28,7 +28,7 @@ import { paint } from './theme';
 import { isPdf, PdfDialog, takePdf } from './Pdf';
 import { PhotoDialog } from './Photo';
 import { QrDialog } from './Qr';
-import { MotifDialog } from './Motifs';
+import { KeepMotif, MotifDialog } from './Motifs';
 import { PressDialog, ShirtDialog, TeeDialog } from './Shirt';
 import { BannerDialog } from './Banner';
 import { FillDialog } from './Labels';
@@ -124,6 +124,7 @@ export function App() {
       {u.dialog === 'stickers' && <StickersDialog />}
       {u.dialog === 'tee' && <TeeDialog />}
       {u.dialog === 'motif' && <MotifDialog />}
+      {u.dialog === 'motif.keep' && <KeepMotif />}
       {u.dialog === 'shirt' && <ShirtDialog />}
       {u.dialog === 'press' && <PressDialog />}
       {u.dialog && typeof u.dialog === 'object' && 'fill' in u.dialog && <FillDialog project={u.dialog.fill} />}
@@ -137,6 +138,7 @@ export function App() {
   );
 }
 
+const NO_PRINT = () => t('Dafür braucht es eine Ebene mit „Nur drucken“ oder Passermarken', 'This needs a layer set to “Print only” or registration marks');
 /** What belongs to the open project sits in its tab: its menu, undo and redo. */
 function ProjectTools() {
   const s = app.use(), doc = s.doc!;
@@ -151,7 +153,8 @@ function ProjectTools() {
         <button type="button" role="menuitem" disabled={!doc.objects.length} onClick={() => ui.set({ dialog: 'split' })}><Grid2x2 />{t('Auf mehrere Bögen teilen', 'Split over several sheets')}</button>
         <button type="button" role="menuitem" onClick={() => void exp('svg')}><FileCode2 />{t('Als SVG exportieren', 'Export as SVG')}</button>
         <button type="button" role="menuitem" onClick={() => void exp('gpgl')}><FileCode2 />{t('Schneidedaten exportieren', 'Export cutting data')}</button>
-        <button type="button" role="menuitem" disabled={!printable} title={printable ? undefined : t('Dafür braucht es eine Ebene mit „Nur drucken“ oder Passermarken', 'This needs a layer set to “Print only” or registration marks')} onClick={() => open('/print')}><Printer />{t('Druckbogen drucken', 'Print the sheet')}</button>
+        <button type="button" role="menuitem" disabled={!printable} title={printable ? undefined : NO_PRINT()} onClick={() => open('/print')}><Printer />{t('Druckbogen drucken', 'Print the sheet')}</button>
+        <button type="button" role="menuitem" disabled={!printable} title={printable ? t('In Originalgröße, zum Beispiel für den Copyshop', 'In true size, for example for a copy shop') : NO_PRINT()} onClick={savePrint}><FileDown />{t('Druckbogen als PDF speichern', 'Save the print sheet as PDF')}</button>
       </Menu>
       <IconBtn label={t('Rückgängig', 'Undo')} keys={ctrl('Z', '+')} disabled={!s.history.undo} onClick={() => void act('undo')}><Undo2 /></IconBtn>
       <IconBtn label={t('Wiederholen', 'Redo')} keys={ctrl('Umschalt+Z', '+')} disabled={!s.history.redo} onClick={() => void act('redo')}><Redo2 /></IconBtn>

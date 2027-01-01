@@ -8,6 +8,7 @@ import { Swatch } from './Box';
 import { Dialog, Num } from './controls';
 import { Amount } from './Labels';
 import { Choice, PaperFields, paperSizes, usePaper } from './Paper';
+import { isPicture, openPicture, PICTURES, scaled } from './raster';
 
 interface Pic { img: HTMLCanvasElement; url: string; name: string }
 interface Card { id: number; front: Pic; back?: Pic; count: number }
@@ -15,18 +16,11 @@ type BackMode = 'none' | 'same' | 'each';
 let ids = 0;
 
 /** Reads a picture upright. Large photos get smaller, a card needs no more dots than that. */
-function read(file: File): Promise<Pic | null> {
-  return new Promise((done) => {
-    const url = URL.createObjectURL(file), im = new Image();
-    im.onload = () => {
-      const draw = (most: number) => { const k = Math.min(1, most / Math.max(im.width, im.height)), c = document.createElement('canvas'); c.width = Math.max(1, Math.round(im.width * k)); c.height = Math.max(1, Math.round(im.height * k)); const g = c.getContext('2d')!; g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.imageSmoothingQuality = 'high'; g.drawImage(im, 0, 0, c.width, c.height); return c; };
-      const img = draw(2400), small = draw(320).toDataURL('image/jpeg', 0.85);
-      URL.revokeObjectURL(url);
-      done({ img, url: small, name: file.name.replace(/\.[^.]+$/, '') });
-    };
-    im.onerror = () => { URL.revokeObjectURL(url); done(null); };
-    im.src = url;
-  });
+async function read(file: File): Promise<Pic | null> {
+  const im = await openPicture(file, 2400);
+  if (!im) return null;
+  const draw = (most: number) => { const c = scaled(im, most), g = c.getContext('2d')!; g.globalCompositeOperation = 'destination-over'; g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); return c; };
+  return { img: draw(2400), url: draw(320).toDataURL('image/jpeg', 0.85), name: file.name.replace(/\.[^.]+$/, '') };
 }
 /** The face of a card as it is printed, a little over the edge */
 function face(p: Pic, card: CardSize, fit: CardFit): string {
@@ -52,7 +46,7 @@ export function CardsDialog() {
   const missing = mode === 'each' ? cards.filter((c) => !c.back).length : 0;
 
   const load = async (files: File[]) => {
-    const good = files.filter((f) => /^image\/(png|jpeg|webp)$/.test(f.type)), pics = (await Promise.all(good.sort(byName).map(read))).filter((p) => p !== null);
+    const good = files.filter((f) => isPicture(f)), pics = (await Promise.all(good.sort(byName).map(read))).filter((p) => p !== null);
     setWrong(pics.length < files.length ? t('Nicht jedes Bild ließ sich lesen. Speichere es als JPG oder PNG.', 'Not every picture could be read. Save it as JPG or PNG.') : '');
     return pics;
   };
@@ -90,7 +84,7 @@ export function CardsDialog() {
       <p className="note">{!cards.length ? t('Wähle zuerst Bilder für die Karten.', 'Choose pictures for the cards first.') : !plan ? '' : missing ? t(`Bei ${missing} Karten fehlt noch die Rückseite.`, `${missing} cards still need a back.`) : t(`${total} Karten, ${plan.places.length} passen auf einen Bogen, Bögen: ${plan.sheets}`, `${total} cards, ${plan.places.length} fit on a sheet, sheets: ${plan.sheets}`)}</p>
       <button type="button" onClick={close}>{t('Abbrechen', 'Cancel')}</button>
       <button type="button" className="primary" disabled={!cards.length || !plan || busy} onClick={() => void create()}>{t('Karten anlegen', 'Create cards')}</button></>}>
-      <input ref={input} type="file" hidden accept="image/jpeg,image/png,image/webp" onChange={(e) => { const f = [...(e.target.files ?? [])]; e.target.value = ''; if (f.length) taker.current(f); }} />
+      <input ref={input} type="file" hidden accept={PICTURES} onChange={(e) => { const f = [...(e.target.files ?? [])]; e.target.value = ''; if (f.length) taker.current(f); }} />
       <div className="box">
         <div className="box-form">
           <Choice label={t('Größe', 'Size')} options={[...CARD_SIZES.map((s): [string, string] => [s.id, say(s.name)]), ['own', t('Eigene', 'Custom')]]} value={kind} onPick={pickKind} />

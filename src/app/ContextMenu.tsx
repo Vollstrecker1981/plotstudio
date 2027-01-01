@@ -1,4 +1,4 @@
-import { Gem, BringToFront, CircleDashed, ClipboardPaste, Combine, Copy, CopyPlus, Group, ImageDown, LayoutDashboard, Maximize, PenLine, Scissors, SendToBack, Spline, Split, SquareDashedBottom, SquareDashedMousePointer, SquaresSubtract, Trash2, Type, Ungroup, CaseSensitive } from 'lucide-react';
+import { BookmarkPlus, Gem, BringToFront, CircleDashed, ClipboardPaste, Combine, Copy, CopyPlus, Group, ImageDown, LayoutDashboard, Maximize, PenLine, Scissors, SendToBack, Spline, Split, SquareDashedBottom, SquareDashedMousePointer, SquaresSubtract, Trash2, Type, Ungroup, CaseSensitive } from 'lucide-react';
 import { units } from '../core/commands';
 import { app, ctrl, dispatch, t } from './api';
 import { editStones, canPaste, copy, cuttableIds, nesting, paste, pathActions, removeSelected, run, select, selectAll, toLayer, ui, workIn } from './ui';
@@ -39,6 +39,7 @@ export function ContextMenu({ onImport }: { onImport: () => void }) {
     <hr />
     {item(<Copy />, t('Kopieren', 'Copy'), () => copy(ids), ctrl('C'))}
     {canPaste() && item(<ClipboardPaste />, t('Einfügen', 'Paste'), () => void paste(), ctrl('V'))}
+    {item(<BookmarkPlus />, t('Als eigenes Motiv merken', 'Keep as my own motif'), () => ui.set({ dialog: 'motif.keep' }))}
     {item(<CopyPlus />, t('Duplizieren', 'Duplicate'), () => void run({ type: 'duplicate', ids, dx: 5, dy: 5 }), ctrl('D'))}
     {doc.objects.length > objs.length && <>
       {item(<BringToFront />, t('Nach vorn', 'Bring to front'), () => void dispatch({ type: 'order', ids, to: 'front' }))}

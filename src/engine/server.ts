@@ -17,6 +17,7 @@ import type { Lang } from '../core/i18n';
 import { DATA_DIR, ROOT } from './paths';
 import { listBluetooth } from './bluetooth';
 import { hasBack } from '../core/plan';
+import { printPdf } from './print-pdf';
 import { backShift, backSvg, duplexSheets, printSvg, testSheetSvg } from './render';
 import { inkscapeState, installInkscape, refreshInkscape, removeInkscape } from './inkscape';
 import { problem, shown, textOf } from '../core/i18n/message';
@@ -63,8 +64,9 @@ export async function startServer(engine: Engine, wanted = DEFAULT_PORT): Promis
       res.end(`<!doctype html><meta charset="utf-8"><title>PlotStudio</title><style>@page{size:${w}mm ${h}mm;margin:0}body{margin:0}svg{display:block}svg+svg{break-before:page}</style>${pages.join('')}<script>onload=()=>print()</script>`);
       return;
     }
-    if (path.startsWith('/thumb/')) {
-      const png = engine.library.thumb(path.slice(7));
+    if (path === '/print.pdf') { res.writeHead(200, { 'content-type': 'application/pdf', 'content-disposition': 'attachment', 'cache-control': 'no-store' }).end(printPdf(engine.doc)); return; }
+    if (path.startsWith('/thumb/') || path.startsWith('/motif/')) {
+      const png = (path.startsWith('/motif/') ? engine.ownMotifs : engine.library).thumb(path.slice(7));
       if (!png) { res.writeHead(404).end('not found'); return; }
       // The address carries the time of the last change.
       res.writeHead(200, { 'content-type': 'image/png', 'cache-control': 'private, max-age=31536000, immutable' }).end(png);
@@ -176,6 +178,11 @@ export async function startServer(engine: Engine, wanted = DEFAULT_PORT): Promis
       case 'text.fit': return engine.fitText(p as Parameters<Engine['fitText']>[0]);
       case 'labels.names': return engine.labelNames((p as { items: LabelItem[] }).items);
       case 'import': { const { name, data, options } = p as { name: string; data: string; options?: ImportOptions }; return engine.importFile(name, Buffer.from(data, 'base64'), options); }
+      case 'motif.list': return engine.ownMotifs.list();
+      case 'motif.keep': return engine.keepMotif(p as Parameters<Engine['keepMotif']>[0]);
+      case 'motif.own': return engine.addOwnMotif(p as Parameters<Engine['addOwnMotif']>[0]);
+      case 'motif.rename': return engine.renameMotif((p as { id: string }).id, String((p as { name: string }).name));
+      case 'motif.delete': return engine.ownMotifs.remove((p as { id: string }).id);
       case 'export': return (p as { format: string }).format === 'gpgl' ? engine.gpgl() : exportSvg(engine.doc);
       case 'cut': { const { kind, at, layer, ids, sure } = p as { kind: CutRequest['kind']; at?: [number, number]; layer?: string; ids?: string[]; sure?: boolean }; return engine.cut(kind, at, layer, ids, sure === true); }
       case 'split': return engine.splitDesign(p as Parameters<Engine['splitDesign']>[0]);
@@ -193,7 +200,7 @@ export async function startServer(engine: Engine, wanted = DEFAULT_PORT): Promis
       case 'answer': { const { id, ok } = p as { id: string; ok: boolean }; return engine.answerRequest(id, ok); }
       case 'problem': return engine.problem(String((p as { text?: unknown }).text));
       case 'holder': { const { holder, as } = p as { holder: 1 | 2; as: 'pen' | 'blade' | null }; if (![1, 2].includes(holder) || !['pen', 'blade', null].includes(as)) throw problem('cutter.holder'); return engine.machine.choose(holder, as); }
-      case 'config': { const { simulator, aiCut, lang, theme, accent, snap, showCutFill, unit, matUnit, updates, offset, search, printer, stoneHoles, duplex, bluetooth, gentle, plotter } = p as Partial<Config>; engine.setConfig(JSON.parse(JSON.stringify({ simulator, aiCut, lang, theme, accent, snap, showCutFill, unit, matUnit, updates, offset, search, printer, stoneHoles, duplex, bluetooth, gentle, plotter }))); if (lang !== undefined) refreshInkscape(engine.speaks); return; }
+      case 'config': { const { simulator, aiCut, lang, theme, accent, snap, showCutFill, unit, matUnit, updates, offset, search, printer, stoneHoles, stoneKinds, duplex, bluetooth, gentle, plotter } = p as Partial<Config>; engine.setConfig(JSON.parse(JSON.stringify({ simulator, aiCut, lang, theme, accent, snap, showCutFill, unit, matUnit, updates, offset, search, printer, stoneHoles, stoneKinds, duplex, bluetooth, gentle, plotter }))); if (lang !== undefined) refreshInkscape(engine.speaks); return; }
       case 'lang': return engine.speak((p as { lang: Lang }).lang);
       case 'material.remember': return engine.rememberSettings();
       case 'material.save': { const m = p as Material; return engine.setConfig({ custom: [...engine.config.custom.filter((x) => x.id !== m.id), m] }); }

@@ -1102,3 +1102,18 @@ msgstr "Il n’y a pas de strass à convertir ici."
 msgctxt "stones.hole"
 msgid "invalid hole size"
 msgstr "Taille de trou non valide"
+
+#. Error
+msgctxt "motif.empty"
+msgid "nothing is selected to keep"
+msgstr "Rien n’est sélectionné à conserver."
+
+#. Error
+msgctxt "motif.name"
+msgid "the motif needs a name"
+msgstr "Le motif a besoin d’un nom."
+
+#. Error
+msgctxt "stones.kind"
+msgid "name, size or colour of the stone is not valid"
+msgstr "Le nom, la taille ou la couleur du strass n’est pas valide."

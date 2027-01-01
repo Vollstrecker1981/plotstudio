@@ -78,6 +78,8 @@ export function toast(text: string, kind: ToastKind = 'info') {
 let ws: WebSocket | null = null, seq = 0;
 const waiting = new Map<number, { ok: (v: never) => void; fail: (e: Error) => void }>();
 let docWaiters: (() => void)[] = [];
+/** The answer can be faster than the document it speaks of. Nothing can be selected before that is there. */
+export async function arrived(ids: string[]) { if (ids.length && !app.get().doc?.objects.some((o) => o.id === ids[0])) await new Promise<void>((ok) => { docWaiters.push(ok); setTimeout(ok, 1500); }); }
 
 export function connect() {
   ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`);
@@ -150,7 +152,7 @@ export async function sendFile(file: File, options?: ImportOptions): Promise<Imp
   };
   [...new Set(r.warnings)].forEach((w) => toast(say[w] ?? t(`Nicht alles wurde übernommen (${w}).`, `Some content was not imported (${w}).`)));
   // The new objects can only be selected once the document with them is here.
-  if (r.created.length && !app.get().doc?.objects.some((o) => o.id === r.created[0])) await new Promise<void>((ok) => { docWaiters.push(ok); setTimeout(ok, 1500); });
+  await arrived(r.created);
   return r;
 }
 export const importFile = (file: File, options?: ImportOptions): Promise<string[]> => sendFile(file, options).then((r) => r.created, (e: unknown) => { toast(explain(e), 'error'); return []; });
@@ -172,6 +174,13 @@ export function download(name: string, data: string | Uint8Array<ArrayBuffer>, t
   a.download = name;
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
+/** The print sheet in true size, for printing it somewhere else */
+export async function savePrint() {
+  const name = `${app.get().doc!.name} ${t('Druckbogen', 'print sheet')}.pdf`, r = await fetch('/print.pdf').catch(() => null);
+  if (!r?.ok) { toast(t('Das PDF ließ sich nicht schreiben.', 'The PDF could not be written.'), 'error'); return; }
+  download(name, new Uint8Array(await r.arrayBuffer()), 'application/pdf');
+  toast(t('Druckbogen gespeichert. Lass ihn in Originalgröße (100 %) drucken.', 'Print sheet saved. Have it printed in true size (100 %).'));
 }
 
 /** A spot on the mat in the unit that is printed on the person's mat */

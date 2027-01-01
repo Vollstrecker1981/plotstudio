@@ -1,7 +1,7 @@
 {
   "name": "plotstudio",
   "productName": "PlotStudio",
-  "version": "0.23.1",
+  "version": "0.24.0",
   "description": "Cutting studio for Silhouette plotters on Linux, Mac and Windows, with a built-in MCP server",
   "license": "GPL-3.0-or-later",
   "type": "module",
@@ -22,7 +22,7 @@
     "pretypecheck": "npm run i18n -- --catalog",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "test:e2e": "node test/e2e.mjs && node test/e2e-print.mjs && node test/e2e-make.mjs && node test/e2e-film.mjs",
+    "test:e2e": "node test/e2e.mjs && node test/e2e-print.mjs && node test/e2e-make.mjs && node test/e2e-film.mjs && node test/e2e-own.mjs",
     "app": "npm run build && electron .",
     "dist": "npm run build && electron-builder --linux --publish never"
   },

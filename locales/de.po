@@ -1102,3 +1102,18 @@ msgstr "Hier gibt es keine Strasssteine zum Umwandeln."
 msgctxt "stones.hole"
 msgid "invalid hole size"
 msgstr "Ungültige Lochgröße"
+
+#. Error
+msgctxt "motif.empty"
+msgid "nothing is selected to keep"
+msgstr "Es ist nichts ausgewählt, das sich merken lässt."
+
+#. Error
+msgctxt "motif.name"
+msgid "the motif needs a name"
+msgstr "Das Motiv braucht einen Namen."
+
+#. Error
+msgctxt "stones.kind"
+msgid "name, size or colour of the stone is not valid"
+msgstr "Name, Größe oder Farbe des Steins ist ungültig."

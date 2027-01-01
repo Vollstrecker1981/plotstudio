@@ -126,4 +126,8 @@ export const TPL_ES: { de: string; en: string; es: string }[] = [
   { de: "${…} bekommt ab jetzt Löcher mit ${…}.", en: "${…} now gets holes of ${…}.", es: "${…} lleva ahora agujeros de ${…}." },
   { de: "Schneide den Bogen und leg in jede Spalte Steine der Größe ${…}. Gut ist das Loch, in das der Stein leicht fällt, ohne darin zu kippen.", en: "Cut the sheet and put stones of size ${…} into each column. The right hole is the one that the stone drops into easily without tilting.", es: "Corta la hoja y pon piedras de tamaño ${…} en cada columna. El agujero correcto es aquel en el que la piedra entra fácilmente sin inclinarse." },
   { de: "Leg Backpapier darüber, presse ${…} Sekunden bei ${…} °C und zieh das Papier sofort ab. Es gilt, was der Hersteller der Folie angibt.", en: "Cover it with baking paper, press for ${…} seconds at ${…} °C and peel the paper right away. What the maker of the film says counts.", es: "Cubre con papel para hornear, prensa durante ${…} segundos a ${…} °C y retira el papel enseguida. Vale lo que indique el fabricante del vinilo." },
+  { de: "Es beginnt mit den Werten von „${…}“. Stell sie danach unter „Messer“ ein und klick auf „Werte merken“.", en: "It starts with the settings of “${…}”. Adjust them under “Blade” afterwards and click “Keep settings”.", es: "Empieza con los valores de “${…}”. Ajústalos después en “Cuchilla” y haz clic en “Guardar los valores”." },
+  { de: "${…} einfügen", en: "Add ${…}", es: "Añadir ${…}" },
+  { de: "„${…}“ gemerkt. Du findest es unter „Motive“ bei „Eigene“.", en: "“${…}” kept. You find it under “Motifs”, “My own”.", es: "“${…}” guardado. Lo encuentras en “Motivos”, “Propios”." },
+  { de: "„${…}“ entfernen", en: "Remove “${…}”", es: "Quitar “${…}”" },
 ];

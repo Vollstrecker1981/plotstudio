@@ -34,6 +34,7 @@ import { PLACES, SHIRTS } from '../core/shirt';
 import { findTee, TEE_FIELDS, TEE_FONTS, TEES, teeSpec } from '../core/tees';
 import { exportSvg } from '../core/svg-export';
 import type { Engine } from './engine';
+import { printPdf } from './print-pdf';
 import { backPng, previewPng } from './render';
 
 const INSTRUCTIONS = `PlotStudio is a cutting studio for Silhouette plotters. You share one live document with the person at the screen: they see each of your changes immediately and can undo it.
@@ -376,9 +377,13 @@ export function createMcpServer(engine: Engine): McpServer {
     return text({ ok: true, ...r, created: engine.claimSheets(), id: engine.tab, open: engine.tabs, texts: project ? nameTexts(engine.doc).slice(0, 20) : undefined });
   });
 
-  tool('motifs', 'Collection of about 1400 ready motifs (animals, sports, food, travel, symbols and more, free to use, also for things that are sold). Pass query to find some, or id to put one into the design at the centre of the sheet. In one colour by default; colourful gives up to three films, each on a layer of its own.', {
+  tool('motifs', 'The person\'s own kept motifs (own: list; save: keep the objects in ids under name, with their layers and rhinestones; an id from that list puts one into the design) and a collection of about 1400 ready motifs (animals, sports, food, travel, symbols and more, free to use, also for things that are sold). Pass query to find some, or id to put one into the design at the centre of the sheet. In one colour by default; colourful gives up to three films, each on a layer of its own.', {
     query: z.string().max(100).optional().describe('English or German words, e.g. "dog" or "Fußball"'), id: z.string().optional(), colourful: z.boolean().optional(), width: z.number().min(5).max(2000).optional().describe('mm'), layer: z.string().optional().describe('Only in one colour'),
-  }, ({ query, id, colourful, width, layer }) => {
+    own: z.enum(['list', 'save']).optional(), ids: ids.optional(), name: z.string().max(100).optional(),
+  }, ({ query, id, colourful, width, layer, own, ids: chosen, name }) => {
+    if (own === 'list') return text(engine.ownMotifs.list().map((m) => ({ id: m.id, name: m.name, objects: m.objects })));
+    if (own === 'save') return text({ ok: true, id: engine.keepMotif({ ids: expand(chosen ?? []), name: name ?? '' }) });
+    if (id && engine.ownMotifs.has(id)) return text({ ok: true, created: show(engine.addOwnMotif({ id, width })) });
     if (id) return text({ ok: true, created: show(engine.addMotif({ id, colourful, width, layerId: layer })) });
     if (!query) throw new Error('Pass query or id');
     const l = searchMotifs(engine.motifs(), query);
@@ -423,7 +428,7 @@ export function createMcpServer(engine: Engine): McpServer {
 
   tool('create_puzzle', `A jigsaw puzzle from card, plain or with a photo that is printed first (the sheet gets registration marks: print at 100 %, then cut). Every line between two pieces is cut once, first inside, then the edge. What does not fit one sheet is spread over several. Pieces have to be at least ${MIN_PIECE} mm large.`, {
     w: z.number().min(30).max(1500).default(180), h: z.number().min(30).max(1500).default(130), count: z.number().int().min(2).max(MAX_PIECES).default(24).describe('Wanted number of pieces, the real one is in the answer'), shape: z.enum(['rect', 'circle', 'heart', 'motif']).default('rect'), motif: z.string().optional().describe('Id from motifs, for shape motif'),
-    nose: z.enum(['classic', 'playful', 'angular']).default('classic'), seed: z.number().int().min(0).max(1e9).default(1).describe('Another number gives another pattern'), photo: z.string().optional().describe('Path of an upright PNG or JPG on this computer. It fills the whole puzzle, what is too much gets cut off'),
+    nose: z.enum(['classic', 'playful', 'angular']).default('classic'), seed: z.number().int().min(0).max(1e9).default(1).describe('Another number gives another pattern'), photo: z.string().optional().describe('Path of an upright PNG, JPG or SVG on this computer. It fills the whole puzzle, what is too much gets cut off'),
     frame: z.boolean().default(false).describe('A frame around it and a base plate; only for puzzles on one sheet'), back: z.boolean().default(false).describe('All pieces once more, mirrored, to glue on for thicker pieces'), ...paper, title: z.string().max(150).default('Puzzle'),
   }, ({ sheet, material, title, motif, photo, ...puzzle }) => {
     const m = motif ? engine.motif(motif) : undefined;
@@ -432,7 +437,7 @@ export function createMcpServer(engine: Engine): McpServer {
   });
 
   tool('create_stickers', `A sheet of stickers from pictures. Each picture gets a cut line of its own: around the motif if the background is transparent or of one colour (that background is not printed), otherwise square with slightly rounded corners. Everything is laid out to save paper, with registration marks: print first at 100 %, then cut. Opens one new project per sheet (an empty project in front is used up), at most ${MAX_STICKER_SHEETS}. Good pictures are PNG files with a transparent background, about 600 pixels per 5 cm. No white edge or bleed needed in the picture, PlotStudio adds the white edge. For a single picture in the open project use import_file with border instead.`, {
-    stickers: z.array(z.object({ picture: z.string().describe('Path of an upright PNG or JPG on this computer, or of a PDF with pictures'), count: z.number().int().min(1).max(500).default(1), size: z.number().min(MIN_STICKER).max(MAX_STICKER).optional().describe('Only if this one has another size') })).min(1).max(100),
+    stickers: z.array(z.object({ picture: z.string().describe('Path of an upright PNG, JPG or SVG on this computer, or of a PDF with pictures'), count: z.number().int().min(1).max(500).default(1), size: z.number().min(MIN_STICKER).max(MAX_STICKER).optional().describe('Only if this one has another size') })).min(1).max(100),
     size: z.number().min(MIN_STICKER).max(MAX_STICKER).default(50).describe('Longest side of the finished sticker in mm, white edge included'), border: z.number().min(0).max(MAX_BORDER).default(2).describe('White edge in mm. 0 cuts right at the picture'),
     shape: z.enum(['contour', 'rect', 'circle']).default('contour'), apart: z.boolean().optional().describe('One picture with several motifs, such as a whole sheet from an image generator: true makes a sticker of each motif, false keeps them together. Left out, PlotStudio decides. Dashed cut lines printed in the picture are removed'), fill: z.boolean().default(false).describe('Fill one sheet with all pictures in turn, ignoring count'), sheet: paper.sheet,
     material: z.enum([...STICKER_PEEL, ...STICKER_SINGLE] as [string, ...string[]]).default('sticker-paper').describe(`To peel off, only the top layer is cut: ${STICKER_PEEL.join(', ')}. Single stickers, cut all the way through: ${STICKER_SINGLE.join(', ')}`), title: z.string().max(150).default('Sticker'),
@@ -442,7 +447,7 @@ export function createMcpServer(engine: Engine): McpServer {
     return text({ ok: true, ...engine.createStickers({ stickers: pieces, fill, sheet, material, title }), created: engine.claimSheets(), id: engine.tab, open: engine.tabs });
   });
   tool('create_cards', `Cards from pictures: playing cards, memory games, business cards, flash cards. Printed first (the sheets get registration marks: print at 100 %, on both sides turned at the long edge if there is a back), then cut out. Opens one new project per sheet (an empty project in front is used up). At most ${MAX_CARD_SHEETS} sheets at once. Pictures: give them the proportions of the card, w:h, at 300 dpi or more (63 × 88 mm: 744 × 1039 pixels). Such a picture is shown completely, from cut edge to cut edge. Do not add a bleed: PlotStudio puts ${BLEED} mm of mirrored picture around it by itself. Other proportions are cropped evenly on two sides. Keep text and frames at least 3 mm inside the edge, because print and cut can be off by a little.`, {
-    cards: z.array(z.object({ front: z.string().describe('Path of an upright PNG or JPG on this computer'), back: z.string().optional().describe('Picture for the back of this card'), count: z.number().int().min(1).max(500).default(1) })).min(1).max(200),
+    cards: z.array(z.object({ front: z.string().describe('Path of an upright PNG, JPG or SVG on this computer'), back: z.string().optional().describe('Picture for the back of this card'), count: z.number().int().min(1).max(500).default(1) })).min(1).max(200),
     w: z.number().min(MIN_CARD).max(MAX_CARD).default(63), h: z.number().min(MIN_CARD).max(MAX_CARD).default(88), radius: z.number().min(0).max(50).default(3).describe('Radius of the corners'),
     back: z.string().optional().describe('Picture for the back of all cards that have none of their own'), backPattern: z.enum(PATTERNS.map((p) => p.id) as [PatternId, ...PatternId[]]).optional().describe('A pattern for the back instead of a picture'), backColor: z.string().regex(/^#[0-9a-fA-F]{6}$/).default('#2b6ca8'),
     fit: z.enum(['fill', 'whole']).default('fill').describe('fill: the picture covers the card, what is too much gets cut off; whole: all of the picture with a white edge'), ...paper, title: z.string().max(150).default('Karten'),
@@ -451,11 +456,11 @@ export function createMcpServer(engine: Engine): McpServer {
     return text({ ok: true, ...engine.createCards({ card: { w, h, radius }, cards: cards.map((c) => ({ front: read(c.front), back: c.back ? read(c.back) : undefined, count: c.count, name: basename(c.front).replace(/\.[^.]+$/, '') })), back: back ? read(back) : backPattern && { pattern: backPattern, color: backColor }, fit, sheet, material, title }), created: engine.claimSheets(), id: engine.tab, open: engine.tabs });
   });
 
-  tool('project_file', 'Save the design as a .plotstudio project, export it as .svg, or open a .plotstudio project. Existing files are only replaced with overwrite=true.', { action: z.enum(['save', 'export_svg', 'open']), path: z.string(), overwrite: z.boolean().optional() }, ({ action, path, overwrite }) => {
-    const ext = action === 'export_svg' ? '.svg' : '.plotstudio', file = userPath(path);
+  tool('project_file', 'Save the design as a .plotstudio project, export it as .svg, export the print sheet as .pdf in true size (with the back as second page, to print elsewhere at 100 %), or open a .plotstudio project. Existing files are only replaced with overwrite=true.', { action: z.enum(['save', 'export_svg', 'export_print_pdf', 'open']), path: z.string(), overwrite: z.boolean().optional() }, ({ action, path, overwrite }) => {
+    const ext = action === 'export_svg' ? '.svg' : action === 'export_print_pdf' ? '.pdf' : '.plotstudio', file = userPath(path);
     if (!file.endsWith(ext) && !(action === 'open' && file.endsWith('.klinge'))) throw new Error(`The path has to end in ${ext}`);
     if (action === 'open') { engine.openDoc(JSON.parse(readFileSync(file, 'utf8'))); return text({ ok: true, name: engine.doc.name }); }
-    writeFileSync(file, action === 'save' ? JSON.stringify(engine.doc) : exportSvg(engine.doc), { flag: overwrite ? 'w' : 'wx' });
+    writeFileSync(file, action === 'save' ? JSON.stringify(engine.doc) : action === 'export_print_pdf' ? printPdf(engine.doc) : exportSvg(engine.doc), { flag: overwrite ? 'w' : 'wx' });
     return text({ ok: true, path: file });
   }, { destructiveHint: true });
 

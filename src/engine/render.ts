@@ -3,6 +3,7 @@ import { pick, type Lang } from '../core/i18n';
 import { existsSync } from 'node:fs';
 import { Resvg } from '@resvg/resvg-js';
 import { circle, stoneColors } from '../core/stones';
+import { problem } from '../core/i18n/message';
 import type { Template } from '../core/labels';
 import type { DesignObject, Doc, Matrix, Pt } from '../core/types';
 import { contoursToPath, IDENTITY, matrixScale, unionBox } from '../core/geometry';
@@ -45,6 +46,13 @@ export function paintSvg(inner: string, box: { x: number; y: number; w: number; 
   return `data:image/png;base64,${Buffer.from(new Resvg(svg, { fitTo: { mode: 'width', value: Math.round(Math.min(5000, (box.w / 25.4) * 300)) }, font: { loadSystemFonts: false } }).render().asPng()).toString('base64')}`;
 }
 
+/** A drawing as a picture, 2400 dots along its longer side. Clear where nothing is drawn. */
+export function svgPng(svg: string): { png: Buffer; w: number; h: number } {
+  const font = { loadSystemFonts: true }, size = (() => { try { return new Resvg(svg, { font: { loadSystemFonts: false } }); } catch { throw problem('import.pictureBroken'); } })();
+  const r = new Resvg(svg, { font, fitTo: { mode: size.width >= size.height ? 'width' : 'height', value: 2400 } }).render();
+  return { png: Buffer.from(r.asPng()), w: r.width, h: r.height };
+}
+
 /** As on the screen, the first layer of the list lies on top. */
 function objects(doc: Doc, only: (action: string, side?: 'back') => boolean, /** Width of cut lines in mm, for pictures that keep to the scale. Nothing tints the print then. */ line?: number): string {
   const width = (m: Matrix) => (line ? line / matrixScale(m) : 1.6), tint = !line || !doc.layers.some((l) => l.visible && l.action === 'print' && doc.objects.some((o) => o.layerId === l.id));
@@ -64,7 +72,7 @@ export function thumbPng(doc: Doc): Buffer {
   const b = unionBox(doc.objects.map((o) => objectBox(o)).filter((x) => x !== null)) ?? { x: 0, y: 0, w: doc.job.media.w, h: doc.job.media.h };
   // 4 : 3 with some air; very flat artwork still gets a sensible frame
   const w = Math.max(b.w * 1.16, b.h * 1.16 * 4 / 3, 4), h = w * 3 / 4;
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${b.x + b.w / 2 - w / 2} ${b.y + b.h / 2 - h / 2} ${w} ${h}">${objects(doc, () => true).replaceAll('fill-opacity=".12"', 'fill-opacity=".22"')}</svg>`;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${b.x + b.w / 2 - w / 2} ${b.y + b.h / 2 - h / 2} ${w} ${h}">${objects(doc, () => true, w / 200).replaceAll('fill-opacity=".12"', 'fill-opacity=".22"')}</svg>`;
   return Buffer.from(new Resvg(svg, { fitTo: { mode: 'width', value: 480 }, font: { loadSystemFonts: false } }).render().asPng());
 }
 
