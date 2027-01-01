@@ -19,6 +19,8 @@ try {
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+  page.on('response', (r) => { if (r.status() >= 400) errors.push(`${r.status()} ${r.url()}`); });
+  const chrome = await page.context().newCDPSession(page);
   const shot = (n) => (shots ? page.screenshot({ path: join(shots, `${n}.png`) }) : null);
   const btn = (name) => page.getByRole('button', { name, exact: true }), rail = (name) => page.getByRole('navigation').getByRole('button', { name, exact: true });
   const objects = () => page.locator('.canvas [data-id]').count();
@@ -82,6 +84,8 @@ try {
   assert.equal(await btn('Auswahl merken').isVisible(), true);
   await btn('Mehr zu Herz Gold').click(); await item('Löschen').click();
   await shot('7-loeschen');
+  // With little memory the browser forgets the picture, and must not ask for it once the motif is gone.
+  await chrome.send('Network.setCacheDisabled', { cacheDisabled: true }); await chrome.send('HeapProfiler.collectGarbage'); await chrome.send('Memory.simulatePressureNotification', { level: 'critical' });
   await page.getByRole('dialog').getByRole('button', { name: 'Löschen' }).click();
   await page.getByText('Hier liegen die Motive, die du dir merkst').waitFor();
   await page.keyboard.press('Escape');

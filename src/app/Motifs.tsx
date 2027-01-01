@@ -71,7 +71,7 @@ export function MotifDialog() {
       <button type="button" className="icon-btn" aria-label={t(`Mehr zu ${m.name}`, `More for ${m.name}`)} aria-haspopup="menu" onClick={(e) => more(e, m)}><Ellipsis /></button>
     </li>)}</ul>
   </div> };
-  if (gone) return <Dialog title={t(`„${gone.name}“ löschen?`, `Delete “${gone.name}”?`)} onClose={() => setGone(null)} actions={<><button type="button" onClick={() => setGone(null)}>{t('Behalten', 'Keep')}</button><button type="button" className="danger" onClick={() => { const { id } = gone; setGone(null); void act('motif.delete', { id }).then(load); }}><Trash2 />{t('Löschen', 'Delete')}</button></>}>
+  if (gone) return <Dialog title={t(`„${gone.name}“ löschen?`, `Delete “${gone.name}”?`)} onClose={() => setGone(null)} actions={<><button type="button" onClick={() => setGone(null)}>{t('Behalten', 'Keep')}</button><button type="button" className="danger" onClick={() => { const { id } = gone; setKept((l) => l && l.filter((m) => m.id !== id)); setGone(null); void act('motif.delete', { id }).then(load); }}><Trash2 />{t('Löschen', 'Delete')}</button></>}>
     <p>{t('Das Motiv verschwindet aus deinen eigenen Motiven. In deinen Projekten bleibt es erhalten.', 'The motif disappears from your own motifs. It stays in your projects.')}</p>
   </Dialog>;
   return (
