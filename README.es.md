@@ -17,7 +17,13 @@ Primer inicio: [Linux](#instalar) · [Mac](#mac-nuevo) · [Windows](#windows-ver
 
 > **Versión 0.22.** Hasta la 0.1.6 el programa se llamaba “Klinge”. Probado en una Cameo 4 real: corte por USB y Bluetooth, cortes de prueba, dibujo con bolígrafo, varios colores, sobrantes, adhesivos impresos con marcas de registro, pausa y cancelación, y control por un asistente de IA. Todavía sin confirmar en ella: las funciones para camisetas con vinilo y prensa reales, la sublimación, las cajas impresas, las guirnaldas, los rompecabezas, las tarjetas, las plantillas para strass, el cambio entre bolígrafo y cuchilla, y el plegado de las cajas en cartulina real. Haz un corte de prueba en un sobrante con cada material nuevo y quédate junto a la máquina. Tus comentarios son muy bienvenidos.
 
-## En vídeo, un minuto cada uno
+## PlotStudio en vídeo
+
+[![Conoce PlotStudio: lo más importante en poco más de un minuto](https://i.ytimg.com/vi/VTfmuTpo834/maxresdefault.jpg)](https://www.youtube.com/watch?v=VTfmuTpo834)
+
+**[Conoce PlotStudio: lo más importante en poco más de un minuto](https://www.youtube.com/watch?v=VTfmuTpo834)**
+
+Por temas, un minuto cada uno:
 
 | [![Tu imagen en una camiseta oscura](https://i.ytimg.com/vi/iTKNPs4d1Y0/maxresdefault.jpg)](https://www.youtube.com/watch?v=iTKNPs4d1Y0) | [![Tus propios adhesivos](https://i.ytimg.com/vi/uahxPxLw1ME/maxresdefault.jpg)](https://www.youtube.com/watch?v=uahxPxLw1ME) | [![Plantilla de strass](https://i.ytimg.com/vi/p-s56y5rmM8/maxresdefault.jpg)](https://www.youtube.com/watch?v=p-s56y5rmM8) |
 |:-:|:-:|:-:|
