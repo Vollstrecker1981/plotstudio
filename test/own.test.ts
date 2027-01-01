@@ -1,5 +1,4 @@
-import { mkdtempSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import jpeg from 'jpeg-js';
 import { PNG } from 'pngjs';
@@ -8,13 +7,14 @@ import { emptyDoc, objectBox } from '../src/core/commands';
 import { boxOfContours, unionBox } from '../src/core/geometry';
 import { stonesOf } from '../src/core/stones';
 import type { Doc } from '../src/core/types';
+import { Engine } from '../src/engine/engine';
 import { upright } from '../src/engine/photo';
 import { printPdf } from '../src/engine/print-pdf';
 import { readPdf, readPdfPictures } from '../src/engine/pdf';
 import { svgPng } from '../src/engine/render';
 
-process.env.PLOTSTUDIO_HOME = mkdtempSync(join(tmpdir(), 'plotstudio-own-'));
-const { Engine } = await import('../src/engine/engine');
+// Before the imports: whoever loads the folders first decides where they are, and other tests run at the same time.
+vi.hoisted(() => { const { mkdtempSync } = process.getBuiltinModule('node:fs'), { join } = process.getBuiltinModule('node:path'); process.env.PLOTSTUDIO_HOME = mkdtempSync(join(process.getBuiltinModule('node:os').tmpdir(), 'plotstudio-own-')); });
 vi.setConfig({ testTimeout: 60000 });
 const png = (w: number, h: number, alpha = 255) => { const p = new PNG({ width: w, height: h }); for (let i = 0; i < w * h; i++) p.data.set([200, 30, 40, i < w ? alpha : 255], i * 4); return PNG.sync.write(p); };
 const boxes = (r: { items: { contours: Parameters<typeof boxOfContours>[0]; color?: string }[] }) => r.items.map((i) => { const b = boxOfContours(i.contours)!; return [b.x, b.y, b.w, b.h].map((v) => Math.round(v * 10) / 10 + 0); });
@@ -91,7 +91,7 @@ describe('pictures', () => {
 
 describe('own motifs', () => {
   it('come back in another project with layers, size and stones', async () => {
-    const e = new Engine(); await e.fonts.ready;
+    const e = new Engine({ restore: false }); await e.fonts.ready;
     e.dispatch({ type: 'layer.add', layer: { name: 'Gold', color: '#c39a3b', action: 'cut' } });
     const gold = e.doc.layers.find((l) => l.name === 'Gold')!.id;
     const [heart] = e.dispatch({ type: 'add', objects: [{ type: 'shape', layerId: gold, shape: { kind: 'heart', w: 50, h: 45 }, stones: { size: 'd3.2', hole: 3.4, gap: 0.6, layout: 'rings', color: '#e0287d' } }] }).created;

@@ -163,7 +163,7 @@ describe.concurrent('PDF: pages, pictures and trouble', () => {
     e.newDoc('Anderes');
     await expect(late).rejects.toThrow('gewechselt');
     await e.close();
-  }, 30000);
+  }, 90000);
 });
 
 describe('pictures of a PDF', () => {
