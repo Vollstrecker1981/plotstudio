@@ -154,7 +154,7 @@ PlotStudio then opens in your browser. `npm run app` starts the app window inste
 | **Cameo 3** | confirmed by a user with version 0.8.1 over Bluetooth: cutting vinyl with the AutoBlade, also on Silhouette's A4 mat (set to 12 × 12 inch) |
 | **Cameo 4 Plus** | test cut confirmed by a user with version 0.10.1 over USB (copy paper 80 g, force 5, speed 8) |
 | **Cameo 4 Pro** | confirmed by a user with version 0.22 over USB: registration marks found and a design cut on a 24 × 24 inch sheet. Over Bluetooth the connection still drops while cutting, so use USB |
-| **Portrait 4** | first cut confirmed by a user from a Mac with macOS 27. Material and settings are not known yet |
+| **Portrait 4** | confirmed by a user from a Mac with macOS 27 over Bluetooth: cutting thin paper with the AutoBlade at depth 2 |
 | Cameo 5, 5 Plus, 5 Alpha Plus, Cameo Pro MK-II, Portrait 3 | set up from published notes, not tried on a real machine yet |
 | Cameo 1 and 2, Portrait 1 and 2 | not supported yet |
 

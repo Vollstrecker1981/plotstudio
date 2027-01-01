@@ -154,7 +154,7 @@ PlotStudio se abre entonces en tu navegador. `npm run app` inicia la ventana de 
 | **Cameo 3** | confirmada por una persona con la versión 0.8.1 por Bluetooth: corte de vinilo con la AutoBlade, también en la base de corte A4 de Silhouette (configurada como 12 × 12 pulgadas) |
 | **Cameo 4 Plus** | corte de prueba confirmado por una persona con la versión 0.10.1 por USB (papel para impresora de 80 g, fuerza 5, velocidad 8) |
 | **Cameo 4 Pro** | confirmado por una persona con la versión 0.22 por USB: marcas de registro detectadas y diseño cortado en una hoja de 24 × 24 pulgadas. Por Bluetooth la conexión todavía se interrumpe durante el corte, así que usa USB |
-| **Portrait 4** | primer corte confirmado por una persona desde una Mac con macOS 27. Todavía no se conocen el material ni los ajustes |
+| **Portrait 4** | confirmado por una persona desde una Mac con macOS 27 por Bluetooth: papel fino cortado con la AutoBlade a profundidad 2 |
 | Cameo 5, 5 Plus, 5 Alpha Plus, Cameo Pro MK-II, Portrait 3 | configuradas según notas publicadas, todavía sin probar en una máquina real |
 | Cameo 1 y 2, Portrait 1 y 2 | todavía no son compatibles |
 

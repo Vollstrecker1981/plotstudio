@@ -31,7 +31,7 @@ const FOOT: Plotter['mats'] = ['12x12', '12x24', SMALL_MAT], PLUS: Plotter['mats
 export const PLOTTERS: Plotter[] = [
   p('cameo4', 'Cameo 4', 0x1137, 304.8, FOOT, { tested: true }),
   p('cameo4plus', 'Cameo 4 Plus', 0x1138, 372, PLUS, { tested: true }),
-  p('cameo4pro', 'Cameo 4 Pro', 0x1139, 600, PRO),
+  p('cameo4pro', 'Cameo 4 Pro', 0x1139, 600, PRO, { tested: true }),
   p('cameo5', 'Cameo 5', 0x1140, 330.2, FOOT),
   p('cameo5plus', 'Cameo 5 Plus', 0x1141, 372, PLUS),
   p('cameo5alpha', 'Cameo 5 Alpha', 0x0001, 330.2, FOOT, { usb: [ALPHA, 0x0001], tested: true }),
@@ -39,7 +39,7 @@ export const PLOTTERS: Plotter[] = [
   p('cameopromk2', 'Cameo Pro MK-II', 0x1146, 609, PRO),
   p('cameo3', 'Cameo 3', 0x112f, 304.8, FOOT, { maxSpeed: 10, dialect: 3, tested: true }),
   p('portrait3', 'Portrait 3', 0x113a, 203, ['8x12'], { holders: 1, feed: 216 }),
-  p('portrait4', 'Portrait 4', 0x113f, 216, ['8.5x12', '8x12'], { holders: 1 }),
+  p('portrait4', 'Portrait 4', 0x113f, 216, ['8.5x12', '8x12'], { holders: 1, tested: true }),
 ];
 export const DEFAULT_PLOTTER = PLOTTERS[0];
 /** The holder a step really uses: machines with a single one have no second */

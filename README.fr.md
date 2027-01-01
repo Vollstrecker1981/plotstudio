@@ -154,7 +154,7 @@ PlotStudio s’ouvre alors dans votre navigateur. `npm run app` lance la fenêtr
 | **Cameo 3** | confirmé par un utilisateur avec la version 0.8.1 par Bluetooth : découpe de vinyle avec la lame automatique, aussi sur le tapis A4 de Silhouette (réglé sur 30,5 × 30,5 cm) |
 | **Cameo 4 Plus** | test de découpe réussi par un utilisateur par USB (papier 80 g, force 5, vitesse 8) |
 | **Cameo 4 Pro** | confirmé par un utilisateur avec la version 0.22 par USB : repères détectés et motif découpé sur une feuille de 24 × 24 pouces. En Bluetooth, la connexion se coupe encore pendant la découpe : utilisez l’USB |
-| **Portrait 4** | première découpe confirmée par la communauté depuis un Mac sous macOS 27. Matériau et réglages pas encore connus |
+| **Portrait 4** | confirmé par la communauté depuis un Mac sous macOS 27 en Bluetooth : papier fin découpé avec l’AutoBlade à la profondeur 2 |
 | Cameo 5, 5 Plus, 5 Alpha Plus, Cameo Pro MK-II, Portrait 3 | configurés d’après des notes publiées, pas encore essayés sur une vraie machine |
 | Cameo 1 et 2, Portrait 1 et 2 | pas encore pris en charge |
 

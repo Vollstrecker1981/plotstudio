@@ -164,7 +164,7 @@ Danach zum Beispiel: *„Mach mir 12 runde Aufkleber mit 4 cm Durchmesser und �
 | **Cameo 3** | mit Version 0.8.1 per Bluetooth aus der Community bestätigt: Schneiden von Vinylfolie mit dem AutoBlade, auch auf der A4-Matte von Silhouette (Einstellung 12 × 12 Zoll) |
 | **Cameo 4 Plus** | Testschnitt von einem Nutzer mit Version 0.10.1 per USB bestätigt (80-g-Papier, Kraft 5, Tempo 8) |
 | **Cameo 4 Pro** | von einem Nutzer mit Version 0.22 per USB bestätigt: Passermarken gefunden und ein Motiv auf einem Bogen von 24 × 24 Zoll geschnitten. Über Bluetooth bricht die Verbindung beim Schneiden noch ab, nimm also USB |
-| **Portrait 4** | erster Schnitt von einem Mac mit macOS 27 aus der Community bestätigt. Material und Werte sind noch nicht bekannt |
+| **Portrait 4** | von einem Mac mit macOS 27 per Bluetooth aus der Community bestätigt: dünnes Papier mit dem AutoBlade bei Tiefe 2 geschnitten |
 | Cameo 5, 5 Plus, 5 Alpha Plus, Cameo Pro MK-II, Portrait 3 | eingerichtet nach veröffentlichten Notizen, noch an keiner echten Maschine erprobt |
 | Cameo 1 und 2, Portrait 1 und 2 | noch nicht unterstützt |
 

@@ -73,7 +73,7 @@ Ein kleiner Dienst auf dem eigenen Rechner besitzt das Dokument und die Maschine
 - [x] Beiträge aus der Community: Bluetooth LE am Mac und zwei Halter (Melkaz), Französisch und Cameo 4 Plus (petitwilly). Neue Texte brauchen eine französische und eine spanische Fassung in `src/core/i18n/fr/` und `es/`, sonst schlagen `test/i18n.test.ts` und `test/i18n-es.test.ts` fehl
 - [ ] Windows: Testversion gebaut (USB über den Druckertreiber von Windows, ohne Treibertausch), an einem echten Plotter zu bestätigen. Liegt als Testversion im Release. Mit Zadig getauschte Treiber werden erkannt und das Zurückstellen erklärt (0.17), an einem echten Gerät zu prüfen. Signieren über die SignPath Foundation prüfen, wenn es keine Testversion mehr ist. Bluetooth vielleicht über `ble.ts` (noble kann auch Windows)
 - [x] Importknopf (0.21): Dateiarten nennen (SVG, PDF, PNG …), SVG wurde trotz vorhandenem Import nicht gefunden
-- [x] Mac: Schnitt am echten Plotter (Cameo 5 Alpha, per Bluetooth; Cameo 4 mit Stift vom Intel-Mac, per Bluetooth; Portrait 4 mit macOS 27, Verbindung noch unbekannt); per USB noch zu bestätigen
+- [x] Mac: Schnitt am echten Plotter (Cameo 5 Alpha, per Bluetooth; Cameo 4 mit Stift vom Intel-Mac, per Bluetooth; Portrait 4 mit macOS 27, per Bluetooth, dünnes Papier mit Tiefe 2); per USB noch zu bestätigen
 - [x] Mac: Bluetooth LE (`src/engine/ble.ts`, eigener Prozess `ble-helper.ts`), an einer echten Cameo 5 Alpha gezeichnet und geschnitten
 - [ ] Schachteln an echtem Karton falten und kleben (Schleifenbox gebaut, Boden danach zum Kleben geändert)
 - [ ] Einzelne Innenlinien eines Motivs vom Schnitt ausnehmen
@@ -117,6 +117,7 @@ Ein kleiner Dienst auf dem eigenen Rechner besitzt das Dokument und die Maschine
 - [x] Korrekturen (0.22.1): Ein neues Projekt übernimmt den Druckbogen nicht mehr, eine Zeichnung aus Inkscape kommt ohne fremdes Material, ohne Spiegelung und ohne leere Ebene an, helles Creme heißt „Beige“
 - [x] Inkscape-Erweiterung (0.22): `assets/inkscape`, eingerichtet mit einem Klick, schickt an `/open-svg` nur auf diesem Computer. Mit Inkscape 1.2 unter Linux geprüft. Flatpak, Snap, Windows und Mac: Ordner nach Dokumentation, dort noch zu prüfen
 - [ ] Vormerken: eigene Steine (Farbe und Größe) in der Bibliothek, „Als neues Material“ leichter zu finden
+- [ ] SVG auch in den Assistenten (Sticker, Karten, Puzzles) annehmen, oder dort sagen, dass es über Importieren geht. Dünnes Papier als eigenes Material mit kleiner Tiefe prüfen
 - [ ] Strass: strahlenförmige Füllung, freihändig gezeichnete Linien
 - [ ] Bibliothek für eigene Motive, auch mit Strass
 - [ ] Partnerlinks: Amazon erlaubt sie weder in installierter Software noch in PDFs, höchstens auf einer eigenen Webseite
