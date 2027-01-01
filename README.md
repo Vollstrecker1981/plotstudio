@@ -29,6 +29,8 @@ Single topics, one minute each:
 |:-:|:-:|:-:|
 | [Your picture on a dark shirt](https://www.youtube.com/watch?v=iTKNPs4d1Y0) | [Your own stickers](https://www.youtube.com/watch?v=uahxPxLw1ME) | [Rhinestone template](https://www.youtube.com/watch?v=p-s56y5rmM8) |
 
+New: [Seven ways to design your own shirt](https://www.youtube.com/watch?v=J8s--nrKCGc), in two minutes.
+
 More on the [YouTube channel](https://www.youtube.com/@PlotStudio-software).
 
 ## What PlotStudio can do

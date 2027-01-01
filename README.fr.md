@@ -29,6 +29,8 @@ Par thème, une minute chacun :
 |:-:|:-:|:-:|
 | [Votre image sur un t-shirt foncé](https://www.youtube.com/watch?v=iTKNPs4d1Y0) | [Vos propres autocollants](https://www.youtube.com/watch?v=uahxPxLw1ME) | [Gabarit pour strass](https://www.youtube.com/watch?v=p-s56y5rmM8) |
 
+Nouveau : [Sept façons de créer votre t-shirt](https://www.youtube.com/watch?v=J8s--nrKCGc), en deux minutes (en anglais).
+
 Les vidéos sont en anglais. Retrouvez-les sur la [chaîne YouTube](https://www.youtube.com/@PlotStudio-software).
 
 ## Ce que PlotStudio sait faire

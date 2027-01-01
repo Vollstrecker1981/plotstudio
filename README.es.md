@@ -29,6 +29,8 @@ Por temas, un minuto cada uno:
 |:-:|:-:|:-:|
 | [Tu imagen en una camiseta oscura](https://www.youtube.com/watch?v=iTKNPs4d1Y0) | [Tus propios adhesivos](https://www.youtube.com/watch?v=uahxPxLw1ME) | [Plantilla de strass](https://www.youtube.com/watch?v=p-s56y5rmM8) |
 
+Nuevo: [Siete maneras de diseñar tu camiseta](https://www.youtube.com/watch?v=J8s--nrKCGc), en dos minutos (en inglés).
+
 Los vídeos están en inglés. Encuéntralos en el [canal de YouTube](https://www.youtube.com/@PlotStudio-software).
 
 ## Qué puede hacer PlotStudio

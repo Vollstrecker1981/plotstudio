@@ -29,6 +29,8 @@ Einzelne Themen, je eine Minute:
 |:-:|:-:|:-:|
 | [Bild aufs dunkle Shirt](https://www.youtube.com/watch?v=Z7vmuD6twjE) | [Eigene Sticker](https://www.youtube.com/watch?v=fauy-5CqEXg) | [Strass-Schablone](https://www.youtube.com/watch?v=EDDWO02LDU4) |
 
+Neu: [Sieben Wege zum eigenen Shirt](https://www.youtube.com/watch?v=AzO55DBLAhc), in zwei Minuten.
+
 Mehr davon gibt es auf dem [YouTube-Kanal](https://www.youtube.com/@PlotStudio-software).
 
 ## Was PlotStudio kann
