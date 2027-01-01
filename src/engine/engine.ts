@@ -29,6 +29,7 @@ import { findPlotter, matSize, PLOTTERS, reach, sheetLimit } from '../core/machi
 import { preflight } from '../core/preflight';
 import type { Material } from '../core/materials';
 import { importSvg, type ImportedItem, type ImportResult } from '../core/svg-import';
+import { importDst } from '../core/dst-import';
 import { importDxf } from '../core/dxf-import';
 import { importStudio } from '../core/studio-import';
 import { readPdf, readPdfPictures, type PdfPage } from './pdf';
@@ -631,6 +632,7 @@ export class Engine extends EventEmitter {
     if (read) res = read;
     else if (ext === 'svg') res = importSvg(data.toString('utf8'), this.fonts);
     else if (ext === 'dxf') res = importDxf(data.toString('utf8'));
+    else if (ext === 'dst') res = importDst(data);
     else if (ext === 'studio3' || ext === 'studio') res = importStudio(data);
     else if (['png', 'jpg', 'jpeg'].includes(ext)) {
       const img = ext === 'png' ? PNG.sync.read(data) : jpeg.decode(data, { useTArray: true, maxMemoryUsageInMB: 1024 });
@@ -654,8 +656,9 @@ export class Engine extends EventEmitter {
     const seen = res.items.filter((i) => i.action !== 'off'), plain = res.items.filter((i) => !i.action), prints = res.items.filter((i) => i.action === 'print');
     const box = unionBox((seen.length ? seen : res.items).map((i) => boxOfContours(i.contours)))!;
     const room = regionInDesign({ ...this.doc.job, scrap: null }), mw = room.w - 2 * pad, mh = room.h - 2 * pad, warnings = [...res.warnings];
-    if (plain.length < res.items.length) warnings.push('uncut');
-    let k = o.trueSize ? 1 : Math.min(1, mw / box.w, mh / box.h);
+    if (plain.length < res.items.length && ext !== 'dst') warnings.push('uncut');
+    // What is cut has to match the embroidery, so that keeps its size.
+    let k = o.trueSize || ext === 'dst' ? 1 : Math.min(1, mw / box.w, mh / box.h);
     if (!Number.isFinite(k)) k = 1;
     if (k < 1) warnings.push('scaled');
     const inPlace = k === 1 && box.x >= 0 && box.y >= 0 && box.x + box.w <= media.w && box.y + box.h <= media.h && ['svg', 'pdf', 'studio3', 'studio'].includes(ext);
@@ -668,7 +671,7 @@ export class Engine extends EventEmitter {
     const groupId = seen.length > 1 && !split ? newId('g') : undefined;
     const cmds: Command[] = own ? (split ? colors : colors.slice(0, 1)).map((c) => ({ type: 'layer.add', layer: { name: this.word(colorName(c)), color: c === '#ffffff' ? '#9aa3ad' : c } })) : [], first = cmds.length;
     // What is not cut never shares a layer with what is. The layer holds the colour to print, so each one needs its own.
-    for (const c of inks) cmds.push({ type: 'layer.add', layer: { name: inks.length > 1 ? `${this.word('Druck')} ${this.word(colorName(c))}` : this.word('Druck'), color: c, action: 'print' } });
+    for (const c of inks) { const thread = prints.find((i) => i.color === c)?.thread; cmds.push({ type: 'layer.add', layer: { name: thread ? `${this.word('Stickerei')}${inks.length > 1 ? ` ${thread}` : ''}` : inks.length > 1 ? `${this.word('Druck')} ${this.word(colorName(c))}` : this.word('Druck'), color: c, action: 'print' } }); }
     const hidden = cmds.length;
     if (plain.length + prints.length < res.items.length) cmds.push({ type: 'layer.add', layer: { name: this.word('Ohne Schnitt'), color: '#9aa3ad', action: 'print', visible: false } });
     const layerOf = (i: ImportedItem) => (i.action === 'off' ? String(hidden) : i.action === 'print' ? String(first + ink.get(i.color)!) : own ? String(split ? colors.indexOf(i.color) : 0) : undefined);
@@ -806,7 +809,7 @@ export function isDoc(d: unknown): d is Doc {
 }
 
 const UNTITLED = { de: 'Unbenannt', en: 'Untitled' };
-const WORDS: Record<string, string> = { ...Object.fromEntries(FILMS.map((f) => [f.de, f.en])), Motiv: 'Design', Lochtest: 'Hole test', Strass: 'Rhinestones', 'Strass zum Bearbeiten': 'Rhinestones to edit', Glitzer: 'Glitter', Druck: 'Print', Kontur: 'Outline', Schrift: 'Lettering', 'Weiße Schrift': 'White lettering', Rand: 'Border', Schwarz: 'Black', Weiß: 'White', Grau: 'Grey', Braun: 'Brown', Rot: 'Red', Gelb: 'Yellow', Grün: 'Green', Türkis: 'Turquoise', Blau: 'Blue', Violett: 'Purple', Falzen: 'Fold', 'Innenlinien': 'Inner lines', Puzzlerand: 'Puzzle edge', Kartenrand: 'Card edge', Vorderseite: 'Front', 'Rückseite': 'Back', Bild: 'Picture', Muster: 'Pattern', Stift: 'Pen', 'Ohne Schnitt': 'Not cut', Name: 'Name' };
+const WORDS: Record<string, string> = { ...Object.fromEntries(FILMS.map((f) => [f.de, f.en])), Motiv: 'Design', Stickerei: 'Embroidery', Lochtest: 'Hole test', Strass: 'Rhinestones', 'Strass zum Bearbeiten': 'Rhinestones to edit', Glitzer: 'Glitter', Druck: 'Print', Kontur: 'Outline', Schrift: 'Lettering', 'Weiße Schrift': 'White lettering', Rand: 'Border', Schwarz: 'Black', Weiß: 'White', Grau: 'Grey', Braun: 'Brown', Rot: 'Red', Gelb: 'Yellow', Grün: 'Green', Türkis: 'Turquoise', Blau: 'Blue', Violett: 'Purple', Falzen: 'Fold', 'Innenlinien': 'Inner lines', Puzzlerand: 'Puzzle edge', Kartenrand: 'Card edge', Vorderseite: 'Front', 'Rückseite': 'Back', Bild: 'Picture', Muster: 'Pattern', Stift: 'Pen', 'Ohne Schnitt': 'Not cut', Name: 'Name' };
 /** Readable layer names for imported colours; people can rename them. */
 function colorName(hex: string): string {
   const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255), hi = Math.max(r, g, b), lo = Math.min(r, g, b), d = hi - lo;

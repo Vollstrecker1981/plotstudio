@@ -1,5 +1,6 @@
 /** Nombres de los datos (materiales, colores, plantillas, cajas, consejos): clave = nombre inglés, valor = español. */
 export const NAMES_ES: Record<string, string> = {
+  "Embroidery": "Bordado",
   " It does not fit the shape of the piece, not even turned.": " No cabe en la forma del sobrante, ni siquiera girado.",
   " with baking paper on top, which protects the colours that already hold": " con papel para hornear encima, que protege los colores ya fijados",
   ", baking paper on top": ", con papel para hornear encima",

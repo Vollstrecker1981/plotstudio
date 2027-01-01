@@ -975,6 +975,21 @@ msgid "there is no template “{name}”"
 msgstr ""
 
 #. Error
+msgctxt "import.dstBroken"
+msgid "This is not a DST embroidery file, or it is damaged"
+msgstr ""
+
+#. Error
+msgctxt "import.dstLarge"
+msgid "This embroidery has too many stitches"
+msgstr ""
+
+#. Error
+msgctxt "import.dstNothing"
+msgid "There are no stitches in this file"
+msgstr ""
+
+#. Error
 msgctxt "import.dxfNothing"
 msgid "DXF contains no supported entities"
 msgstr ""

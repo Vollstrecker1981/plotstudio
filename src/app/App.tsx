@@ -53,7 +53,7 @@ export function pickFiles(accept: string) {
   i.click();
 }
 /** .klinge: projects from before the program was renamed */
-const PROJECT = '.plotstudio,.klinge', IMPORT = `.svg,.pdf,.dxf,.studio3,.studio,.png,.jpg,.jpeg,${PROJECT}`;
+const PROJECT = '.plotstudio,.klinge', IMPORT = `.svg,.pdf,.dxf,.dst,.studio3,.studio,.png,.jpg,.jpeg,${PROJECT}`;
 
 const PICK: Issue = { id: 'parts', level: 'error', text: { de: 'Klicke auf der Matte die Teile an, die drankommen sollen.', en: 'Click the parts you want on the mat.' } };
 

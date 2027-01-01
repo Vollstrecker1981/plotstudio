@@ -118,8 +118,9 @@ Ein kleiner Dienst auf dem eigenen Rechner besitzt das Dokument und die Maschine
 - [x] Inkscape-Erweiterung (0.22): `assets/inkscape`, eingerichtet mit einem Klick, schickt an `/open-svg` nur auf diesem Computer. Mit Inkscape 1.2 unter Linux geprüft. Flatpak, Snap, Windows und Mac: Ordner nach Dokumentation, dort noch zu prüfen
 - [ ] Vormerken: eigene Steine (Farbe und Größe) in der Bibliothek, „Als neues Material“ leichter zu finden
 - [ ] SVG auch in den Assistenten (Sticker, Karten, Puzzles) annehmen, oder dort sagen, dass es über Importieren geht. Dünnes Papier als eigenes Material mit kleiner Tiefe prüfen
-- [ ] Stickdateien (DST) einlesen, Beispiel aus der Community: drei Fadenfarben, zuerst die Laufnaht für die Lage (sie wird geschnitten), dann Zickzack zum Befestigen, dann Satin. Verbindungsstiche zwischen Außen- und Innenkontur (P, o, d) müssen weg, offene Nähte geschlossen werden. DST kennt keine Farben, nur Wechsel: jede Naht auf eine eigene Ebene, der Schnitt auf der ersten, die Stickerei sonst nur als Vorlage, um Strass darum zu setzen
-- [ ] Ebenen: Ein Klick auf eine andere Ebene verschiebt bisher die Auswahl dorthin, das überrascht. Klick soll nur wählen, Verschieben ausdrücklich. Objekte unter ihrer Ebene aufklappbar
+- [x] Stickdateien (DST, 0.23): Die erste Naht einer Applikation wird zur Schnittlinie in echter Größe, Fadenwege zwischen Außen- und Innenkontur fallen weg, Nähte werden geschlossen. Was von der Stickerei am Ende zu sehen ist, liegt als Vorlage auf einer Ebene „Stickerei“ (Nur drucken). Eine Kontur darum landet auf der Schnittebene und kann Strass tragen
+- [ ] Stickdateien: Schnitt auf Wunsch etwas kleiner als die erste Naht (Rückfrage in der Community offen), weitere Formate (PES, JEF, EXP) nur bei Bedarf
+- [x] Ebenen (0.23): Ein Klick wählt nur, „Auswahl auf … legen“ verschiebt ausdrücklich, Objekte sind unter ihrer Ebene aufklappbar
 - [ ] Strass: strahlenförmige Füllung, freihändig gezeichnete Linien
 - [ ] Bibliothek für eigene Motive, auch mit Strass
 - [ ] Partnerlinks: Amazon erlaubt sie weder in installierter Software noch in PDFs, höchstens auf einer eigenen Webseite

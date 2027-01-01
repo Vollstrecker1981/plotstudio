@@ -351,7 +351,9 @@ function change(doc: Doc, cmd: Command, ctx: CommandContext): CommandResult {
       const all = l.length > 1 ? combineContours('union', l) : l.flatMap(ownContours);
       const contours = offsetContours(all, cmd.distance, cmd.sharp ? 'miter' : 'round', cmd.outerOnly);
       if (!contours.length) throw problem('edit.empty');
-      const o: DesignObject = { type: 'path', id: newId('o'), name: 'Kontur', layerId: l[0].layerId, matrix: IDENTITY, contours };
+      // Around something that is only printed the line is there to be cut.
+      const works = (id: string) => { const y = doc.layers.find((x) => x.id === id); return !!y && y.action !== 'print' && y.visible && !y.locked; }, layerId = (l.find((x) => works(x.layerId))?.layerId ?? doc.layers.find((x) => works(x.id))?.id) || l[0].layerId;
+      const o: DesignObject = { type: 'path', id: newId('o'), name: 'Kontur', layerId, matrix: IDENTITY, contours };
       created.push(o.id);
       const at = objects.indexOf(l[0]);
       objects = [...objects.slice(0, at), o, ...objects.slice(at)];

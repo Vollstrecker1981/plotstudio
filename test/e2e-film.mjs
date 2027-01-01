@@ -98,6 +98,32 @@ try {
   await settings();
   await btn('Erweiterung entfernen').click(); await btn('Inkscape-Erweiterung einrichten').waitFor();
   assert.ok(!existsSync(join(home, 'inkscape/extensions/plotstudio_send.py')));
+  // Embroidery: the first seam is cut, the rest is a guide. Picking a layer moves nothing, its objects unfold below it.
+  const layer = (name) => page.locator('.layers > li').filter({ has: page.locator('.layer-name', { hasText: name }) }), rows = page.locator('.layer-objects button');
+  await page.keyboard.press('Escape'); await page.getByRole('dialog').waitFor({ state: 'detached' });
+  const paths = await canvas.locator('path[data-id]').count();
+  const chooser = page.waitForEvent('filechooser'); await canvas.focus(); await page.keyboard.press('Control+i'); await (await chooser).setFiles('test/files/applique.dst');
+  await page.getByText(/Die erste Naht liegt als Schnittlinie/).waitFor();
+  await eventually('cut line and embroidery', async () => (await canvas.locator('path[data-id]').count()) === paths + 2);
+  await shot('film-5-stickdatei');
+  await page.keyboard.press('Escape');
+  await layer('Stickerei').locator('.layer-count').click();
+  assert.equal(await rows.count(), 1);
+  await rows.first().click();
+  assert.equal(await rows.first().getAttribute('aria-pressed'), 'true');
+  await page.getByText('Größe und Lage').waitFor();
+  const counts = () => page.locator('.layer-count').allInnerTexts(), before = await counts(), first = page.locator('.layers > li:not(.layer-objects)').first(), name = await first.locator('.layer-name').innerText();
+  await shot('film-6-ebenen');
+  await first.locator('.layer-name').click();
+  assert.deepEqual(await counts(), before, 'a click on a layer moves nothing');
+  await layer('Stickerei').locator('.layer-count').click();
+  await page.keyboard.press('Escape');
+  await layer(name).locator('.layer-count').click(); await rows.first().click();
+  await btn('Neue Ebene').click();
+  await page.getByRole('button', { name: /^Auswahl auf „Ebene \d+“ legen$/ }).click();
+  await eventually('the selection moved when told to', async () => (await layer(/^Ebene \d+$/).last().locator('.layer-count').innerText()) === '1');
+  await page.getByRole('button', { name: /^Auswahl auf/ }).waitFor({ state: 'detached' });
+  await shot('film-7-verschoben');
   assert.deepEqual(errors, []);
   console.log('film ok');
 } catch (e) {

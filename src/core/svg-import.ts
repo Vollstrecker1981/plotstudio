@@ -11,6 +11,8 @@ export interface ImportedItem {
   action?: 'print' | 'off';
   /** Still a text that can be edited; `contours` are its outlines moved by `matrix` */
   words?: { params: TextParams; matrix: Matrix };
+  /** Embroidery: the number of the thread, which names its layer */
+  thread?: number;
 }
 export interface ImportResult { items: ImportedItem[]; width: number; height: number; warnings: string[] }
 

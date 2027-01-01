@@ -108,3 +108,16 @@ export function clipLinesInside(lines: Pt[][], [[x0, y0], [x1, y1]]: [Pt, Pt]): 
   return fromPaths(C.Clipper.OpenPathsFromPolyTree(tree));
 }
 export const ringsArea = (r: Pt[][]) => Math.abs(r.reduce((s, p) => s + polyArea(p), 0));
+/**
+ * What thread laid to and fro covers: the lines made as wide as `w`, joined where less than `gap` is free between them.
+ * Works through long threads in pieces, which is much faster than all at once.
+ */
+export function coverOfLines(lines: Pt[][], w: number, gap: number): Pt[][] {
+  const grow = (p: Paths, d: number, end: number) => { const o = new C.ClipperOffset(2, 0.05 * S), out: Paths = []; o.AddPaths(p, C.JoinType.jtRound, end); o.Execute(out, d * S); return out; };
+  const join = (a: Paths, b: Paths) => { const c = new C.Clipper(), out: Paths = []; c.AddPaths(a, C.PolyType.ptSubject, true); c.AddPaths(b, C.PolyType.ptSubject, true); c.Execute(C.ClipType.ctUnion, out, C.PolyFillType.pftNonZero, C.PolyFillType.pftNonZero); return out; };
+  let parts: Paths[] = [];
+  for (const l of lines) for (let i = 0; i + 1 < l.length; i += 80) parts.push(grow(toPaths([l.slice(i, i + 81)]), (w + gap) / 2, C.EndType.etOpenRound));
+  if (!parts.length) return [];
+  while (parts.length > 1) parts = parts.flatMap((p, i) => (i % 2 ? [] : [parts[i + 1] ? join(p, parts[i + 1]) : p]));
+  return fromPaths(grow(parts[0], -gap / 2, C.EndType.etClosedPolygon));
+}

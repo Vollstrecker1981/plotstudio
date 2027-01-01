@@ -10,14 +10,14 @@ import { glitters, showsFilm } from '../core/films';
 import { editLetters, LetterEditor } from './Letters';
 import type { DesignObject, Doc, Layer, LayerAction, PenFill, ShapeParams, TextParams, TextPath } from '../core/types';
 import { matrixAngle, mul, rotateAbout, scaleAbout, translate } from '../core/geometry';
-import { selectionBox, units, type Edge } from '../core/commands';
+import { movable, selectionBox, units, type Edge } from '../core/commands';
 import { fullMats, MATS, sheetMost } from '../core/machines';
 import { regionInDesign } from '../core/region';
 import { cleanFill, DEFAULT_FILL } from '../core/hatch';
 import { isPen } from '../core/plan';
 import { onlyLines } from '../core/shapes';
 import { app, dispatch, len, matName, plotter, t } from './api';
-import { currentLayer, nesting, pathActions, run, select, toLayer, ui } from './ui';
+import { currentLayer, expandGroups, nesting, pathActions, run, select, toLayer, ui } from './ui';
 import { ShirtSection } from './Shirt';
 import { StoneEditor, StoneList, StoneSection, StoneTest } from './Stones';
 import { IconBtn, Num, Reach, Rename, Slider, Toggle } from './controls';
@@ -42,29 +42,44 @@ function NestAll({ doc }: { doc: Doc }) {
 }
 
 function Layers() {
-  const { doc, config } = app.use(), { layers, objects } = doc!, u = ui.use(), [naming, setNaming] = useState<string | null>(null);
-  const current = currentLayer(layers, u.layer)!;
+  const { doc, config } = app.use(), { layers, objects } = doc!, u = ui.use(), [naming, setNaming] = useState<string | null>(null), [open, setOpen] = useState<string[]>([]);
+  const current = currentLayer(layers, u.layer)!, elsewhere = !current.locked && !objects.some((o) => o.layerId === current.id && u.sel.includes(o.id)) && movable(doc!, u.sel, current.id).length > 0;
   return (
     <section>
       <header><h3>{t('Ebenen', 'Layers')}</h3><IconBtn label={t('Neue Ebene', 'New layer')} onClick={async () => { const [id] = await dispatch({ type: 'layer.add', layer: { name: t(`Ebene ${layers.length + 1}`, `Layer ${layers.length + 1}`) } }); if (id) ui.set({ layer: id }); }}><Plus /></IconBtn></header>
       <ul className="layers">
         {layers.map((l) => {
-          const n = objects.filter((o) => o.layerId === l.id).length;
+          const own = objects.filter((o) => o.layerId === l.id), n = own.length, unfold = n > 0 && open.includes(l.id);
           return (
-            <li key={l.id} className={`${l === current ? 'on' : ''}${l.visible ? '' : ' off'}`}>
+            <Fragment key={l.id}><li className={`${l === current ? 'on' : ''}${l.visible ? '' : ' off'}`}>
               <input type="color" value={l.color} aria-label={t('Farbe', 'Colour')} onChange={(e) => void dispatch({ type: 'layer.update', id: l.id, patch: { color: e.target.value } })} />
-              {naming === l.id ? <Rename value={l.name} label={t('Name der Ebene', 'Layer name')} onDone={(name) => { setNaming(null); if (name) void dispatch({ type: 'layer.update', id: l.id, patch: { name } }); }} /> : <button type="button" className="layer-name" title={u.sel.length ? t('Auswahl auf diese Ebene legen', 'Move selection to this layer') : undefined} onClick={() => toLayer(l.id, u.sel)} onDoubleClick={() => setNaming(l.id)}><span>{l.name}</span><small>{n}</small></button>}
+              {naming === l.id ? <Rename value={l.name} label={t('Name der Ebene', 'Layer name')} onDone={(name) => { setNaming(null); if (name) void dispatch({ type: 'layer.update', id: l.id, patch: { name } }); }} /> : <button type="button" className="layer-name" onClick={() => ui.set({ layer: l.id })} onDoubleClick={() => setNaming(l.id)}><span>{l.name}</span></button>}
+              {n > 0 && <button type="button" className="layer-count" aria-expanded={unfold} aria-label={t(`Objekte auf „${l.name}“: ${n}`, `Objects on “${l.name}”: ${n}`)} title={t('Objekte zeigen', 'Show objects')} onClick={() => setOpen(unfold ? open.filter((x) => x !== l.id) : [...open, l.id])}>{n}<ChevronDown /></button>}
               <select aria-label={t('Aktion der Ebene', 'Layer action')} value={l.action} onChange={(e) => void dispatch({ type: 'layer.update', id: l.id, patch: { action: e.target.value as LayerAction } })}>{Object.entries(ACTIONS).map(([k, f]) => <option key={k} value={k}>{f()}</option>)}</select>
               <IconBtn label={l.locked ? t('Entsperren', 'Unlock') : t('Sperren', 'Lock')} onClick={() => void dispatch({ type: 'layer.update', id: l.id, patch: { locked: !l.locked } })}>{l.locked ? <Lock /> : <LockOpen className="faint" />}</IconBtn>
               <IconBtn label={l.visible ? t('Ausblenden', 'Hide') : t('Einblenden', 'Show')} onClick={() => void dispatch({ type: 'layer.update', id: l.id, patch: { visible: !l.visible } })}>{l.visible ? <Eye /> : <EyeOff />}</IconBtn>
             </li>
+            {unfold && <LayerObjects layer={l} objs={own} sel={u.sel} />}</Fragment>
           );
         })}
       </ul>
+      {elsewhere && <button type="button" className="link" onClick={() => toLayer(current.id, u.sel)}>{t(`Auswahl auf „${current.name}“ legen`, `Move selection to “${current.name}”`)}</button>}
       {config?.showCutFill && showsFilm(doc!, current) && <label className="check"><input type="checkbox" checked={glitters(doc!, current)} onChange={(e) => void dispatch({ type: 'layer.update', id: current.id, patch: { finish: e.target.checked ? 'glitter' : 'plain' } })} />{t(`„${current.name}“ ist Glitzerfolie`, `“${current.name}” is glitter film`)}</label>}
       {layers.length > 1 && !objects.some((o) => o.layerId === current.id) && <button type="button" className="link" onClick={() => void dispatch({ type: 'layer.delete', id: current.id })}>{t(`Leere Ebene „${current.name}“ löschen`, `Delete empty layer “${current.name}”`)}</button>}
     </section>
   );
+}
+
+const KINDS: Record<DesignObject['type'], () => string> = { text: () => t('Text', 'Text'), shape: () => t('Form', 'Shape'), path: () => t('Pfad', 'Path'), image: () => t('Bild', 'Picture') };
+const nameOf = (o: DesignObject) => (o.type === 'text' && o.text.text.trim().split('\n')[0]) || (o.name === 'Kontur' ? t('Kontur', 'Outline') : o.name) || KINDS[o.type]();
+/** What lies on a layer, the topmost first as on the mat. A group is one entry. */
+function LayerObjects({ layer, objs, sel }: { layer: Layer; objs: DesignObject[]; sel: string[] }) {
+  return <li className="layer-objects"><ul aria-label={t(`Auf „${layer.name}“`, `On “${layer.name}”`)}>
+    {units(objs).reverse().map((part) => {
+      const ids = part.map((o) => o.id), on = ids.every((i) => sel.includes(i));
+      return <li key={ids[0]}><button type="button" aria-pressed={on} disabled={layer.locked || !layer.visible} onClick={(e) => { const more = e.shiftKey || e.ctrlKey || e.metaKey, all = expandGroups(ids); ui.set({ layer: layer.id }); select(!more ? ids : on ? sel.filter((i) => !all.includes(i)) : [...sel, ...ids]); }}><span>{nameOf(part[0])}</span>{part.length > 1 && <small>+{part.length - 1}</small>}</button></li>;
+    })}
+  </ul></li>;
 }
 
 function Sheet({ onOpen }: { onOpen: () => void }) {
