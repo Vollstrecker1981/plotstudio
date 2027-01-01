@@ -105,7 +105,12 @@ try {
   const chooser = page.waitForEvent('filechooser'); await canvas.focus(); await page.keyboard.press('Control+i'); await (await chooser).setFiles('test/files/applique.dst');
   await page.getByText(/Die erste Naht liegt als Schnittlinie/).waitFor();
   await eventually('cut line and embroidery', async () => (await canvas.locator('path[data-id]').count()) === paths + 2);
+  const cutLine = () => canvas.locator('path[data-id]').evaluateAll((l) => l.map((p) => p.getAttribute('d')).join()), onSeam = await cutLine(), by = page.getByLabel('Kleiner oder größer');
+  await by.fill('-1'); await page.keyboard.press('Enter');
+  await eventually('the cut is smaller than the seam', async () => (await cutLine()) !== onSeam);
   await shot('film-5-stickdatei');
+  await by.fill('0'); await page.keyboard.press('Enter');
+  await eventually('and back on it', async () => (await cutLine()) === onSeam);
   await page.keyboard.press('Escape');
   await layer('Stickerei').locator('.layer-count').click();
   assert.equal(await rows.count(), 1);

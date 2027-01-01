@@ -146,6 +146,7 @@ function Selection({ objs }: { objs: DesignObject[] }) {
   return <>
     {word?.type === 'text' && <TextProps key={word.id} id={word.id} p={word.text} />}
     {one?.type === 'shape' && <ShapeProps id={one.id} s={one.shape} />}
+    <SeamCut objs={objs} />
     <Fill objs={objs} />
     <StoneSection objs={objs} />
     {b && <section>
@@ -281,6 +282,17 @@ function Course({ p, set }: { p: TextParams; set: (patch: Partial<TextParams>) =
 }
 
 /** Colouring in. It only shows where a pen draws and there is something closed to fill. */
+/** Fabric for an appliqué is cut on the first seam, or a little inside or outside of it. */
+function SeamCut({ objs }: { objs: DesignObject[] }) {
+  const l = objs.filter((o) => o.seam);
+  if (!l.length) return null;
+  return <section>
+    <header><h3>{t('Schnitt an der Naht', 'Cut along the seam')}</h3></header>
+    <Num label={t('Kleiner oder größer', 'Smaller or larger')} value={l[0].seam!.by} step={0.5} min={-20} max={20} onChange={(by) => void run({ type: 'seam', ids: l.map((o) => o.id), by })} />
+    <p className="note">{t('Mit Minus wird der Stoff kleiner geschnitten, mit Plus größer. 0 liegt genau auf der ersten Naht.', 'Minus cuts the fabric smaller, plus larger. 0 is exactly on the first seam.')}</p>
+  </section>;
+}
+
 function Fill({ objs }: { objs: DesignObject[] }) {
   const { doc, config } = app.use(), pens = new Set(doc!.layers.filter((l) => isPen(doc!, l, config?.custom)).map((l) => l.id));
   const l = objs.filter((o) => pens.has(o.layerId) && o.type !== 'image' && o.contours.some((c) => c.closed));

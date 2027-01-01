@@ -677,7 +677,7 @@ export class Engine extends EventEmitter {
     const layerOf = (i: ImportedItem) => (i.action === 'off' ? String(hidden) : i.action === 'print' ? String(first + ink.get(i.color)!) : own ? String(split ? colors.indexOf(i.color) : 0) : undefined);
     objects = res.items.map((i) => ({ ...(i.words
       ? { type: 'text' as const, matrix: mul(mul(m, i.words.matrix), [1 / k, 0, 0, 1 / k, 0, 0]), text: { ...i.words.params, size: i.words.params.size * k, letterSpacing: i.words.params.letterSpacing * k } }
-      : { type: 'path' as const, matrix: m, contours: i.contours }), name: i.name || title, groupId: i.action === 'off' ? undefined : groupId, layerId: layerOf(i) }));
+      : { type: 'path' as const, matrix: m, contours: i.contours, ...(ext === 'dst' && !i.action ? { seam: { contours: i.contours, by: 0 } } : {}) }), name: i.name || title, groupId: i.action === 'off' ? undefined : groupId, layerId: layerOf(i) }));
     if (!cmds.length) return { created: this.dispatch({ type: 'add', objects }).created, warnings };
     const created = this.addOnNewLayers(cmds, objects, o.alone);
     // The window selects what it gets; hidden lines would move along unseen, for example onto a layer that is cut.
@@ -803,7 +803,7 @@ export function isDoc(d: unknown): d is Doc {
   const x = d as Doc;
   return !!x && x.version === 1 && Array.isArray(x.layers) && x.layers.length > 0 && Array.isArray(x.objects) && !!x.job?.media
     && (!x.job.scrap || [x.job.scrap.x, x.job.scrap.y, x.job.scrap.w, x.job.scrap.h].every((v) => Number.isFinite(v) && v >= 0) && (x.job.scrap.shape === undefined || isShape(x.job.scrap.shape)))
-    && x.objects.every((o) => Array.isArray(o.matrix) && o.matrix.length === 6 && o.matrix.every(Number.isFinite) && Array.isArray(o.contours)
+    && x.objects.every((o) => Array.isArray(o.matrix) && o.matrix.length === 6 && o.matrix.every(Number.isFinite) && Array.isArray(o.contours) && (o.seam === undefined || Array.isArray(o.seam?.contours) && Number.isFinite(o.seam.by))
       // Pictures must travel inside the file; links could make the app fetch or read something else.
       && (o.type !== 'image' || /^data:image\/(png|jpeg);base64,/.test(o.image?.href)));
 }

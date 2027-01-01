@@ -955,4 +955,7 @@ export const UI_FR: Record<string, string> = {
   "The first seam is on the mat as the line to cut, the embroidery below it is only a guide.": "La première couture est sur le tapis comme ligne de découpe, la broderie en dessous ne sert que de repère.",
   "There is no seam to cut along in here. For a line around it, right-click the embroidery and choose “Outline 3 mm around it”.": "Il n’y a pas de couture à découper ici. Pour une ligne autour, faites un clic droit sur la broderie et choisissez « Contour décalé de 3 mm ».",
   "Picture": "Image",
+  "Cut along the seam": "Découpe le long de la couture",
+  "Smaller or larger": "Plus petit ou plus grand",
+  "Minus cuts the fabric smaller, plus larger. 0 is exactly on the first seam.": "Avec moins, le tissu est découpé plus petit, avec plus, plus grand. 0 suit exactement la première couture.",
 };

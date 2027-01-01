@@ -105,6 +105,8 @@ export interface BaseObject {
   fill?: PenFill;
   /** Set with rhinestones: the outline stays editable, what gets cut are the holes of a template */
   stones?: Stones;
+  /** A line to cut that follows a seam of an embroidery: the seam itself in local coordinates, and how much larger (mm) or, if negative, smaller the cut is. */
+  seam?: { contours: Contour[]; by: number };
 }
 export type DesignObject =
   | (BaseObject & { type: 'path' })

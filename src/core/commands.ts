@@ -1,6 +1,6 @@
 import { regionInDesign } from './region';
 import type { Box, Contour, DesignObject, Doc, JobSetup, Layer, Letter, Matrix, PenFill, Pt, ShapeParams, TextParams } from './types';
-import { boxOfPts, applyPt, boxOfContours, contoursToPath, flatten, IDENTITY, insideRings, matrixScale, mul, polyLength, rotateAbout, translate, unionBox } from './geometry';
+import { applyPt, boxOfContours, boxOfPts, contoursToPath, flatten, IDENTITY, insideRings, invert, matrixScale, mul, polyLength, rotateAbout, transformContours, translate, unionBox } from './geometry';
 import { booleanOp, offsetContours, type BooleanOp } from './boolean';
 import { objectContours, onlyLines, ownContours, shapeContours } from './shapes';
 import { STONE_FILM } from './materials';
@@ -45,6 +45,8 @@ export type Command =
   | { type: 'ungroup'; ids: string[] }
   | { type: 'boolean'; op: BooleanOp; ids: string[] }
   | { type: 'offset'; ids: string[]; distance: number; outerOnly?: boolean; sharp?: boolean }
+  /** Makes the cut smaller (negative) or larger than the seam it follows, holes the other way round. 0 is the seam itself. */
+  | { type: 'seam'; ids: string[]; by: number }
   | { type: 'split'; ids: string[] }
   | { type: 'align'; ids: string[]; edge: Edge; to: 'selection' | 'media' }
   | { type: 'distribute'; ids: string[]; axis: 'x' | 'y' }
@@ -103,6 +105,14 @@ function relay(doc: Doc, r: CommandResult): CommandResult {
   const gone = new Set(r.doc.objects.filter((o) => { const was = by.get(o.id); return was && o.stones?.own && o.contours !== was.contours && contoursToPath(o.contours) !== contoursToPath(was.contours); }));
   if (!gone.size) return r;
   return { ...r, doc: { ...r.doc, objects: r.doc.objects.map((o) => (gone.has(o) ? { ...o, stones: cleanStones({ ...o.stones, own: undefined }) } : o)) }, note: r.note ?? { de: 'Der Umriss ist jetzt ein anderer, deshalb sind die Steine neu angeordnet. Rückgängig holt die von Hand gesetzten zurück.', en: 'The outline has changed, so the stones have been laid out again. Undo brings back those set by hand.' } };
+}
+/** The distance counts on the mat, whatever size the object was given. */
+function alongSeam(o: DesignObject, by = o.seam!.by): DesignObject {
+  const seam = o.seam!.contours;
+  if (!by) return { ...o, contours: seam, seam: { contours: seam, by } };
+  const contours = transformContours(offsetContours(transformContours(seam, o.matrix), by, 'miter'), invert(o.matrix));
+  if (!contours.length) throw problem('edit.empty');
+  return { ...o, contours, seam: { contours: seam, by } };
 }
 const finite = (m: Matrix) => { if (!Array.isArray(m) || m.length !== 6 || !m.every(Number.isFinite) || Math.abs(m[0] * m[3] - m[1] * m[2]) < 1e-9) throw problem('edit.transform'); return m; };
 function relink(o: DesignObject, links: Map<string, string>): DesignObject {
@@ -164,7 +174,7 @@ function change(doc: Doc, cmd: Command, ctx: CommandContext): CommandResult {
       const group = (g?: string) => { if (!g || !cmd.layers) return g; if (!groups.has(g)) groups.set(g, newId('g')); return groups.get(g); };
       const add = cmd.objects.map((raw): DesignObject => {
         const known = from.get(raw.layerId ?? '') ?? raw.layerId, layerId = layers.some((l) => l.id === known) ? known! : (doc.layers.find((l) => l.action !== 'print' && l.visible) ?? doc.layers[0]).id;
-        const base = { id: newId('o'), name: raw.name ?? '', layerId, groupId: group(raw.groupId), matrix: finite(raw.matrix ?? IDENTITY), contours: raw.contours ?? [], ...(raw.fill ? { fill: cleanFill(raw.fill) } : {}), ...(raw.stones && raw.type !== 'image' ? { stones: cleanStones(raw.stones) } : {}) };
+        const base = { id: newId('o'), name: raw.name ?? '', layerId, groupId: group(raw.groupId), matrix: finite(raw.matrix ?? IDENTITY), contours: raw.contours ?? [], ...(raw.fill ? { fill: cleanFill(raw.fill) } : {}), ...(raw.stones && raw.type !== 'image' ? { stones: cleanStones(raw.stones) } : {}), ...(raw.seam && raw.type === 'path' ? { seam: raw.seam } : {}) };
         created.push(base.id);
         if (raw.type === 'text') { const text = cleanText({ ...DEFAULT_TEXT, ...raw.text }); return relink({ ...base, type: 'text', text, contours: ctx.layoutText(text) }, groups); }
         if (raw.type === 'shape') return { ...base, type: 'shape', shape: raw.shape!, contours: shapeContours(raw.shape!) };
@@ -271,6 +281,8 @@ function change(doc: Doc, cmd: Command, ctx: CommandContext): CommandResult {
     case 'transform': {
       const m = finite(cmd.matrix);
       moveMany(new Map(pick(cmd.ids).map((o) => [o.id, m])));
+      const moved = new Set(cmd.ids);
+      if (Math.abs(Math.hypot(m[0], m[1]) - 1) > 1e-6 || Math.abs(Math.hypot(m[2], m[3]) - 1) > 1e-6) objects = objects.map((o) => (moved.has(o.id) && o.seam?.by ? alongSeam(o) : o));
       return done();
     }
     case 'along': {
@@ -357,6 +369,13 @@ function change(doc: Doc, cmd: Command, ctx: CommandContext): CommandResult {
       created.push(o.id);
       const at = objects.indexOf(l[0]);
       objects = [...objects.slice(0, at), o, ...objects.slice(at)];
+      return done();
+    }
+    case 'seam': {
+      const s = new Set(pick(cmd.ids).filter((o) => o.seam));
+      if (!s.size) throw problem('edit.noSeam');
+      if (!Number.isFinite(cmd.by) || Math.abs(cmd.by) > 20) throw problem('edit.noDistance');
+      objects = objects.map((o) => (s.has(o) ? alongSeam(o, cmd.by) : o));
       return done();
     }
     case 'split': {

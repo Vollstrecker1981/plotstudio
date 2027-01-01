@@ -119,7 +119,8 @@ Ein kleiner Dienst auf dem eigenen Rechner besitzt das Dokument und die Maschine
 - [ ] Vormerken: eigene Steine (Farbe und Größe) in der Bibliothek, „Als neues Material“ leichter zu finden
 - [ ] SVG auch in den Assistenten (Sticker, Karten, Puzzles) annehmen, oder dort sagen, dass es über Importieren geht. Dünnes Papier als eigenes Material mit kleiner Tiefe prüfen
 - [x] Stickdateien (DST, 0.23): Die erste Naht einer Applikation wird zur Schnittlinie in echter Größe, Fadenwege zwischen Außen- und Innenkontur fallen weg, Nähte werden geschlossen. Was von der Stickerei am Ende zu sehen ist, liegt als Vorlage auf einer Ebene „Stickerei“ (Nur drucken). Eine Kontur darum landet auf der Schnittebene und kann Strass tragen
-- [ ] Stickdateien: Standard bleibt der Schnitt genau auf der ersten Naht (aus der Community bestätigt). Dazu ein einfaches Feld, um die Schnittlinie etwa 1 mm kleiner oder größer zu machen. Bisher nur über Gruppe lösen und „Kontur mit Abstand“, und nach außen gehen dabei die Löcher in Buchstaben verloren. Weitere Formate (PES, JEF, EXP) nur bei Bedarf
+- [x] Stickdateien (0.23.1): Schnitt kleiner oder größer als die erste Naht, Standard 0 genau darauf (aus der Community bestätigt). Gezählt wird immer ab der Naht, Löcher in Buchstaben gehen mit
+- [ ] Stickdateien: weitere Formate (PES, JEF, EXP) nur bei Bedarf
 - [x] Ebenen (0.23): Ein Klick wählt nur, „Auswahl auf … legen“ verschiebt ausdrücklich, Objekte sind unter ihrer Ebene aufklappbar
 - [ ] Strass: strahlenförmige Füllung, freihändig gezeichnete Linien
 - [ ] Bibliothek für eigene Motive, auch mit Strass

@@ -42,7 +42,7 @@ Aus dem Quellcode: `"command": "node", "args": ["/pfad/zu/plotstudio/dist/engine
 | `edit_objects`, `edit_text`, `delete_objects` | Ändern und löschen. `penFill` malt eine Fläche mit dem Stift aus, `stones` besetzt sie mit Strasssteinen, `set` und `remove` darin setzen oder entfernen einzelne, auch in anderen Größen, `color` und `paint` färben, `circles` macht normale Kreise daraus. Wie viele Steine welcher Größe und Farbe gebraucht werden, steht in `get_document` unter `stonesToBuy` |
 | `edit_letters` | Einzelne Buchstaben eines Textes verschieben, vergrößern, drehen oder färben. Ein Buchstabe in anderer Farbe kommt auf eine Ebene dieser Farbe, der Text bleibt mit `edit_text` änderbar |
 | `create_stone_test` | Bogen mit fünf Lochgrößen, um das passende Loch für die Steine zu finden |
-| `combine`, `offset_outline`, `arrange` | Verschmelzen, Konturen, Ausrichten, Raster, Platz sparen |
+| `combine`, `offset_outline`, `cut_allowance`, `arrange` | Verschmelzen, Konturen, Schnitt kleiner oder größer als die Naht einer Stickerei, Ausrichten, Raster, Platz sparen |
 | `set_layer` | Ebenen, ihre Aktion und ob ihre Folie glitzert (`finish`) |
 | `check_job` | Prüfung samt Reparaturen und Zeitschätzung |
 | `test_cut`, `start_cut` | Schneiden, **nach Bestätigung im Fenster**. Der Testschnitt geht einzeln, grob oder fein vergleichend und an jeder Stelle. Farbe für Farbe braucht `start_cut` die Ebene (`layer`), mit `objects` schneidet es nur einzelne Objekte |

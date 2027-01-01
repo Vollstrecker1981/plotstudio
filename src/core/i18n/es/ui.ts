@@ -963,4 +963,7 @@ export const UI_ES: Record<string, string> = {
   "The first seam is on the mat as the line to cut, the embroidery below it is only a guide.": "La primera costura está en la base como línea de corte; el bordado de debajo solo sirve de guía.",
   "There is no seam to cut along in here. For a line around it, right-click the embroidery and choose “Outline 3 mm around it”.": "Aquí no hay ninguna costura para cortar. Para una línea alrededor, haz clic derecho en el bordado y elige “Contorno a 3 mm de distancia”.",
   "Picture": "Imagen",
+  "Cut along the seam": "Corte junto a la costura",
+  "Smaller or larger": "Más pequeño o más grande",
+  "Minus cuts the fabric smaller, plus larger. 0 is exactly on the first seam.": "Con menos la tela se corta más pequeña, con más, más grande. 0 queda justo en la primera costura.",
 };

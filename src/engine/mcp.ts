@@ -301,6 +301,8 @@ export function createMcpServer(engine: Engine): McpServer {
       return text({ ok: true, created: show(r.created) });
     });
 
+  tool('cut_allowance', 'Make the cut line of an imported embroidery (DST) smaller or larger than the seam it follows, in mm: negative is smaller, positive larger, 0 exactly on the seam. Always counts from the seam, not from the last value.', { ids, by: z.number().min(-20).max(20) }, ({ ids: l, by }) => run({ type: 'seam', ids: expand(l), by }));
+
   tool('arrange', 'align: line objects up with each other or with the sheet. distribute: equal gaps. grid: fill rows and columns with copies. nest: pack objects tightly to save material. Groups always move as a whole.', {
     ids, action: z.enum(['align', 'distribute', 'grid', 'nest', 'duplicate', 'front', 'back']),
     edge: z.enum(['left', 'hcenter', 'right', 'top', 'vcenter', 'bottom', 'center', 'inside']).optional(), to: z.enum(['selection', 'media']).optional(), axis: z.enum(['x', 'y']).optional(),

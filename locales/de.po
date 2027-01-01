@@ -384,6 +384,11 @@ msgctxt "edit.notText"
 msgid "not a text object"
 msgstr "Kein Textobjekt"
 
+#. Error
+msgctxt "edit.noSeam"
+msgid "Only the cut line from an embroidery file follows a seam"
+msgstr "Nur die Schnittlinie aus einer Stickdatei folgt einer Naht"
+
 #. Error. Shape: rectangle, circle, star and so on
 msgctxt "edit.notShape"
 msgid "not a shape"
