@@ -78,6 +78,14 @@ describe('Bluetooth LE', () => {
     w.cutter.emit('disconnect');
     await expect(l.read(1000)).rejects.toThrow(/getrennt/);
   });
+  it('does not report an intentional disconnect as a lost connection', async () => {
+    const w = world();
+    let lost = false;
+    const link = await connect(w.radio, ID, () => {}, () => { lost = true; }, fast);
+    await link.close();
+    expect(lost).toBe(false);
+    expect(w.cutter.state).toBe('disconnected');
+  });
   it('says why it cannot connect', async () => {
     await expect(attach(helper(world({ state: 'unauthorized' }).radio), device)).rejects.toThrow(/Privacy & Security/);
     await expect(attach(helper(world({ state: 'poweredOff' }).radio), device)).rejects.toThrow(/turned off/);

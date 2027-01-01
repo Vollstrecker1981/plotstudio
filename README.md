@@ -162,6 +162,8 @@ PlotStudio recognises the model when you connect it and sets width, mats and com
 
 For Bluetooth, choose **Find the cutter** in the settings, there is no need to pair it first. If the machine refuses the direct connection, PlotStudio shows how to pair it. A small mat (8.5 × 12 inch, A4) can now be chosen on a Cameo too. Both are new and not confirmed on a real Cameo yet. If the cut is misplaced with the small mat, choose 12 × 12 inch and A4 as the size: that worked on a Cameo 3.
 
+**Experimental Linux Bluetooth LE:** When running from source, set `PLOTSTUDIO_LINUX_BLE=1` in the environment before starting PlotStudio to use LE instead of classic Bluetooth. This uses the optional `@stoprocent/noble` package and may require Bluetooth adapter permissions, including `CAP_NET_RAW`. Discovery still uses the classic Bluetooth search; the Cameo 4 LE address is derived from its classic address. Leave the variable unset to use the normal connection. This experiment has not yet been verified on a Cameo 4 Pro with this version; test on scrap and stay with the machine.
+
 ## Connect an AI
 
 Start PlotStudio and run this once in Claude Code:

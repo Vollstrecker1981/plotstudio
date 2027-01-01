@@ -1,7 +1,8 @@
+import { spawn } from 'node:child_process';
 import { createServer, type Socket } from 'node:net';
 import { afterEach, describe, expect, it } from 'vitest';
 import { classicAddress, leAddress } from '../src/core/bluetooth';
-import { HELPER, isAddress, listBluetooth, openBluetooth, parseDevices } from '../src/engine/bluetooth';
+import { attach, HELPER, isAddress, linuxBleId, listBluetooth, openBluetooth, parseDevices } from '../src/engine/bluetooth';
 import { Machine } from '../src/engine/machine';
 import { Simulator } from '../src/engine/transport';
 import { buildPlan } from '../src/core/plan';
@@ -21,6 +22,25 @@ async function cutter() {
 }
 
 describe('Bluetooth', () => {
+  it('uses Linux BLE only when explicitly enabled', () => {
+    expect(linuxBleId('00:1B:41:33:44:55', 'linux', '1')).toBe('c01b41334455');
+    expect(linuxBleId('C0:1B:41:33:44:55', 'linux', '1')).toBe('c01b41334455');
+    expect(linuxBleId('00:1B:41:33:44:55', 'linux', '0')).toBeNull();
+    expect(linuxBleId('00:1B:41:33:44:55', 'linux', undefined)).toBeNull();
+    expect(linuxBleId('00:1B:41:33:44:55', 'darwin', '1')).toBeNull();
+  });
+  it('allows the BLE helper to finish disconnecting', async () => {
+    const child = spawn(process.execPath, ['-e', "process.stderr.write('ok\\n'); process.stdin.resume(); process.stdin.on('end', () => setTimeout(() => process.exit(0), 100));"]);
+    const link = await attach(child, cam, 12000, false, true);
+    await link.close();
+    expect(child.exitCode).toBe(0);
+    expect(child.signalCode).toBeNull();
+  });
+  it('reports an error when the BLE helper fails to disconnect', async () => {
+    const child = spawn(process.execPath, ['-e', "process.stderr.write('ok\\n'); process.stdin.resume(); process.stdin.on('end', () => process.exit(1));"]);
+    const link = await attach(child, cam, 12000, false, true);
+    await expect(link.close()).rejects.toThrow(/getrennt|lost/);
+  });
   it('lists only cutters', () => {
     expect(parseDevices('Device 00:1B:41:33:44:55 CAMEO 4-1234\nDevice AA:BB:CC:DD:EE:FF Kopfhörer\n')).toEqual([cam]);
     expect(isAddress('00:1B:41:33:44:55; rm')).toBe(false);

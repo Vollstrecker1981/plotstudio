@@ -1,6 +1,6 @@
 import { execFile, spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { classicAddress, type BluetoothDevice } from '../core/bluetooth';
+import { classicAddress, leAddress, type BluetoothDevice } from '../core/bluetooth';
 import { plotterByName } from '../core/machines';
 import { notAllowed } from './ble';
 import type { Transport } from './transport';
@@ -87,14 +87,19 @@ const listMac = () => new Promise<BluetoothDevice[]>((res, rej) => {
   p.on('close', (code, signal) => { if (code === 0) res(JSON.parse(out)); else rej(signal === 'SIGABRT' ? notAllowed() : reported(/^!(.+)$/m.exec(log)?.[1] ?? (log.trim() || 'Bluetooth'))); });
 });
 
+export const linuxBleId = (address: string, platform: NodeJS.Platform, enabled: string | undefined) =>
+  platform === 'linux' && enabled === '1' ? leAddress(address).replaceAll(':', '').toLowerCase() : null;
+
 export async function openBluetooth(device: BluetoothDevice, helper = HELPER): Promise<Transport> {
   // Over LE the machine turns data down while its buffer is full, so nothing is sent ahead there until somebody has tried it.
   if (isMacId(device.address)) return attach(macHelper(device.address), device, 30000, false);
   if (!isAddress(device.address)) throw problem('bluetooth.address');
+  const bleId = linuxBleId(device.address, process.platform, process.env.PLOTSTUDIO_LINUX_BLE);
+  if (bleId) return attach(macHelper(bleId), device, 30000, false, true);
   return attach(spawn('python3', ['-c', helper, device.address], { stdio: 'pipe' }), device);
 }
 /** The cutter behind a helper process */
-export async function attach(p: Pick<ChildProcessWithoutNullStreams, 'stdin' | 'stdout' | 'stderr' | 'on' | 'kill'>, { name }: BluetoothDevice, patience = 12000, ahead = true): Promise<Transport> {
+export async function attach(p: Pick<ChildProcessWithoutNullStreams, 'stdin' | 'stdout' | 'stderr' | 'on' | 'kill'>, { name }: BluetoothDevice, patience = 12000, ahead = true, gracefulClose = false): Promise<Transport> {
   let inbox = '', log = '', fatal = '', sent = 0, acked = 0, over: Error | null = null;
   const waiting = new Set<() => void>(), wake = () => { for (const f of [...waiting]) f(); };
   /** Resolves with false after the timeout and throws once the connection is gone. */
@@ -135,6 +140,13 @@ export async function attach(p: Pick<ChildProcessWithoutNullStreams, 'stdin' | '
       inbox = '';
       return r;
     },
-    async close() { p.stdin.end(); p.kill(); },
+    async close() {
+      if (!gracefulClose || over) { p.stdin.end(); p.kill(); return; }
+      await new Promise<void>((resolve, reject) => {
+        const timer = setTimeout(() => { p.kill(); reject(problem('bluetooth.silent')); }, 5000);
+        p.on('close', (code) => { clearTimeout(timer); if (code === 0) resolve(); else reject(over ?? problem('bluetooth.lost')); });
+        p.stdin.end();
+      });
+    },
   };
 }
