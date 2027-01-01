@@ -43,6 +43,16 @@ describe('extension for Inkscape', () => {
     expect((await send(svg('<rect width="600" height="40"/>', 600), 'a/b')).status).toBe(200);
     expect(objectBox(engine.doc.objects[0])!.w).toBeCloseTo(600);
   });
+  it('brings neither the material nor the paper of the open project, and leaves no empty layer', async () => {
+    engine.dispatch({ type: 'job', patch: { materialId: 'htv-sublimation', mirror: true, regmarks: true, media: { w: 210, h: 297 } } });
+    await send(svg('<rect width="30" height="20" fill="#e02020"/><rect x="40" width="30" height="20" fill="#faecd0"/>'), 'Bunt');
+    expect(engine.doc.job).toMatchObject({ materialId: 'vinyl-gloss', mirror: false, regmarks: false });
+    expect(engine.doc.job.media.w).toBeCloseTo(304.8);
+    expect(engine.doc.layers.map((l) => l.name)).toEqual(['Rot', 'Beige']);
+    engine.undo(); expect(engine.doc.layers).toHaveLength(1);
+    engine.dispatch({ type: 'job', patch: { mat: '12x24', media: { w: 200, h: 500 } } });
+    await send(svg('<rect width="30" height="20"/>')); expect(engine.doc.job).toMatchObject({ mat: '12x24', media: { w: 200, h: 500 } }); expect(engine.doc.layers).toHaveLength(1);
+  });
   it('leaves everything as it was if there is nothing to cut, and says so', async () => {
     const tab = engine.tab, n = engine.tabs.length, r = await send(svg(''));
     expect(r.status).toBe(422); expect((await r.text()).length).toBeGreaterThan(10); expect([engine.tab, engine.tabs.length]).toEqual([tab, n]);

@@ -38,6 +38,12 @@ function png(...squares: [number, number, number[]][]) {
 }
 
 describe('engine', () => {
+  it('does not take the paper of a print and cut sheet along into the next project', () => {
+    const e = offline(), full = e.doc.job.media, print = () => e.dispatch({ type: 'job', patch: { regmarks: true, media: { w: 210, h: 297 } } });
+    print(); e.dispatch(rect(0)); e.newStones(); expect(e.doc.job.media).toEqual(full);
+    print(); e.newDoc('Neu'); expect(e.doc.job).toMatchObject({ regmarks: false, media: full });
+    e.dispatch({ type: 'job', patch: { media: { w: 210, h: 297 } } }); e.newDoc('Noch eins'); expect(e.doc.job.media).toEqual({ w: 210, h: 297 });
+  });
   it('starts a project in stones, and a hole test brings its answer back to it', async () => {
     const e = offline();
     await e.fonts.ready;

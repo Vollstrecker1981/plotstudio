@@ -26,7 +26,7 @@ function usbCutters(dir = '/sys/bus/usb/devices'): string[] {
 /** Error messages may name files in the person's home. */
 const clean = (s: string, home = homedir()) => (home.length > 1 ? s.replaceAll(home, '~') : s).replace(/\b([0-9A-F]{2}:){5}[0-9A-F]{2}\b/gi, '(address)').replace(/[\x00-\x1f]+/g, ' ').trim();
 
-export interface ReportInput { /** See Pace.facts */ timing?: string; machine: MachineState; job: JobState; running: string; doc: Doc; custom: Material[]; plotter: string | null; offset: { x: number; y: number }; search: { x: number; y: number }; printer: Printer | null; troubles: Trouble[]; hasBluetooth: boolean }
+export interface ReportInput { /** See Pace.facts */ timing?: string; machine: MachineState; job: JobState; running: string; doc: Doc; custom: Material[]; plotter: string | null; offset: { x: number; y: number }; search: { x: number; y: number }; printer: Printer | null; troubles: Trouble[]; hasBluetooth: boolean; /** See Config */ gentle?: boolean }
 /** Plain text that somebody can post. It names neither the person nor the project. In English, so that everyone can help. */
 export function report(q: ReportInput, now = Date.now()): string {
   const { machine: m, doc, job } = q, mat = findMaterial(doc.job.materialId, q.custom), own = mat.group === 'custom', num = (v: number) => String(Math.round(v * 1000) / 1000);
@@ -37,7 +37,7 @@ export function report(q: ReportInput, now = Date.now()): string {
     ['System', clean(`${process.platform === 'darwin' ? macName() : process.platform === 'win32' ? windowsName() : linuxName()}, kernel ${release()}, ${process.arch}${process.env.XDG_CURRENT_DESKTOP ? `, ${process.env.XDG_CURRENT_DESKTOP}` : ''}${process.env.XDG_SESSION_TYPE ? ` (${process.env.XDG_SESSION_TYPE})` : ''}`)],
     ['Cutter', m.kind ? `${m.model}${m.kind === 'simulator' ? ' – nothing was really cut' : ''}` : `not connected (set up for ${findPlotter(q.plotter).name})`],
     ['Firmware', clean(m.version) || 'unknown'],
-    ['Connection', m.kind ? { usb: 'USB', lp: 'USB (printer driver)', bluetooth: 'Bluetooth', simulator: 'virtual' }[m.kind] : q.hasBluetooth ? 'Bluetooth chosen, not connected' : 'none'],
+    ['Connection', m.kind ? { usb: 'USB', lp: 'USB (printer driver)', bluetooth: q.gentle ? 'Bluetooth, nothing sent ahead' : 'Bluetooth', simulator: 'virtual' }[m.kind] : q.hasBluetooth ? 'Bluetooth chosen, not connected' : 'none'],
     ['Seen on USB', usb.map((x) => clean(x)).join('; ') || (process.platform !== 'darwin' ? 'no cutter' : 'not checked')],
     ['State', `${m.status}${m.tool ? `, blade: ${m.tool}` : m.kind && findPlotter(m.plotter).dialect === 3 ? ', blade: this model does not tell, please add it' : ''}${m.problem ? `, ${clean(both(m.problem))}` : ''}`],
     ['Last job', job.phase === 'idle' ? 'none' : `${q.running}, ${job.phase}, ${Math.round(job.progress * 100)} %`],

@@ -87,11 +87,11 @@ const listMac = () => new Promise<BluetoothDevice[]>((res, rej) => {
   p.on('close', (code, signal) => { if (code === 0) res(JSON.parse(out)); else rej(signal === 'SIGABRT' ? notAllowed() : reported(/^!(.+)$/m.exec(log)?.[1] ?? (log.trim() || 'Bluetooth'))); });
 });
 
-export async function openBluetooth(device: BluetoothDevice, helper = HELPER): Promise<Transport> {
+export async function openBluetooth(device: BluetoothDevice, helper = HELPER, ahead = true): Promise<Transport> {
   // Over LE the machine turns data down while its buffer is full, so nothing is sent ahead there until somebody has tried it.
   if (isMacId(device.address)) return attach(macHelper(device.address), device, 30000, false);
   if (!isAddress(device.address)) throw problem('bluetooth.address');
-  return attach(spawn('python3', ['-c', helper, device.address], { stdio: 'pipe' }), device);
+  return attach(spawn('python3', ['-c', helper, device.address], { stdio: 'pipe' }), device, undefined, ahead);
 }
 /** The cutter behind a helper process */
 export async function attach(p: Pick<ChildProcessWithoutNullStreams, 'stdin' | 'stdout' | 'stderr' | 'on' | 'kill'>, { name }: BluetoothDevice, patience = 12000, ahead = true): Promise<Transport> {

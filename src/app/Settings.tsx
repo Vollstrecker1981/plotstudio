@@ -110,6 +110,8 @@ function Bluetooth({ config, refused }: { config: Config; refused: boolean }) {
   if (config.bluetooth) return <>
     <p className="note">{t(`Ohne USB-Kabel verbindet sich PlotStudio mit „${config.bluetooth.name}“.`, `Without a USB cable PlotStudio connects to “${config.bluetooth.name}”.`)}{machine.problem && !machine.kind && !refused ? ` ${say(machine.problem)}` : ''}</p>
     {refused && <PairClassic address={config.bluetooth.address} />}
+    {/* Over LE, as on a Mac, PlotStudio sends this way in any case. */}
+    {!MAC && <Toggle label={t('Vorsichtig senden', 'Send gently')} hint={t('Zum Ausprobieren, falls die Verbindung beim Schneiden abbricht. Der Plotter hält dann öfter kurz an.', 'Worth a try if the connection drops while cutting. The cutter will make short stops more often.')} checked={config.gentle} onChange={(gentle) => set({ gentle })} />}
     <button type="button" onClick={() => set({ bluetooth: null })}>{t('Bluetooth nicht mehr verwenden', 'Stop using Bluetooth')}</button>
   </>;
   return <>

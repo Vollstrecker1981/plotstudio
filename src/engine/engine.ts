@@ -80,6 +80,8 @@ export interface Config {
   duplex: { x: number; y: number } | null;
   /** Paired cutter to use while none is connected by USB */
   bluetooth: BluetoothDevice | null;
+  /** Over Bluetooth nothing is sent ahead while the cutter is at work, for links that break off */
+  gentle: boolean;
   /** What the person has put into holders that the cutter cannot read */
   holders: Choices;
   /** Id of the cutter that was connected last, or that the person chose while none is connected */
@@ -89,12 +91,12 @@ export const MAX_OFFSET = 20;
 /** A picture with its size in pixels */
 interface Picture { href: string; w: number; h: number }
 export interface CutRequest { id: string; kind: 'cut' | TestKind; by: string; at?: Pt; layer?: string; ids?: string[] }
-export interface ImportOptions { layerMode?: 'single' | 'colors'; trace?: Omit<TraceOptions, 'width'>; asImage?: boolean; width?: number; /** With asImage: cut line around the picture at this distance in mm */ border?: number; /** Page of a PDF, from 1 */ page?: number; /** Never made smaller, even if it is larger than the sheet */ trueSize?: boolean }
+export interface ImportOptions { layerMode?: 'single' | 'colors'; trace?: Omit<TraceOptions, 'width'>; asImage?: boolean; width?: number; /** With asImage: cut line around the picture at this distance in mm */ border?: number; /** Page of a PDF, from 1 */ page?: number; /** Never made smaller, even if it is larger than the sheet */ trueSize?: boolean; /** Takes away the layers of the new project that stay empty */ alone?: boolean }
 /** A PDF can come back with a question instead: which page, or how to trace a page that is only a picture (PNG in base64, true width in mm). */
 export interface ImportAnswer { created: string[]; warnings: string[]; pages?: PdfPage[]; picture?: { data: string; width: number } }
 
 const cleanChoices = (v: unknown): Choices => [0, 1].map((i) => { const c = Array.isArray(v) ? v[i] as Partial<Choice> | null : null; return c && (c.as === 'pen' || c.as === 'blade') && typeof c.reported === 'string' ? { as: c.as, reported: c.reported } : null; }) as Choices;
-const DEFAULTS: Config = { custom: [], simulator: false, aiCut: 'ask', lang: null, theme: null, accent: null, snap: true, showCutFill: false, unit: 'mm', matUnit: 'in', updates: true, offset: { x: 0, y: 0 }, search: { x: 0, y: 0 }, printer: null, stoneHoles: {}, duplex: null, holders: [null, null], bluetooth: null, plotter: null };
+const DEFAULTS: Config = { custom: [], simulator: false, aiCut: 'ask', lang: null, theme: null, accent: null, snap: true, showCutFill: false, unit: 'mm', matUnit: 'in', updates: true, offset: { x: 0, y: 0 }, search: { x: 0, y: 0 }, printer: null, stoneHoles: {}, duplex: null, holders: [null, null], bluetooth: null, gentle: false, plotter: null };
 const writeJson = (dir: string, name: string, data: unknown) => writeText(dir, name, JSON.stringify(data));
 
 /** What comes from outside, brought into range */
@@ -169,7 +171,7 @@ export class Engine extends EventEmitter {
   }
   /** A project that starts with a word in stones, ready to be typed over */
   newStones(q: { text?: string } = {}) {
-    const { mat, media } = this.doc.job, text: TextParams = { ...DEFAULT_TEXT, font: 'Fredoka', text: String(q.text || this.word('Glitzer')).slice(0, 200), size: 60 }, b = boxOfContours(this.fonts.layout(text));
+    const { mat, media } = this.sheet(), text: TextParams = { ...DEFAULT_TEXT, font: 'Fredoka', text: String(q.text || this.word('Glitzer')).slice(0, 200), size: 60 }, b = boxOfContours(this.fonts.layout(text));
     const k = b ? Math.min(1, (media.w - 20) / b.w, (media.h - 20) / b.h) : 1; text.size *= k;
     const at = b ? translate(media.w / 2 - (b.x + b.w / 2) * k, media.h / 2 - (b.y + b.h / 2) * k) : undefined;
     const { doc, created } = applyCommand({ ...emptyDoc(this.word('Strass')), job: { ...emptyDoc().job, materialId: STONE_FILM, mat, media } }, { type: 'add', objects: [{ type: 'text', text, matrix: at, stones: cleanStones({ layout: 'center' }, this.config.stoneHoles) }] }, { layoutText: this.fonts.layout });
@@ -184,7 +186,7 @@ export class Engine extends EventEmitter {
       return [{ ...base, type: 'text', name: label, text, matrix: translate(x - b.x - b.w / 2, 12 - b.y) },
         ...[0, 1, 2].map((k): NewObject => ({ ...base, type: 'shape', name: label, shape: { kind: 'ellipse', w: d, h: d }, matrix: translate(x, 25 + d / 2 + k * (d + 2)) }))];
     });
-    const { mat, media } = this.doc.job, doc = applyCommand({ ...emptyDoc(`${this.word('Lochtest')} ${name}`), job: { ...emptyDoc().job, materialId: STONE_FILM, mat, media, stoneTest: { size: id, holes: sizes, tab: this.tab } } }, { type: 'add', objects }, { layoutText: this.fonts.layout }).doc;
+    const { mat, media } = this.sheet(), doc = applyCommand({ ...emptyDoc(`${this.word('Lochtest')} ${name}`), job: { ...emptyDoc().job, materialId: STONE_FILM, mat, media, stoneTest: { size: id, holes: sizes, tab: this.tab } } }, { type: 'add', objects }, { layoutText: this.fonts.layout }).doc;
     this.openSheets([doc]);
     return { sizes };
   }
@@ -515,8 +517,10 @@ export class Engine extends EventEmitter {
     if (changed) { this.revision++; this.emit('doc'); }
   }
   private fresh(name?: string): Doc { const d = emptyDoc(name), mat = this.plotter.mats[0]; return { ...d, layers: [{ ...d.layers[0], name: this.word(d.layers[0].name) }], job: { ...d.job, mat, media: matSize(mat) } }; }
+  /** Mat and sheet for another project: as before, but the paper of a print and cut sheet stays with its project */
+  private sheet() { const { mat, media, regmarks } = this.doc.job, on = mat === 'none' ? this.plotter.mats[0] : mat; return regmarks ? { mat: on, media: matSize(on) } : { mat, media }; }
   /** Same material and sheet as before, everything else fresh */
-  private blankDoc = (name = pick(this.lang, UNTITLED)): Doc => ({ ...this.fresh(name), job: { ...this.doc.job, overrides: undefined, scrap: null, separate: false, colorMarks: false, regmarks: false, knockout: undefined, shirt: undefined } });
+  private blankDoc = (name = pick(this.lang, UNTITLED)): Doc => ({ ...this.fresh(name), job: { ...this.doc.job, ...this.sheet(), overrides: undefined, scrap: null, separate: false, colorMarks: false, regmarks: false, knockout: undefined, shirt: undefined } });
   newDoc(name?: string) { this.activate(tabOf(this.blankDoc(name))); }
   /** Opens one project per sheet with a label for every name, either from the motifs or from a project of the person. */
   createLabels(q: { items?: LabelItem[]; size?: number; project?: string; textId?: string; names?: string[]; title: string; colour?: boolean }) {
@@ -568,12 +572,12 @@ export class Engine extends EventEmitter {
   }
   /** Facts about cutter and computer that somebody can post when asking for help */
   report() {
-    const { custom, plotter, offset, search, printer, bluetooth } = this.config;
-    return report({ timing: this.machine.timing, machine: this.machine.state, job: this.machine.job, running: this.running, doc: (this.open.find((x) => x.id === this.jobTab) ?? this.cur).doc, custom, plotter, offset, search, printer, troubles: this.troubles, hasBluetooth: !!bluetooth });
+    const { custom, plotter, offset, search, printer, bluetooth, gentle } = this.config;
+    return report({ timing: this.machine.timing, machine: this.machine.state, job: this.machine.job, running: this.running, doc: (this.open.find((x) => x.id === this.jobTab) ?? this.cur).doc, custom, plotter, offset, search, printer, troubles: this.troubles, hasBluetooth: !!bluetooth, gentle });
   }
 
   /** USB comes first, Bluetooth only fills in. */
-  private source = () => (this.config.simulator ? simulatorSource(1, this.plotter) : async () => (await findDevice()) ?? (this.config.bluetooth ? openBluetooth(this.config.bluetooth) : null));
+  private source = () => (this.config.simulator ? simulatorSource(1, this.plotter) : async () => (await findDevice()) ?? (this.config.bluetooth ? openBluetooth(this.config.bluetooth, undefined, !this.config.gentle) : null));
   setConfig(p: Partial<Config>) {
     const sim = this.config.simulator;
     for (const o of [p.offset, p.search]) if (o && ![o.x, o.y].every((v) => Number.isFinite(v) && Math.abs(v) <= MAX_OFFSET)) throw problem('settings.offset');
@@ -587,7 +591,7 @@ export class Engine extends EventEmitter {
     if (p.plotter && !PLOTTERS.some((m) => m.id === p.plotter)) throw problem('settings.cutter');
     const model = p.plotter !== undefined && p.plotter !== this.config.plotter;
     if (model && this.config.simulator && this.machine.busy) throw problem('cutter.busy');
-    const bt = p.bluetooth !== undefined && p.bluetooth?.address !== this.config.bluetooth?.address;
+    const bt = (p.bluetooth !== undefined && p.bluetooth?.address !== this.config.bluetooth?.address) || (p.gentle !== undefined && p.gentle !== this.config.gentle);
     if (p.bluetooth && !((isAddress(p.bluetooth.address) || isMacId(p.bluetooth.address)) && typeof p.bluetooth.name === 'string')) throw problem('bluetooth.address');
     if (bt && this.machine.busy) throw problem('cutter.busy');
     this.config = { ...this.config, ...p };
@@ -600,9 +604,11 @@ export class Engine extends EventEmitter {
   async openSvg(name: string, data: Buffer) {
     await this.fonts.ready;
     const title = name.replace(/\p{Cc}/gu, '').trim().slice(0, 80) || pick(this.lang, UNTITLED), back = this.tab;
-    this.newDoc(title);
+    // It has nothing to do with the project that happens to be open, so neither its material nor its mirroring comes along.
+    const blank = this.fresh(title);
+    this.activate(tabOf({ ...blank, job: { ...blank.job, ...this.sheet() } }));
     const tab = this.tab;
-    try { return this.place(`${title.replace(/[\\/]/g, '-')}.svg`, data, { trueSize: true }); } catch (e) { this.showTab(back); this.closeTab(tab); throw e; }
+    try { return this.place(`${title.replace(/[\\/]/g, '-')}.svg`, data, { trueSize: true, alone: true }); } catch (e) { this.showTab(back); this.closeTab(tab); throw e; }
   }
 
   /** Outlines of all letters of a text, in its own coordinates */
@@ -670,7 +676,7 @@ export class Engine extends EventEmitter {
       ? { type: 'text' as const, matrix: mul(mul(m, i.words.matrix), [1 / k, 0, 0, 1 / k, 0, 0]), text: { ...i.words.params, size: i.words.params.size * k, letterSpacing: i.words.params.letterSpacing * k } }
       : { type: 'path' as const, matrix: m, contours: i.contours }), name: i.name || title, groupId: i.action === 'off' ? undefined : groupId, layerId: layerOf(i) }));
     if (!cmds.length) return { created: this.dispatch({ type: 'add', objects }).created, warnings };
-    const created = this.addOnNewLayers(cmds, objects);
+    const created = this.addOnNewLayers(cmds, objects, o.alone);
     // The window selects what it gets; hidden lines would move along unseen, for example onto a layer that is cut.
     return { created: created.filter((_, i) => res.items[i].action !== 'off'), warnings };
   }
@@ -692,12 +698,12 @@ export class Engine extends EventEmitter {
     return { created, warnings: [] };
   }
   /** Objects reference the new layers by position because their ids do not exist yet. */
-  private addOnNewLayers(cmds: Command[], objects: NewObject[]): string[] {
+  private addOnNewLayers(cmds: Command[], objects: NewObject[], alone = false): string[] {
     const ctx = { layoutText: this.fonts.layout }, ids: string[] = [];
     let doc = this.doc;
     for (const c of cmds) { const r = applyCommand(doc, c, ctx); doc = r.doc; ids.push(...r.created); }
-    const r = applyCommand(doc, { type: 'add', objects: objects.map((o) => ({ ...o, layerId: ids[Number(o.layerId)] })) }, ctx);
-    this.commit(r.doc);
+    const r = applyCommand(doc, { type: 'add', objects: objects.map((o) => ({ ...o, layerId: ids[Number(o.layerId)] })) }, ctx), used = new Set(r.doc.objects.map((o) => o.layerId));
+    this.commit(alone ? { ...r.doc, layers: r.doc.layers.filter((l) => used.has(l.id)) } : r.doc);
     return r.created;
   }
 
@@ -807,5 +813,6 @@ function colorName(hex: string): string {
   if (d < 0.12) return hi < 0.25 ? 'Schwarz' : hi > 0.9 ? 'Weiß' : 'Grau';
   const h = 60 * (hi === r ? ((g - b) / d + 6) % 6 : hi === g ? (b - r) / d + 2 : (r - g) / d + 4);
   if (h >= 15 && h < 45 && hi < 0.65) return 'Braun';
+  if (h >= 15 && h < 65 && hi > 0.8 && d / hi < 0.4) return 'Beige';
   return ([[15, 'Rot'], [45, 'Orange'], [70, 'Gelb'], [165, 'Grün'], [195, 'Türkis'], [255, 'Blau'], [290, 'Violett'], [340, 'Pink'], [361, 'Rot']] as const).find(([m]) => h < m)![1];
 }

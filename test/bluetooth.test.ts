@@ -64,5 +64,8 @@ describe('Bluetooth', () => {
     await expect(l.read(3000)).rejects.toThrow(/getrennt/);
     await expect(l.write('x')).rejects.toThrow(/getrennt/);
   });
+  it('sends nothing ahead if that is not wanted', async () => {
+    for (const ahead of [true, false]) { const { helper } = await cutter(), l = await openBluetooth(cam, helper, ahead); expect(l.ahead).toBe(ahead); await l.close(); }
+  });
   it('says why it cannot connect', async () => { await expect(openBluetooth(cam, HELPER.replace('socket.AF_BLUETOOTH, socket.SOCK_STREAM, socket.BTPROTO_RFCOMM', 'socket.AF_INET, socket.SOCK_STREAM').replace('(sys.argv[1], 1)', '("127.0.0.1", 1)'))).rejects.toThrow(/refused/i); });
 });

@@ -958,4 +958,6 @@ export const UI_ES: Record<string, string> = {
   "Opens the selection or the whole drawing as a new project": "Abre la selección o todo el dibujo como proyecto nuevo",
   "PlotStudio is not running. Start it and try again.": "PlotStudio no está abierto. Ábrelo e inténtalo de nuevo.",
   "PlotStudio could not take the drawing. Is the latest version installed?": "PlotStudio no pudo recibir el dibujo. ¿Está instalada la última versión?",
+  "Send gently": "Enviar con cuidado",
+  "Worth a try if the connection drops while cutting. The cutter will make short stops more often.": "Pruébalo si la conexión se corta durante el corte. La máquina hará entonces breves paradas más a menudo.",
 };

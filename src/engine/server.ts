@@ -193,7 +193,7 @@ export async function startServer(engine: Engine, wanted = DEFAULT_PORT): Promis
       case 'answer': { const { id, ok } = p as { id: string; ok: boolean }; return engine.answerRequest(id, ok); }
       case 'problem': return engine.problem(String((p as { text?: unknown }).text));
       case 'holder': { const { holder, as } = p as { holder: 1 | 2; as: 'pen' | 'blade' | null }; if (![1, 2].includes(holder) || !['pen', 'blade', null].includes(as)) throw problem('cutter.holder'); return engine.machine.choose(holder, as); }
-      case 'config': { const { simulator, aiCut, lang, theme, accent, snap, showCutFill, unit, matUnit, updates, offset, search, printer, stoneHoles, duplex, bluetooth, plotter } = p as Partial<Config>; engine.setConfig(JSON.parse(JSON.stringify({ simulator, aiCut, lang, theme, accent, snap, showCutFill, unit, matUnit, updates, offset, search, printer, stoneHoles, duplex, bluetooth, plotter }))); if (lang !== undefined) refreshInkscape(engine.speaks); return; }
+      case 'config': { const { simulator, aiCut, lang, theme, accent, snap, showCutFill, unit, matUnit, updates, offset, search, printer, stoneHoles, duplex, bluetooth, gentle, plotter } = p as Partial<Config>; engine.setConfig(JSON.parse(JSON.stringify({ simulator, aiCut, lang, theme, accent, snap, showCutFill, unit, matUnit, updates, offset, search, printer, stoneHoles, duplex, bluetooth, gentle, plotter }))); if (lang !== undefined) refreshInkscape(engine.speaks); return; }
       case 'lang': return engine.speak((p as { lang: Lang }).lang);
       case 'material.remember': return engine.rememberSettings();
       case 'material.save': { const m = p as Material; return engine.setConfig({ custom: [...engine.config.custom.filter((x) => x.id !== m.id), m] }); }
