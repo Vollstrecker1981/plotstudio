@@ -76,6 +76,7 @@ Ein kleiner Dienst auf dem eigenen Rechner besitzt das Dokument und die Maschine
 - [x] Mac: Schnitt am echten Plotter (Cameo 5 Alpha, per Bluetooth; Cameo 4 mit Stift vom Intel-Mac, per Bluetooth; Portrait 4 mit macOS 27, per Bluetooth, dünnes Papier mit Tiefe 2); per USB noch zu bestätigen
 - [x] Mac: Bluetooth LE (`src/engine/ble.ts`, eigener Prozess `ble-helper.ts`), an einer echten Cameo 5 Alpha gezeichnet und geschnitten
 - [ ] Schachteln an echtem Karton falten und kleben (Schleifenbox gebaut, Boden danach zum Kleben geändert)
+- [x] Herzschachtel (0.25): Die offene Herzbox konnte nicht stehen (an echtem Karton gebaut, sonst passte sie). Jetzt ein flaches Herz mit Deckel, zwei Wandstreifen je Teil treffen sich an Spitze und Kerbe, in der Startgröße passt alles auf ein A4-Blatt. Noch an echtem Karton zu bauen
 - [ ] Einzelne Innenlinien eines Motivs vom Schnitt ausnehmen
 
 - [x] T-Shirts: 18 Vorlagen, Vorschau in echter Größe auf dem Shirt, Namen und Nummern aus einer Liste, Anleitung zum Pressen (0.10); an echter Folie und Presse zu bestätigen

@@ -77,9 +77,14 @@ export function boxView(s: BoxSpec): Face[] {
     out.push({ d: path([...arch(d / 2 - b).slice(0, 25), ...arch(d / 2 + b).slice(0, 25).reverse()]), tone: 'inside' }, { d: path([...arch(d / 2 - b).slice(8), ...arch(d / 2 + b).slice(8).reverse()]), tone: 'top' });
   }
   if (s.kind === 'heart') {
-    const a = heartSide(w), one = heartOutline(a), at = (y: number) => ([u, v]: Pt): P3 => [w / 2 + (u - v) * Math.SQRT1_2, y, (2 * a - u - v) * Math.SQRT1_2], q = windowAt(s.window, 0, 0, a, a);
-    out.push({ d: path(one.map(at(0))), tone: 'inside' }, { d: path(one.map(at(d))), tone: 'front' });
-    if (q) out.push({ d: path(q.map(([x, y]) => [w / 2 + x, d, a * Math.SQRT1_2 - y])), tone: 'hole' });
+    // Lies flat with its point towards the viewer. Of the lobes only the first eighth of a turn shows its wall.
+    const a = heartSide(w), l = lidOf(s), up = h + w * 0.2, part = (o: number, z: number, tall: number, top: Face['tone']) => {
+      const one = heartOutline(a, o), seen = one.slice(0, 2 + Math.round((48 * Math.PI) / 4 / Math.PI)), strip = (p: Pt[]) => path([...p.map(([x, y]): P3 => [x, y, z]), ...p.slice().reverse().map(([x, y]): P3 => [x, y, z + tall])]);
+      out.push({ d: strip(seen), tone: 'side' }, { d: strip(seen.map(([x, y]): Pt => [y, x])), tone: 'front' }, { d: path(one.map(([x, y]) => [x, y, z + tall])), tone: top });
+    };
+    part(0, 0, h, 'inside'); part(1, up, l, 'top');
+    const q = windowAt(s.window, 0, 0, a * 0.85, a * 0.85);
+    if (q) out.push({ d: path(q.map(([x, y]) => [a / 2 + (x + y) * Math.SQRT1_2, a / 2 + (y - x) * Math.SQRT1_2, up + l])), tone: 'hole' });
   }
   if (s.kind === 'bag') {
     const z = Math.sqrt(h * h - (d * d) / 4), on = ([x, v]: Pt): P3 => [x, d / 2 + (d / 2) * (v / h), z * (1 - v / h)], f = bagFlap(h), q = windowAt(s.window, w / 2, h * 0.62, w, h * 0.6);

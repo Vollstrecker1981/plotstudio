@@ -254,7 +254,7 @@ msgctxt "box.cardSmall"
 msgid "A card wallet has to be at least 40 mm wide and 30 mm high."
 msgstr "El tarjetero tiene que medir al menos 40 mm de ancho y 30 mm de alto."
 
-#. Paper boxes. Heart box: a heart to fill, open at the top
+#. Paper boxes. Heart box: a heart that lies flat, with a lid
 msgctxt "box.heartNarrow"
 msgid "A heart box has to be at least 50 mm wide."
 msgstr "La caja corazón tiene que medir al menos 50 mm de ancho."

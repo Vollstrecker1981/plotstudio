@@ -29,7 +29,7 @@ export const BOXES: Kind[] = [
   { id: 'basket', name: { de: 'Körbchen', en: 'Basket' }, hint: { de: 'Offen, mit Henkel', en: 'Open, with a handle' }, start: { w: 80, d: 60, h: 40 }, fields: ['w', 'd', 'h'], how: { de: 'Klebe die Laschen innen an und dann die Enden des Henkels innen an die schmalen Seiten.', en: 'Glue the tabs inside, then the ends of the handle inside the narrow sides.' } },
   { id: 'card', name: { de: 'Gutscheinbox', en: 'Card wallet' }, hint: { de: 'Flach, für Karten und Gutscheine, ohne Kleber', en: 'Flat, for cards and vouchers, without glue' }, start: { w: 90, d: 6, h: 58 }, fields: ['w', 'h', 'd'], how: { de: 'Falte erst die linke und rechte Klappe ein, dann die untere. Die Lasche der oberen Klappe steckst du in den Schlitz.', en: 'Fold in the left and right flap, then the bottom one. Push the tongue of the top flap into the slit.' } },
   { id: 'bow', name: { de: 'Schleifenbox', en: 'Bow box' }, hint: { de: 'Oben mit einer Schleife aus Papier', en: 'With a paper bow on top' }, start: { w: 60, d: 45, h: 50 }, fields: ['w', 'd', 'h'], window: true, how: { de: 'Klebe den Streifen. Klapp unten die drei Laschen ein und kleb den Boden von außen darauf. Klapp oben erst die Seiten ein, dann die beiden Schleifenhälften hoch, und kleb das Band als Ring um ihre Mitte.', en: 'Glue the strip. At the bottom fold in the three tabs and glue the floor onto them from outside. At the top fold in the sides first, then stand both halves of the bow up and glue the band around their middle.' } },
-  { id: 'heart', name: { de: 'Herzbox', en: 'Heart box' }, hint: { de: 'Herz zum Befüllen, oben offen', en: 'A heart to fill, open at the top' }, start: { w: 110, d: 25, h: 110 }, fields: ['w', 'd'], window: true, how: { de: 'Klapp beide Herzen übereinander und klebe die Laschen des schmalen Streifens innen an Wand und Herz.', en: 'Fold both hearts over each other and glue the tabs of the narrow strip inside the wall and the heart.' } },
+  { id: 'heart', name: { de: 'Herzschachtel', en: 'Heart box' }, hint: { de: 'Mit Deckel zum Aufsetzen', en: 'With a lid that slips over it' }, start: { w: 110, d: 110, h: 40 }, fields: ['w', 'h', 'lid'], window: true, how: { de: 'Klebe je zwei gleich hohe Streifen an Spitze und Kerbe zu einem Herz zusammen, knick die Laschen unten nach innen und klebe das Herz darauf.', en: 'Glue two strips of the same height into a heart, at its point and its cleft. Fold the tabs at the bottom in and glue the heart onto them.' } },
   { id: 'bag', name: { de: 'Geschenktüte', en: 'Gift bag' }, hint: { de: 'Klappe mit Wellenrand', en: 'With a scalloped flap' }, start: { w: 75, d: 38, h: 100 }, fields: ['w', 'd', 'h'], window: true, how: { de: 'Klebe den Streifen, dann den Boden. Drück oben die Seiten nach innen, klapp die Wellen nach vorn und kleb einen Sticker darauf.', en: 'Glue the strip, then the bottom. Push the sides in at the top, fold the scallops to the front and close them with a sticker.' } },
 ];
 export const findBox = (id: string) => BOXES.find((b) => b.id === id);
@@ -282,21 +282,33 @@ function bow({ w, d, h, paper, window }: BoxSpec): Piece[] {
 }
 /** A heart is a square on its corner with half circles on the two upper sides. This is the side of that square. */
 export const heartSide = (w: number) => w / (1 + Math.SQRT1_2);
-/** Outline of the heart with the point at (s, s) and the cleft at (0, 0) */
-export function heartOutline(s: number): Pt[] {
-  const r = s / 2, lobe = (f: (q: number) => Pt) => Array.from({ length: 48 }, (_, i) => f((i * Math.PI) / 48));
-  return [[s, s], ...lobe((q) => [r + r * Math.cos(q), -r * Math.sin(q)]), ...lobe((q) => [-r * Math.sin(q), r - r * Math.cos(q)]), [0, s]];
+/** Outline of the heart with the point at (s, s) and the cleft near (0, 0). `out`: how far it runs outside of the heart of that size. */
+export function heartOutline(s: number, out = 0): Pt[] {
+  const r = s / 2, R = r + out, end = lobeAngle(s, out), lobe = Array.from({ length: 49 }, (_, i): Pt => [r + R * Math.cos((i * end) / 48), -R * Math.sin((i * end) / 48)]);
+  return [[s + out, s + out], ...lobe, ...lobe.slice(0, -1).reverse().map(([x, y]): Pt => [y, x])];
 }
-/** Two hearts with a wall along both straight sides, filled between the lobes */
-function heart({ w, d, window }: BoxSpec): Piece {
-  const s = heartSide(w), far = 2 * s + d, one = heartOutline(s), g = glue(d * 0.6);
-  const n = new Net().add(one).add(one.map(([x, y]): Pt => [far - x, y])).rect(s, 0, d, s).rect(0, s, s, d);
-  n.fold([s, 0], [s, s]).fold([s + d, 0], [s + d, s]).fold([0, s], [s, s]).tab([s, s], [s, s + d], g).tab([s, s + d], [0, s + d], g);
-  // The window stands upright when the point of the heart is at the bottom.
-  const m = s / 2, q = windowAt(window, 0, 0, s, s);
-  if (q) n.hole(q.map(([x, y]): Pt => [far - m + (x - y) * Math.SQRT1_2, m + (x + y) * Math.SQRT1_2]));
-  if (q) n.sign(m, m, s, s * 0.6, -45); else n.sign(far - m, m, s, s * 0.6, 45);
-  return n.piece(ONE);
+/** Where the arc of one lobe meets the other one. Half a turn, a little less further outside. */
+const lobeAngle = (s: number, out: number) => Math.PI / 4 + Math.acos(-s / 2 / (s / 2 + out) / Math.SQRT2);
+/** Length of the straight side and of the arc, from the point to the cleft */
+export const heartSides = (s: number, out = 0) => [s + out, (s / 2 + out) * lobeAngle(s, out)];
+/** Two walls that meet at the point and at the cleft, and the heart that goes onto their tabs. The second wall is the first one mirrored. Both have their glue tab on the right, so one sits at the cleft and the other one at the point. */
+function heart(name: Text, s: number, out: number, h: number, paper: number, win?: Window, sign = false): Piece[] {
+  const [side, bow] = heartSides(s, out), l = side + bow, g = Math.min(7, s / 6), count = Math.round(bow / 8), step = bow / count;
+  const wall = (flip: boolean) => {
+    const n = new Net(), x = (v: number) => (flip ? l - v : v), at = (...p: Pt[]) => (flip ? p.reverse() : p).map(([u, v]): Pt => [x(u), v]);
+    n.rect(0, 0, l, h + 0.5).fold([0, h], [l, h]);
+    // At the point both tabs lie in a right angle and must not meet.
+    n.add(at([0, h], [side, h], [side - 1, h + g], [g + 0.5, h + g]));
+    for (let i = 0; i < count; i++) n.add(at([side + i * step, h + 0.45], [side + (i + 1) * step, h + 0.45], [side + (i + 0.72) * step, h + g], [side + (i + 0.28) * step, h + g]));
+    n.tab([l, 0], [l, h], glue(s / 5), Math.min(3, h / 5));
+    if (sign && win && win !== 'none' && !flip) n.sign(side / 2, h / 2, side, h, 180);
+    return n.piece(name);
+  };
+  const plate = new Net().add(heartOutline(s, out + paper)), m = s / 2, a = s - g, q = windowAt(win, 0, 0, a, a);
+  // Window and name stand upright when the point of the heart is at the bottom.
+  if (q) plate.hole(q.map(([x, y]): Pt => [m + (x + y) * Math.SQRT1_2, m + (y - x) * Math.SQRT1_2]));
+  if (sign && !q) plate.sign(m, m, s, s * 0.6, -45);
+  return [wall(false), wall(true), plate.piece({ de: `Herz ${name.de}`, en: `Heart ${name.en}` })];
 }
 export const bagFlap = (h: number) => Math.min(35, h * 0.28);
 /** Lower edge of the flap: a row of half circles from the left to the right, y grows with the flap */
@@ -377,7 +389,7 @@ function prism(name: Text, sides: number, w: number, h: number, win?: Window, si
 export function checkBox(s: BoxSpec): Text | null {
   const kind = findBox(s.kind);
   if (!kind) return later('box.unknown');
-  const square = !kind.fields.includes('d'), sizes = square ? [s.w, s.h] : s.kind === 'card' ? [s.w, s.h] : s.kind === 'heart' ? [s.w, s.d] : [s.w, s.d, s.h];
+  const square = !kind.fields.includes('d'), sizes = square ? [s.w, s.h] : s.kind === 'card' ? [s.w, s.h] : [s.w, s.d, s.h];
   if (!sizes.every((v) => v >= 15 && v <= 500)) return later('box.size');
   if (!(s.paper >= 0.05 && s.paper <= 2)) return later('box.paper');
   if (kind.fields.includes('lid') && !(lidOf(s) >= 8 && lidOf(s) <= s.h)) return later('box.lid');
@@ -414,7 +426,8 @@ export function boxPieces(s: BoxSpec): Piece[] {
   if (s.kind === 'house') return [house(s)];
   if (s.kind === 'card') return [card(s)];
   if (s.kind === 'bow') return bow(s);
-  if (s.kind === 'heart') return [heart(s)];
+  // The lid slips over a corner and a cleft, that takes a little more air.
+  if (s.kind === 'heart') { const a = heartSide(s.w); return [...heart(BASE, a, 0, s.h, s.paper), ...heart(LID, a, s.paper + over(s, 1.6) / 2, lid, s.paper, s.window, true)]; }
   if (s.kind === 'bag') return [bag(s)];
   if (s.kind === 'pyramid') return [pyramid(s)];
   if (s.kind === 'basket') return [tray({ de: 'Korb', en: 'Basket' }, s.w, s.d, s.h, undefined, false, 'wall'), strap(s.w, s.d, s.h)];

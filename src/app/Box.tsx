@@ -46,7 +46,7 @@ export function BoxDialog() {
   const paint = (x: Partial<BoxPrint>) => { const next = { ...print, ...x }; setPrint(next); if ((next.pattern || next.name?.trim()) && !paperSizes.includes(sheet[0])) p.printable(); };
   const sizes = (s: BoxSpec) => len(...(['w', 'd', 'h'] as const).filter((k) => kind.fields.includes(k)).map((k) => s[k]));
   const problem = wrong ? say(wrong) : typeof placed === 'string' ? placed : '', set = (p: Partial<BoxSpec>) => setSpec({ ...spec, ...p }), close = () => ui.set({ dialog: null });
-  const names = { w: spec.kind === 'round' ? t('Durchmesser', 'Diameter') : spec.kind === 'explosion' ? t('Seitenlänge', 'Side length') : t('Breite', 'Width'), d: spec.kind === 'pillow' || spec.kind === 'card' || spec.kind === 'heart' ? t('Dicke', 'Thickness') : t('Tiefe', 'Depth'), h: spec.kind === 'pillow' ? t('Länge', 'Length') : t('Höhe', 'Height'), lid: t('Höhe des Deckels', 'Lid height') };
+  const names = { w: spec.kind === 'round' ? t('Durchmesser', 'Diameter') : spec.kind === 'explosion' ? t('Seitenlänge', 'Side length') : t('Breite', 'Width'), d: spec.kind === 'pillow' || spec.kind === 'card' ? t('Dicke', 'Thickness') : t('Tiefe', 'Depth'), h: spec.kind === 'pillow' ? t('Länge', 'Length') : t('Höhe', 'Height'), lid: t('Höhe des Deckels', 'Lid height') };
   const create = async () => {
     setBusy(true);
     const r = await act<{ sheets: number }>('box', { box: full, sheet: on, material: paper[0], title: name ? `${say(kind.name)} ${name}` : say(kind.name), print: prints ? print : undefined });

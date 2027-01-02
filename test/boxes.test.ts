@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bagFlap, heartOutline, heartSide, BOXES, boxPieces, buildBox, checkBox, FOLD_DASH, layoutPieces, lidOf, PAPERS, shrinkToFit, sideOf, type BoxSpec, type Piece } from '../src/core/boxes';
+import { bagFlap, heartOutline, heartSide, heartSides, BOXES, boxPieces, buildBox, checkBox, FOLD_DASH, layoutPieces, lidOf, PAPERS, shrinkToFit, sideOf, type BoxSpec, type Piece } from '../src/core/boxes';
 import { boxView } from '../src/core/boxview';
 import { emptyDoc, objectBox } from '../src/core/commands';
 import { boxOfPts, flatten, insideRings, mul, translate, polyArea } from '../src/core/geometry';
@@ -30,7 +30,7 @@ describe('box templates', () => {
       // One outline. Everything else is a window, a handle or nothing.
       const [big, ...rest] = outer(p), sum = p.cut.reduce((a, r) => a + polyArea(r), 0);
       expect(Math.abs(sum)).toBeCloseTo(big - rest.reduce((a, v) => a + v, 0), 3);
-      if (!/Scheibe|Henkel|Band/.test(p.name.de)) expect(p.folds.length).toBeGreaterThan(0);
+      if (!/Scheibe|Henkel|Band|Herz /.test(p.name.de)) expect(p.folds.length).toBeGreaterThan(0);
       expect(onPaper(p)).toBe(true);
       // A fold cut twice would fall apart.
       const ends = p.folds.map((f) => [f[0], f[f.length - 1]].map((q) => q.map((v) => v.toFixed(2)).join()).sort().join('|'));
@@ -96,13 +96,19 @@ describe('box templates', () => {
     expect(box.h - bottom).toBeGreaterThan(s.d - 1); expect(box.h - bottom).toBeLessThanOrEqual(s.d);
     expect(band.w).toBeGreaterThan(2 * len(waist[0]) + 8);
   });
-  it('the heart box is as wide as asked, both hearts match and the wall is as long as its sides', () => {
-    const s = start(BOXES.find((b) => b.id === 'heart')!), a = heartSide(s.w), turned = heartOutline(a).map(([x, y]) => (x - y) * Math.SQRT1_2), p = boxPieces(s)[0];
+  it('the heart box is as wide as asked, its walls run around the heart and the lid goes over the base', () => {
+    const s = start(BOXES.find((b) => b.id === 'heart')!), a = heartSide(s.w), turned = heartOutline(a).map(([x, y]) => (x - y) * Math.SQRT1_2), [one, two, plate, top, , lid] = boxPieces(s);
     expect(Math.max(...turned) - Math.min(...turned)).toBeCloseTo(s.w, 1);
-    expect(p.folds.filter((f) => Math.abs(len(f) - a) < 1e-6)).toHaveLength(4);
-    expect(p.w).toBeCloseTo(3 * a + s.d, 1);
+    const round = (o: number) => { const p = heartOutline(a, o); return len([...p, p[0]]); }, wall = (p: Piece) => Math.max(...p.folds.map(len));
+    for (const o of [0, 0.3, 1.4]) expect(2 * (heartSides(a, o)[0] + heartSides(a, o)[1])).toBeCloseTo(round(o), 0);
+    expect(wall(one) + wall(two)).toBeCloseTo(round(0), 0);
+    // Mirrored, but each with a tab of its own, so that there is one at the point and one at the cleft
+    const bare = (p: Piece) => p.cut[0].map(([x, y]) => `${x.toFixed(2)} ${y.toFixed(2)}`).sort(), mirror = { ...two, cut: two.cut.map((r) => r.map(([x, y]): Pt => [two.w - x, y])) };
+    expect(two.w).toBeCloseTo(one.w, 6); expect(bare(mirror)).not.toEqual(bare(one));
+    expect(wall(top)).toBeGreaterThan(wall(one) + 1); expect(lid.w - plate.w).toBeGreaterThan(1.5); expect(lid.w - plate.w).toBeLessThan(4);
     expect(checkBox({ ...s, w: 40 })?.de).toContain('50');
   });
+  it('a whole heart box comes from one sheet of A4', () => expect(layoutPieces(boxPieces(start(BOXES.find((b) => b.id === 'heart')!)), { w: 210, h: 297 })).toHaveLength(1));
   it('the gift bag closes flat: its side folds are as long as half the depth needs, the flap covers no more than the front', () => {
     const s = start(BOXES.find((b) => b.id === 'bag')!), p = boxPieces(s)[0], slant = p.folds.filter((f) => Math.abs(f[0][0] - f[1][0]) > 1 && Math.abs(f[0][1] - f[1][1]) > 1);
     expect(slant).toHaveLength(4); for (const f of slant) expect(len(f)).toBeCloseTo((s.d / 2) * Math.SQRT2, 0);
